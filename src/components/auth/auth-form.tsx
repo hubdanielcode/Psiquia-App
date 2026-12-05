@@ -1,0 +1,283 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Loader2, Lock, Mail, User } from "lucide-react";
+import { toast } from "sonner";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { signInWithCredentialsAction, signInWithGoogleAction, signUpAction } from "@/actions/auth";
+import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+
+interface AuthFormProps {
+  initialMode: "signin" | "signup";
+  googleEnabled: boolean;
+}
+
+export function AuthForm({ initialMode, googleEnabled }: AuthFormProps) {
+  const router = useRouter();
+  const [mode, setMode] = React.useState<"signin" | "signup">(initialMode);
+  const [isPending, setIsPending] = React.useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = React.useState(false);
+
+  const [name, setName] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[] | undefined>>({});
+  const [formError, setFormError] = React.useState<string | null>(null);
+
+  const handleModeChange = (nextMode: string) => {
+    const normalized = nextMode === "signup" ? "signup" : "signin";
+    setMode(normalized);
+    setFieldErrors({});
+    setFormError(null);
+    router.replace(`/auth?mode=${normalized}`, { scroll: false });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFieldErrors({});
+    setFormError(null);
+    setIsPending(true);
+
+    try {
+      if (mode === "signin") {
+        const res = await signInWithCredentialsAction({ email, password });
+        if (!res.success) {
+          setFieldErrors(res.fieldErrors ?? {});
+          setFormError(res.message);
+          return;
+        }
+        toast.success(res.message);
+        router.push("/dashboard");
+        router.refresh();
+      } else {
+        const res = await signUpAction({
+          name,
+          email,
+          password,
+          confirmPassword,
+        });
+        if (!res.success) {
+          setFieldErrors(res.fieldErrors ?? {});
+          setFormError(res.message);
+          return;
+        }
+        toast.success(res.message);
+        router.push("/dashboard");
+        router.refresh();
+      }
+    } catch (error) {
+      const msg = getFriendlyErrorMessage(
+        error,
+        "Não conseguimos completar sua solicitação agora. Tente novamente em alguns instantes."
+      );
+      setFormError(msg);
+      toast.error(msg);
+    } finally {
+      setIsPending(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setFormError(null);
+    setIsGoogleLoading(true);
+    try {
+      const res = await signInWithGoogleAction();
+      if (!res.success) {
+        toast.info(res.message);
+        setFormError(res.message);
+      }
+    } catch {
+      // NextAuth redirect throws internally on successful OAuth redirect
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
+
+  return (
+    <Card className="border-[#E5E5E5] shadow-[0_12px_36px_rgba(40,40,40,0.06)]">
+      <CardHeader className="space-y-4 pb-4">
+        <Tabs
+          value={mode}
+          onValueChange={handleModeChange}
+          className="w-full"
+        >
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="signin">Entrar</TabsTrigger>
+            <TabsTrigger value="signup">Criar conta</TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        <div className="space-y-1">
+          <CardTitle className="text-2xl font-extrabold">{mode === "signin" ? "Bem-vindo de volta" : "Crie sua conta"}</CardTitle>
+          <CardDescription>
+            {mode === "signin"
+              ? "Acesse sua agenda semanal e os lembretes do assistente."
+              : "Comece a organizar seus pacientes e cobranças em segundos."}
+          </CardDescription>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-5">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleGoogleSignIn}
+          disabled={isGoogleLoading || isPending}
+          className="h-11 w-full rounded-xl border-[#E5E5E5] bg-[#FFFFFF] font-semibold text-[#282828] hover:border-[#7A00AA]/40 hover:bg-[#7A00AA]/3"
+        >
+          {isGoogleLoading ? (
+            <Loader2 className="h-4 w-4 animate-spin text-[#7A00AA]" />
+          ) : (
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                fill="#4285F4"
+              />
+              <path
+                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                fill="#34A853"
+              />
+              <path
+                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                fill="#FBBC05"
+              />
+              <path
+                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                fill="#EA4335"
+              />
+            </svg>
+          )}
+          Continuar com Google
+          {!googleEnabled && <span className="ml-1 rounded-full bg-[#E5E5E5] px-2 py-0.5 text-[10px] font-semibold text-[#282828]/70">via .env</span>}
+        </Button>
+
+        <div className="relative flex items-center py-0.5">
+          <div className="grow border-t border-[#E5E5E5]" />
+          <span className="mx-3 shrink-0 text-xs font-medium text-[#282828]/50">ou com e-mail e senha</span>
+          <div className="grow border-t border-[#E5E5E5]" />
+        </div>
+
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4"
+        >
+          {mode === "signup" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="name">Nome completo</Label>
+              <div className="relative">
+                <User className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
+                <Input
+                  id="name"
+                  type="text"
+                  placeholder="Dra. Camila Ferreira"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="pl-9"
+                  required
+                />
+              </div>
+              {fieldErrors.name?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.name[0]}</p>}
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="email">E-mail</Label>
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
+              <Input
+                id="email"
+                type="email"
+                placeholder="voce@clinica.com.br"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="pl-9"
+                required
+              />
+            </div>
+            {fieldErrors.email?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.email[0]}</p>}
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">Senha</Label>
+              {mode === "signin" && (
+                <Link
+                  href="/recover-password"
+                  className="text-xs font-semibold text-[#7A00AA] hover:underline"
+                >
+                  Esqueceu a senha?
+                </Link>
+              )}
+            </div>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
+              <Input
+                id="password"
+                type="password"
+                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="pl-9"
+                required
+              />
+            </div>
+            {fieldErrors.password?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.password[0]}</p>}
+          </div>
+
+          {mode === "signup" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="confirmPassword">Confirmar senha</Label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
+                <Input
+                  id="confirmPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="••••••••"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="pl-9"
+                  required
+                />
+              </div>
+              {fieldErrors.confirmPassword?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.confirmPassword[0]}</p>}
+            </div>
+          )}
+
+          {formError && (
+            <div className="rounded-xl border border-[#C62828]/25 bg-[#C62828]/6 px-3.5 py-2.5 text-xs font-medium text-[#C62828]">{formError}</div>
+          )}
+
+          <Button
+            type="submit"
+            disabled={isPending}
+            className="h-11 w-full rounded-xl text-sm font-bold"
+          >
+            {isPending ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {mode === "signin" ? "Entrando..." : "Criando conta..."}
+              </>
+            ) : mode === "signin" ? (
+              "Entrar na minha agenda"
+            ) : (
+              "Criar conta gratuita"
+            )}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
