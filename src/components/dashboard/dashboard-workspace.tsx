@@ -1,9 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, CreditCard, LayoutGrid, List, Plus, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, CreditCard, Crown, LayoutGrid, List, Loader2, Lock, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAssistantDrawer } from "@/components/layout/assistant-context";
 import { WeeklyScheduleGrid } from "@/components/dashboard/weekly-schedule-grid";
@@ -12,25 +15,90 @@ import { AppointmentDialog } from "@/components/dashboard/appointment-dialog";
 import { VirtualAssistantDrawer } from "@/components/dashboard/virtual-assistant-drawer";
 import { addDaysUTC3, describeRelativeTimeUTC3, formatDateDDMMMMYYYY, formatDateISOKeyUTC3, getWeekDaysUTC3 } from "@/lib/date-utils";
 import { deleteAppointmentAction, toggleAppointmentPaidAction, type AppointmentDTO } from "@/actions/appointments";
+import { createCheckoutSessionAction, syncCheckoutSessionAction } from "@/actions/billing";
+import { BILLING_PLANS, FREE_APPOINTMENT_LIMIT, canCreateAppointment, type BillingInterval, type BillingSummaryDTO } from "@/lib/billing";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
 interface DashboardWorkspaceProps {
   userName: string;
   initialAppointments: AppointmentDTO[];
+  initialBilling: BillingSummaryDTO;
+  checkoutSuccess?: boolean;
+  checkoutSessionId?: string;
 }
 
-export function DashboardWorkspace({ userName, initialAppointments }: DashboardWorkspaceProps) {
+export function DashboardWorkspace({
+  userName,
+  initialAppointments,
+  initialBilling,
+  checkoutSuccess = false,
+  checkoutSessionId,
+}: DashboardWorkspaceProps) {
   const [appointments, setAppointments] = React.useState<AppointmentDTO[]>(initialAppointments);
+  const [billing, setBilling] = React.useState<BillingSummaryDTO>(initialBilling);
   const [weekAnchor, setWeekAnchor] = React.useState<Date>(() => new Date());
   const [viewMode, setViewMode] = React.useState<"grid" | "table">("grid");
 
   // Modal state
   const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [upgradeDialogOpen, setUpgradeDialogOpen] = React.useState(false);
+  const [busyUpgradeInterval, setBusyUpgradeInterval] = React.useState<BillingInterval | null>(null);
   const [selectedAppointment, setSelectedAppointment] = React.useState<AppointmentDTO | null>(null);
   const [prefillDateIso, setPrefillDateIso] = React.useState<string | undefined>(undefined);
   const [prefillHour, setPrefillHour] = React.useState<number | undefined>(undefined);
+  const checkoutSyncedRef = React.useRef(false);
 
   const { isOpen, setIsOpen, setPendingCount, setIsDashboardActive } = useAssistantDrawer();
+
+  // Sync Stripe Checkout return when user comes back from payment
+  React.useEffect(() => {
+    if (!checkoutSuccess || checkoutSyncedRef.current) return;
+    checkoutSyncedRef.current = true;
+
+    const cleanUrl = () => {
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("billing");
+        url.searchParams.delete("session_id");
+        window.history.replaceState({}, "", url.pathname + url.search);
+      }
+    };
+
+    if (checkoutSessionId) {
+      syncCheckoutSessionAction(checkoutSessionId)
+        .then((res) => {
+          if (res.success && res.data) {
+            setBilling(res.data);
+            toast.success(res.message);
+          } else {
+            toast.success("Pagamento confirmado! Atualizando seu plano Pro...");
+          }
+        })
+        .catch(() => {
+          toast.success("Pagamento confirmado! Seu plano será atualizado em instantes.");
+        })
+        .finally(cleanUrl);
+    } else {
+      toast.success("Assinatura Marcaí Pro confirmada!");
+      cleanUrl();
+    }
+  }, [checkoutSuccess, checkoutSessionId]);
+
+  const handleStartUpgrade = async (interval: BillingInterval) => {
+    setBusyUpgradeInterval(interval);
+    try {
+      const res = await createCheckoutSessionAction({ interval });
+      if (!res.success || !res.data?.url) {
+        toast.error(res.message);
+        return;
+      }
+      window.location.assign(res.data.url);
+    } catch (error) {
+      toast.error(getFriendlyErrorMessage(error, "Não foi possível iniciar o checkout do Stripe agora."));
+    } finally {
+      setBusyUpgradeInterval(null);
+    }
+  };
 
   const weekDays = React.useMemo(() => getWeekDaysUTC3(weekAnchor), [weekAnchor]);
 
@@ -55,9 +123,14 @@ export function DashboardWorkspace({ userName, initialAppointments }: DashboardW
     );
   }, [appointments]);
 
-  // Sync live reminder count into Header bell badge
+  // Sync live reminder count into Header bell badge (Pro feature only)
   React.useEffect(() => {
     setIsDashboardActive(true);
+    if (!billing.canUseAssistant) {
+      setPendingCount(0);
+      return () => setIsDashboardActive(false);
+    }
+
     const nowMs = Date.now() - 30 * 60 * 1000;
     const sevenDaysMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
     const upcomingCount = appointments.filter((a) => {
@@ -67,9 +140,15 @@ export function DashboardWorkspace({ userName, initialAppointments }: DashboardW
 
     setPendingCount(upcomingCount + unpaidCount);
     return () => setIsDashboardActive(false);
-  }, [appointments, unpaidCount, setPendingCount, setIsDashboardActive]);
+  }, [appointments, unpaidCount, billing.canUseAssistant, setPendingCount, setIsDashboardActive]);
+
+  const canAddMoreAppointments = canCreateAppointment(billing.isPro, appointments.length);
 
   const openCreateModal = (dateIso?: string, hour?: number) => {
+    if (!canAddMoreAppointments) {
+      setUpgradeDialogOpen(true);
+      return;
+    }
     setSelectedAppointment(null);
     setPrefillDateIso(dateIso ?? formatDateISOKeyUTC3(new Date()));
     setPrefillHour(hour ?? 9);
@@ -143,9 +222,33 @@ export function DashboardWorkspace({ userName, initialAppointments }: DashboardW
       <section className="space-y-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-[#7A00AA]">
-              Painel da Agenda • {formatDateDDMMMMYYYY(new Date())} (UTC-3)
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs font-bold uppercase tracking-widest text-[#7A00AA]">
+                Painel da Agenda • {formatDateDDMMMMYYYY(new Date())} (UTC-3)
+              </p>
+              {billing.isPro ? (
+                <Link href="/billing">
+                  <Badge variant="purpleSoft" className="gap-1 hover:bg-[#7A00AA]/15">
+                    <Crown className="h-3 w-3" />
+                    Marcaí Pro
+                  </Badge>
+                </Link>
+              ) : (
+                <Link
+                  href="/billing"
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-colors ${
+                    appointments.length >= FREE_APPOINTMENT_LIMIT
+                      ? "border-[#C62828]/30 bg-[#C62828]/8 text-[#C62828] hover:bg-[#C62828]/12"
+                      : "border-[#E5E5E5] bg-[#FFFFFF] text-[#282828]/75 hover:border-[#7A00AA]/40 hover:text-[#7A00AA]"
+                  }`}
+                >
+                  <span>
+                    Plano Gratuito • {appointments.length}/{FREE_APPOINTMENT_LIMIT}
+                  </span>
+                  <span className="text-[#7A00AA]">• Upgrade</span>
+                </Link>
+              )}
+            </div>
             <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#282828] sm:text-3xl">Olá, {userName.split(" ")[0]}</h1>
           </div>
 
@@ -158,6 +261,12 @@ export function DashboardWorkspace({ userName, initialAppointments }: DashboardW
             >
               <Sparkles className="h-4 w-4 text-[#7A00AA]" />
               Assistente Virtual
+              {!billing.canUseAssistant && (
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-[#7A00AA]/10 px-1.5 py-0.5 text-[10px] font-extrabold text-[#7A00AA]">
+                  <Lock className="h-2.5 w-2.5" />
+                  PRO
+                </span>
+              )}
             </Button>
             <Button
               type="button"
@@ -312,7 +421,89 @@ export function DashboardWorkspace({ userName, initialAppointments }: DashboardW
         appointments={appointments}
         onMarkAsPaid={handleMarkAsPaidFromAssistant}
         onSelectAppointment={openEditModal}
+        isPro={billing.canUseAssistant}
+        busyInterval={busyUpgradeInterval}
+        onUpgrade={handleStartUpgrade}
       />
+
+      {/* Free Tier 25-Appointment Limit Upgrade Dialog */}
+      <Dialog
+        open={upgradeDialogOpen}
+        onOpenChange={setUpgradeDialogOpen}
+      >
+        <DialogContent className="sm:max-w-115">
+          <DialogHeader>
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-[#7A00AA] text-[#FFFFFF]">
+              <Crown className="h-5 w-5" />
+            </div>
+            <DialogTitle className="text-xl font-extrabold">
+              Limite de {FREE_APPOINTMENT_LIMIT} agendamentos atingido
+            </DialogTitle>
+            <DialogDescription>
+              O plano Gratuito inclui até {FREE_APPOINTMENT_LIMIT} agendamentos na sua agenda. Faça upgrade para o{" "}
+              <strong>Marcaí Pro</strong> para liberar agendamentos ilimitados e o Assistente Virtual de cobranças.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2.5 pt-2">
+            <Button
+              type="button"
+              disabled={busyUpgradeInterval !== null}
+              onClick={() => handleStartUpgrade("monthly")}
+              className="h-11 w-full rounded-xl font-bold"
+            >
+              {busyUpgradeInterval === "monthly" ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Redirecionando ao Stripe...
+                </>
+              ) : (
+                <>
+                  Assinar Pro Mensal ({BILLING_PLANS.PRO.monthly.priceLabel}/mês)
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busyUpgradeInterval !== null}
+              onClick={() => handleStartUpgrade("yearly")}
+              className="h-11 w-full rounded-xl border-[#7A00AA]/35 text-[#7A00AA] hover:bg-[#7A00AA]/5 hover:text-[#7A00AA]"
+            >
+              {busyUpgradeInterval === "yearly" ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Redirecionando ao Stripe...
+                </>
+              ) : (
+                <>
+                  Assinar Pro Anual ({BILLING_PLANS.PRO.yearly.priceLabel}/ano • {BILLING_PLANS.PRO.yearly.savingsBadge})
+                </>
+              )}
+            </Button>
+          </div>
+
+          <DialogFooter className="flex-row items-center justify-between pt-2">
+            <Link
+              href="/billing"
+              onClick={() => setUpgradeDialogOpen(false)}
+              className="text-xs font-semibold text-[#7A00AA] hover:underline"
+            >
+              Comparar planos
+            </Link>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setUpgradeDialogOpen(false)}
+            >
+              Agora não
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

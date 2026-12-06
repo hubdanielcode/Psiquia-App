@@ -37,13 +37,15 @@ export const authConfig: NextAuthConfig = {
     },
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = !!auth?.user;
-      const isOnDashboard = nextUrl.pathname.startsWith("/dashboard");
+      const isProtectedRoute =
+        nextUrl.pathname.startsWith("/dashboard") ||
+        nextUrl.pathname.startsWith("/billing");
       const isOnAuth =
         nextUrl.pathname.startsWith("/auth") ||
         nextUrl.pathname.startsWith("/sign-in") ||
         nextUrl.pathname.startsWith("/sign-up");
 
-      if (isOnDashboard) {
+      if (isProtectedRoute) {
         return isLoggedIn;
       }
 

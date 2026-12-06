@@ -4,6 +4,11 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { appointmentInputSchema } from "@/lib/validations";
+import {
+  FREE_APPOINTMENT_LIMIT,
+  canCreateAppointment,
+  isProSubscription,
+} from "@/lib/billing";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import type { ActionResult } from "@/actions/auth";
 
@@ -76,6 +81,19 @@ export async function createAppointmentAction(input: {
   }
 
   try {
+    const [subscription, currentCount] = await Promise.all([
+      prisma.subscription.findUnique({ where: { userId } }),
+      prisma.appointment.count({ where: { userId } }),
+    ]);
+
+    const isPro = isProSubscription(subscription);
+    if (!canCreateAppointment(isPro, currentCount)) {
+      return {
+        success: false,
+        message: `Você atingiu o limite de ${FREE_APPOINTMENT_LIMIT} agendamentos do plano Gratuito. Faça upgrade para o Marcaí Pro para criar agendamentos ilimitados.`,
+      };
+    }
+
     const created = await prisma.appointment.create({
       data: {
         name: parsed.data.name,
@@ -87,6 +105,7 @@ export async function createAppointmentAction(input: {
     });
 
     revalidatePath("/dashboard");
+    revalidatePath("/billing");
     return {
       success: true,
       message: `Agendamento de ${created.name} salvo para ${parsed.data.dateFormatted}!`,
@@ -228,6 +247,7 @@ export async function deleteAppointmentAction(id: string): Promise<ActionResult>
     });
 
     revalidatePath("/dashboard");
+    revalidatePath("/billing");
     return {
       success: true,
       message: `Agendamento de ${existing.name} excluído.`,

@@ -1,13 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { BellRing, CalendarClock, Check, CheckCircle2, Copy, CreditCard, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, BellRing, CalendarClock, Check, CheckCircle2, Copy, CreditCard, Crown, Loader2, Lock, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { describeRelativeTimeUTC3, formatDateDDMMMMYYYY, formatDateISOKeyUTC3, formatHourUTC3 } from "@/lib/date-utils";
+import { BILLING_PLANS, type BillingInterval } from "@/lib/billing";
 import type { AppointmentDTO } from "@/actions/appointments";
 
 interface VirtualAssistantDrawerProps {
@@ -16,11 +18,23 @@ interface VirtualAssistantDrawerProps {
   appointments: AppointmentDTO[];
   onMarkAsPaid: (appointment: AppointmentDTO) => Promise<void>;
   onSelectAppointment: (appointment: AppointmentDTO) => void;
+  isPro?: boolean;
+  busyInterval?: BillingInterval | null;
+  onUpgrade?: (interval: BillingInterval) => Promise<void>;
 }
 
 type QuickPromptKey = "today" | "payments" | "week" | null;
 
-export function VirtualAssistantDrawer({ open, onOpenChange, appointments, onMarkAsPaid, onSelectAppointment }: VirtualAssistantDrawerProps) {
+export function VirtualAssistantDrawer({
+  open,
+  onOpenChange,
+  appointments,
+  onMarkAsPaid,
+  onSelectAppointment,
+  isPro = true,
+  busyInterval = null,
+  onUpgrade,
+}: VirtualAssistantDrawerProps) {
   const [now, setNow] = React.useState(() => new Date());
   const [activePrompt, setActivePrompt] = React.useState<QuickPromptKey>("today");
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
@@ -132,6 +146,89 @@ export function VirtualAssistantDrawer({ open, onOpenChange, appointments, onMar
         </SheetHeader>
 
         <div className="flex-1 space-y-6 overflow-y-auto p-6">
+          {!isPro ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-[#7A00AA]/25 bg-[#7A00AA]/4 p-6 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#7A00AA] text-[#FFFFFF] shadow-sm">
+                <Lock className="h-5 w-5" />
+              </div>
+
+              <Badge variant="purpleSoft" className="mt-4 gap-1">
+                <Crown className="h-3.5 w-3.5" />
+                Exclusivo Marcaí Pro
+              </Badge>
+
+              <h3 className="mt-3 text-lg font-extrabold text-[#282828]">
+                Desbloqueie seu Assistente Virtual
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#282828]/70">
+                No plano <strong>Marcaí Pro</strong>, o assistente avisa automaticamente suas próximas sessões, organiza cobranças pendentes e libera agendamentos ilimitados.
+              </p>
+
+              <ul className="mt-5 w-full space-y-2.5 text-left text-xs font-medium text-[#282828]">
+                <li className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2.5">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7A00AA]" />
+                  <span>Agendamentos ilimitados (sem limite de 25)</span>
+                </li>
+                <li className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2.5">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7A00AA]" />
+                  <span>Lembretes automáticos das próximas sessões (UTC-3)</span>
+                </li>
+                <li className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2.5">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7A00AA]" />
+                  <span>Mensagens de cobrança prontas para copiar em 1 clique</span>
+                </li>
+              </ul>
+
+              <div className="mt-6 flex w-full flex-col gap-2.5">
+                <Button
+                  type="button"
+                  disabled={busyInterval !== null}
+                  onClick={() => onUpgrade?.("monthly")}
+                  className="h-11 w-full rounded-xl font-bold"
+                >
+                  {busyInterval === "monthly" ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Abrindo Stripe...
+                    </>
+                  ) : (
+                    <>
+                      Assinar Mensal ({BILLING_PLANS.PRO.monthly.priceLabel}/mês)
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busyInterval !== null}
+                  onClick={() => onUpgrade?.("yearly")}
+                  className="h-11 w-full rounded-xl border-[#7A00AA]/35 text-[#7A00AA] hover:bg-[#7A00AA]/5 hover:text-[#7A00AA]"
+                >
+                  {busyInterval === "yearly" ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Abrindo Stripe...
+                    </>
+                  ) : (
+                    <>
+                      Assinar Anual ({BILLING_PLANS.PRO.yearly.priceLabel}/ano • {BILLING_PLANS.PRO.yearly.savingsBadge})
+                    </>
+                  )}
+                </Button>
+
+                <Link
+                  href="/billing"
+                  onClick={() => onOpenChange(false)}
+                  className="pt-1 text-xs font-semibold text-[#282828]/65 hover:text-[#7A00AA] hover:underline"
+                >
+                  Ver detalhes dos planos e cobrança
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <>
           {/* Quick Conversational Summary */}
           <div className="space-y-3 rounded-2xl border border-[#7A00AA]/20 bg-[#7A00AA]/4 p-4">
             <div className="flex flex-wrap gap-1.5">
@@ -287,6 +384,8 @@ export function VirtualAssistantDrawer({ open, onOpenChange, appointments, onMar
               </div>
             )}
           </section>
+            </>
+          )}
         </div>
       </SheetContent>
     </Sheet>

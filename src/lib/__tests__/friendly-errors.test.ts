@@ -8,6 +8,7 @@ test("isNextRedirectError detects Next.js redirect errors only", () => {
     true
   );
   assert.equal(isNextRedirectError({ digest: "OTHER_ERROR" }), false);
+  assert.equal(isNextRedirectError({ digest: 123 }), false);
   assert.equal(isNextRedirectError(new Error("Normal failure")), false);
   assert.equal(isNextRedirectError(null), false);
   assert.equal(isNextRedirectError(undefined), false);
@@ -36,7 +37,7 @@ test("maps known Prisma error codes to clear Portuguese messages without leaking
   }
 });
 
-test("maps network, database authentication, and credentials patterns cleanly", () => {
+test("maps network, database authentication, and credentials patterns cleanly across Error, string, and plain objects", () => {
   for (const raw of [
     "Can't reach database server at aws-0.pooler.supabase.com:6543",
     "connect ECONNREFUSED 127.0.0.1:5432",
@@ -44,11 +45,17 @@ test("maps network, database authentication, and credentials patterns cleanly", 
     "request ETIMEDOUT",
     "TypeError: fetch failed",
     "NetworkError when attempting to fetch resource",
+    "FAILED TO FETCH",
   ]) {
     const msg = getFriendlyErrorMessage(new Error(raw));
     assert.ok(msg.includes("falha de conexão"), `Unexpected message for "${raw}": ${msg}`);
     assert.ok(!msg.includes("ECONNREFUSED") && !msg.includes("ENOTFOUND"));
   }
+
+  // Plain object with message property
+  assert.ok(
+    getFriendlyErrorMessage({ message: "Failed to fetch" }).includes("falha de conexão")
+  );
 
   for (const raw of [
     "password authentication failed for user postgres",
@@ -60,14 +67,22 @@ test("maps network, database authentication, and credentials patterns cleanly", 
     assert.ok(!msg.toLowerCase().includes("postgres"));
   }
 
-  const badCreds = getFriendlyErrorMessage("CredentialsSignin");
-  assert.ok(badCreds.includes("E-mail ou senha incorretos"));
+  assert.ok(
+    getFriendlyErrorMessage("CREDENTIALSSIGNIN").includes("E-mail ou senha incorretos")
+  );
 });
 
-test("falls back safely without leaking raw errors on unknown/null inputs", () => {
+test("falls back safely without leaking raw errors on unknown, non-string, or null inputs", () => {
+  const defaultMsg = getFriendlyErrorMessage(null);
+  assert.ok(defaultMsg.includes("Ops!"));
+
   const customFallback = "Mensagem personalizada de erro.";
   assert.equal(getFriendlyErrorMessage(null, customFallback), customFallback);
   assert.equal(getFriendlyErrorMessage(undefined, customFallback), customFallback);
+  assert.equal(
+    getFriendlyErrorMessage({ code: 500, message: 12345 }, customFallback),
+    customFallback
+  );
 
   const sanitized = getFriendlyErrorMessage(
     new Error("SELECT * FROM users WHERE passwordHash = 'secret'"),

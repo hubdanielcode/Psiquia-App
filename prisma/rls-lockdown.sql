@@ -57,13 +57,32 @@ CREATE TABLE IF NOT EXISTS public.appointments (
 
 CREATE INDEX IF NOT EXISTS appointments_userId_date_idx ON public.appointments ("userId", date);
 
+CREATE TABLE IF NOT EXISTS public.subscriptions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "userId" uuid NOT NULL UNIQUE REFERENCES public.users(id) ON DELETE CASCADE,
+  "stripeCustomerId" text NOT NULL UNIQUE,
+  "stripeSubscriptionId" text UNIQUE,
+  "stripePriceId" text,
+  plan text NOT NULL DEFAULT 'FREE',
+  interval text,
+  status text NOT NULL DEFAULT 'INACTIVE',
+  "currentPeriodEnd" timestamptz(6),
+  "cancelAtPeriodEnd" boolean NOT NULL DEFAULT false,
+  created_at timestamptz(6) NOT NULL DEFAULT now(),
+  updated_at timestamptz(6) NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS subscriptions_status_idx ON public.subscriptions (status);
+
 -- Lock down all tables against direct Supabase Data API (anon / authenticated) access
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.accounts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.password_reset_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.subscriptions ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.users FROM anon, authenticated;
 REVOKE ALL ON TABLE public.accounts FROM anon, authenticated;
 REVOKE ALL ON TABLE public.password_reset_tokens FROM anon, authenticated;
 REVOKE ALL ON TABLE public.appointments FROM anon, authenticated;
+REVOKE ALL ON TABLE public.subscriptions FROM anon, authenticated;

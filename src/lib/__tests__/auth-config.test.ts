@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { authConfig } from "../../auth.config";
+import { config as middlewareConfig } from "../../middleware";
 
 function makeRequest(pathname: string) {
   return {
@@ -14,21 +15,42 @@ test("authConfig uses JWT session strategy and /auth sign-in page", () => {
   assert.equal(authConfig.trustHost, true);
 });
 
-test("authorized callback blocks unauthenticated access to /dashboard routes", async () => {
+test("middleware matcher covers protected and auth routes while excluding public webhook", () => {
+  const matcher = middlewareConfig.matcher;
+  assert.ok(matcher.includes("/dashboard/:path*"));
+  assert.ok(matcher.includes("/billing/:path*"));
+  assert.ok(matcher.includes("/auth"));
+  assert.ok(matcher.includes("/sign-in"));
+  assert.ok(matcher.includes("/sign-up"));
+  assert.equal(matcher.includes("/api/stripe/webhook"), false);
+});
+
+test("authorized callback blocks unauthenticated access to /dashboard and /billing routes", async () => {
   const authorized = authConfig.callbacks?.authorized;
   assert.ok(authorized);
 
-  assert.equal(
-    await authorized({ auth: null, request: makeRequest("/dashboard") }),
-    false
-  );
-  assert.equal(
-    await authorized({ auth: null, request: makeRequest("/dashboard/settings") }),
-    false
-  );
+  for (const protectedPath of [
+    "/dashboard",
+    "/dashboard/settings",
+    "/billing",
+    "/billing/invoices",
+  ]) {
+    assert.equal(
+      await authorized({ auth: null, request: makeRequest(protectedPath) }),
+      false,
+      `Expected ${protectedPath} to require authentication`
+    );
+  }
 
-  // Public routes remain accessible when logged out
-  for (const path of ["/", "/auth", "/sign-in", "/sign-up", "/recover-password"]) {
+  // Public routes and Stripe webhook remain accessible when logged out
+  for (const path of [
+    "/",
+    "/auth",
+    "/sign-in",
+    "/sign-up",
+    "/recover-password",
+    "/api/stripe/webhook",
+  ]) {
     assert.equal(
       await authorized({ auth: null, request: makeRequest(path) }),
       true,
@@ -37,7 +59,7 @@ test("authorized callback blocks unauthenticated access to /dashboard routes", a
   }
 });
 
-test("authorized callback allows /dashboard and redirects auth routes when authenticated", async () => {
+test("authorized callback allows protected routes and redirects auth routes when authenticated", async () => {
   const authorized = authConfig.callbacks?.authorized;
   assert.ok(authorized);
 
@@ -46,14 +68,20 @@ test("authorized callback allows /dashboard and redirects auth routes when authe
     expires: new Date(Date.now() + 3600_000).toISOString(),
   };
 
-  assert.equal(
-    await authorized({ auth: fakeAuth, request: makeRequest("/dashboard") }),
-    true
-  );
-  assert.equal(
-    await authorized({ auth: fakeAuth, request: makeRequest("/") }),
-    true
-  );
+  for (const allowedPath of [
+    "/dashboard",
+    "/billing",
+    "/billing/manage",
+    "/",
+    "/recover-password",
+    "/api/stripe/webhook",
+  ]) {
+    assert.equal(
+      await authorized({ auth: fakeAuth, request: makeRequest(allowedPath) }),
+      true,
+      `Expected authenticated user to access ${allowedPath}`
+    );
+  }
 
   for (const authPath of ["/auth", "/sign-in", "/sign-up"]) {
     const res = await authorized({ auth: fakeAuth, request: makeRequest(authPath) });
@@ -63,7 +91,7 @@ test("authorized callback allows /dashboard and redirects auth routes when authe
   }
 });
 
-test("jwt and session callbacks propagate user.id safely", async () => {
+test("jwt and session callbacks propagate user.id safely and handle missing IDs", async () => {
   const jwt = authConfig.callbacks?.jwt;
   const sessionCb = authConfig.callbacks?.session;
   assert.ok(jwt && sessionCb);
@@ -83,6 +111,14 @@ test("jwt and session callbacks propagate user.id safely", async () => {
   } as Parameters<typeof jwt>[0]);
   assert.equal(tokenRefresh?.id, "uuid-user-42");
 
+  // User without id does not erase existing token.id
+  const tokenMissingUserId = await jwt({
+    token: tokenWithUser!,
+    user: { email: "doc@clinica.com" },
+    account: null,
+  } as Parameters<typeof jwt>[0]);
+  assert.equal(tokenMissingUserId?.id, "uuid-user-42");
+
   const hydratedSession = await sessionCb({
     session: {
       user: { id: "", email: "doc@clinica.com", name: "Dra. Ana" },
@@ -90,6 +126,15 @@ test("jwt and session callbacks propagate user.id safely", async () => {
     },
     token: tokenRefresh!,
   } as Parameters<typeof sessionCb>[0]);
-
   assert.equal(hydratedSession.user?.id, "uuid-user-42");
+
+  // Token without id does not stringify undefined into session.user.id
+  const sessionWithoutTokenId = await sessionCb({
+    session: {
+      user: { id: "", email: "doc@clinica.com", name: "Dra. Ana" },
+      expires: new Date().toISOString(),
+    },
+    token: { sub: "sub-1" },
+  } as Parameters<typeof sessionCb>[0]);
+  assert.equal(sessionWithoutTokenId.user?.id, "");
 });

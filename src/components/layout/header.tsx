@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, CalendarDays, LogOut, Sparkles, User as UserIcon } from "lucide-react";
+import { Bell, CalendarDays, CreditCard, LogOut, Sparkles, User as UserIcon } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { useAssistantDrawer } from "@/components/layout/assistant-context";
 import { Button } from "@/components/ui/button";
@@ -54,6 +54,12 @@ export function Header({ user }: HeaderProps) {
                 className="text-sm font-medium text-[#282828]/75 transition-colors hover:text-[#7A00AA]"
               >
                 Assistente Virtual
+              </Link>
+              <Link
+                href="/#planos"
+                className="text-sm font-medium text-[#282828]/75 transition-colors hover:text-[#7A00AA]"
+              >
+                Planos
               </Link>
               <Link
                 href="/#como-funciona"
@@ -128,6 +134,15 @@ export function Header({ user }: HeaderProps) {
                     >
                       <CalendarDays className="h-4 w-4" />
                       Minha Agenda
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link
+                      href="/billing"
+                      className="w-full"
+                    >
+                      <CreditCard className="h-4 w-4" />
+                      Plano e Cobrança
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>

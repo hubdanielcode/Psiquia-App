@@ -29,7 +29,15 @@ test("appointmentInputSchema validates, trims, coerces hour, and normalizes outp
 });
 
 test("appointmentInputSchema enforces name, notes, date, and hour bounds", () => {
-  // Exact max boundaries succeed
+  // Exact min and max boundaries succeed
+  const minValid = appointmentInputSchema.safeParse({
+    name: "A",
+    dateFormatted: "05/Dezembro/2026",
+    hour: 8,
+    notes: null,
+  });
+  assert.equal(minValid.success, true);
+
   const maxValid = appointmentInputSchema.safeParse({
     name: "A".repeat(120),
     dateFormatted: "05/Dezembro/2026",
@@ -38,6 +46,16 @@ test("appointmentInputSchema enforces name, notes, date, and hour bounds", () =>
     notes: "N".repeat(300),
   });
   assert.equal(maxValid.success, true);
+
+  // Missing required fields fail cleanly
+  const missing = appointmentInputSchema.safeParse({});
+  assert.equal(missing.success, false);
+  if (!missing.success) {
+    const errors = missing.error.flatten().fieldErrors;
+    assert.ok(errors.name?.length);
+    assert.ok(errors.dateFormatted?.length);
+    assert.ok(errors.hour?.length);
+  }
 
   // Over max boundaries fail
   assert.equal(
@@ -68,13 +86,14 @@ test("appointmentInputSchema enforces name, notes, date, and hour bounds", () =>
     assert.equal(res.success, false, `Expected hour=${String(badHour)} to fail`);
   }
 
-  // Wrong date formats fail
+  // Wrong date formats and impossible dates fail (error attached to dateFormatted)
   for (const badDate of [
     "2026-12-05",
     "05/12/2026",
     "5/Dezembro/2026",
     "05/December/2026",
     "29/Fevereiro/2026",
+    "31/Fevereiro/2026",
     "31/Abril/2026",
     "",
   ]) {
@@ -84,6 +103,9 @@ test("appointmentInputSchema enforces name, notes, date, and hour bounds", () =>
       hour: 10,
     });
     assert.equal(res.success, false, `Expected dateFormatted="${badDate}" to fail`);
+    if (!res.success) {
+      assert.ok(res.error.flatten().fieldErrors.dateFormatted?.length);
+    }
   }
 });
 
@@ -105,6 +127,7 @@ test("signInSchema normalizes email and enforces minimum password length", () =>
     signInSchema.safeParse({ email: "a@b.com", password: "12345" }).success,
     false
   );
+  assert.equal(signInSchema.safeParse({}).success, false);
 });
 
 test("signUpSchema validates name, email, password limits, and password confirmation", () => {
@@ -119,6 +142,38 @@ test("signUpSchema validates name, email, password limits, and password confirma
     assert.equal(valid.data.name, "Dr. João Pedro");
     assert.equal(valid.data.email, "joao@example.com");
   }
+
+  // Exact boundary lengths: name 2 & 100, password 6 & 72
+  assert.equal(
+    signUpSchema.safeParse({
+      name: "Ab",
+      email: "ab@example.com",
+      password: "123456",
+      confirmPassword: "123456",
+    }).success,
+    true
+  );
+  const maxPwd = "p".repeat(72);
+  assert.equal(
+    signUpSchema.safeParse({
+      name: "N".repeat(100),
+      email: "max@example.com",
+      password: maxPwd,
+      confirmPassword: maxPwd,
+    }).success,
+    true
+  );
+
+  // Name > 100 chars fails
+  assert.equal(
+    signUpSchema.safeParse({
+      name: "N".repeat(101),
+      email: "max@example.com",
+      password: "Password123!",
+      confirmPassword: "Password123!",
+    }).success,
+    false
+  );
 
   // Whitespace-padded 1-char name fails after trim
   const shortName = signUpSchema.safeParse({
@@ -155,27 +210,62 @@ test("signUpSchema validates name, email, password limits, and password confirma
   );
 });
 
-test("password reset schemas validate email, token length, and matching passwords", () => {
+test("password reset schemas validate email, token length boundaries, and matching passwords", () => {
   const reqOk = requestPasswordResetSchema.safeParse({ email: "  USER@Mail.com " });
   assert.equal(reqOk.success, true);
   if (reqOk.success) {
     assert.equal(reqOk.data.email, "user@mail.com");
   }
   assert.equal(requestPasswordResetSchema.safeParse({ email: "bad@" }).success, false);
+  assert.equal(requestPasswordResetSchema.safeParse({ email: "" }).success, false);
 
-  const confirmOk = confirmPasswordResetSchema.safeParse({
-    token: "a".repeat(64),
-    password: "NewPassword123!",
-    confirmPassword: "NewPassword123!",
-  });
-  assert.equal(confirmOk.success, true);
+  // Exact token min boundary (10 chars) and password bounds (6 & 72 chars)
+  assert.equal(
+    confirmPasswordResetSchema.safeParse({
+      token: "1234567890",
+      password: "123456",
+      confirmPassword: "123456",
+    }).success,
+    true
+  );
+  const maxPwd = "x".repeat(72);
+  assert.equal(
+    confirmPasswordResetSchema.safeParse({
+      token: "a".repeat(64),
+      password: maxPwd,
+      confirmPassword: maxPwd,
+    }).success,
+    true
+  );
 
-  const shortToken = confirmPasswordResetSchema.safeParse({
-    token: "short",
-    password: "NewPassword123!",
-    confirmPassword: "NewPassword123!",
-  });
-  assert.equal(shortToken.success, false);
+  // Token of 9 chars fails
+  assert.equal(
+    confirmPasswordResetSchema.safeParse({
+      token: "123456789",
+      password: "NewPassword123!",
+      confirmPassword: "NewPassword123!",
+    }).success,
+    false
+  );
+
+  // Password of 5 or 73 chars fails
+  assert.equal(
+    confirmPasswordResetSchema.safeParse({
+      token: "a".repeat(64),
+      password: "12345",
+      confirmPassword: "12345",
+    }).success,
+    false
+  );
+  const tooLongPwd = "x".repeat(73);
+  assert.equal(
+    confirmPasswordResetSchema.safeParse({
+      token: "a".repeat(64),
+      password: tooLongPwd,
+      confirmPassword: tooLongPwd,
+    }).success,
+    false
+  );
 
   const mismatch = confirmPasswordResetSchema.safeParse({
     token: "a".repeat(64),

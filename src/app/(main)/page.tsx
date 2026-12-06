@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { ArrowRight, BellRing, CalendarClock, CheckCircle2, CreditCard, ShieldCheck, Sparkles } from "lucide-react";
+import { auth } from "@/auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/components/layout/brand-logo";
+import { PricingSection } from "@/components/billing/pricing-section";
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const session = await auth();
+  const isAuthenticated = Boolean(session?.user);
   return (
     <div className="flex flex-col bg-[#FFFFFF] text-[#282828]">
       {/* Hero Section */}
@@ -186,6 +190,27 @@ export default function LandingPage() {
               Entre com Google ou e-mail e senha, recupere seu acesso facilmente e tenha seus dados sincronizados em banco PostgreSQL.
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* Pricing Section */}
+      <section
+        id="planos"
+        className="border-t border-[#E5E5E5] bg-[#FFFFFF] py-20"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto mb-12 max-w-2xl text-center">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#7A00AA]">Planos transparentes via Stripe</p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[#282828]">Comece grátis, evolua quando precisar</h2>
+            <p className="mt-3 text-base text-[#282828]/65">
+              Use gratuitamente com até 25 agendamentos ou desbloqueie agendamentos ilimitados e o Assistente Virtual com o Marcaí Pro.
+            </p>
+          </div>
+
+          <PricingSection
+            mode="landing"
+            isAuthenticated={isAuthenticated}
+          />
         </div>
       </section>
 

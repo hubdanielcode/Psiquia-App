@@ -43,7 +43,7 @@ test("round-trips all 12 Portuguese months in DD/MMMM/YYYY strictly in UTC-3", (
   });
 });
 
-test("preserves UTC-3 calendar date across UTC midnight and year-end rollovers", () => {
+test("preserves UTC-3 calendar date across UTC midnight, date-only ISO trap, and year-end rollovers", () => {
   // 31/Dezembro/2026 at 22:00 UTC-3 = 01/Janeiro/2027 01:00 UTC
   const lateDec31 = buildUTC3Date(2026, 11, 31, 22, 0);
   assert.equal(lateDec31.toISOString(), "2027-01-01T01:00:00.000Z");
@@ -61,10 +61,23 @@ test("preserves UTC-3 calendar date across UTC midnight and year-end rollovers",
   const earlyUtcJan1 = new Date("2027-01-01T00:30:00.000Z");
   assert.equal(formatDateDDMMMMYYYY(earlyUtcJan1), "31/Dezembro/2026");
   assert.equal(formatHourUTC3(earlyUtcJan1), "21:30h");
+
+  // Date-only ISO string trap: raw new Date("2026-12-05") is UTC midnight = Dec 04 21:00 UTC-3,
+  // whereas isoDateToDDMMMMYYYY + parseDDMMMMYYYYToUTC3Date preserves 05/Dezembro/2026
+  const rawIsoDate = new Date("2026-12-05");
+  assert.equal(formatDateDDMMMMYYYY(rawIsoDate), "04/Dezembro/2026");
+  assert.equal(formatHourUTC3(rawIsoDate), "21:00h");
+
+  const safeFormatted = isoDateToDDMMMMYYYY("2026-12-05");
+  assert.equal(safeFormatted, "05/Dezembro/2026");
+  const safeParsed = parseDDMMMMYYYYToUTC3Date(safeFormatted!, 8);
+  assert.ok(safeParsed);
+  assert.equal(formatDateISOKeyUTC3(safeParsed), "2026-12-05");
 });
 
 test("handles leap years accurately and rejects impossible calendar dates", () => {
   assert.ok(parseDDMMMMYYYYToUTC3Date("29/Fevereiro/2024", 10) instanceof Date);
+  assert.ok(parseDDMMMMYYYYToUTC3Date("29/Fevereiro/2028", 10) instanceof Date);
   assert.ok(parseDDMMMMYYYYToUTC3Date("29/Fevereiro/2000", 10) instanceof Date);
   assert.equal(parseDDMMMMYYYYToUTC3Date("29/Fevereiro/2026", 10), null);
   assert.equal(parseDDMMMMYYYYToUTC3Date("29/Fevereiro/1900", 10), null);
@@ -74,6 +87,7 @@ test("handles leap years accurately and rejects impossible calendar dates", () =
   assert.equal(parseDDMMMMYYYYToUTC3Date("32/Janeiro/2026", 10), null);
 
   assert.equal(isoDateToDDMMMMYYYY("2024-02-29"), "29/Fevereiro/2024");
+  assert.equal(isoDateToDDMMMMYYYY("2028-02-29"), "29/Fevereiro/2028");
   assert.equal(isoDateToDDMMMMYYYY("2026-02-29"), null);
   assert.equal(isoDateToDDMMMMYYYY("2026-04-31"), null);
   assert.equal(isoDateToDDMMMMYYYY("2026-13-01"), null);
@@ -81,7 +95,7 @@ test("handles leap years accurately and rejects impossible calendar dates", () =
   assert.equal(isoDateToDDMMMMYYYY("not-a-date"), null);
 });
 
-test("normalizes month casing/accents and rejects malformed date strings or hours", () => {
+test("normalizes month casing/accents, accepts 0..23 general hours, and rejects malformed inputs", () => {
   const lowerNoCedilla = parseDDMMMMYYYYToUTC3Date("07/marco/2026", 9);
   assert.ok(lowerNoCedilla instanceof Date);
   assert.equal(formatDateDDMMMMYYYY(lowerNoCedilla), "07/Março/2026");
@@ -89,6 +103,12 @@ test("normalizes month casing/accents and rejects malformed date strings or hour
   const upper = parseDDMMMMYYYYToUTC3Date("  07/MARÇO/2026  ", 9);
   assert.ok(upper instanceof Date);
   assert.equal(formatDateDDMMMMYYYY(upper), "07/Março/2026");
+
+  // General-purpose parser allows 0..23 (8..20 working-hour enforcement lives in Zod schema)
+  const midnight = parseDDMMMMYYYYToUTC3Date("07/Março/2026", 0);
+  const lateNight = parseDDMMMMYYYYToUTC3Date("07/Março/2026", 23);
+  assert.ok(midnight && getUTC3Parts(midnight).hour === 0);
+  assert.ok(lateNight && getUTC3Parts(lateNight).hour === 23);
 
   // Single-digit day, English month, 2-digit JS Date.UTC trap year, invalid hours
   assert.equal(parseDDMMMMYYYYToUTC3Date("7/Março/2026", 9), null);
@@ -105,9 +125,13 @@ test("getWeekDaysUTC3 aligns weeks Monday-to-Sunday across Sunday anchors and ye
   const weekFromSunday = getWeekDaysUTC3(sunday);
   assert.equal(weekFromSunday.length, 7);
   assert.equal(weekFromSunday[0].weekdayShort, "Seg");
+  assert.equal(weekFromSunday[0].weekdayFull, "Segunda-feira");
   assert.equal(weekFromSunday[0].isoKey, "2026-11-30");
   assert.equal(weekFromSunday[6].weekdayShort, "Dom");
+  assert.equal(weekFromSunday[6].weekdayFull, "Domingo");
   assert.equal(weekFromSunday[6].isoKey, "2026-12-06");
+  assert.equal(weekFromSunday[6].dayNumber, "06");
+  assert.equal(weekFromSunday[6].monthShort, "Dez");
 
   // Monday 30/11/2026 -> same week
   const monday = buildUTC3Date(2026, 10, 30, 8);
@@ -122,6 +146,8 @@ test("getWeekDaysUTC3 aligns weeks Monday-to-Sunday across Sunday anchors and ye
   assert.equal(crossYearWeek[0].formatted, "28/Dezembro/2026");
   assert.equal(crossYearWeek[6].isoKey, "2027-01-03");
   assert.equal(crossYearWeek[6].formatted, "03/Janeiro/2027");
+  assert.equal(crossYearWeek[6].dayNumber, "03");
+  assert.equal(crossYearWeek[6].monthShort, "Jan");
 });
 
 test("addDaysUTC3 shifts dates forward and backward while preserving UTC-3 clock time", () => {
@@ -137,7 +163,7 @@ test("addDaysUTC3 shifts dates forward and backward while preserving UTC-3 clock
   assert.equal(getUTC3Parts(feb29Leap).hour, 14);
 });
 
-test("describeRelativeTimeUTC3 formats imminent, started, today, tomorrow, and future sessions", () => {
+test("describeRelativeTimeUTC3 formats imminent, started, today, tomorrow, past, and future sessions", () => {
   const now = buildUTC3Date(2026, 11, 5, 10, 0);
 
   assert.equal(
@@ -151,6 +177,18 @@ test("describeRelativeTimeUTC3 formats imminent, started, today, tomorrow, and f
   assert.equal(
     describeRelativeTimeUTC3(buildUTC3Date(2026, 11, 5, 10, 25), now),
     "Começa em 25 min"
+  );
+  assert.equal(
+    describeRelativeTimeUTC3(buildUTC3Date(2026, 11, 5, 10, 59), now),
+    "Começa em 59 min"
+  );
+  assert.equal(
+    describeRelativeTimeUTC3(buildUTC3Date(2026, 11, 5, 11, 0), now),
+    "Hoje às 11:00h (em 1h)"
+  );
+  assert.equal(
+    describeRelativeTimeUTC3(buildUTC3Date(2026, 11, 5, 9, 59), now),
+    "Hoje às 09:59h (já iniciada)"
   );
   assert.equal(
     describeRelativeTimeUTC3(buildUTC3Date(2026, 11, 5, 9, 45), now),
@@ -168,11 +206,18 @@ test("describeRelativeTimeUTC3 formats imminent, started, today, tomorrow, and f
     describeRelativeTimeUTC3(buildUTC3Date(2026, 11, 10, 15, 0), now),
     "10/Dezembro/2026 às 15:00h"
   );
+  assert.equal(
+    describeRelativeTimeUTC3(buildUTC3Date(2026, 11, 4, 14, 0), now),
+    "04/Dezembro/2026 às 14:00h"
+  );
 });
 
-test("formatHourLabel pads single-digit hours cleanly", () => {
+test("formatHourLabel and formatHourUTC3 pad hours and minutes cleanly", () => {
   assert.equal(formatHourLabel(8), "08:00h");
   assert.equal(formatHourLabel(9), "09:00h");
   assert.equal(formatHourLabel(12), "12:00h");
   assert.equal(formatHourLabel(20), "20:00h");
+
+  assert.equal(formatHourUTC3(buildUTC3Date(2026, 11, 5, 8, 5)), "08:05h");
+  assert.equal(formatHourUTC3(buildUTC3Date(2026, 11, 5, 14, 30)), "14:30h");
 });

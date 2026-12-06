@@ -1,0 +1,166 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  getAppBaseUrl,
+  getStripe,
+  getStripePriceId,
+  isStripeConfigured,
+} from "../stripe";
+
+const ENV_KEYS = [
+  "STRIPE_SECRET_KEY",
+  "STRIPE_PRICE_ID_PRO_MONTHLY",
+  "STRIPE_PRICE_ID_PRO_YEARLY",
+  "NEXT_PUBLIC_APP_URL",
+  "AUTH_URL",
+] as const;
+
+function withEnv(
+  overrides: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>>,
+  fn: () => void
+) {
+  const snapshot: Record<string, string | undefined> = {};
+  for (const key of ENV_KEYS) {
+    snapshot[key] = process.env[key];
+    if (key in overrides) {
+      const value = overrides[key];
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+  }
+  try {
+    fn();
+  } finally {
+    for (const key of ENV_KEYS) {
+      if (snapshot[key] === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = snapshot[key];
+      }
+    }
+  }
+}
+
+test("getStripePriceId reads and trims monthly/yearly price IDs and returns null when unset", () => {
+  withEnv(
+    {
+      STRIPE_PRICE_ID_PRO_MONTHLY: "  price_monthly_abc  ",
+      STRIPE_PRICE_ID_PRO_YEARLY: "  price_yearly_xyz  ",
+    },
+    () => {
+      assert.equal(getStripePriceId("monthly"), "price_monthly_abc");
+      assert.equal(getStripePriceId("yearly"), "price_yearly_xyz");
+    }
+  );
+
+  withEnv(
+    {
+      STRIPE_PRICE_ID_PRO_MONTHLY: "   ",
+      STRIPE_PRICE_ID_PRO_YEARLY: undefined,
+    },
+    () => {
+      assert.equal(getStripePriceId("monthly"), null);
+      assert.equal(getStripePriceId("yearly"), null);
+    }
+  );
+});
+
+test("isStripeConfigured requires secret key plus at least one configured price ID", () => {
+  withEnv(
+    {
+      STRIPE_SECRET_KEY: "sk_test_123",
+      STRIPE_PRICE_ID_PRO_MONTHLY: "price_m",
+      STRIPE_PRICE_ID_PRO_YEARLY: undefined,
+    },
+    () => {
+      assert.equal(isStripeConfigured(), true);
+    }
+  );
+
+  withEnv(
+    {
+      STRIPE_SECRET_KEY: "sk_test_123",
+      STRIPE_PRICE_ID_PRO_MONTHLY: "",
+      STRIPE_PRICE_ID_PRO_YEARLY: "price_y",
+    },
+    () => {
+      assert.equal(isStripeConfigured(), true);
+    }
+  );
+
+  // Missing or whitespace-only secret key -> false
+  withEnv(
+    {
+      STRIPE_SECRET_KEY: "   ",
+      STRIPE_PRICE_ID_PRO_MONTHLY: "price_m",
+      STRIPE_PRICE_ID_PRO_YEARLY: "price_y",
+    },
+    () => {
+      assert.equal(isStripeConfigured(), false);
+    }
+  );
+
+  // Secret key set but neither price ID set -> false
+  withEnv(
+    {
+      STRIPE_SECRET_KEY: "sk_test_123",
+      STRIPE_PRICE_ID_PRO_MONTHLY: "",
+      STRIPE_PRICE_ID_PRO_YEARLY: "   ",
+    },
+    () => {
+      assert.equal(isStripeConfigured(), false);
+    }
+  );
+});
+
+test("getAppBaseUrl prioritizes NEXT_PUBLIC_APP_URL, falls back to AUTH_URL and localhost, and strips trailing slashes", () => {
+  withEnv(
+    {
+      NEXT_PUBLIC_APP_URL: "  https://marcai.app/// ",
+      AUTH_URL: "https://auth.marcai.app",
+    },
+    () => {
+      assert.equal(getAppBaseUrl(), "https://marcai.app");
+    }
+  );
+
+  withEnv(
+    {
+      NEXT_PUBLIC_APP_URL: "   ",
+      AUTH_URL: "https://staging.marcai.app/",
+    },
+    () => {
+      assert.equal(getAppBaseUrl(), "https://staging.marcai.app");
+    }
+  );
+
+  withEnv(
+    {
+      NEXT_PUBLIC_APP_URL: undefined,
+      AUTH_URL: undefined,
+    },
+    () => {
+      assert.equal(getAppBaseUrl(), "http://localhost:3000");
+    }
+  );
+});
+
+test("getStripe throws when STRIPE_SECRET_KEY is missing and returns a singleton client when configured", () => {
+  withEnv({ STRIPE_SECRET_KEY: undefined }, () => {
+    assert.throws(() => getStripe(), /STRIPE_SECRET_KEY is not configured/);
+  });
+
+  withEnv({ STRIPE_SECRET_KEY: "   " }, () => {
+    assert.throws(() => getStripe(), /STRIPE_SECRET_KEY is not configured/);
+  });
+
+  withEnv({ STRIPE_SECRET_KEY: "sk_test_local_unit_test_only" }, () => {
+    const first = getStripe();
+    const second = getStripe();
+    assert.ok(first);
+    assert.equal(first, second);
+  });
+});

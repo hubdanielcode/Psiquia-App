@@ -9,6 +9,7 @@ import {
   getUTC3Parts,
   getWeekDaysUTC3,
 } from "../date-utils";
+import { FREE_APPOINTMENT_LIMIT, canCreateAppointment } from "../billing";
 import { cn } from "../utils";
 
 interface MockAppointment {
@@ -38,9 +39,13 @@ function buildSlotMap(appointments: MockAppointment[]) {
 }
 
 /**
- * Mirrors VirtualAssistantDrawer reminder filtering & prioritization rules.
+ * Mirrors VirtualAssistantDrawer reminder filtering & DashboardWorkspace Pro gating rules.
  */
-function computeAssistantReminders(appointments: MockAppointment[], now: Date) {
+function computeAssistantReminders(
+  appointments: MockAppointment[],
+  now: Date,
+  canUseAssistant = true
+) {
   const todayKey = formatDateISOKeyUTC3(now);
   const windowStart = now.getTime() - 30 * 60 * 1000;
   const windowEnd = now.getTime() + 7 * 24 * 60 * 60 * 1000;
@@ -60,7 +65,25 @@ function computeAssistantReminders(appointments: MockAppointment[], now: Date) {
     (a) => formatDateISOKeyUTC3(new Date(a.date)) === todayKey
   );
 
-  return { upcomingReminders, paymentReminders, todayAppointments };
+  const headerPendingCount = canUseAssistant
+    ? upcomingReminders.length + paymentReminders.length
+    : 0;
+
+  return {
+    upcomingReminders,
+    paymentReminders,
+    todayAppointments,
+    headerPendingCount,
+  };
+}
+
+/**
+ * Mirrors BillingPanel usage bar calculation.
+ */
+function computeBillingUsagePercent(isPro: boolean, appointmentCount: number): number {
+  return isPro
+    ? 100
+    : Math.min(100, Math.round((appointmentCount / FREE_APPOINTMENT_LIMIT) * 100));
 }
 
 test("weekly schedule grid places boundary hours and overlapping appointments in exact UTC-3 cells", () => {
@@ -100,7 +123,7 @@ test("weekly schedule grid places boundary hours and overlapping appointments in
   assert.equal(WORKING_HOURS.includes(20), true);
 });
 
-test("virtual assistant separates upcoming session reminders (next 7d + 30m grace) and unpaid payment reminders", () => {
+test("virtual assistant separates upcoming session reminders (next 7d + 30m grace), unpaid reminders, and gates badge for Free tier", () => {
   const now = buildUTC3Date(2026, 11, 5, 10, 0); // 05/Dezembro/2026 10:00 UTC-3
 
   const appointments: MockAppointment[] = [
@@ -134,21 +157,36 @@ test("virtual assistant separates upcoming session reminders (next 7d + 30m grac
     },
   ];
 
-  const { upcomingReminders, paymentReminders, todayAppointments } =
-    computeAssistantReminders(appointments, now);
-
+  const proResult = computeAssistantReminders(appointments, now, true);
   assert.deepEqual(
-    upcomingReminders.map((a) => a.id),
+    proResult.upcomingReminders.map((a) => a.id),
     ["just-started", "tomorrow-paid"]
   );
   assert.deepEqual(
-    paymentReminders.map((a) => a.id),
+    proResult.paymentReminders.map((a) => a.id),
     ["past-unpaid", "just-started", "far-future"]
   );
   assert.deepEqual(
-    todayAppointments.map((a) => a.id),
+    proResult.todayAppointments.map((a) => a.id),
     ["just-started", "past-unpaid"]
   );
+  assert.equal(proResult.headerPendingCount, 5);
+
+  // Free user never shows Assistant pending count badge
+  const freeResult = computeAssistantReminders(appointments, now, false);
+  assert.equal(freeResult.headerPendingCount, 0);
+});
+
+test("dashboard freemium usage bar and creation gate match FREE_APPOINTMENT_LIMIT", () => {
+  assert.equal(computeBillingUsagePercent(false, 0), 0);
+  assert.equal(computeBillingUsagePercent(false, 12), 48);
+  assert.equal(computeBillingUsagePercent(false, 25), 100);
+  assert.equal(computeBillingUsagePercent(false, 35), 100);
+  assert.equal(computeBillingUsagePercent(true, 0), 100);
+
+  assert.equal(canCreateAppointment(false, FREE_APPOINTMENT_LIMIT - 1), true);
+  assert.equal(canCreateAppointment(false, FREE_APPOINTMENT_LIMIT), false);
+  assert.equal(canCreateAppointment(true, FREE_APPOINTMENT_LIMIT + 100), true);
 });
 
 test("payment reminder message formats patient name, DD/MMMM/YYYY date, and UTC-3 time", () => {
@@ -162,7 +200,9 @@ test("payment reminder message formats patient name, DD/MMMM/YYYY date, and UTC-
   assert.ok(text.includes("14:00h"));
 });
 
-test("cn utility merges Tailwind classes and resolves conflicting utilities", () => {
+test("cn utility merges Tailwind classes, handles arrays/objects, and resolves conflicting utilities", () => {
   assert.equal(cn("px-2 py-1", "px-4"), "py-1 px-4");
-  assert.equal(cn("text-sm", false && "font-bold", undefined, "text-lg"), "text-lg");
+  assert.equal(cn("text-sm", false && "font-bold", undefined, null, "text-lg"), "text-lg");
+  assert.equal(cn(["rounded-lg", { "bg-red-500": true, hidden: false }]), "rounded-lg bg-red-500");
+  assert.equal(cn(), "");
 });

@@ -1,0 +1,350 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
+import {
+  FREE_APPOINTMENT_LIMIT,
+  canCreateAppointment,
+  checkoutPlanSchema,
+  isProSubscription,
+  normalizeStripeStatus,
+  type BillingInterval,
+  type BillingSummaryDTO,
+  type PlanTier,
+  type SubscriptionStatus,
+} from "@/lib/billing";
+import {
+  getAppBaseUrl,
+  getStripe,
+  getStripePriceId,
+  isStripeConfigured,
+  syncSubscriptionFromStripe,
+} from "@/lib/stripe";
+import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import type { ActionResult } from "@/actions/auth";
+
+function parseStoredInterval(value: string | null | undefined): BillingInterval | null {
+  if (value === "monthly" || value === "yearly") return value;
+  return null;
+}
+
+function parseStoredStatus(value: string | null | undefined): SubscriptionStatus {
+  const upper = value?.trim().toUpperCase();
+  switch (upper) {
+    case "ACTIVE":
+    case "TRIALING":
+    case "PAST_DUE":
+    case "CANCELED":
+    case "UNPAID":
+    case "INCOMPLETE":
+    case "INACTIVE":
+      return upper;
+    default:
+      return normalizeStripeStatus(value);
+  }
+}
+
+export async function getBillingSummaryForUserId(
+  userId: string
+): Promise<BillingSummaryDTO> {
+  const [subscription, appointmentCount] = await Promise.all([
+    prisma.subscription.findUnique({ where: { userId } }),
+    prisma.appointment.count({ where: { userId } }),
+  ]);
+
+  const status = parseStoredStatus(subscription?.status);
+  const isPro = isProSubscription(subscription);
+  const plan: PlanTier = isPro ? "PRO" : "FREE";
+
+  return {
+    plan,
+    status,
+    interval: parseStoredInterval(subscription?.interval),
+    isPro,
+    cancelAtPeriodEnd: Boolean(subscription?.cancelAtPeriodEnd),
+    currentPeriodEnd: subscription?.currentPeriodEnd
+      ? subscription.currentPeriodEnd.toISOString()
+      : null,
+    appointmentCount,
+    appointmentLimit: isPro ? null : FREE_APPOINTMENT_LIMIT,
+    canCreateAppointment: canCreateAppointment(isPro, appointmentCount),
+    canUseAssistant: isPro,
+    hasStripeCustomer: Boolean(subscription?.stripeCustomerId),
+    stripeConfigured: isStripeConfigured(),
+  };
+}
+
+export async function getBillingSummaryForCurrentUser(): Promise<BillingSummaryDTO | null> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return null;
+
+  return getBillingSummaryForUserId(userId);
+}
+
+export async function createCheckoutSessionAction(input: {
+  interval: BillingInterval;
+}): Promise<ActionResult<{ url: string }>> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  const parsed = checkoutPlanSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: "Selecione um período de cobrança válido (mensal ou anual).",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  if (!process.env.STRIPE_SECRET_KEY?.trim()) {
+    return {
+      success: false,
+      message:
+        "O pagamento via Stripe ainda não foi configurado neste ambiente. Defina STRIPE_SECRET_KEY e os IDs de preço no .env.",
+    };
+  }
+
+  const priceId = getStripePriceId(parsed.data.interval);
+  if (!priceId) {
+    const missingEnv =
+      parsed.data.interval === "yearly"
+        ? "STRIPE_PRICE_ID_PRO_YEARLY"
+        : "STRIPE_PRICE_ID_PRO_MONTHLY";
+    return {
+      success: false,
+      message: `O plano selecionado ainda não tem um preço configurado no Stripe (${missingEnv}).`,
+    };
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { subscription: true },
+    });
+
+    if (!user) {
+      return { success: false, message: "Usuário não encontrado. Faça login novamente." };
+    }
+
+    const stripe = getStripe();
+    const baseUrl = getAppBaseUrl();
+
+    // Prevent double-subscribing: active Pro subscribers manage/switch plans via Stripe Customer Portal
+    if (user.subscription?.stripeCustomerId && isProSubscription(user.subscription)) {
+      const portal = await stripe.billingPortal.sessions.create({
+        customer: user.subscription.stripeCustomerId,
+        return_url: `${baseUrl}/billing`,
+      });
+      return {
+        success: true,
+        message: "Redirecionando para o portal de gerenciamento da sua assinatura.",
+        data: { url: portal.url },
+      };
+    }
+
+    let stripeCustomerId = user.subscription?.stripeCustomerId ?? null;
+
+    if (!stripeCustomerId) {
+      const customer = await stripe.customers.create({
+        email: user.email,
+        name: user.name ?? undefined,
+        metadata: {
+          userId: user.id,
+        },
+      });
+      stripeCustomerId = customer.id;
+
+      await prisma.subscription.upsert({
+        where: { userId: user.id },
+        create: {
+          userId: user.id,
+          stripeCustomerId,
+          plan: "FREE",
+          status: "INACTIVE",
+        },
+        update: {
+          stripeCustomerId,
+        },
+      });
+    }
+
+    const checkoutSession = await stripe.checkout.sessions.create({
+      mode: "subscription",
+      customer: stripeCustomerId,
+      locale: "pt-BR",
+      allow_promotion_codes: true,
+      client_reference_id: user.id,
+      line_items: [
+        {
+          price: priceId,
+          quantity: 1,
+        },
+      ],
+      metadata: {
+        userId: user.id,
+        interval: parsed.data.interval,
+      },
+      subscription_data: {
+        metadata: {
+          userId: user.id,
+          interval: parsed.data.interval,
+        },
+      },
+      success_url: `${baseUrl}/dashboard?billing=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${baseUrl}/billing?billing=canceled`,
+    });
+
+    if (!checkoutSession.url) {
+      return {
+        success: false,
+        message: "Não foi possível gerar o link de pagamento no Stripe. Tente novamente.",
+      };
+    }
+
+    return {
+      success: true,
+      message: "Redirecionando para o checkout seguro do Stripe...",
+      data: { url: checkoutSession.url },
+    };
+  } catch (error) {
+    console.error("createCheckoutSessionAction error:", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(
+        error,
+        "Não foi possível iniciar o pagamento com o Stripe agora. Tente novamente em instantes."
+      ),
+    };
+  }
+}
+
+export async function createBillingPortalSessionAction(): Promise<
+  ActionResult<{ url: string }>
+> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  if (!process.env.STRIPE_SECRET_KEY?.trim()) {
+    return {
+      success: false,
+      message: "O Stripe ainda não foi configurado neste ambiente.",
+    };
+  }
+
+  try {
+    const subscription = await prisma.subscription.findUnique({
+      where: { userId },
+    });
+
+    if (!subscription?.stripeCustomerId) {
+      return {
+        success: false,
+        message: "Nenhuma assinatura Stripe encontrada para esta conta.",
+      };
+    }
+
+    const stripe = getStripe();
+    const baseUrl = getAppBaseUrl();
+
+    const portalSession = await stripe.billingPortal.sessions.create({
+      customer: subscription.stripeCustomerId,
+      return_url: `${baseUrl}/billing`,
+    });
+
+    return {
+      success: true,
+      message: "Abrindo o portal de cobrança do Stripe...",
+      data: { url: portalSession.url },
+    };
+  } catch (error) {
+    console.error("createBillingPortalSessionAction error:", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(
+        error,
+        "Não foi possível abrir o portal do Stripe agora. Tente novamente em instantes."
+      ),
+    };
+  }
+}
+
+export async function syncCheckoutSessionAction(
+  sessionId: string
+): Promise<ActionResult<BillingSummaryDTO>> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  if (!sessionId || !sessionId.startsWith("cs_") || !process.env.STRIPE_SECRET_KEY?.trim()) {
+    return { success: false, message: "Sessão de checkout inválida." };
+  }
+
+  try {
+    const stripe = getStripe();
+    const checkoutSession = await stripe.checkout.sessions.retrieve(sessionId, {
+      expand: ["subscription"],
+    });
+
+    const existingSub = await prisma.subscription.findUnique({
+      where: { userId },
+      select: { stripeCustomerId: true },
+    });
+
+    const sessionCustomerId =
+      typeof checkoutSession.customer === "string"
+        ? checkoutSession.customer
+        : checkoutSession.customer?.id ?? null;
+
+    const belongsToUser =
+      checkoutSession.client_reference_id === userId ||
+      checkoutSession.metadata?.userId === userId ||
+      (existingSub?.stripeCustomerId &&
+        sessionCustomerId === existingSub.stripeCustomerId);
+
+    if (!belongsToUser) {
+      return {
+        success: false,
+        message: "Não foi possível confirmar esta sessão de pagamento para sua conta.",
+      };
+    }
+
+    if (checkoutSession.subscription) {
+      const stripeSub =
+        typeof checkoutSession.subscription === "string"
+          ? await stripe.subscriptions.retrieve(checkoutSession.subscription)
+          : checkoutSession.subscription;
+      await syncSubscriptionFromStripe(stripeSub, userId);
+    }
+
+    revalidatePath("/dashboard");
+    revalidatePath("/billing");
+
+    const updated = await getBillingSummaryForUserId(userId);
+    return {
+      success: true,
+      message: updated.isPro
+        ? "Assinatura Marcaí Pro ativada com sucesso!"
+        : "Status da assinatura atualizado.",
+      data: updated,
+    };
+  } catch (error) {
+    console.error("syncCheckoutSessionAction error:", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(
+        error,
+        "Não conseguimos confirmar o status do pagamento agora. Aguarde alguns segundos e recarregue a página."
+      ),
+    };
+  }
+}

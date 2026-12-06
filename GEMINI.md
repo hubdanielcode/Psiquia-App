@@ -13,8 +13,9 @@ You prioritize clean scopes and predictable outcomes. You avoid overcomplicated 
 ### Include
 
 1. Create, read, update and delete appointments on the user's agenda.
-2. A virtual assistant that reminds the user of scheduled appointments (with the time of each session) and reminds them to collect payment from patients.
+2. A virtual assistant (Marcaí Pro) that reminds the user of scheduled appointments (with the time of each session) and reminds them to collect payment from patients.
 3. Authentication with Google and with email/password.
+4. Freemium monetization via Stripe (Free tier up to 25 appointments; Marcaí Pro Monthly R$ 29,90/mês & Annual R$ 329,90/ano with unlimited appointments and Virtual Assistant).
 
 ### Exclude
 
@@ -26,6 +27,7 @@ You prioritize clean scopes and predictable outcomes. You avoid overcomplicated 
 
 - Frontend: shadcn/ui, Tailwind CSS.
 - Backend: Supabase as a PostgreSQL database only (never Supabase Auth), Prisma 7.
+- Payments: Stripe (`stripe` Node SDK — Checkout Sessions, Customer Billing Portal, signed Webhooks).
 - Auth: Auth.js v5 (`next-auth` beta), JWT sessions.
 - Overall: Next.js (App Router), TypeScript.
 - Validation: Zod.
@@ -41,6 +43,10 @@ Use these before improvising. Each one holds the detailed procedure for its topi
 | `setup-auth`              | Sign in/up, Google login, password recovery, sessions, route protection                               |
 | `add-crud-feature`        | Adding or extending an entity, server actions, Zod schemas, dashboard forms                           |
 | `shadcn-select-with-icon` | Any shadcn `Select` that shows an icon next to the value                                              |
+| `utc3-dates`              | Any date parsing, formatting (`DD/MMMM/YYYY`), week grid, working hours (`08:00`–`20:00`), or timezones |
+| `add-unit-test`           | Writing or updating unit tests in `src/lib/__tests__/` (`node:test` + `tsx`)                          |
+| `pre-commit-check`        | Verifying typecheck, tests, SelectTrigger safety, and `.env` safety before committing                 |
+| `commit-messages-writer`  | Writing Conventional Commits messages and committing staged changes after confirmation                |
 
 ## Data Model
 
@@ -81,6 +87,21 @@ prisma/schema.prisma is the source of truth; keep this section in sync with it.
 - usedAt?: `DateTime`
 
 - created_at `DateTime @default(now)`
+
+**Subscription**:
+
+- id: `String @id @default(uuid)`
+- userId: `String @unique @db.Uuid` (deleted in cascade with the user)
+- stripeCustomerId: `String @unique`
+- stripeSubscriptionId: `String? @unique`
+- stripePriceId: `String?`
+- plan: `String @default("FREE")` (`FREE` | `PRO`)
+- interval: `String?` (`monthly` | `yearly`)
+- status: `String @default("INACTIVE")` (`INACTIVE` | `TRIALING` | `ACTIVE` | `PAST_DUE` | `CANCELED` | `UNPAID` | `INCOMPLETE`)
+- currentPeriodEnd: `DateTime?`
+- cancelAtPeriodEnd: `Boolean @default(false)`
+- created_at `DateTime @default(now)`
+- updated_at `DateTime @updatedAt`
 
 ## Decisions
 

@@ -1,0 +1,18 @@
+// Copy to src/lib/__tests__/<module>.test.ts and rename imports/cases.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { targetFunction } from "../target-module";
+
+test("targetFunction handles valid input", () => {
+  const result = targetFunction("valid");
+  assert.equal(result, "expected");
+});
+
+test("targetFunction handles boundary values", () => {
+  const result = targetFunction("boundary");
+  assert.ok(result);
+});
+
+test("targetFunction rejects invalid input", () => {
+  assert.equal(targetFunction(""), null);
+});
