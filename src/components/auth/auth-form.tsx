@@ -276,6 +276,33 @@ export function AuthForm({ initialMode, googleEnabled }: AuthFormProps) {
               "Criar conta gratuita"
             )}
           </Button>
+
+          <p className="pt-1 text-center text-[11px] leading-relaxed text-[#282828]/60">
+            {mode === "signup"
+              ? "Ao criar sua conta, você concorda com nossos "
+              : "Ao continuar, você concorda com nossos "}
+            <Link
+              href="/termos"
+              className="font-semibold text-[#7A00AA] hover:underline"
+            >
+              Termos de Uso
+            </Link>
+            ,{" "}
+            <Link
+              href="/privacidade"
+              className="font-semibold text-[#7A00AA] hover:underline"
+            >
+              Política de Privacidade
+            </Link>{" "}
+            e{" "}
+            <Link
+              href="/dpa"
+              className="font-semibold text-[#7A00AA] hover:underline"
+            >
+              DPA (LGPD)
+            </Link>
+            .
+          </p>
         </form>
       </CardContent>
     </Card>

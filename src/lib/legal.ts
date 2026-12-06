@@ -1,0 +1,150 @@
+export interface LegalNavItem {
+  href: string;
+  label: string;
+  shortLabel: string;
+  description: string;
+}
+
+export interface SubprocessorItem {
+  name: string;
+  role: string;
+  dataProcessed: string;
+  location: string;
+  privacyUrl: string;
+}
+
+export interface CookieItem {
+  name: string;
+  provider: string;
+  category: "Estritamente necessário" | "Pagamento e segurança";
+  purpose: string;
+  duration: string;
+}
+
+export const LEGAL_LAST_UPDATED = "06/Dezembro/2026";
+export const LEGAL_VERSION = "1.0";
+export const CDC_WITHDRAWAL_DAYS = 7;
+
+/**
+ * Operator identification used across all legal pages.
+ * Customize via NEXT_PUBLIC_LEGAL_* env vars or directly in this file before production launch.
+ */
+export const LEGAL_OPERATOR = {
+  brandName: "Marcaí",
+  companyName:
+    process.env.NEXT_PUBLIC_LEGAL_COMPANY_NAME ||
+    "Marcaí Tecnologia Ltda. ([Razão Social a preencher])",
+  cnpj: process.env.NEXT_PUBLIC_LEGAL_CNPJ || "[00.000.000/0001-00]",
+  address:
+    process.env.NEXT_PUBLIC_LEGAL_ADDRESS ||
+    "[Cidade/UF — Brasil]",
+  supportEmail:
+    process.env.NEXT_PUBLIC_LEGAL_SUPPORT_EMAIL || "suporte@marcai.app",
+  privacyEmail:
+    process.env.NEXT_PUBLIC_LEGAL_PRIVACY_EMAIL || "privacidade@marcai.app",
+  dpoName:
+    process.env.NEXT_PUBLIC_LEGAL_DPO_NAME ||
+    "Encarregado de Proteção de Dados (DPO) — Marcaí",
+  hostProvider:
+    process.env.NEXT_PUBLIC_LEGAL_HOST_PROVIDER ||
+    "Vercel Inc. (ou provedor de hospedagem em nuvem configurado)",
+  jurisdictionCity:
+    process.env.NEXT_PUBLIC_LEGAL_JURISDICTION || "São Paulo/SP",
+} as const;
+
+export const LEGAL_NAV_ITEMS: readonly LegalNavItem[] = [
+  {
+    href: "/termos",
+    label: "Termos de Uso",
+    shortLabel: "Termos de Uso",
+    description: "Regras de uso, planos, renovação automática e cancelamento.",
+  },
+  {
+    href: "/privacidade",
+    label: "Privacidade e Cookies",
+    shortLabel: "Privacidade",
+    description: "Como tratamos dados, subprocessadores e aviso de cookies.",
+  },
+  {
+    href: "/dpa",
+    label: "Acordo de Processamento (DPA)",
+    shortLabel: "DPA (LGPD)",
+    description: "Regras de tratamento de dados dos seus pacientes sob a LGPD.",
+  },
+  {
+    href: "/reembolso",
+    label: "Reembolso e Cancelamento",
+    shortLabel: "Reembolso (CDC)",
+    description: "Direito de arrependimento de 7 dias (CDC) e gestão de assinatura.",
+  },
+] as const;
+
+export const LEGAL_SUBPROCESSORS: readonly SubprocessorItem[] = [
+  {
+    name: "Supabase Inc.",
+    role: "Banco de dados PostgreSQL gerenciado",
+    dataProcessed:
+      "Dados cadastrais da conta, agendamentos, observações, valores e status de assinatura (com criptografia em trânsito e Row-Level Security ativado).",
+    location: "Estados Unidos / infraestrutura em nuvem AWS",
+    privacyUrl: "https://supabase.com/privacy",
+  },
+  {
+    name: "Stripe, Inc. / Stripe Brasil Soluções de Pagamento Ltda.",
+    role: "Processamento de pagamentos, assinaturas recorrentes e Portal do Cliente",
+    dataProcessed:
+      "Nome, e-mail, identificadores de cliente/assinatura, faturas e dados de cobrança inseridos diretamente no checkout seguro do Stripe.",
+    location: "Brasil e Estados Unidos",
+    privacyUrl: "https://stripe.com/br/privacy",
+  },
+  {
+    name: "Google LLC (Google OAuth e Google Gemini API)",
+    role: "Autenticação social opcional ('Continuar com Google') e Copiloto IA do Marcaí Pro",
+    dataProcessed:
+      "Na autenticação OAuth: nome, e-mail e foto de perfil. No Assistente Virtual (Marcaí Pro): comandos e contexto estritamente necessário da agenda para gerar respostas e sugestões ao profissional.",
+    location: "Estados Unidos / rede global Google Cloud",
+    privacyUrl: "https://policies.google.com/privacy",
+  },
+  {
+    name: LEGAL_OPERATOR.hostProvider,
+    role: "Hospedagem da aplicação web, rede de entrega (CDN) e proteção contra abusos",
+    dataProcessed:
+      "Requisições HTTP/HTTPS, endereço IP, cabeçalhos técnicos do navegador e logs operacionais temporários para estabilidade e segurança.",
+    location: "Infraestrutura global em nuvem (Estados Unidos / Brasil)",
+    privacyUrl: "https://vercel.com/legal/privacy-policy",
+  },
+] as const;
+
+export const LEGAL_COOKIES: readonly CookieItem[] = [
+  {
+    name: "authjs.session-token / __Secure-authjs.session-token",
+    provider: "Marcaí (Auth.js)",
+    category: "Estritamente necessário",
+    purpose:
+      "Mantém sua sessão autenticada com segurança via token JWT criptografado (HttpOnly).",
+    duration: "Sessão / até 30 dias ou logout",
+  },
+  {
+    name: "authjs.csrf-token / __Host-authjs.csrf-token",
+    provider: "Marcaí (Auth.js)",
+    category: "Estritamente necessário",
+    purpose:
+      "Protege formulários de login, cadastro e saída contra ataques CSRF (Cross-Site Request Forgery).",
+    duration: "Sessão",
+  },
+  {
+    name: "authjs.callback-url / authjs.pkce.code_verifier",
+    provider: "Marcaí (Auth.js)",
+    category: "Estritamente necessário",
+    purpose:
+      "Preserva a rota de destino e valida o retorno seguro durante a autenticação com Google OAuth.",
+    duration: "Temporário (minutos)",
+  },
+  {
+    name: "__stripe_mid / __stripe_sid",
+    provider: "Stripe",
+    category: "Pagamento e segurança",
+    purpose:
+      "Utilizados exclusivamente nas páginas hospedadas do Stripe (Checkout e Portal do Cliente) para prevenção a fraudes e processamento do pagamento.",
+    duration: "30 minutos a 1 ano (gerenciado pelo Stripe)",
+  },
+] as const;

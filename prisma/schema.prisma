@@ -61,6 +61,8 @@ model Appointment {
   name       String
   date       DateTime @db.Timestamptz(6)
   isPaid     Boolean  @default(false)
+  priceCents Int?
+  phone      String?
   notes      String?
   userId     String   @db.Uuid
   created_at DateTime @default(now()) @db.Timestamptz(6)

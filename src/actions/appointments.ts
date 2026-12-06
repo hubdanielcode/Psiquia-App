@@ -17,6 +17,8 @@ export interface AppointmentDTO {
   name: string;
   date: string; // ISO string representing exact UTC-3 instant
   isPaid: boolean;
+  priceCents: number | null;
+  phone: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -27,6 +29,8 @@ function serializeAppointment(row: {
   name: string;
   date: Date;
   isPaid: boolean;
+  priceCents: number | null;
+  phone: string | null;
   notes: string | null;
   created_at: Date;
   updated_at: Date;
@@ -36,6 +40,8 @@ function serializeAppointment(row: {
     name: row.name,
     date: row.date.toISOString(),
     isPaid: row.isPaid,
+    priceCents: row.priceCents,
+    phone: row.phone,
     notes: row.notes,
     created_at: row.created_at.toISOString(),
     updated_at: row.updated_at.toISOString(),
@@ -64,6 +70,8 @@ export async function createAppointmentAction(input: {
   dateFormatted: string;
   hour: number;
   isPaid?: boolean;
+  priceCents?: number | null;
+  phone?: string | null;
   notes?: string | null;
 }): Promise<ActionResult<AppointmentDTO>> {
   const userId = await requireUserId();
@@ -99,6 +107,8 @@ export async function createAppointmentAction(input: {
         name: parsed.data.name,
         date: parsed.data.date,
         isPaid: parsed.data.isPaid,
+        priceCents: parsed.data.priceCents,
+        phone: parsed.data.phone,
         notes: parsed.data.notes,
         userId,
       },
@@ -130,6 +140,8 @@ export async function updateAppointmentAction(
     dateFormatted: string;
     hour: number;
     isPaid?: boolean;
+    priceCents?: number | null;
+    phone?: string | null;
     notes?: string | null;
   }
 ): Promise<ActionResult<AppointmentDTO>> {
@@ -162,6 +174,8 @@ export async function updateAppointmentAction(
         name: parsed.data.name,
         date: parsed.data.date,
         isPaid: parsed.data.isPaid,
+        priceCents: parsed.data.priceCents,
+        phone: parsed.data.phone,
         notes: parsed.data.notes,
       },
     });

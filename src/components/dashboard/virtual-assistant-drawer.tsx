@@ -2,14 +2,51 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, BellRing, CalendarClock, Check, CheckCircle2, Copy, CreditCard, Crown, Loader2, Lock, Sparkles } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  BellRing,
+  Bot,
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  Copy,
+  CreditCard,
+  Crown,
+  Loader2,
+  Lock,
+  MessageCircle,
+  Send,
+  Sparkles,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { describeRelativeTimeUTC3, formatDateDDMMMMYYYY, formatDateISOKeyUTC3, formatHourUTC3 } from "@/lib/date-utils";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  describeRelativeTimeUTC3,
+  formatDateDDMMMMYYYY,
+  formatDateISOKeyUTC3,
+  formatHourLabel,
+  formatHourUTC3,
+} from "@/lib/date-utils";
+import {
+  buildWhatsAppMessage,
+  buildWhatsAppUrl,
+  computeFinancialSummary,
+  formatBRL,
+} from "@/lib/assistant-utils";
 import { BILLING_PLANS, type BillingInterval } from "@/lib/billing";
+import {
+  askAssistantCopilotAction,
+  type CopilotProposedAction,
+  type CopilotWhatsAppDraft,
+} from "@/actions/assistant";
 import type { AppointmentDTO } from "@/actions/appointments";
 
 interface VirtualAssistantDrawerProps {
@@ -18,12 +55,30 @@ interface VirtualAssistantDrawerProps {
   appointments: AppointmentDTO[];
   onMarkAsPaid: (appointment: AppointmentDTO) => Promise<void>;
   onSelectAppointment: (appointment: AppointmentDTO) => void;
+  onExecuteProposedAction?: (action: CopilotProposedAction) => Promise<boolean>;
   isPro?: boolean;
+  geminiConfigured?: boolean;
   busyInterval?: BillingInterval | null;
   onUpgrade?: (interval: BillingInterval) => Promise<void>;
 }
 
-type QuickPromptKey = "today" | "payments" | "week" | null;
+interface ChatMessageItem {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  proposedAction?: CopilotProposedAction | null;
+  actionState?: "pending" | "confirmed" | "dismissed";
+  whatsappDraft?: CopilotWhatsAppDraft | null;
+}
+
+type AssistantTab = "copilot" | "finance" | "reminders";
+
+const COPILOT_STARTERS = [
+  "Quais horários livres eu tenho amanhã?",
+  "Faça um resumo financeiro deste mês",
+  "Escreva uma cobrança gentil no WhatsApp para o próximo pagamento pendente",
+  "Quais são minhas próximas sessões?",
+] as const;
 
 export function VirtualAssistantDrawer({
   open,
@@ -31,23 +86,35 @@ export function VirtualAssistantDrawer({
   appointments,
   onMarkAsPaid,
   onSelectAppointment,
+  onExecuteProposedAction,
   isPro = true,
+  geminiConfigured = true,
   busyInterval = null,
   onUpgrade,
 }: VirtualAssistantDrawerProps) {
   const [now, setNow] = React.useState(() => new Date());
-  const [activePrompt, setActivePrompt] = React.useState<QuickPromptKey>("today");
+  const [activeTab, setActiveTab] = React.useState<AssistantTab>("copilot");
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
+
+  // Gemini Copilot chat state
+  const [chatMessages, setChatMessages] = React.useState<ChatMessageItem[]>([]);
+  const [chatInput, setChatInput] = React.useState("");
+  const [isThinking, setIsThinking] = React.useState(false);
+  const [executingActionMsgId, setExecutingActionMsgId] = React.useState<string | null>(null);
+  const chatEndRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     const interval = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(interval);
   }, []);
 
+  React.useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chatMessages, isThinking]);
+
   const todayKey = formatDateISOKeyUTC3(now);
 
-  // Upcoming appointments (within the next 7 days, plus sessions starting up to 30 min ago)
   const upcomingReminders = React.useMemo(() => {
     const windowStart = now.getTime() - 30 * 60 * 1000;
     const windowEnd = now.getTime() + 7 * 24 * 60 * 60 * 1000;
@@ -59,59 +126,22 @@ export function VirtualAssistantDrawer({
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   }, [appointments, now]);
 
-  // Payment reminders: unpaid appointments, prioritizing past/today first
   const paymentReminders = React.useMemo(() => {
-    return appointments.filter((a) => !a.isPaid).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    return appointments
+      .filter((a) => !a.isPaid)
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   }, [appointments]);
 
-  const todayAppointments = React.useMemo(
-    () => appointments.filter((a) => formatDateISOKeyUTC3(new Date(a.date)) === todayKey),
-    [appointments, todayKey],
+  const finance = React.useMemo(
+    () => computeFinancialSummary(appointments, now),
+    [appointments, now]
   );
 
-  const assistantSummaryText = React.useMemo(() => {
-    if (activePrompt === "today") {
-      if (todayAppointments.length === 0) {
-        return "Você não tem sessões agendadas para hoje. Aproveite para revisar cobranças pendentes ou planejar sua semana.";
-      }
-      const list = todayAppointments.map((a) => `${a.name} (${formatHourUTC3(new Date(a.date))})`).join(", ");
-      return `Hoje (${formatDateDDMMMMYYYY(now)}) você tem ${
-        todayAppointments.length
-      } ${todayAppointments.length === 1 ? "sessão" : "sessões"}: ${list}.`;
-    }
-
-    if (activePrompt === "payments") {
-      if (paymentReminders.length === 0) {
-        return "Excelente! Todos os seus atendimentos estão com pagamento confirmado.";
-      }
-      const names = paymentReminders
-        .slice(0, 4)
-        .map((a) => a.name)
-        .join(", ");
-      const extra = paymentReminders.length > 4 ? ` e mais ${paymentReminders.length - 4}` : "";
-      return `Você possui ${paymentReminders.length} ${
-        paymentReminders.length === 1 ? "cobrança pendente" : "cobranças pendentes"
-      } (${names}${extra}). Use os botões abaixo para copiar a mensagem ou dar baixa.`;
-    }
-
-    if (activePrompt === "week") {
-      return `Nos próximos 7 dias você tem ${upcomingReminders.length} ${
-        upcomingReminders.length === 1 ? "sessão programada" : "sessões programadas"
-      } e ${paymentReminders.length} ${paymentReminders.length === 1 ? "pagamento aguardando recebimento" : "pagamentos aguardando recebimento"}.`;
-    }
-
-    return null;
-  }, [activePrompt, todayAppointments, paymentReminders, upcomingReminders, now]);
-
-  const handleCopyPaymentMessage = async (appt: AppointmentDTO) => {
-    const dateObj = new Date(appt.date);
-    const text = `Olá ${appt.name}, tudo bem? Passando para lembrar do pagamento referente à sua sessão do dia ${formatDateDDMMMMYYYY(
-      dateObj,
-    )} às ${formatHourUTC3(dateObj)}. Qualquer dúvida estou à disposição!`;
+  const handleCopyText = async (key: string, text: string, successLabel = "Mensagem copiada!") => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedId(appt.id);
-      toast.success("Mensagem de cobrança copiada!");
+      setCopiedId(key);
+      toast.success(successLabel);
       setTimeout(() => setCopiedId(null), 2000);
     } catch {
       toast.error("Não foi possível copiar para a área de transferência.");
@@ -127,26 +157,146 @@ export function VirtualAssistantDrawer({
     }
   };
 
+  const handleSendChat = async (overrideText?: string) => {
+    const text = (overrideText ?? chatInput).trim();
+    if (!text || isThinking) return;
+
+    const userMsg: ChatMessageItem = {
+      id: `u-${Date.now()}`,
+      role: "user",
+      content: text,
+    };
+
+    const historyForApi = chatMessages.slice(-6).map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+
+    setChatMessages((prev) => [...prev, userMsg]);
+    if (!overrideText) setChatInput("");
+    setIsThinking(true);
+
+    try {
+      const res = await askAssistantCopilotAction({
+        message: text,
+        history: historyForApi,
+      });
+
+      if (!res.success || !res.data) {
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: `a-err-${Date.now()}`,
+            role: "assistant",
+            content: res.message,
+          },
+        ]);
+        return;
+      }
+
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          content: res.data!.reply,
+          proposedAction: res.data!.proposedAction,
+          actionState: res.data!.proposedAction ? "pending" : undefined,
+          whatsappDraft: res.data!.whatsappDraft,
+        },
+      ]);
+    } catch {
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: `a-fail-${Date.now()}`,
+          role: "assistant",
+          content: "Não consegui falar com o Copiloto IA agora. Tente novamente em instantes.",
+        },
+      ]);
+    } finally {
+      setIsThinking(false);
+    }
+  };
+
+  const handleConfirmAction = async (msg: ChatMessageItem) => {
+    if (!msg.proposedAction || !onExecuteProposedAction) return;
+    setExecutingActionMsgId(msg.id);
+    try {
+      const ok = await onExecuteProposedAction(msg.proposedAction);
+      if (ok) {
+        setChatMessages((prev) =>
+          prev.map((item) =>
+            item.id === msg.id ? { ...item, actionState: "confirmed" } : item
+          )
+        );
+      }
+    } finally {
+      setExecutingActionMsgId(null);
+    }
+  };
+
+  const handleDismissAction = (msgId: string) => {
+    setChatMessages((prev) =>
+      prev.map((item) =>
+        item.id === msgId ? { ...item, actionState: "dismissed" } : item
+      )
+    );
+  };
+
   return (
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
     >
-      <SheetContent className="p-0">
-        <SheetHeader className="bg-[#FFFFFF] pb-4">
+      <SheetContent className="flex flex-col p-0 sm:max-w-lg">
+        <SheetHeader className="bg-[#FFFFFF] pb-3">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#7A00AA] text-[#FFFFFF] shadow-sm">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <SheetTitle className="text-base font-extrabold">Assistente Virtual Marcaí</SheetTitle>
-              <SheetDescription className="text-xs">Lembretes de sessões e cobranças em UTC-3</SheetDescription>
+              <div className="flex items-center gap-2">
+                <SheetTitle className="text-base font-extrabold">Assistente Marcaí Pro</SheetTitle>
+                {isPro && (
+                  <Badge variant="purpleSoft" className="gap-1 text-[10px]">
+                    <Crown className="h-3 w-3" />
+                    PRO
+                  </Badge>
+                )}
+              </div>
+              <SheetDescription className="text-xs">
+                Copiloto IA, Financeiro em R$ e WhatsApp em 1 clique (UTC-3)
+              </SheetDescription>
             </div>
           </div>
+
+          {isPro && (
+            <Tabs
+              value={activeTab}
+              onValueChange={(v) => setActiveTab(v as AssistantTab)}
+              className="mt-3 w-full"
+            >
+              <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="copilot" className="gap-1.5 text-xs">
+                  <Bot className="h-3.5 w-3.5" />
+                  Copiloto IA
+                </TabsTrigger>
+                <TabsTrigger value="finance" className="gap-1.5 text-xs">
+                  <Wallet className="h-3.5 w-3.5" />
+                  Financeiro
+                </TabsTrigger>
+                <TabsTrigger value="reminders" className="gap-1.5 text-xs">
+                  <BellRing className="h-3.5 w-3.5" />
+                  Lembretes
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
         </SheetHeader>
 
-        <div className="flex-1 space-y-6 overflow-y-auto p-6">
-          {!isPro ? (
+        {!isPro ? (
+          <div className="flex-1 overflow-y-auto p-6">
             <div className="flex flex-col items-center justify-center rounded-2xl border border-[#7A00AA]/25 bg-[#7A00AA]/4 p-6 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#7A00AA] text-[#FFFFFF] shadow-sm">
                 <Lock className="h-5 w-5" />
@@ -158,24 +308,28 @@ export function VirtualAssistantDrawer({
               </Badge>
 
               <h3 className="mt-3 text-lg font-extrabold text-[#282828]">
-                Desbloqueie seu Assistente Virtual
+                Desbloqueie seu Assistente Inteligente
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#282828]/70">
-                No plano <strong>Marcaí Pro</strong>, o assistente avisa automaticamente suas próximas sessões, organiza cobranças pendentes e libera agendamentos ilimitados.
+                No plano <strong>Marcaí Pro</strong>, você agenda por conversa com IA, acompanha seu faturamento em R$ e envia lembretes no WhatsApp em 1 clique.
               </p>
 
               <ul className="mt-5 w-full space-y-2.5 text-left text-xs font-medium text-[#282828]">
                 <li className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2.5">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7A00AA]" />
+                  <span>Copiloto IA (Gemini) para consultar horários, agendar e remarcar</span>
+                </li>
+                <li className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2.5">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7A00AA]" />
+                  <span>Confirmações e cobranças Pix no WhatsApp em 1 clique</span>
+                </li>
+                <li className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2.5">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7A00AA]" />
+                  <span>Resumo financeiro em R$ (recebido no mês e a receber)</span>
+                </li>
+                <li className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2.5">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7A00AA]" />
                   <span>Agendamentos ilimitados (sem limite de 25)</span>
-                </li>
-                <li className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2.5">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7A00AA]" />
-                  <span>Lembretes automáticos das próximas sessões (UTC-3)</span>
-                </li>
-                <li className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2.5">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7A00AA]" />
-                  <span>Mensagens de cobrança prontas para copiar em 1 clique</span>
                 </li>
               </ul>
 
@@ -227,166 +381,593 @@ export function VirtualAssistantDrawer({
                 </Link>
               </div>
             </div>
-          ) : (
-            <>
-          {/* Quick Conversational Summary */}
-          <div className="space-y-3 rounded-2xl border border-[#7A00AA]/20 bg-[#7A00AA]/4 p-4">
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  { id: "today", label: "Sessões de hoje" },
-                  { id: "payments", label: "Quem falta pagar?" },
-                  { id: "week", label: "Resumo da semana" },
-                ] as const
-              ).map((chip) => (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={() => setActivePrompt(chip.id)}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                    activePrompt === chip.id
-                      ? "bg-[#7A00AA] text-[#FFFFFF]"
-                      : "border border-[#E5E5E5] bg-[#FFFFFF] text-[#282828] hover:border-[#7A00AA]/40 hover:text-[#7A00AA]"
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
-            {assistantSummaryText && <p className="text-sm leading-relaxed text-[#282828]">{assistantSummaryText}</p>}
           </div>
+        ) : activeTab === "copilot" ? (
+          /* TAB 1: GEMINI AI COPILOT */
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+              {!geminiConfigured && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-amber-300/70 bg-amber-50/75 p-3 text-xs text-amber-950">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                  <p>
+                    Para ativar o chat com IA, adicione{" "}
+                    <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">GEMINI_API_KEY</code> no{" "}
+                    <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">.env</code>. As abas{" "}
+                    <strong>Financeiro</strong> e <strong>Lembretes (WhatsApp)</strong> já estão funcionando normalmente.
+                  </p>
+                </div>
+              )}
 
-          {/* Session Reminders */}
-          <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#282828]/70">
-                <CalendarClock className="h-4 w-4 text-[#7A00AA]" />
-                Lembretes de Sessões
-              </h3>
-              <Badge variant="purpleSoft">{upcomingReminders.length}</Badge>
-            </div>
+              {chatMessages.length === 0 ? (
+                <div className="space-y-4">
+                  <div className="rounded-2xl border border-[#7A00AA]/20 bg-[#7A00AA]/4 p-4">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#7A00AA]">
+                      Copiloto IA • Gemini
+                    </p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-[#282828]">
+                      Pergunte sobre seus horários livres, faturamento do mês ou peça para{" "}
+                      <strong>agendar</strong>, <strong>remarcar</strong> ou <strong>redigir cobranças no WhatsApp</strong>.
+                      Toda alteração na agenda pede sua confirmação antes de salvar.
+                    </p>
+                  </div>
 
-            {upcomingReminders.length === 0 ? (
-              <div className="rounded-xl border border-[#E5E5E5] p-4 text-center text-xs text-[#282828]/60">
-                Nenhuma sessão agendada para os próximos 7 dias.
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {upcomingReminders.map((appt) => {
-                  const dateObj = new Date(appt.date);
-                  return (
-                    <button
-                      key={appt.id}
-                      type="button"
-                      onClick={() => {
-                        onOpenChange(false);
-                        onSelectAppointment(appt);
-                      }}
-                      className="flex w-full items-start justify-between gap-3 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] p-3.5 text-left transition-all hover:border-[#7A00AA]/40 hover:shadow-xs cursor-pointer"
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <p className="truncate text-sm font-bold text-[#282828]">{appt.name}</p>
-                        <p className="flex items-center gap-1.5 text-xs font-semibold text-[#7A00AA]">
-                          <BellRing className="h-3.5 w-3.5 shrink-0" />
-                          {describeRelativeTimeUTC3(dateObj, now)}
-                        </p>
-                        <p className="text-[11px] text-[#282828]/55 tabular-nums">
-                          {formatDateDDMMMMYYYY(dateObj)} • {formatHourUTC3(dateObj)}
-                        </p>
-                      </div>
-                      <Badge variant={appt.isPaid ? "purpleSoft" : "secondary"}>{appt.isPaid ? "Pago" : "Pendente"}</Badge>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          <Separator />
-
-          {/* Payment Collection Reminders */}
-          <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#282828]/70">
-                <CreditCard className="h-4 w-4 text-[#7A00AA]" />
-                Lembretes de Cobrança
-              </h3>
-              <Badge variant={paymentReminders.length > 0 ? "dark" : "secondary"}>{paymentReminders.length}</Badge>
-            </div>
-
-            {paymentReminders.length === 0 ? (
-              <div className="flex items-center gap-2.5 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] p-4 text-xs font-medium text-[#282828]/70">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7A00AA]" />
-                Tudo em dia! Nenhuma cobrança pendente no momento.
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {paymentReminders.map((appt) => {
-                  const dateObj = new Date(appt.date);
-                  const isPastOrToday = dateObj.getTime() <= now.getTime() || formatDateISOKeyUTC3(dateObj) === todayKey;
-
-                  return (
-                    <div
-                      key={appt.id}
-                      className="rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] p-3.5 space-y-3"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-[#282828]">{appt.name}</p>
-                          <p className="mt-0.5 text-xs text-[#282828]/60 tabular-nums">
-                            Sessão: {formatDateDDMMMMYYYY(dateObj)} às {formatHourUTC3(dateObj)}
-                          </p>
-                        </div>
-                        {isPastOrToday && (
-                          <Badge
-                            variant="dark"
-                            className="shrink-0 text-[10px]"
-                          >
-                            Cobrar agora
-                          </Badge>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <Button
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#282828]/55">
+                      Sugestões rápidas
+                    </p>
+                    <div className="flex flex-col gap-2">
+                      {COPILOT_STARTERS.map((prompt) => (
+                        <button
+                          key={prompt}
                           type="button"
-                          size="sm"
-                          disabled={busyId === appt.id}
-                          onClick={() => handleMarkPaidClick(appt)}
-                          className="h-8 flex-1 rounded-lg text-xs"
+                          disabled={isThinking}
+                          onClick={() => handleSendChat(prompt)}
+                          className="flex items-center justify-between rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3.5 py-2.5 text-left text-xs font-semibold text-[#282828] transition-colors hover:border-[#7A00AA]/40 hover:bg-[#7A00AA]/4 hover:text-[#7A00AA] cursor-pointer"
                         >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          {busyId === appt.id ? "Salvando..." : "Marcar pago"}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleCopyPaymentMessage(appt)}
-                          className="h-8 rounded-lg text-xs"
-                        >
-                          {copiedId === appt.id ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-[#7A00AA]" />
-                              Copiado
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5" />
-                              Copiar lembrete
-                            </>
-                          )}
-                        </Button>
-                      </div>
+                          <span>{prompt}</span>
+                          <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#7A00AA]" />
+                        </button>
+                      ))}
                     </div>
-                  );
-                })}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3.5">
+                  {chatMessages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className={`flex flex-col gap-2 ${
+                        msg.role === "user" ? "items-end" : "items-start"
+                      }`}
+                    >
+                      <div
+                        className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
+                          msg.role === "user"
+                            ? "bg-[#7A00AA] text-[#FFFFFF]"
+                            : "border border-[#E5E5E5] bg-[#FFFFFF] text-[#282828]"
+                        }`}
+                      >
+                        {msg.content}
+                      </div>
+
+                      {/* Proposed Safe Action Card */}
+                      {msg.proposedAction && (
+                        <div className="w-full rounded-xl border border-[#7A00AA]/30 bg-[#7A00AA]/5 p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#7A00AA]">
+                              {msg.proposedAction.type === "create_appointment"
+                                ? "Novo agendamento sugerido"
+                                : msg.proposedAction.type === "reschedule_appointment"
+                                  ? "Reagendamento sugerido"
+                                  : "Confirmar pagamento"}
+                            </span>
+                            {msg.actionState === "confirmed" && (
+                              <Badge variant="purpleSoft" className="text-[10px]">
+                                Aplicado
+                              </Badge>
+                            )}
+                            {msg.actionState === "dismissed" && (
+                              <Badge variant="secondary" className="text-[10px]">
+                                Descartado
+                              </Badge>
+                            )}
+                          </div>
+
+                          <div className="text-xs text-[#282828] space-y-0.5">
+                            {msg.proposedAction.type === "create_appointment" && (
+                              <>
+                                <p className="font-bold">{msg.proposedAction.name}</p>
+                                <p className="text-[#282828]/70">
+                                  {msg.proposedAction.dateFormatted} às {formatHourLabel(msg.proposedAction.hour)} (UTC-3)
+                                  {typeof msg.proposedAction.priceCents === "number" && msg.proposedAction.priceCents > 0
+                                    ? ` • ${formatBRL(msg.proposedAction.priceCents)}`
+                                    : ""}
+                                </p>
+                              </>
+                            )}
+                            {msg.proposedAction.type === "reschedule_appointment" && (
+                              <>
+                                <p className="font-bold">{msg.proposedAction.patientName}</p>
+                                <p className="text-[#282828]/70">
+                                  Novo horário: {msg.proposedAction.newDateFormatted} às{" "}
+                                  {formatHourLabel(msg.proposedAction.newHour)} (UTC-3)
+                                </p>
+                              </>
+                            )}
+                            {msg.proposedAction.type === "mark_paid" && (
+                              <p>
+                                Marcar sessão de <strong>{msg.proposedAction.patientName}</strong> como paga.
+                              </p>
+                            )}
+                          </div>
+
+                          {msg.actionState === "pending" && (
+                            <div className="flex items-center gap-2 pt-1">
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={executingActionMsgId === msg.id}
+                                onClick={() => handleConfirmAction(msg)}
+                                className="h-8 flex-1 rounded-lg text-xs font-bold"
+                              >
+                                {executingActionMsgId === msg.id ? (
+                                  <>
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    Aplicando...
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    Confirmar na agenda
+                                  </>
+                                )}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={executingActionMsgId === msg.id}
+                                onClick={() => handleDismissAction(msg.id)}
+                                className="h-8 rounded-lg text-xs"
+                              >
+                                Descartar
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* WhatsApp Draft Card */}
+                      {msg.whatsappDraft && (
+                        <div className="w-full rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              WhatsApp • {msg.whatsappDraft.patientName}
+                            </span>
+                          </div>
+                          <p className="rounded-lg bg-[#FFFFFF] p-2.5 text-xs leading-relaxed text-[#282828] border border-emerald-100">
+                            {msg.whatsappDraft.message}
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              asChild
+                              size="sm"
+                              className="h-8 flex-1 rounded-lg bg-emerald-600 text-xs font-bold text-[#FFFFFF] hover:bg-emerald-700"
+                            >
+                              <a
+                                href={buildWhatsAppUrl(
+                                  msg.whatsappDraft.phone,
+                                  msg.whatsappDraft.message
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />
+                                Abrir no WhatsApp
+                              </a>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                handleCopyText(`draft-${msg.id}`, msg.whatsappDraft!.message)
+                              }
+                              className="h-8 rounded-lg text-xs"
+                            >
+                              {copiedId === `draft-${msg.id}` ? (
+                                <>
+                                  <Check className="h-3.5 w-3.5 text-[#7A00AA]" />
+                                  Copiado
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3.5 w-3.5" />
+                                  Copiar
+                                </>
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+
+                  {isThinking && (
+                    <div className="flex items-center gap-2 rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] px-3.5 py-2.5 text-xs font-medium text-[#282828]/70 w-fit">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7A00AA]" />
+                      Analisando sua agenda...
+                    </div>
+                  )}
+                  <div ref={chatEndRef} />
+                </div>
+              )}
+            </div>
+
+            {/* Chat Composer */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSendChat();
+              }}
+              className="border-t border-[#E5E5E5] bg-[#FFFFFF] p-4"
+            >
+              <div className="flex items-center gap-2">
+                <Input
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder="Ex: Agenda Ana Paula amanhã às 15h por R$ 200..."
+                  disabled={isThinking}
+                  maxLength={500}
+                  className="h-10 rounded-xl text-sm"
+                />
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={isThinking || !chatInput.trim()}
+                  aria-label="Enviar mensagem ao copiloto"
+                  className="h-10 w-10 shrink-0 rounded-xl"
+                >
+                  {isThinking ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                </Button>
               </div>
+            </form>
+          </div>
+        ) : activeTab === "finance" ? (
+          /* TAB 2: BRL FINANCIAL SUMMARY */
+          <div className="flex-1 space-y-5 overflow-y-auto p-6">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-4">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#282828]/60">
+                  <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
+                  Recebido no mês
+                </div>
+                <p className="mt-1.5 text-xl font-extrabold tabular-nums text-[#282828]">
+                  {formatBRL(finance.monthReceivedCents)}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#282828]/55">
+                  {finance.monthPaidCount}{" "}
+                  {finance.monthPaidCount === 1 ? "sessão paga" : "sessões pagas"}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-4">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#282828]/60">
+                  <Wallet className="h-3.5 w-3.5 text-[#7A00AA]" />
+                  A receber no mês
+                </div>
+                <p className="mt-1.5 text-xl font-extrabold tabular-nums text-[#7A00AA]">
+                  {formatBRL(finance.monthPendingCents)}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#282828]/55">
+                  {finance.monthUnpaidCount}{" "}
+                  {finance.monthUnpaidCount === 1 ? "pendente" : "pendentes"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl bg-[#282828] px-4 py-3.5 text-[#FFFFFF]">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FFFFFF]/65">
+                  Total pendente geral
+                </p>
+                <p className="mt-0.5 text-xl font-extrabold tabular-nums">
+                  {formatBRL(finance.totalPendingCents)}
+                </p>
+              </div>
+              <Badge variant="purpleSoft" className="bg-[#7A00AA] text-[#FFFFFF]">
+                {finance.totalUnpaidCount}{" "}
+                {finance.totalUnpaidCount === 1 ? "cobrança" : "cobranças"}
+              </Badge>
+            </div>
+
+            {finance.monthUnpricedCount > 0 && (
+              <p className="rounded-xl border border-[#7A00AA]/20 bg-[#7A00AA]/4 px-3.5 py-2.5 text-xs text-[#282828]/80">
+                Dica: {finance.monthUnpricedCount}{" "}
+                {finance.monthUnpricedCount === 1
+                  ? "agendamento deste mês está sem valor"
+                  : "agendamentos deste mês estão sem valor"}
+                . Clique em qualquer sessão na agenda para informar o valor em R$.
+              </p>
             )}
-          </section>
-            </>
-          )}
-        </div>
+
+            <Separator />
+
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#282828]/70">
+                  <CreditCard className="h-4 w-4 text-[#7A00AA]" />
+                  Valores em aberto
+                </h3>
+                <Badge variant={paymentReminders.length > 0 ? "dark" : "secondary"}>
+                  {paymentReminders.length}
+                </Badge>
+              </div>
+
+              {paymentReminders.length === 0 ? (
+                <div className="flex items-center gap-2.5 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] p-4 text-xs font-medium text-[#282828]/70">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7A00AA]" />
+                  Tudo em dia! Nenhuma cobrança pendente no momento.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {paymentReminders.map((appt) => {
+                    const dateObj = new Date(appt.date);
+                    const waMessage = buildWhatsAppMessage("payment", appt);
+                    return (
+                      <div
+                        key={appt.id}
+                        className="rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] p-3.5 space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-[#282828]">{appt.name}</p>
+                            <p className="text-xs text-[#282828]/60 tabular-nums">
+                              {formatDateDDMMMMYYYY(dateObj)} às {formatHourUTC3(dateObj)}
+                            </p>
+                          </div>
+                          <span className="shrink-0 text-sm font-extrabold tabular-nums text-[#7A00AA]">
+                            {typeof appt.priceCents === "number" && appt.priceCents > 0
+                              ? formatBRL(appt.priceCents)
+                              : "Sem valor"}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <Button
+                            asChild
+                            size="sm"
+                            className="h-8 flex-1 rounded-lg bg-emerald-600 text-xs font-bold text-[#FFFFFF] hover:bg-emerald-700"
+                          >
+                            <a
+                              href={buildWhatsAppUrl(appt.phone, waMessage)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              Cobrar no WhatsApp
+                            </a>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={busyId === appt.id}
+                            onClick={() => handleMarkPaidClick(appt)}
+                            className="h-8 rounded-lg text-xs"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5 text-[#7A00AA]" />
+                            {busyId === appt.id ? "..." : "Pago"}
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
+        ) : (
+          /* TAB 3: REMINDERS + 1-CLICK WHATSAPP */
+          <div className="flex-1 space-y-6 overflow-y-auto p-6">
+            {/* Session Confirmations */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#282828]/70">
+                  <CalendarClock className="h-4 w-4 text-[#7A00AA]" />
+                  Próximas Sessões (7 dias)
+                </h3>
+                <Badge variant="purpleSoft">{upcomingReminders.length}</Badge>
+              </div>
+
+              {upcomingReminders.length === 0 ? (
+                <div className="rounded-xl border border-[#E5E5E5] p-4 text-center text-xs text-[#282828]/60">
+                  Nenhuma sessão agendada para os próximos 7 dias.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {upcomingReminders.map((appt) => {
+                    const dateObj = new Date(appt.date);
+                    const confirmMsg = buildWhatsAppMessage("confirm", appt);
+                    return (
+                      <div
+                        key={appt.id}
+                        className="rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] p-3.5 space-y-2.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onOpenChange(false);
+                            onSelectAppointment(appt);
+                          }}
+                          className="flex w-full items-start justify-between gap-3 text-left cursor-pointer"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="truncate text-sm font-bold text-[#282828]">{appt.name}</p>
+                            <p className="flex items-center gap-1.5 text-xs font-semibold text-[#7A00AA]">
+                              <BellRing className="h-3.5 w-3.5 shrink-0" />
+                              {describeRelativeTimeUTC3(dateObj, now)}
+                            </p>
+                            <p className="text-[11px] text-[#282828]/55 tabular-nums">
+                              {formatDateDDMMMMYYYY(dateObj)} • {formatHourUTC3(dateObj)}
+                              {typeof appt.priceCents === "number" && appt.priceCents > 0
+                                ? ` • ${formatBRL(appt.priceCents)}`
+                                : ""}
+                            </p>
+                          </div>
+                          <Badge variant={appt.isPaid ? "purpleSoft" : "secondary"}>
+                            {appt.isPaid ? "Pago" : "Pendente"}
+                          </Badge>
+                        </button>
+
+                        <div className="flex items-center gap-2">
+                          <Button
+                            asChild
+                            size="sm"
+                            className="h-8 flex-1 rounded-lg bg-emerald-600 text-xs font-bold text-[#FFFFFF] hover:bg-emerald-700"
+                          >
+                            <a
+                              href={buildWhatsAppUrl(appt.phone, confirmMsg)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              Confirmar no WhatsApp
+                            </a>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              handleCopyText(`confirm-${appt.id}`, confirmMsg, "Confirmação copiada!")
+                            }
+                            className="h-8 rounded-lg text-xs"
+                          >
+                            {copiedId === `confirm-${appt.id}` ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-[#7A00AA]" />
+                                Copiado
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" />
+                                Copiar
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <Separator />
+
+            {/* Payment Collection Reminders */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#282828]/70">
+                  <CreditCard className="h-4 w-4 text-[#7A00AA]" />
+                  Cobranças Pendentes
+                </h3>
+                <Badge variant={paymentReminders.length > 0 ? "dark" : "secondary"}>
+                  {paymentReminders.length}
+                </Badge>
+              </div>
+
+              {paymentReminders.length === 0 ? (
+                <div className="flex items-center gap-2.5 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] p-4 text-xs font-medium text-[#282828]/70">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7A00AA]" />
+                  Tudo em dia! Nenhuma cobrança pendente no momento.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {paymentReminders.map((appt) => {
+                    const dateObj = new Date(appt.date);
+                    const isPastOrToday =
+                      dateObj.getTime() <= now.getTime() ||
+                      formatDateISOKeyUTC3(dateObj) === todayKey;
+                    const paymentMsg = buildWhatsAppMessage("payment", appt);
+
+                    return (
+                      <div
+                        key={appt.id}
+                        className="rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] p-3.5 space-y-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-[#282828]">{appt.name}</p>
+                            <p className="mt-0.5 text-xs text-[#282828]/60 tabular-nums">
+                              Sessão: {formatDateDDMMMMYYYY(dateObj)} às {formatHourUTC3(dateObj)}
+                              {typeof appt.priceCents === "number" && appt.priceCents > 0
+                                ? ` • ${formatBRL(appt.priceCents)}`
+                                : ""}
+                            </p>
+                          </div>
+                          {isPastOrToday && (
+                            <Badge variant="dark" className="shrink-0 text-[10px]">
+                              Cobrar agora
+                            </Badge>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            asChild
+                            size="sm"
+                            className="h-8 flex-1 rounded-lg bg-emerald-600 text-xs font-bold text-[#FFFFFF] hover:bg-emerald-700"
+                          >
+                            <a
+                              href={buildWhatsAppUrl(appt.phone, paymentMsg)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              WhatsApp
+                            </a>
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={busyId === appt.id}
+                            onClick={() => handleMarkPaidClick(appt)}
+                            className="h-8 rounded-lg text-xs"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            {busyId === appt.id ? "..." : "Pago"}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              handleCopyText(`pay-${appt.id}`, paymentMsg, "Mensagem de cobrança copiada!")
+                            }
+                            className="h-8 rounded-lg text-xs"
+                          >
+                            {copiedId === `pay-${appt.id}` ? (
+                              <Check className="h-3.5 w-3.5 text-[#7A00AA]" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   );

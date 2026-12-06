@@ -28,6 +28,7 @@ You prioritize clean scopes and predictable outcomes. You avoid overcomplicated 
 - Frontend: shadcn/ui, Tailwind CSS.
 - Backend: Supabase as a PostgreSQL database only (never Supabase Auth), Prisma 7.
 - Payments: Stripe (`stripe` Node SDK — Checkout Sessions, Customer Billing Portal, signed Webhooks).
+- AI Copilot (Marcaí Pro): Google Gemini (`@google/genai` Interactions API with `gemini-4-hydrogen`).
 - Auth: Auth.js v5 (`next-auth` beta), JWT sessions.
 - Overall: Next.js (App Router), TypeScript.
 - Validation: Zod.
@@ -59,6 +60,8 @@ prisma/schema.prisma is the source of truth; keep this section in sync with it.
 - date: `DateTime @required`
 
 - isPaid: `Boolean @default(false)`
+- priceCents: `Int?` (optional session value in BRL centavos)
+- phone: `String?` (optional patient WhatsApp number)
 - notes: `String?`
 - userId: `String @db.Uuid`
 - created_at `DateTime @default(now)`

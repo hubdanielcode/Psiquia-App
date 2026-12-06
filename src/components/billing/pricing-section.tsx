@@ -247,8 +247,16 @@ export function PricingSection({
                 )}
               </Button>
             )}
-            <p className="text-center text-[11px] text-[#282828]/55">
-              Pagamento processado com segurança pelo Stripe.
+            <p className="text-center text-[11px] leading-relaxed text-[#282828]/55">
+              Renovação automática via Stripe. Cancele quando quiser • Garantia
+              de 7 dias (CDC).{" "}
+              <Link
+                href="/reembolso"
+                className="font-semibold text-[#7A00AA] hover:underline"
+              >
+                Ver regras
+              </Link>
+              .
             </p>
           </div>
         </div>

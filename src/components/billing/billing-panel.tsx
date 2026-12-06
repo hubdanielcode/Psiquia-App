@@ -293,12 +293,31 @@ export function BillingPanel({
         />
       </section>
 
-      {/* Security Footer Note */}
-      <div className="flex items-center justify-center gap-2 text-xs text-[#282828]/55">
-        <ShieldCheck className="h-4 w-4 text-[#7A00AA]" />
-        <span>
-          Seus dados de pagamento são processados exclusivamente pelo Stripe com criptografia de ponta a ponta.
-        </span>
+      {/* Security & Legal Footer Note */}
+      <div className="space-y-2.5 border-t border-[#E5E5E5] pt-6 text-center">
+        <div className="flex items-center justify-center gap-2 text-xs text-[#282828]/55">
+          <ShieldCheck className="h-4 w-4 text-[#7A00AA]" />
+          <span>
+            Seus dados de pagamento são processados exclusivamente pelo Stripe com criptografia de ponta a ponta.
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[#282828]/60">
+          <Link href="/termos" className="hover:text-[#7A00AA] hover:underline">
+            Termos de Uso
+          </Link>
+          <span>•</span>
+          <Link href="/reembolso" className="hover:text-[#7A00AA] hover:underline">
+            Reembolso e Cancelamento (CDC 7 dias)
+          </Link>
+          <span>•</span>
+          <Link href="/privacidade" className="hover:text-[#7A00AA] hover:underline">
+            Privacidade e Cookies
+          </Link>
+          <span>•</span>
+          <Link href="/dpa" className="hover:text-[#7A00AA] hover:underline">
+            DPA (LGPD)
+          </Link>
+        </div>
       </div>
     </div>
   );

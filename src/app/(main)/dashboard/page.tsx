@@ -26,11 +26,16 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     redirect("/auth?mode=signin");
   }
 
+  const geminiConfigured = Boolean(
+    (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim()
+  );
+
   return (
     <DashboardWorkspace
       userName={session.user.name || session.user.email || "Profissional"}
       initialAppointments={appointments}
       initialBilling={billing}
+      geminiConfigured={geminiConfigured}
       checkoutSuccess={resolvedSearchParams.billing === "success"}
       checkoutSessionId={resolvedSearchParams.session_id}
     />

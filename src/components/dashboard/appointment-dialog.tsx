@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Calendar, Clock, Loader2, Trash2, User } from "lucide-react";
+import { Calendar, Clock, Loader2, Phone, Trash2, User } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WORKING_HOURS, formatDateDDMMMMYYYY, formatDateISOKeyUTC3, formatHourLabel, getUTC3Parts, isoDateToDDMMMMYYYY } from "@/lib/date-utils";
+import { formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
 import { createAppointmentAction, deleteAppointmentAction, updateAppointmentAction, type AppointmentDTO } from "@/actions/appointments";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
@@ -41,6 +42,8 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
   const [dateIso, setDateIso] = React.useState("");
   const [hour, setHour] = React.useState<number>(9);
   const [isPaid, setIsPaid] = React.useState(false);
+  const [priceInput, setPriceInput] = React.useState("");
+  const [phone, setPhone] = React.useState("");
   const [notes, setNotes] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isDeleting, setIsDeleting] = React.useState(false);
@@ -59,12 +62,16 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
       setDateIso(formatDateISOKeyUTC3(apptDate));
       setHour(parts.hour >= 8 && parts.hour <= 20 ? parts.hour : 8);
       setIsPaid(appointment.isPaid);
+      setPriceInput(formatCentsForInput(appointment.priceCents));
+      setPhone(appointment.phone ?? "");
       setNotes(appointment.notes ?? "");
     } else {
       setName("");
       setDateIso(defaultDateIso || formatDateISOKeyUTC3(new Date()));
       setHour(defaultHour ?? 9);
       setIsPaid(false);
+      setPriceInput("");
+      setPhone("");
       setNotes("");
     }
   }, [open, appointment, defaultDateIso, defaultHour]);
@@ -86,6 +93,14 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
       return;
     }
 
+    const parsedPrice = parseBRLInputToCents(priceInput);
+    if (!parsedPrice.valid) {
+      setFieldErrors({
+        priceCents: ["Informe um valor válido em reais (ex: 200,00)."],
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const payload = {
@@ -93,6 +108,8 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
         dateFormatted,
         hour,
         isPaid,
+        priceCents: parsedPrice.cents,
+        phone: phone.trim() || null,
         notes: notes.trim() || null,
       };
 
@@ -225,11 +242,46 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
             </div>
           </div>
 
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="appt-phone">WhatsApp (opcional)</Label>
+              <div className="relative">
+                <Phone className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
+                <Input
+                  id="appt-phone"
+                  type="tel"
+                  placeholder="(11) 99999-9999"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="pl-9 tabular-nums"
+                  maxLength={30}
+                />
+              </div>
+              {fieldErrors.phone?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.phone[0]}</p>}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="appt-price">Valor da sessão (opcional)</Label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-2.5 text-xs font-bold text-[#282828]/50">R$</span>
+                <Input
+                  id="appt-price"
+                  inputMode="decimal"
+                  placeholder="200,00"
+                  value={priceInput}
+                  onChange={(e) => setPriceInput(e.target.value)}
+                  className="pl-9 tabular-nums"
+                />
+              </div>
+              {fieldErrors.priceCents?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.priceCents[0]}</p>}
+            </div>
+          </div>
+
           <div className="space-y-1.5">
             <Label htmlFor="appt-notes">Observações (opcional)</Label>
             <Input
               id="appt-notes"
-              placeholder="Ex: Primeira consulta, retorno, valor R$ 200"
+              placeholder="Ex: Primeira consulta, retorno, plano particular"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               maxLength={300}

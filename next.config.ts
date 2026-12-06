@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
-  serverExternalPackages: ["pg", "@prisma/adapter-pg", "bcryptjs", "stripe"],
+  serverExternalPackages: ["pg", "@prisma/adapter-pg", "bcryptjs", "stripe", "@google/genai"],
   images: {
     remotePatterns: [
       {

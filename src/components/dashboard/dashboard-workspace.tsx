@@ -14,7 +14,14 @@ import { AppointmentsTable } from "@/components/dashboard/appointments-table";
 import { AppointmentDialog } from "@/components/dashboard/appointment-dialog";
 import { VirtualAssistantDrawer } from "@/components/dashboard/virtual-assistant-drawer";
 import { addDaysUTC3, describeRelativeTimeUTC3, formatDateDDMMMMYYYY, formatDateISOKeyUTC3, getWeekDaysUTC3 } from "@/lib/date-utils";
-import { deleteAppointmentAction, toggleAppointmentPaidAction, type AppointmentDTO } from "@/actions/appointments";
+import {
+  createAppointmentAction,
+  deleteAppointmentAction,
+  toggleAppointmentPaidAction,
+  updateAppointmentAction,
+  type AppointmentDTO,
+} from "@/actions/appointments";
+import type { CopilotProposedAction } from "@/actions/assistant";
 import { createCheckoutSessionAction, syncCheckoutSessionAction } from "@/actions/billing";
 import { BILLING_PLANS, FREE_APPOINTMENT_LIMIT, canCreateAppointment, type BillingInterval, type BillingSummaryDTO } from "@/lib/billing";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
@@ -23,6 +30,7 @@ interface DashboardWorkspaceProps {
   userName: string;
   initialAppointments: AppointmentDTO[];
   initialBilling: BillingSummaryDTO;
+  geminiConfigured?: boolean;
   checkoutSuccess?: boolean;
   checkoutSessionId?: string;
 }
@@ -31,6 +39,7 @@ export function DashboardWorkspace({
   userName,
   initialAppointments,
   initialBilling,
+  geminiConfigured = false,
   checkoutSuccess = false,
   checkoutSessionId,
 }: DashboardWorkspaceProps) {
@@ -199,6 +208,77 @@ export function DashboardWorkspace({
       setAppointments((prev) => prev.map((item) => (item.id === res.data!.id ? res.data! : item)));
     } catch (error) {
       toast.error(getFriendlyErrorMessage(error, "Não conseguimos confirmar o pagamento agora. Tente novamente."));
+    }
+  };
+
+  const handleExecuteProposedAction = async (
+    action: CopilotProposedAction
+  ): Promise<boolean> => {
+    try {
+      if (action.type === "create_appointment") {
+        const res = await createAppointmentAction({
+          name: action.name,
+          dateFormatted: action.dateFormatted,
+          hour: action.hour,
+          priceCents: action.priceCents,
+          phone: action.phone,
+          notes: action.notes,
+        });
+        if (!res.success || !res.data) {
+          toast.error(res.message);
+          return false;
+        }
+        toast.success(res.message);
+        handleSaved(res.data, true);
+        return true;
+      }
+
+      if (action.type === "mark_paid") {
+        const res = await toggleAppointmentPaidAction(action.appointmentId, true);
+        if (!res.success || !res.data) {
+          toast.error(res.message);
+          return false;
+        }
+        toast.success(res.message);
+        setAppointments((prev) =>
+          prev.map((item) => (item.id === res.data!.id ? res.data! : item))
+        );
+        return true;
+      }
+
+      if (action.type === "reschedule_appointment") {
+        const existing = appointments.find((a) => a.id === action.appointmentId);
+        if (!existing) {
+          toast.error("Agendamento não encontrado na sua agenda.");
+          return false;
+        }
+        const res = await updateAppointmentAction(existing.id, {
+          name: existing.name,
+          dateFormatted: action.newDateFormatted,
+          hour: action.newHour,
+          isPaid: existing.isPaid,
+          priceCents: existing.priceCents,
+          phone: existing.phone,
+          notes: existing.notes,
+        });
+        if (!res.success || !res.data) {
+          toast.error(res.message);
+          return false;
+        }
+        toast.success(res.message);
+        handleSaved(res.data, false);
+        return true;
+      }
+
+      return false;
+    } catch (error) {
+      toast.error(
+        getFriendlyErrorMessage(
+          error,
+          "Não foi possível executar a ação sugerida agora. Tente novamente."
+        )
+      );
+      return false;
     }
   };
 
@@ -421,7 +501,9 @@ export function DashboardWorkspace({
         appointments={appointments}
         onMarkAsPaid={handleMarkAsPaidFromAssistant}
         onSelectAppointment={openEditModal}
+        onExecuteProposedAction={handleExecuteProposedAction}
         isPro={billing.canUseAssistant}
+        geminiConfigured={geminiConfigured}
         busyInterval={busyUpgradeInterval}
         onUpgrade={handleStartUpgrade}
       />

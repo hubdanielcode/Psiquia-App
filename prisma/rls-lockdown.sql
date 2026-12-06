@@ -49,6 +49,8 @@ CREATE TABLE IF NOT EXISTS public.appointments (
   name text NOT NULL,
   date timestamptz(6) NOT NULL,
   "isPaid" boolean NOT NULL DEFAULT false,
+  "priceCents" integer,
+  phone text,
   notes text,
   "userId" uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   created_at timestamptz(6) NOT NULL DEFAULT now(),

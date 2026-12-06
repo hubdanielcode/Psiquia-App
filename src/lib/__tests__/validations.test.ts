@@ -277,3 +277,37 @@ test("password reset schemas validate email, token length boundaries, and matchi
     assert.ok(mismatch.error.flatten().fieldErrors.confirmPassword?.length);
   }
 });
+
+test("appointmentInputSchema validates optional WhatsApp phone and BRL priceCents", () => {
+  const valid = appointmentInputSchema.safeParse({
+    name: "Paciente Pro",
+    dateFormatted: "05/Dezembro/2026",
+    hour: 15,
+    phone: "(11) 98888-7777",
+    priceCents: 25000,
+  });
+  assert.equal(valid.success, true);
+  if (valid.success) {
+    assert.equal(valid.data.phone, "(11) 98888-7777");
+    assert.equal(valid.data.priceCents, 25000);
+  }
+
+  assert.equal(
+    appointmentInputSchema.safeParse({
+      name: "Paciente",
+      dateFormatted: "05/Dezembro/2026",
+      hour: 15,
+      phone: "123",
+    }).success,
+    false
+  );
+  assert.equal(
+    appointmentInputSchema.safeParse({
+      name: "Paciente",
+      dateFormatted: "05/Dezembro/2026",
+      hour: 15,
+      priceCents: -100,
+    }).success,
+    false
+  );
+});

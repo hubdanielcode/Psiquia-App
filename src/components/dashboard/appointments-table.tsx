@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatDateDDMMMMYYYY, formatHourUTC3 } from "@/lib/date-utils";
+import { formatBRL } from "@/lib/assistant-utils";
 import type { AppointmentDTO } from "@/actions/appointments";
 
 interface AppointmentsTableProps {
@@ -38,6 +39,7 @@ export function AppointmentsTable({ appointments, onEdit, onTogglePaid, onDelete
             <TableHead>Paciente</TableHead>
             <TableHead>Data (UTC-3)</TableHead>
             <TableHead>Horário</TableHead>
+            <TableHead>Valor</TableHead>
             <TableHead>Pagamento</TableHead>
             <TableHead className="text-right">Ações</TableHead>
           </TableRow>
@@ -53,6 +55,13 @@ export function AppointmentsTable({ appointments, onEdit, onTogglePaid, onDelete
                 </TableCell>
                 <TableCell className="font-medium tabular-nums">{formatDateDDMMMMYYYY(dateObj)}</TableCell>
                 <TableCell className="tabular-nums font-semibold text-[#7A00AA]">{formatHourUTC3(dateObj)}</TableCell>
+                <TableCell className="tabular-nums text-sm font-semibold text-[#282828]">
+                  {typeof appt.priceCents === "number" && appt.priceCents > 0 ? (
+                    formatBRL(appt.priceCents)
+                  ) : (
+                    <span className="text-xs font-normal text-[#282828]/40">—</span>
+                  )}
+                </TableCell>
                 <TableCell>
                   <button
                     type="button"

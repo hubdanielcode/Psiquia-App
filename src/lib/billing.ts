@@ -67,9 +67,9 @@ export const BILLING_PLANS = {
     },
     features: [
       "Agendamentos ilimitados na agenda",
-      "Assistente Virtual de sessões e cobranças",
-      "Lembretes automáticos das próximas consultas",
-      "Mensagens de cobrança prontas com 1 clique",
+      "Assistente Virtual com Copiloto IA (Gemini) para agendar e remarcar",
+      "Confirmações e cobranças Pix no WhatsApp em 1 clique",
+      "Resumo financeiro em R$ (recebido no mês e a receber)",
       "Gerenciamento completo pelo portal Stripe",
     ],
   },

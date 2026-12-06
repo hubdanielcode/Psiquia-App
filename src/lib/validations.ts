@@ -2,7 +2,11 @@ import { z } from "zod";
 import {
   formatDateDDMMMMYYYY,
   parseDDMMMMYYYYToUTC3Date,
-} from "@/lib/date-utils";
+} from "./date-utils";
+import {
+  MAX_APPOINTMENT_PRICE_CENTS,
+  normalizeBrazilWhatsAppPhone,
+} from "./assistant-utils";
 
 /**
  * Validates that:
@@ -30,6 +34,22 @@ export const appointmentInputSchema = z
       .min(8, "O horário de atendimento começa às 08:00h.")
       .max(20, "O horário de atendimento vai até às 20:00h."),
     isPaid: z.boolean().optional().default(false),
+    priceCents: z
+      .number({ invalid_type_error: "Informe um valor em reais válido." })
+      .int("O valor deve ser informado em centavos inteiros.")
+      .min(0, "O valor não pode ser negativo.")
+      .max(
+        MAX_APPOINTMENT_PRICE_CENTS,
+        "O valor máximo permitido é R$ 100.000,00."
+      )
+      .optional()
+      .nullable(),
+    phone: z
+      .string()
+      .trim()
+      .max(30, "O WhatsApp deve ter no máximo 30 caracteres.")
+      .optional()
+      .nullable(),
     notes: z
       .string()
       .trim()
@@ -47,6 +67,17 @@ export const appointmentInputSchema = z
           "Data inválida. Informe uma data real no formato DD/MMMM/YYYY (UTC-3).",
       });
     }
+
+    if (data.phone && data.phone.trim().length > 0) {
+      if (!normalizeBrazilWhatsAppPhone(data.phone)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["phone"],
+          message:
+            "Informe um WhatsApp válido com DDD (ex: (11) 99999-9999).",
+        });
+      }
+    }
   })
   .transform((data) => {
     const parsedDate = parseDDMMMMYYYYToUTC3Date(
@@ -59,6 +90,9 @@ export const appointmentInputSchema = z
       dateFormatted: formatDateDDMMMMYYYY(parsedDate),
       hour: data.hour,
       isPaid: data.isPaid,
+      priceCents:
+        typeof data.priceCents === "number" ? data.priceCents : null,
+      phone: data.phone && data.phone.length > 0 ? data.phone : null,
       notes: data.notes && data.notes.length > 0 ? data.notes : null,
     };
   });

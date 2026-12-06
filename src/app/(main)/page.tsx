@@ -3,7 +3,7 @@ import { ArrowRight, BellRing, CalendarClock, CheckCircle2, CreditCard, ShieldCh
 import { auth } from "@/auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { BrandLogo } from "@/components/layout/brand-logo";
+import { LegalFooter } from "@/components/layout/legal-footer";
 import { PricingSection } from "@/components/billing/pricing-section";
 
 export default async function LandingPage() {
@@ -250,12 +250,7 @@ export default async function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-[#E5E5E5] bg-[#FFFFFF] py-8">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6 lg:px-8">
-          <BrandLogo size="sm" />
-          <p className="text-xs text-[#282828]/55">© {new Date().getFullYear()} Marcaí. Agenda inteligente em horário UTC-3.</p>
-        </div>
-      </footer>
+      <LegalFooter />
     </div>
   );
 }
