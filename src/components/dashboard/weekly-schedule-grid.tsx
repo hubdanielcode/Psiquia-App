@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Ban, CalendarPlus, Check, CheckCheck, Clock, Plus, Repeat, Video } from "lucide-react";
-import { formatConfirmationStatusLabel } from "@/lib/whatsapp-cloud";
+import { formatConfirmationStatusLabel } from "@/lib/confirmation-status";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatDateDDMMMMYYYY, formatHourUTC3 } from "@/lib/date-utils";
 import { formatBRL } from "@/lib/assistant-utils";
-import { formatConfirmationStatusLabel } from "@/lib/whatsapp-cloud";
+import { formatConfirmationStatusLabel } from "@/lib/confirmation-status";
 import type { AppointmentDTO } from "@/actions/appointments";
 
 interface AppointmentsTableProps {
