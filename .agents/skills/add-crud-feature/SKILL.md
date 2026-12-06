@@ -13,10 +13,12 @@ The canonical example is `Appointment`: `prisma/schema.prisma`, `src/lib/validat
 Read those first and mirror their patterns.
 
 ## Prerequisites
+
 - Read `GEMINI.md` (scope, stack) and `.agents/rules/learned-rules.md`.
 - Confirm the entity fits the scope. External integrations and consumption tracking are out of scope.
 
 ## Steps
+
 1. **Model.** Add it to `prisma/schema.prisma` following the Appointment shape: `@id @default(uuid()) @db.Uuid`,
    a `userId` relation with `onDelete: Cascade`, `created_at`/`updated_at`, `@@index([userId, ...])`, `@@map("snake_plural")`.
 2. **SQL mirror.** Add the `CREATE TABLE`, index, `ENABLE ROW LEVEL SECURITY` and
@@ -39,12 +41,14 @@ Read those first and mirror their patterns.
 8. **Verify.** Run [verify.ps1](./scripts/verify.ps1) from the project root and fix every error.
 
 ## Done when
+
 - Create, read, update and delete work from the UI.
 - Refreshing the page keeps the data.
 - A second user cannot see or modify the first user's rows.
 - `verify.ps1` exits 0.
 
 ## Don't
+
 - Don't query without `userId` scoping.
 - Don't trust client-provided `userId`. Always read it from the session.
 - Don't add abstractions (repositories, generic CRUD helpers). One actions file per entity is enough.
