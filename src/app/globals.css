@@ -64,7 +64,7 @@
   }
 
   body {
-    @apply bg-background text-foreground antialiased selection:bg-[#7A00AA]/15 selection:text-[#7A00AA];
+    @apply bg-background text-foreground antialiased selection:bg-[#7A00AA] selection:text-[#DAB5FF];
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }

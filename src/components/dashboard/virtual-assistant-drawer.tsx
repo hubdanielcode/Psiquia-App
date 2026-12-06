@@ -28,25 +28,10 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  describeRelativeTimeUTC3,
-  formatDateDDMMMMYYYY,
-  formatDateISOKeyUTC3,
-  formatHourLabel,
-  formatHourUTC3,
-} from "@/lib/date-utils";
-import {
-  buildWhatsAppMessage,
-  buildWhatsAppUrl,
-  computeFinancialSummary,
-  formatBRL,
-} from "@/lib/assistant-utils";
+import { describeRelativeTimeUTC3, formatDateDDMMMMYYYY, formatDateISOKeyUTC3, formatHourLabel, formatHourUTC3 } from "@/lib/date-utils";
+import { buildWhatsAppMessage, buildWhatsAppUrl, computeFinancialSummary, formatBRL } from "@/lib/assistant-utils";
 import { BILLING_PLANS, type BillingInterval } from "@/lib/billing";
-import {
-  askAssistantCopilotAction,
-  type CopilotProposedAction,
-  type CopilotWhatsAppDraft,
-} from "@/actions/assistant";
+import { askAssistantCopilotAction, type CopilotProposedAction, type CopilotWhatsAppDraft } from "@/actions/assistant";
 import type { AppointmentDTO } from "@/actions/appointments";
 
 interface VirtualAssistantDrawerProps {
@@ -127,15 +112,10 @@ export function VirtualAssistantDrawer({
   }, [appointments, now]);
 
   const paymentReminders = React.useMemo(() => {
-    return appointments
-      .filter((a) => !a.isPaid)
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    return appointments.filter((a) => !a.isPaid).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   }, [appointments]);
 
-  const finance = React.useMemo(
-    () => computeFinancialSummary(appointments, now),
-    [appointments, now]
-  );
+  const finance = React.useMemo(() => computeFinancialSummary(appointments, now), [appointments, now]);
 
   const handleCopyText = async (key: string, text: string, successLabel = "Mensagem copiada!") => {
     try {
@@ -169,7 +149,7 @@ export function VirtualAssistantDrawer({
 
     const historyForApi = chatMessages.slice(-6).map((m) => ({
       role: m.role,
-      content: m.content,
+      content: m.content.slice(0, 3500),
     }));
 
     setChatMessages((prev) => [...prev, userMsg]);
@@ -225,11 +205,7 @@ export function VirtualAssistantDrawer({
     try {
       const ok = await onExecuteProposedAction(msg.proposedAction);
       if (ok) {
-        setChatMessages((prev) =>
-          prev.map((item) =>
-            item.id === msg.id ? { ...item, actionState: "confirmed" } : item
-          )
-        );
+        setChatMessages((prev) => prev.map((item) => (item.id === msg.id ? { ...item, actionState: "confirmed" } : item)));
       }
     } finally {
       setExecutingActionMsgId(null);
@@ -237,11 +213,7 @@ export function VirtualAssistantDrawer({
   };
 
   const handleDismissAction = (msgId: string) => {
-    setChatMessages((prev) =>
-      prev.map((item) =>
-        item.id === msgId ? { ...item, actionState: "dismissed" } : item
-      )
-    );
+    setChatMessages((prev) => prev.map((item) => (item.id === msgId ? { ...item, actionState: "dismissed" } : item)));
   };
 
   return (
@@ -259,15 +231,16 @@ export function VirtualAssistantDrawer({
               <div className="flex items-center gap-2">
                 <SheetTitle className="text-base font-extrabold">Assistente Marcaí Pro</SheetTitle>
                 {isPro && (
-                  <Badge variant="purpleSoft" className="gap-1 text-[10px]">
+                  <Badge
+                    variant="purpleSoft"
+                    className="gap-1 text-[10px]"
+                  >
                     <Crown className="h-3 w-3" />
                     PRO
                   </Badge>
                 )}
               </div>
-              <SheetDescription className="text-xs">
-                Copiloto IA, Financeiro em R$ e WhatsApp em 1 clique (UTC-3)
-              </SheetDescription>
+              <SheetDescription className="text-xs">Copiloto IA, Financeiro em R$ e WhatsApp em 1 clique (UTC-3)</SheetDescription>
             </div>
           </div>
 
@@ -278,15 +251,24 @@ export function VirtualAssistantDrawer({
               className="mt-3 w-full"
             >
               <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="copilot" className="gap-1.5 text-xs">
+                <TabsTrigger
+                  value="copilot"
+                  className="gap-1.5 text-xs"
+                >
                   <Bot className="h-3.5 w-3.5" />
                   Copiloto IA
                 </TabsTrigger>
-                <TabsTrigger value="finance" className="gap-1.5 text-xs">
+                <TabsTrigger
+                  value="finance"
+                  className="gap-1.5 text-xs"
+                >
                   <Wallet className="h-3.5 w-3.5" />
                   Financeiro
                 </TabsTrigger>
-                <TabsTrigger value="reminders" className="gap-1.5 text-xs">
+                <TabsTrigger
+                  value="reminders"
+                  className="gap-1.5 text-xs"
+                >
                   <BellRing className="h-3.5 w-3.5" />
                   Lembretes
                 </TabsTrigger>
@@ -302,16 +284,18 @@ export function VirtualAssistantDrawer({
                 <Lock className="h-5 w-5" />
               </div>
 
-              <Badge variant="purpleSoft" className="mt-4 gap-1">
+              <Badge
+                variant="purpleSoft"
+                className="mt-4 gap-1"
+              >
                 <Crown className="h-3.5 w-3.5" />
                 Exclusivo Marcaí Pro
               </Badge>
 
-              <h3 className="mt-3 text-lg font-extrabold text-[#282828]">
-                Desbloqueie seu Assistente Inteligente
-              </h3>
+              <h3 className="mt-3 text-lg font-extrabold text-[#282828]">Desbloqueie seu Assistente Inteligente</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#282828]/70">
-                No plano <strong>Marcaí Pro</strong>, você agenda por conversa com IA, acompanha seu faturamento em R$ e envia lembretes no WhatsApp em 1 clique.
+                No plano <strong>Marcaí Pro</strong>, você agenda por conversa com IA, acompanha seu faturamento em R$ e envia lembretes no WhatsApp
+                em 1 clique.
               </p>
 
               <ul className="mt-5 w-full space-y-2.5 text-left text-xs font-medium text-[#282828]">
@@ -384,16 +368,15 @@ export function VirtualAssistantDrawer({
           </div>
         ) : activeTab === "copilot" ? (
           /* TAB 1: GEMINI AI COPILOT */
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
               {!geminiConfigured && (
                 <div className="flex items-start gap-2.5 rounded-xl border border-amber-300/70 bg-amber-50/75 p-3 text-xs text-amber-950">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
                   <p>
-                    Para ativar o chat com IA, adicione{" "}
-                    <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">GEMINI_API_KEY</code> no{" "}
-                    <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">.env</code>. As abas{" "}
-                    <strong>Financeiro</strong> e <strong>Lembretes (WhatsApp)</strong> já estão funcionando normalmente.
+                    Para ativar o chat com IA, adicione <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">GEMINI_API_KEY</code> no{" "}
+                    <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">.env</code>. As abas <strong>Financeiro</strong> e{" "}
+                    <strong>Lembretes (WhatsApp)</strong> já estão funcionando normalmente.
                   </p>
                 </div>
               )}
@@ -401,20 +384,15 @@ export function VirtualAssistantDrawer({
               {chatMessages.length === 0 ? (
                 <div className="space-y-4">
                   <div className="rounded-2xl border border-[#7A00AA]/20 bg-[#7A00AA]/4 p-4">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#7A00AA]">
-                      Copiloto IA • Gemini
-                    </p>
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#7A00AA]">Copiloto IA • Gemini</p>
                     <p className="mt-1.5 text-sm leading-relaxed text-[#282828]">
-                      Pergunte sobre seus horários livres, faturamento do mês ou peça para{" "}
-                      <strong>agendar</strong>, <strong>remarcar</strong> ou <strong>redigir cobranças no WhatsApp</strong>.
-                      Toda alteração na agenda pede sua confirmação antes de salvar.
+                      Pergunte sobre seus horários livres, faturamento do mês ou peça para <strong>agendar</strong>, <strong>remarcar</strong> ou{" "}
+                      <strong>redigir cobranças no WhatsApp</strong>. Toda alteração na agenda pede sua confirmação antes de salvar.
                     </p>
                   </div>
 
                   <div className="space-y-2">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#282828]/55">
-                      Sugestões rápidas
-                    </p>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#282828]/55">Sugestões rápidas</p>
                     <div className="flex flex-col gap-2">
                       {COPILOT_STARTERS.map((prompt) => (
                         <button
@@ -436,15 +414,13 @@ export function VirtualAssistantDrawer({
                   {chatMessages.map((msg) => (
                     <div
                       key={msg.id}
-                      className={`flex flex-col gap-2 ${
-                        msg.role === "user" ? "items-end" : "items-start"
-                      }`}
+                      className={`flex flex-col gap-2 ${msg.role === "user" ? "items-end" : "items-start"}`}
                     >
                       <div
-                        className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
+                        className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap selection:text-[#DAB5FF] ${
                           msg.role === "user"
-                            ? "bg-[#7A00AA] text-[#FFFFFF]"
-                            : "border border-[#E5E5E5] bg-[#FFFFFF] text-[#282828]"
+                            ? "bg-[#7A00AA] text-[#FFFFFF] selection:bg-[#282828]"
+                            : "border border-[#E5E5E5]/75 bg-[#FFFFFF] text-[#282828] selection:bg-[#7A00AA]"
                         }`}
                       >
                         {msg.content}
@@ -462,12 +438,18 @@ export function VirtualAssistantDrawer({
                                   : "Confirmar pagamento"}
                             </span>
                             {msg.actionState === "confirmed" && (
-                              <Badge variant="purpleSoft" className="text-[10px]">
+                              <Badge
+                                variant="purpleSoft"
+                                className="text-[10px]"
+                              >
                                 Aplicado
                               </Badge>
                             )}
                             {msg.actionState === "dismissed" && (
-                              <Badge variant="secondary" className="text-[10px]">
+                              <Badge
+                                variant="secondary"
+                                className="text-[10px]"
+                              >
                                 Descartado
                               </Badge>
                             )}
@@ -482,6 +464,7 @@ export function VirtualAssistantDrawer({
                                   {typeof msg.proposedAction.priceCents === "number" && msg.proposedAction.priceCents > 0
                                     ? ` • ${formatBRL(msg.proposedAction.priceCents)}`
                                     : ""}
+                                  {` • ${msg.proposedAction.isPaid ? "Pago" : "Pagamento pendente"}`}
                                 </p>
                               </>
                             )}
@@ -489,8 +472,7 @@ export function VirtualAssistantDrawer({
                               <>
                                 <p className="font-bold">{msg.proposedAction.patientName}</p>
                                 <p className="text-[#282828]/70">
-                                  Novo horário: {msg.proposedAction.newDateFormatted} às{" "}
-                                  {formatHourLabel(msg.proposedAction.newHour)} (UTC-3)
+                                  Novo horário: {msg.proposedAction.newDateFormatted} às {formatHourLabel(msg.proposedAction.newHour)} (UTC-3)
                                 </p>
                               </>
                             )}
@@ -556,10 +538,7 @@ export function VirtualAssistantDrawer({
                               className="h-8 flex-1 rounded-lg bg-emerald-600 text-xs font-bold text-[#FFFFFF] hover:bg-emerald-700"
                             >
                               <a
-                                href={buildWhatsAppUrl(
-                                  msg.whatsappDraft.phone,
-                                  msg.whatsappDraft.message
-                                )}
+                                href={buildWhatsAppUrl(msg.whatsappDraft.phone, msg.whatsappDraft.message)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >
@@ -571,9 +550,7 @@ export function VirtualAssistantDrawer({
                               type="button"
                               variant="outline"
                               size="sm"
-                              onClick={() =>
-                                handleCopyText(`draft-${msg.id}`, msg.whatsappDraft!.message)
-                              }
+                              onClick={() => handleCopyText(`draft-${msg.id}`, msg.whatsappDraft!.message)}
                               className="h-8 rounded-lg text-xs"
                             >
                               {copiedId === `draft-${msg.id}` ? (
@@ -611,7 +588,7 @@ export function VirtualAssistantDrawer({
                 e.preventDefault();
                 handleSendChat();
               }}
-              className="border-t border-[#E5E5E5] bg-[#FFFFFF] p-4"
+              className="shrink-0 border-t border-[#E5E5E5] bg-[#FFFFFF] p-4"
             >
               <div className="flex items-center gap-2">
                 <Input
@@ -629,11 +606,7 @@ export function VirtualAssistantDrawer({
                   aria-label="Enviar mensagem ao copiloto"
                   className="h-10 w-10 shrink-0 rounded-xl"
                 >
-                  {isThinking ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Send className="h-4 w-4" />
-                  )}
+                  {isThinking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 </Button>
               </div>
             </form>
@@ -647,52 +620,41 @@ export function VirtualAssistantDrawer({
                   <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
                   Recebido no mês
                 </div>
-                <p className="mt-1.5 text-xl font-extrabold tabular-nums text-[#282828]">
-                  {formatBRL(finance.monthReceivedCents)}
-                </p>
+                <p className="mt-1.5 text-xl font-extrabold tabular-nums text-[#282828]">{formatBRL(finance.monthReceivedCents)}</p>
                 <p className="mt-0.5 text-[11px] text-[#282828]/55">
-                  {finance.monthPaidCount}{" "}
-                  {finance.monthPaidCount === 1 ? "sessão paga" : "sessões pagas"}
+                  {finance.monthPaidCount} {finance.monthPaidCount === 1 ? "sessão paga" : "sessões pagas"}
                 </p>
               </div>
 
               <div className="rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-4">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[#282828]/60">
-                  <Wallet className="h-3.5 w-3.5 text-[#7A00AA]" />
-                  A receber no mês
+                  <Wallet className="h-3.5 w-3.5 text-[#7A00AA]" />A receber no mês
                 </div>
-                <p className="mt-1.5 text-xl font-extrabold tabular-nums text-[#7A00AA]">
-                  {formatBRL(finance.monthPendingCents)}
-                </p>
+                <p className="mt-1.5 text-xl font-extrabold tabular-nums text-[#7A00AA]">{formatBRL(finance.monthPendingCents)}</p>
                 <p className="mt-0.5 text-[11px] text-[#282828]/55">
-                  {finance.monthUnpaidCount}{" "}
-                  {finance.monthUnpaidCount === 1 ? "pendente" : "pendentes"}
+                  {finance.monthUnpaidCount} {finance.monthUnpaidCount === 1 ? "pendente" : "pendentes"}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center justify-between rounded-2xl bg-[#282828] px-4 py-3.5 text-[#FFFFFF]">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FFFFFF]/65">
-                  Total pendente geral
-                </p>
-                <p className="mt-0.5 text-xl font-extrabold tabular-nums">
-                  {formatBRL(finance.totalPendingCents)}
-                </p>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FFFFFF]/65">Total pendente geral</p>
+                <p className="mt-0.5 text-xl font-extrabold tabular-nums">{formatBRL(finance.totalPendingCents)}</p>
               </div>
-              <Badge variant="purpleSoft" className="bg-[#7A00AA] text-[#FFFFFF]">
-                {finance.totalUnpaidCount}{" "}
-                {finance.totalUnpaidCount === 1 ? "cobrança" : "cobranças"}
+              <Badge
+                variant="purpleSoft"
+                className="bg-[#7A00AA] text-[#FFFFFF]"
+              >
+                {finance.totalUnpaidCount} {finance.totalUnpaidCount === 1 ? "cobrança" : "cobranças"}
               </Badge>
             </div>
 
             {finance.monthUnpricedCount > 0 && (
               <p className="rounded-xl border border-[#7A00AA]/20 bg-[#7A00AA]/4 px-3.5 py-2.5 text-xs text-[#282828]/80">
                 Dica: {finance.monthUnpricedCount}{" "}
-                {finance.monthUnpricedCount === 1
-                  ? "agendamento deste mês está sem valor"
-                  : "agendamentos deste mês estão sem valor"}
-                . Clique em qualquer sessão na agenda para informar o valor em R$.
+                {finance.monthUnpricedCount === 1 ? "agendamento deste mês está sem valor" : "agendamentos deste mês estão sem valor"}. Clique em
+                qualquer sessão na agenda para informar o valor em R$.
               </p>
             )}
 
@@ -704,9 +666,7 @@ export function VirtualAssistantDrawer({
                   <CreditCard className="h-4 w-4 text-[#7A00AA]" />
                   Valores em aberto
                 </h3>
-                <Badge variant={paymentReminders.length > 0 ? "dark" : "secondary"}>
-                  {paymentReminders.length}
-                </Badge>
+                <Badge variant={paymentReminders.length > 0 ? "dark" : "secondary"}>{paymentReminders.length}</Badge>
               </div>
 
               {paymentReminders.length === 0 ? (
@@ -732,9 +692,7 @@ export function VirtualAssistantDrawer({
                             </p>
                           </div>
                           <span className="shrink-0 text-sm font-extrabold tabular-nums text-[#7A00AA]">
-                            {typeof appt.priceCents === "number" && appt.priceCents > 0
-                              ? formatBRL(appt.priceCents)
-                              : "Sem valor"}
+                            {typeof appt.priceCents === "number" && appt.priceCents > 0 ? formatBRL(appt.priceCents) : "Sem valor"}
                           </span>
                         </div>
 
@@ -815,14 +773,10 @@ export function VirtualAssistantDrawer({
                             </p>
                             <p className="text-[11px] text-[#282828]/55 tabular-nums">
                               {formatDateDDMMMMYYYY(dateObj)} • {formatHourUTC3(dateObj)}
-                              {typeof appt.priceCents === "number" && appt.priceCents > 0
-                                ? ` • ${formatBRL(appt.priceCents)}`
-                                : ""}
+                              {typeof appt.priceCents === "number" && appt.priceCents > 0 ? ` • ${formatBRL(appt.priceCents)}` : ""}
                             </p>
                           </div>
-                          <Badge variant={appt.isPaid ? "purpleSoft" : "secondary"}>
-                            {appt.isPaid ? "Pago" : "Pendente"}
-                          </Badge>
+                          <Badge variant={appt.isPaid ? "purpleSoft" : "secondary"}>{appt.isPaid ? "Pago" : "Pendente"}</Badge>
                         </button>
 
                         <div className="flex items-center gap-2">
@@ -844,9 +798,7 @@ export function VirtualAssistantDrawer({
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() =>
-                              handleCopyText(`confirm-${appt.id}`, confirmMsg, "Confirmação copiada!")
-                            }
+                            onClick={() => handleCopyText(`confirm-${appt.id}`, confirmMsg, "Confirmação copiada!")}
                             className="h-8 rounded-lg text-xs"
                           >
                             {copiedId === `confirm-${appt.id}` ? (
@@ -878,9 +830,7 @@ export function VirtualAssistantDrawer({
                   <CreditCard className="h-4 w-4 text-[#7A00AA]" />
                   Cobranças Pendentes
                 </h3>
-                <Badge variant={paymentReminders.length > 0 ? "dark" : "secondary"}>
-                  {paymentReminders.length}
-                </Badge>
+                <Badge variant={paymentReminders.length > 0 ? "dark" : "secondary"}>{paymentReminders.length}</Badge>
               </div>
 
               {paymentReminders.length === 0 ? (
@@ -892,9 +842,7 @@ export function VirtualAssistantDrawer({
                 <div className="space-y-2.5">
                   {paymentReminders.map((appt) => {
                     const dateObj = new Date(appt.date);
-                    const isPastOrToday =
-                      dateObj.getTime() <= now.getTime() ||
-                      formatDateISOKeyUTC3(dateObj) === todayKey;
+                    const isPastOrToday = dateObj.getTime() <= now.getTime() || formatDateISOKeyUTC3(dateObj) === todayKey;
                     const paymentMsg = buildWhatsAppMessage("payment", appt);
 
                     return (
@@ -907,13 +855,14 @@ export function VirtualAssistantDrawer({
                             <p className="truncate text-sm font-bold text-[#282828]">{appt.name}</p>
                             <p className="mt-0.5 text-xs text-[#282828]/60 tabular-nums">
                               Sessão: {formatDateDDMMMMYYYY(dateObj)} às {formatHourUTC3(dateObj)}
-                              {typeof appt.priceCents === "number" && appt.priceCents > 0
-                                ? ` • ${formatBRL(appt.priceCents)}`
-                                : ""}
+                              {typeof appt.priceCents === "number" && appt.priceCents > 0 ? ` • ${formatBRL(appt.priceCents)}` : ""}
                             </p>
                           </div>
                           {isPastOrToday && (
-                            <Badge variant="dark" className="shrink-0 text-[10px]">
+                            <Badge
+                              variant="dark"
+                              className="shrink-0 text-[10px]"
+                            >
                               Cobrar agora
                             </Badge>
                           )}
@@ -948,16 +897,10 @@ export function VirtualAssistantDrawer({
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() =>
-                              handleCopyText(`pay-${appt.id}`, paymentMsg, "Mensagem de cobrança copiada!")
-                            }
+                            onClick={() => handleCopyText(`pay-${appt.id}`, paymentMsg, "Mensagem de cobrança copiada!")}
                             className="h-8 rounded-lg text-xs"
                           >
-                            {copiedId === `pay-${appt.id}` ? (
-                              <Check className="h-3.5 w-3.5 text-[#7A00AA]" />
-                            ) : (
-                              <Copy className="h-3.5 w-3.5" />
-                            )}
+                            {copiedId === `pay-${appt.id}` ? <Check className="h-3.5 w-3.5 text-[#7A00AA]" /> : <Copy className="h-3.5 w-3.5" />}
                           </Button>
                         </div>
                       </div>

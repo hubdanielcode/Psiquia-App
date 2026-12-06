@@ -38,16 +38,16 @@ You prioritize clean scopes and predictable outcomes. You avoid overcomplicated 
 
 Use these before improvising. Each one holds the detailed procedure for its topic.
 
-| Skill                     | Use when                                                                                              |
-| ------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `nextjs-prisma7-setup`    | Touching Prisma, `prisma.config.ts`, `next.config.ts`, DB connection or webpack/Prisma runtime errors |
-| `setup-auth`              | Sign in/up, Google login, password recovery, sessions, route protection                               |
-| `add-crud-feature`        | Adding or extending an entity, server actions, Zod schemas, dashboard forms                           |
-| `shadcn-select-with-icon` | Any shadcn `Select` that shows an icon next to the value                                              |
+| Skills                    | Use when                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `nextjs-prisma7-setup`    | Touching Prisma, `prisma.config.ts`, `next.config.ts`, DB connection or webpack/Prisma runtime errors   |
+| `setup-auth`              | Sign in/up, Google login, password recovery, sessions, route protection                                 |
+| `add-crud-feature`        | Adding or extending an entity, server actions, Zod schemas, dashboard forms                             |
+| `shadcn-select-with-icon` | Any shadcn `Select` that shows an icon next to the value                                                |
 | `utc3-dates`              | Any date parsing, formatting (`DD/MMMM/YYYY`), week grid, working hours (`08:00`–`20:00`), or timezones |
-| `add-unit-test`           | Writing or updating unit tests in `src/lib/__tests__/` (`node:test` + `tsx`)                          |
-| `pre-commit-check`        | Verifying typecheck, tests, SelectTrigger safety, and `.env` safety before committing                 |
-| `commit-messages-writer`  | Writing Conventional Commits messages and committing staged changes after confirmation                |
+| `add-unit-test`           | Writing or updating unit tests in `src/lib/__tests__/` (`node:test` + `tsx`)                            |
+| `pre-commit-check`        | Verifying typecheck, tests, SelectTrigger safety, and `.env` safety before committing                   |
+| `commit-messages-writer`  | Writing Conventional Commits messages and committing staged changes after confirmation                  |
 
 ## Data Model
 

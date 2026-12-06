@@ -220,6 +220,7 @@ export function DashboardWorkspace({
           name: action.name,
           dateFormatted: action.dateFormatted,
           hour: action.hour,
+          isPaid: action.isPaid,
           priceCents: action.priceCents,
           phone: action.phone,
           notes: action.notes,

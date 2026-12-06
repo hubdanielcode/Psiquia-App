@@ -34,7 +34,7 @@ const SheetContent = React.forwardRef<
     <SheetPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-md flex-col border-l border-[#E5E5E5] bg-[#FFFFFF] text-[#282828] shadow-2xl transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right duration-250",
+        "fixed inset-y-0 right-0 z-50 flex h-dvh max-h-dvh w-full max-w-md flex-col overflow-hidden border-l border-[#E5E5E5] bg-[#FFFFFF] text-[#282828] shadow-2xl transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right duration-250",
         className
       )}
       {...props}
@@ -54,7 +54,7 @@ const SheetHeader = ({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("flex flex-col space-y-1.5 border-b border-[#E5E5E5] p-6", className)}
+    className={cn("flex shrink-0 flex-col space-y-1.5 border-b border-[#E5E5E5] p-6", className)}
     {...props}
   />
 );

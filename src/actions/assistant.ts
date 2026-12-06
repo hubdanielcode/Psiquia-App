@@ -31,6 +31,7 @@ export type CopilotProposedAction =
       name: string;
       dateFormatted: string;
       hour: number;
+      isPaid: boolean;
       priceCents: number | null;
       phone: string | null;
       notes: string | null;
@@ -70,7 +71,7 @@ const copilotRequestSchema = z.object({
     .array(
       z.object({
         role: z.enum(["user", "assistant"]),
-        content: z.string().trim().min(1).max(600),
+        content: z.string().trim().min(1).max(4000),
       })
     )
     .max(8)
@@ -96,6 +97,7 @@ const rawCopilotResponseSchema = z.object({
       patientName: z.string().nullable().optional(),
       dateFormatted: z.string().nullable().optional(),
       hour: z.number().int().nullable().optional(),
+      isPaid: z.boolean().nullable().optional(),
       priceCents: z.number().int().nullable().optional(),
       phone: z.string().nullable().optional(),
       notes: z.string().nullable().optional(),
@@ -146,6 +148,12 @@ const COPILOT_JSON_SCHEMA = {
           type: "integer",
           nullable: true,
           description: "Hora inteira entre 8 e 20 (horário comercial UTC-3).",
+        },
+        isPaid: {
+          type: "boolean",
+          nullable: true,
+          description:
+            "True se o profissional informou que o paciente já pagou a sessão; false caso contrário.",
         },
         priceCents: {
           type: "integer",
@@ -249,7 +257,8 @@ export async function askAssistantCopilotAction(input: {
     "- Horário comercial válido para agendamentos: horas inteiras de 08:00h (8) até 20:00h (20).",
     "- Formato de data obrigatório em proposedAction.dateFormatted: DD/MMMM/YYYY com mês em português (ex: 07/Dezembro/2026).",
     "- Nunca invente pacientes, valores ou IDs que não estejam no contexto fornecido.",
-    "- Para ações que alteram a agenda (create_appointment, mark_paid, reschedule_appointment), preencha proposedAction e explique no campo reply o que será feito ao clicar em Confirmar.",
+    "- Se o profissional pedir para agendar ou remarcar SEM informar o horário (hora entre 08:00h e 20:00h), NÃO chute o horário: pergunte qual horário ele prefere (sugerindo horários livres disponíveis na data) e deixe proposedAction como null até ele informar.",
+    "- Para ações que alteram a agenda (create_appointment, mark_paid, reschedule_appointment) quando todos os dados obrigatórios (paciente, data e hora) estiverem claros, preencha proposedAction (incluindo isPaid=true se o paciente já pagou) e explique no campo reply o que será feito ao clicar em Confirmar.",
     "- Se o profissional pedir para redigir uma mensagem de cobrança, confirmação ou reagendamento, preencha whatsappDraft com a mensagem pronta e informe o telefone do paciente caso esteja cadastrado.",
     "",
     `Agora (UTC-3): ${WEEKDAY_NAMES_PT_BR[nowParts.dayOfWeek]}, ${formatDateDDMMMMYYYY(now)}, ${String(nowParts.hour).padStart(2, "0")}:${String(nowParts.minute).padStart(2, "0")}h.`,
@@ -269,25 +278,81 @@ export async function askAssistantCopilotAction(input: {
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const model = process.env.GEMINI_MODEL?.trim() || "gemini-4-hydrogen";
+    const primaryModel = process.env.GEMINI_MODEL?.trim() || "gemini-4-hydrogen";
+    const candidateModels = Array.from(
+      new Set([primaryModel, "gemini-3.5-flash-lite", "gemini-4-argon"])
+    );
 
-    const interaction = await ai.interactions.create({
-      model,
-      system_instruction: systemInstruction,
-      input: userPrompt,
-      store: false,
-      response_format: {
-        type: "text",
-        mime_type: "application/json",
-        schema: COPILOT_JSON_SCHEMA,
-      },
-      generation_config: {
-        max_output_tokens: 900,
-      },
-    });
+    let rawText = "";
+    let lastError: unknown = null;
 
-    const rawText = interaction.output_text?.trim();
+    for (const candidateModel of candidateModels) {
+      try {
+        const interaction = await ai.interactions.create(
+          {
+            model: candidateModel,
+            system_instruction: systemInstruction,
+            input: userPrompt,
+            store: false,
+            response_format: {
+              type: "text",
+              mime_type: "application/json",
+              schema: COPILOT_JSON_SCHEMA,
+            },
+            generation_config: {
+              max_output_tokens: 2048,
+              thinking_level: "low",
+            },
+          },
+          {
+            timeout_ms: 15_000,
+            retries: { strategy: "none" },
+          }
+        );
+
+        const text = interaction.output_text?.trim() ?? "";
+        if (text) {
+          rawText = text;
+          break;
+        }
+      } catch (modelError) {
+        lastError = modelError;
+        const statusCode =
+          typeof modelError === "object" && modelError !== null && "statusCode" in modelError
+            ? Number((modelError as { statusCode?: unknown }).statusCode)
+            : typeof modelError === "object" && modelError !== null && "status" in modelError
+              ? Number((modelError as { status?: unknown }).status)
+              : NaN;
+        const errMsg = modelError instanceof Error ? modelError.message.toLowerCase() : "";
+        const isTransient =
+          statusCode === 503 ||
+          statusCode === 429 ||
+          statusCode === 500 ||
+          statusCode === 504 ||
+          errMsg.includes("high demand") ||
+          errMsg.includes("service_unavailable") ||
+          errMsg.includes("timeout") ||
+          errMsg.includes("aborted");
+
+        console.warn(
+          `[assistant] Model ${candidateModel} failed (transient=${isTransient}):`,
+          modelError instanceof Error ? modelError.message : modelError
+        );
+
+        if (!isTransient) {
+          throw modelError;
+        }
+      }
+    }
+
     if (!rawText) {
+      if (lastError) {
+        return {
+          success: false,
+          message:
+            "O serviço de IA está com alta demanda no momento. Aguarde alguns segundos e tente novamente.",
+        };
+      }
       return {
         success: false,
         message: "O assistente não retornou resposta desta vez. Tente novamente.",
@@ -331,6 +396,7 @@ export async function askAssistantCopilotAction(input: {
         name: rawAction.name ?? rawAction.patientName ?? "",
         dateFormatted: rawAction.dateFormatted ?? "",
         hour: rawAction.hour ?? -1,
+        isPaid: Boolean(rawAction.isPaid),
         priceCents: rawAction.priceCents ?? null,
         phone: rawAction.phone ?? null,
         notes: rawAction.notes ?? null,
@@ -341,6 +407,7 @@ export async function askAssistantCopilotAction(input: {
           name: check.data.name,
           dateFormatted: check.data.dateFormatted,
           hour: check.data.hour,
+          isPaid: check.data.isPaid,
           priceCents: check.data.priceCents,
           phone: check.data.phone,
           notes: check.data.notes,
