@@ -9,6 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { formatBRL } from "@/lib/assistant-utils";
+import { isValidCPF } from "@/lib/clinic-utils";
+import { isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
+import { masks } from "@/lib/masks";
 import {
   createPublicBookingAction,
   type PublicBookingConfirmationDTO,
@@ -32,6 +35,7 @@ export function PublicBookingClient({ data }: PublicBookingClientProps) {
   const [cpf, setCpf] = React.useState("");
   const [notes, setNotes] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[] | undefined>>({});
   const [formError, setFormError] = React.useState<string | null>(null);
   const [confirmation, setConfirmation] =
     React.useState<PublicBookingConfirmationDTO | null>(null);
@@ -60,6 +64,22 @@ export function PublicBookingClient({ data }: PublicBookingClientProps) {
       return;
     }
 
+    const clientErrors: Record<string, string[]> = {};
+    if (!isValidFullName(name)) {
+      clientErrors.name = ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."];
+    }
+    if (!isValidPhoneBR(phone)) {
+      clientErrors.phone = ["Informe um WhatsApp válido com DDD (ex: (00) 90000-0000)."];
+    }
+    if (cpf.trim().length > 0 && !isValidCPF(cpf)) {
+      clientErrors.cpf = ["CPF inválido. Confira os 11 dígitos."];
+    }
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors);
+      return;
+    }
+
+    setFieldErrors({});
     setFormError(null);
     setSubmitting(true);
     try {
@@ -75,6 +95,7 @@ export function PublicBookingClient({ data }: PublicBookingClientProps) {
       });
 
       if (!res.success || !res.data) {
+        setFieldErrors(res.fieldErrors ?? {});
         setFormError(res.message);
         toast.error(res.message);
         return;
@@ -263,12 +284,29 @@ export function PublicBookingClient({ data }: PublicBookingClientProps) {
                   <Input
                     id="pb-name"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => {
+                      const masked = masks.name(e.target.value);
+                      setName(masked);
+                      if (fieldErrors.name && isValidFullName(masked)) {
+                        setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                      }
+                    }}
+                    onBlur={() => {
+                      if (name.trim().length > 0 && !isValidFullName(name)) {
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          name: ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."],
+                        }));
+                      }
+                    }}
+                    aria-invalid={Boolean(fieldErrors.name?.[0])}
                     placeholder="Seu nome completo"
                     className="pl-9"
+                    maxLength={120}
                     required
                   />
                 </div>
+                {fieldErrors.name?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.name[0]}</p>}
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -279,24 +317,30 @@ export function PublicBookingClient({ data }: PublicBookingClientProps) {
                     <Input
                       id="pb-phone"
                       type="tel"
+                      inputMode="tel"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="(11) 99999-9999"
-                      className="pl-9"
+                      onChange={(e) => setPhone(masks.phoneNumber(e.target.value))}
+                      placeholder="(00) 90000-0000"
+                      maxLength={15}
+                      className="pl-9 tabular-nums"
                       required
                     />
                   </div>
+                  {fieldErrors.phone?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.phone[0]}</p>}
                 </div>
 
                 <div className="space-y-1.5">
                   <Label htmlFor="pb-cpf">CPF (opcional — para recibo)</Label>
                   <Input
                     id="pb-cpf"
+                    inputMode="numeric"
                     value={cpf}
-                    onChange={(e) => setCpf(e.target.value)}
+                    onChange={(e) => setCpf(masks.cpf(e.target.value))}
                     placeholder="000.000.000-00"
-                    maxLength={18}
+                    maxLength={14}
+                    className="tabular-nums"
                   />
+                  {fieldErrors.cpf?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.cpf[0]}</p>}
                 </div>
               </div>
 
@@ -305,7 +349,7 @@ export function PublicBookingClient({ data }: PublicBookingClientProps) {
                 <Input
                   id="pb-notes"
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  onChange={(e) => setNotes(masks.appointmentNotes(e.target.value))}
                   placeholder="Ex: Primeira consulta, prefiro atendimento online"
                   maxLength={300}
                 />

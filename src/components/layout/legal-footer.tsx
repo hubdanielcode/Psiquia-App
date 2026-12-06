@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/layout/brand-logo";
+import { CookieSettingsButton } from "@/components/legal/cookie-consent-provider";
 import { LEGAL_NAV_ITEMS } from "@/lib/legal";
 
 export function LegalFooter() {
@@ -29,8 +30,9 @@ export function LegalFooter() {
               href="/privacidade#cookies"
               className="transition-colors hover:text-[#1E1B29]"
             >
-              Cookies
+              Aviso de Cookies
             </Link>
+            <CookieSettingsButton />
           </nav>
         </div>
 

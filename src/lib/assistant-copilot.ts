@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { appointmentInputSchema } from "./validations";
+import { appointmentInputSchema, flexibleAppointmentInputSchema } from "./validations";
+import {
+  checkScheduleAvailabilityForDate,
+  findOverlappingAppointment,
+  formatAppointmentConflictMessage,
+  type BlockedSlotDTO,
+  type ExistingAppointmentInterval,
+  type ScheduleConfigDTO,
+} from "./clinic-utils";
 
 export interface CopilotHistoryTurn {
   role: "user" | "assistant";
@@ -100,6 +108,8 @@ export type RawCopilotProposedAction = NonNullable<
 export interface OwnedAppointmentLike {
   id: string;
   name: string;
+  date?: Date | string;
+  durationMinutes?: number | null;
   isPaid: boolean;
   priceCents: number | null;
   phone: string | null;
@@ -143,17 +153,84 @@ export function isTransientGeminiError(modelError: unknown): boolean {
   );
 }
 
+export interface CopilotScheduleGuard {
+  config: ScheduleConfigDTO;
+  blockedSlots: BlockedSlotDTO[];
+}
+
+export interface SanitizedCopilotActionResult {
+  action: CopilotProposedAction | null;
+  blockedReason: string | null;
+}
+
 /**
- * Validates and sanitizes an AI-proposed action against the user's real owned appointments
- * and the strict UTC-3 appointmentInputSchema. Returns null if any check fails.
+ * Validates and sanitizes an AI-proposed action against the user's real owned appointments,
+ * the strict UTC-3 schema, and (when provided) the clinic's working days, hours, and blocked slots.
+ * Returns { action, blockedReason } so callers can explain closed/blocked slots clearly in PT-BR.
  */
-export function sanitizeCopilotProposedAction(
+export function sanitizeCopilotProposedActionWithReason(
   rawAction: RawCopilotProposedAction | null | undefined,
-  ownedAppointments: OwnedAppointmentLike[]
-): CopilotProposedAction | null {
-  if (!rawAction) return null;
+  ownedAppointments: OwnedAppointmentLike[],
+  scheduleGuard?: CopilotScheduleGuard
+): SanitizedCopilotActionResult {
+  if (!rawAction) return { action: null, blockedReason: null };
 
   if (rawAction.type === "create_appointment") {
+    if (scheduleGuard) {
+      const check = flexibleAppointmentInputSchema.safeParse({
+        name: rawAction.name ?? rawAction.patientName ?? "",
+        dateFormatted: rawAction.dateFormatted ?? "",
+        hour: rawAction.hour ?? -1,
+        minute: 0,
+        durationMinutes: scheduleGuard.config.slotDurationMinutes,
+        isPaid: Boolean(rawAction.isPaid),
+        priceCents: rawAction.priceCents ?? null,
+        phone: rawAction.phone ?? null,
+        notes: rawAction.notes ?? null,
+      });
+      if (!check.success) return { action: null, blockedReason: null };
+
+      const blockedReason = checkScheduleAvailabilityForDate(
+        check.data.date,
+        check.data.durationMinutes,
+        scheduleGuard.config,
+        scheduleGuard.blockedSlots
+      );
+      if (blockedReason) {
+        return { action: null, blockedReason };
+      }
+
+      const datedOwned = ownedAppointments.filter(
+        (a): a is OwnedAppointmentLike & ExistingAppointmentInterval =>
+          a.date !== undefined
+      );
+      const conflict = findOverlappingAppointment(
+        check.data.date,
+        check.data.durationMinutes,
+        datedOwned
+      );
+      if (conflict) {
+        return {
+          action: null,
+          blockedReason: formatAppointmentConflictMessage(conflict),
+        };
+      }
+
+      return {
+        action: {
+          type: "create_appointment",
+          name: check.data.name,
+          dateFormatted: check.data.dateFormatted,
+          hour: check.data.hour,
+          isPaid: check.data.isPaid,
+          priceCents: check.data.priceCents,
+          phone: check.data.phone,
+          notes: check.data.notes,
+        },
+        blockedReason: null,
+      };
+    }
+
     const check = appointmentInputSchema.safeParse({
       name: rawAction.name ?? rawAction.patientName ?? "",
       dateFormatted: rawAction.dateFormatted ?? "",
@@ -163,34 +240,92 @@ export function sanitizeCopilotProposedAction(
       phone: rawAction.phone ?? null,
       notes: rawAction.notes ?? null,
     });
-    if (!check.success) return null;
+    if (!check.success) return { action: null, blockedReason: null };
 
     return {
-      type: "create_appointment",
-      name: check.data.name,
-      dateFormatted: check.data.dateFormatted,
-      hour: check.data.hour,
-      isPaid: check.data.isPaid,
-      priceCents: check.data.priceCents,
-      phone: check.data.phone,
-      notes: check.data.notes,
+      action: {
+        type: "create_appointment",
+        name: check.data.name,
+        dateFormatted: check.data.dateFormatted,
+        hour: check.data.hour,
+        isPaid: check.data.isPaid,
+        priceCents: check.data.priceCents,
+        phone: check.data.phone,
+        notes: check.data.notes,
+      },
+      blockedReason: null,
     };
   }
 
   if (rawAction.type === "mark_paid" && rawAction.appointmentId) {
     const target = ownedAppointments.find((a) => a.id === rawAction.appointmentId);
-    if (!target || target.isPaid) return null;
+    if (!target || target.isPaid) return { action: null, blockedReason: null };
 
     return {
-      type: "mark_paid",
-      appointmentId: target.id,
-      patientName: target.name,
+      action: {
+        type: "mark_paid",
+        appointmentId: target.id,
+        patientName: target.name,
+      },
+      blockedReason: null,
     };
   }
 
   if (rawAction.type === "reschedule_appointment" && rawAction.appointmentId) {
     const target = ownedAppointments.find((a) => a.id === rawAction.appointmentId);
-    if (!target) return null;
+    if (!target) return { action: null, blockedReason: null };
+
+    if (scheduleGuard) {
+      const check = flexibleAppointmentInputSchema.safeParse({
+        name: target.name,
+        dateFormatted: rawAction.dateFormatted ?? "",
+        hour: rawAction.hour ?? -1,
+        minute: 0,
+        durationMinutes: scheduleGuard.config.slotDurationMinutes,
+        priceCents: target.priceCents,
+        phone: target.phone,
+        notes: target.notes,
+      });
+      if (!check.success) return { action: null, blockedReason: null };
+
+      const blockedReason = checkScheduleAvailabilityForDate(
+        check.data.date,
+        check.data.durationMinutes,
+        scheduleGuard.config,
+        scheduleGuard.blockedSlots
+      );
+      if (blockedReason) {
+        return { action: null, blockedReason };
+      }
+
+      const datedOwned = ownedAppointments.filter(
+        (a): a is OwnedAppointmentLike & ExistingAppointmentInterval =>
+          a.date !== undefined
+      );
+      const conflict = findOverlappingAppointment(
+        check.data.date,
+        check.data.durationMinutes,
+        datedOwned,
+        target.id
+      );
+      if (conflict) {
+        return {
+          action: null,
+          blockedReason: formatAppointmentConflictMessage(conflict),
+        };
+      }
+
+      return {
+        action: {
+          type: "reschedule_appointment",
+          appointmentId: target.id,
+          patientName: target.name,
+          newDateFormatted: check.data.dateFormatted,
+          newHour: check.data.hour,
+        },
+        blockedReason: null,
+      };
+    }
 
     const check = appointmentInputSchema.safeParse({
       name: target.name,
@@ -200,16 +335,35 @@ export function sanitizeCopilotProposedAction(
       phone: target.phone,
       notes: target.notes,
     });
-    if (!check.success) return null;
+    if (!check.success) return { action: null, blockedReason: null };
 
     return {
-      type: "reschedule_appointment",
-      appointmentId: target.id,
-      patientName: target.name,
-      newDateFormatted: check.data.dateFormatted,
-      newHour: check.data.hour,
+      action: {
+        type: "reschedule_appointment",
+        appointmentId: target.id,
+        patientName: target.name,
+        newDateFormatted: check.data.dateFormatted,
+        newHour: check.data.hour,
+      },
+      blockedReason: null,
     };
   }
 
-  return null;
+  return { action: null, blockedReason: null };
+}
+
+/**
+ * Validates and sanitizes an AI-proposed action against the user's real owned appointments
+ * and the strict UTC-3 schema (plus optional clinic schedule guard). Returns null if any check fails.
+ */
+export function sanitizeCopilotProposedAction(
+  rawAction: RawCopilotProposedAction | null | undefined,
+  ownedAppointments: OwnedAppointmentLike[],
+  scheduleGuard?: CopilotScheduleGuard
+): CopilotProposedAction | null {
+  return sanitizeCopilotProposedActionWithReason(
+    rawAction,
+    ownedAppointments,
+    scheduleGuard
+  ).action;
 }

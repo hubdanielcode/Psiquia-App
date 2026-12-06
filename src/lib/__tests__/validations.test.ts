@@ -47,8 +47,9 @@ test("appointmentInputSchema enforces name, notes, date, and hour bounds", () =>
   });
   assert.equal(minValid.success, true);
 
+  const maxValidName = "Maria Clara Oliveira ".repeat(6).trim().slice(0, 120);
   const maxValid = appointmentInputSchema.safeParse({
-    name: "A".repeat(120),
+    name: maxValidName,
     dateFormatted: "05/Dezembro/2026",
     hour: 20,
     isPaid: true,
@@ -152,10 +153,10 @@ test("signUpSchema validates name, email, password limits, and password confirma
     assert.equal(valid.data.email, "joao@example.com");
   }
 
-  // Exact boundary lengths: name 2 & 100, password 6 & 72
+  // Exact boundary lengths: full name (min 2 words / 100 chars), password 6 & 72
   assert.equal(
     signUpSchema.safeParse({
-      name: "Ab",
+      name: "A B",
       email: "ab@example.com",
       password: "123456",
       confirmPassword: "123456",
@@ -163,9 +164,10 @@ test("signUpSchema validates name, email, password limits, and password confirma
     true
   );
   const maxPwd = "p".repeat(72);
+  const maxSignUpName = "Ana Clara Oliveira ".repeat(6).trim().slice(0, 100);
   assert.equal(
     signUpSchema.safeParse({
-      name: "N".repeat(100),
+      name: maxSignUpName,
       email: "max@example.com",
       password: maxPwd,
       confirmPassword: maxPwd,
@@ -176,7 +178,7 @@ test("signUpSchema validates name, email, password limits, and password confirma
   // Name > 100 chars fails
   assert.equal(
     signUpSchema.safeParse({
-      name: "N".repeat(101),
+      name: `${maxSignUpName}a`,
       email: "max@example.com",
       password: "Password123!",
       confirmPassword: "Password123!",
@@ -184,7 +186,7 @@ test("signUpSchema validates name, email, password limits, and password confirma
     false
   );
 
-  // Whitespace-padded 1-char name fails after trim
+  // Whitespace-padded single word fails after trim
   const shortName = signUpSchema.safeParse({
     name: "  A  ",
     email: "joao@example.com",
@@ -195,7 +197,7 @@ test("signUpSchema validates name, email, password limits, and password confirma
 
   // Mismatched confirmPassword reports error on confirmPassword field
   const mismatch = signUpSchema.safeParse({
-    name: "João",
+    name: "João Silva",
     email: "joao@example.com",
     password: "Password123!",
     confirmPassword: "Different123!",
@@ -210,7 +212,7 @@ test("signUpSchema validates name, email, password limits, and password confirma
   const longPwd = "a".repeat(73);
   assert.equal(
     signUpSchema.safeParse({
-      name: "João",
+      name: "João Silva",
       email: "joao@example.com",
       password: longPwd,
       confirmPassword: longPwd,
@@ -380,6 +382,17 @@ test("flexibleAppointmentInputSchema validates custom hours (06h-22h), minutes, 
     assert.equal(valid.data.usePackageCredit, true);
     assert.deepEqual(valid.data.recurrence, { frequency: "BIWEEKLY", occurrences: 4 });
     assert.equal(valid.data.date.toISOString(), "2026-03-07T09:30:00.000Z");
+  }
+
+  const validMonthly = flexibleAppointmentInputSchema.safeParse({
+    name: "Paciente Mensal",
+    dateFormatted: "15/Dezembro/2026",
+    hour: 15,
+    recurrence: { frequency: "MONTHLY", occurrences: 6 },
+  });
+  assert.equal(validMonthly.success, true);
+  if (validMonthly.success) {
+    assert.deepEqual(validMonthly.data.recurrence, { frequency: "MONTHLY", occurrences: 6 });
   }
 
   // Rejects hour <6 or >22, invalid minute, unsupported duration, bad UUID, and out-of-range recurrence

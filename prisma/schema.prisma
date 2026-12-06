@@ -24,6 +24,8 @@ model User {
   blockedSlots       BlockedSlot[]
   scheduleConfig     ClinicScheduleConfig?
   subscription       Subscription?
+  whatsappLogs       WhatsAppReminderLog[]
+  googleCalendar     GoogleCalendarIntegration?
 
   @@map("users")
 }
@@ -62,26 +64,33 @@ model PasswordResetToken {
 }
 
 model Appointment {
-  id              String             @id @default(uuid()) @db.Uuid
-  name            String
-  date            DateTime           @db.Timestamptz(6)
-  durationMinutes Int                @default(60)
-  isPaid          Boolean            @default(false)
-  priceCents      Int?
-  phone           String?
-  notes           String?
-  userId          String             @db.Uuid
-  patientId       String?            @db.Uuid
-  seriesId        String?            @db.Uuid
-  created_at      DateTime           @default(now()) @db.Timestamptz(6)
-  updated_at      DateTime           @updatedAt @db.Timestamptz(6)
+  id                 String             @id @default(uuid()) @db.Uuid
+  name               String
+  date               DateTime           @db.Timestamptz(6)
+  durationMinutes    Int                @default(60)
+  isPaid             Boolean            @default(false)
+  priceCents         Int?
+  phone              String?
+  notes              String?
+  confirmationStatus String             @default("PENDING")
+  confirmedAt        DateTime?          @db.Timestamptz(6)
+  reminderSentAt     DateTime?          @db.Timestamptz(6)
+  googleEventId      String?
+  meetLink           String?
+  userId             String             @db.Uuid
+  patientId          String?            @db.Uuid
+  seriesId           String?            @db.Uuid
+  created_at         DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime           @updatedAt @db.Timestamptz(6)
 
-  user    User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  patient Patient?           @relation(fields: [patientId], references: [id], onDelete: SetNull)
-  series  AppointmentSeries? @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patient       Patient?              @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  series        AppointmentSeries?    @relation(fields: [seriesId], references: [id], onDelete: SetNull)
   clinicalNotes ClinicalNote[]
+  whatsappLogs  WhatsAppReminderLog[]
 
   @@index([userId, date])
+  @@index([userId, googleEventId])
   @@index([patientId])
   @@index([seriesId])
   @@map("appointments")
@@ -125,6 +134,9 @@ model ClinicScheduleConfig {
   professionalCpf          String?
   defaultBookingPriceCents Int?
   bookingDescription       String?
+  whatsappRemindersEnabled Boolean  @default(false)
+  whatsappLeadHours        Int      @default(24)
+  whatsappTemplateName     String?
   created_at               DateTime @default(now()) @db.Timestamptz(6)
   updated_at               DateTime @updatedAt @db.Timestamptz(6)
 
@@ -207,4 +219,52 @@ model Subscription {
 
   @@index([status])
   @@map("subscriptions")
+}
+
+model WhatsAppReminderLog {
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @db.Uuid
+  appointmentId     String    @db.Uuid
+  phoneE164         String
+  providerMessageId String?   @unique
+  status            String    @default("QUEUED")
+  direction         String    @default("OUTBOUND")
+  bodyPreview       String?   @db.Text
+  errorMessage      String?   @db.Text
+  sentAt            DateTime? @db.Timestamptz(6)
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime  @updatedAt @db.Timestamptz(6)
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, created_at])
+  @@index([appointmentId])
+  @@index([phoneE164, created_at])
+  @@map("whatsapp_reminder_logs")
+}
+
+model GoogleCalendarIntegration {
+  id                    String    @id @default(uuid()) @db.Uuid
+  userId                String    @unique @db.Uuid
+  googleAccountEmail    String
+  calendarId            String    @default("primary")
+  encryptedAccessToken  String    @db.Text
+  accessTokenIv         String
+  accessTokenAuthTag    String
+  encryptedRefreshToken String    @db.Text
+  refreshTokenIv        String
+  refreshTokenAuthTag   String
+  tokenExpiresAt        DateTime  @db.Timestamptz(6)
+  syncEnabled           Boolean   @default(true)
+  autoCreateMeetLinks   Boolean   @default(true)
+  syncToken             String?   @db.Text
+  lastSyncedAt          DateTime? @db.Timestamptz(6)
+  lastSyncError         String?   @db.Text
+  created_at            DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime  @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("google_calendar_integrations")
 }

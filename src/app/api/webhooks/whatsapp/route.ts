@@ -1,0 +1,157 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import {
+  extractMetaWebhookEvents,
+  parsePatientConfirmationReply,
+  verifyMetaWebhookSignature,
+} from "@/lib/whatsapp-cloud";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * Meta WhatsApp Cloud API webhook verification handshake (`GET`).
+ */
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const mode = searchParams.get("hub.mode");
+  const token = searchParams.get("hub.verify_token");
+  const challenge = searchParams.get("hub.challenge");
+  const expectedToken = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim();
+
+  if (!expectedToken) {
+    return NextResponse.json(
+      { error: "WHATSAPP_WEBHOOK_VERIFY_TOKEN não configurado." },
+      { status: 500 }
+    );
+  }
+
+  if (mode === "subscribe" && token === expectedToken && challenge) {
+    return new NextResponse(challenge, {
+      status: 200,
+      headers: { "Content-Type": "text/plain" },
+    });
+  }
+
+  return NextResponse.json({ error: "Verificação inválida." }, { status: 403 });
+}
+
+/**
+ * Meta WhatsApp Cloud API webhook event receiver (`POST`).
+ * Verifies `X-Hub-Signature-256`, updates outbound delivery statuses, and applies
+ * inbound patient replies (Confirmar / Cancelar / Remarcar) directly to appointments.
+ */
+export async function POST(request: Request) {
+  const appSecret = process.env.WHATSAPP_APP_SECRET?.trim();
+  if (!appSecret) {
+    return NextResponse.json(
+      { error: "WHATSAPP_APP_SECRET não configurado." },
+      { status: 500 }
+    );
+  }
+
+  const rawBody = await request.text();
+  const signature = request.headers.get("x-hub-signature-256");
+
+  if (!verifyMetaWebhookSignature(rawBody, signature, appSecret)) {
+    return NextResponse.json(
+      { error: "Assinatura X-Hub-Signature-256 inválida." },
+      { status: 401 }
+    );
+  }
+
+  let parsedPayload: unknown;
+  try {
+    parsedPayload = JSON.parse(rawBody);
+  } catch {
+    return NextResponse.json({ error: "JSON inválido." }, { status: 400 });
+  }
+
+  const { inboundMessages, statusUpdates } =
+    extractMetaWebhookEvents(parsedPayload);
+
+  let updatedStatuses = 0;
+  let processedReplies = 0;
+
+  // 1. Update delivery statuses (SENT -> DELIVERED -> READ / FAILED)
+  for (const st of statusUpdates) {
+    const res = await prisma.whatsAppReminderLog.updateMany({
+      where: { providerMessageId: st.providerMessageId },
+      data: {
+        status: st.status,
+        ...(st.errorMessage ? { errorMessage: st.errorMessage } : {}),
+      },
+    });
+    updatedStatuses += res.count;
+  }
+
+  // 2. Process inbound patient confirmation/cancellation/reschedule replies
+  for (const inbound of inboundMessages) {
+    const intent = parsePatientConfirmationReply(inbound.text);
+
+    // Locate matching outbound reminder either by quoted message ID or most recent reminder to that phone
+    const matchedOutbound = inbound.contextMessageId
+      ? await prisma.whatsAppReminderLog.findFirst({
+          where: {
+            providerMessageId: inbound.contextMessageId,
+            direction: "OUTBOUND",
+          },
+          include: { appointment: true },
+        })
+      : await prisma.whatsAppReminderLog.findFirst({
+          where: {
+            phoneE164: inbound.fromPhoneE164,
+            direction: "OUTBOUND",
+            appointment: {
+              date: {
+                gte: new Date(Date.now() - 2 * 60 * 60 * 1000),
+              },
+            },
+          },
+          include: { appointment: true },
+          orderBy: { created_at: "desc" },
+        });
+
+    if (!matchedOutbound) continue;
+
+    // Record inbound patient reply in log (skip duplicate providerMessageId)
+    const alreadyLogged = inbound.providerMessageId
+      ? await prisma.whatsAppReminderLog.findUnique({
+          where: { providerMessageId: inbound.providerMessageId },
+          select: { id: true },
+        })
+      : null;
+
+    if (!alreadyLogged) {
+      await prisma.whatsAppReminderLog.create({
+        data: {
+          userId: matchedOutbound.userId,
+          appointmentId: matchedOutbound.appointmentId,
+          phoneE164: inbound.fromPhoneE164,
+          providerMessageId: inbound.providerMessageId,
+          status: "REPLIED",
+          direction: "INBOUND",
+          bodyPreview: inbound.text.slice(0, 500),
+          sentAt: new Date(),
+        },
+      });
+    }
+
+    if (intent) {
+      await prisma.appointment.update({
+        where: { id: matchedOutbound.appointmentId },
+        data: {
+          confirmationStatus: intent,
+          ...(intent === "CONFIRMED" ? { confirmedAt: new Date() } : {}),
+        },
+      });
+      processedReplies += 1;
+    }
+  }
+
+  return NextResponse.json({
+    received: true,
+    updatedStatuses,
+    processedReplies,
+  });
+}

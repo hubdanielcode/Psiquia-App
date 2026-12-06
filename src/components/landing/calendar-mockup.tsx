@@ -117,7 +117,6 @@ export function CalendarMockup() {
 
                   {MOCK_DAYS.map((day, dayIdx) => {
                     const appt = MOCK_APPOINTMENTS.find((a) => a.dayIndex === dayIdx && a.rowIndex === rowIdx);
-                    const showNowLine = day.isToday && rowIdx === 1;
 
                     return (
                       <div
@@ -126,16 +125,6 @@ export function CalendarMockup() {
                           day.isToday ? "bg-[#F3E8FA]/25" : "bg-[#FFFFFF]"
                         }`}
                       >
-                        {showNowLine && (
-                          <div
-                            aria-hidden
-                            className="pointer-events-none absolute inset-x-0 top-1.5 z-10 flex items-center"
-                          >
-                            <span className="animate-now-dot -ml-1 h-2 w-2 rounded-full bg-[#0D9488]" />
-                            <span className="h-[1.5px] flex-1 bg-[#0D9488]/75" />
-                          </div>
-                        )}
-
                         {appt && (
                           <div
                             className={`rounded-lg border px-2 py-1.5 text-left ${

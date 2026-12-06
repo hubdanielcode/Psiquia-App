@@ -3,6 +3,7 @@ import { formatDateDDMMMMYYYY, parseDDMMMMYYYYToUTC3Date } from "./date-utils";
 import { MAX_APPOINTMENT_PRICE_CENTS, normalizeBrazilWhatsAppPhone } from "./assistant-utils";
 import { ALLOWED_SLOT_DURATIONS, MAX_RECURRENCE_OCCURRENCES, cleanCPF, isValidCPF } from "./clinic-utils";
 import { normalizeBookingSlug } from "./booking-utils";
+import { REGEX, isValidEmail, isValidProfessionalRegistry, isValidSpecialtyTitle } from "./masks-and-regex";
 
 /**
  * Validates that:
@@ -16,11 +17,12 @@ export const appointmentInputSchema = z
       .string({ required_error: "O nome do paciente é obrigatório." })
       .trim()
       .min(1, "O nome do paciente não pode ficar vazio.")
-      .max(120, "O nome deve ter no máximo 120 caracteres."),
+      .max(120, "O nome deve ter no máximo 120 caracteres.")
+      .regex(REGEX.PERSON_NAME, "Informe um nome válido (apenas letras, sem números ou símbolos)."),
     dateFormatted: z
       .string({ required_error: "A data é obrigatória." })
       .trim()
-      .regex(/^\d{2}\/[A-Za-zÀ-ÿ]+\/\d{4}$/, "A data deve estar no formato DD/MMMM/YYYY (ex: 05/Dezembro/2026) em UTC-3."),
+      .regex(REGEX.DATE_DD_MMMM_YYYY, "A data deve estar no formato DD/MMMM/YYYY (ex: 05/Dezembro/2026) em UTC-3."),
     hour: z.coerce
       .number({ invalid_type_error: "Selecione um horário válido." })
       .int("O horário deve ser em intervalos inteiros de 1 hora.")
@@ -35,7 +37,13 @@ export const appointmentInputSchema = z
       .optional()
       .nullable(),
     phone: z.string().trim().max(30, "O WhatsApp deve ter no máximo 30 caracteres.").optional().nullable(),
-    notes: z.string().trim().max(300, "As observações devem ter no máximo 300 caracteres.").optional().nullable(),
+    notes: z
+      .string()
+      .trim()
+      .max(300, "As observações devem ter no máximo 300 caracteres.")
+      .regex(REGEX.NO_EMOJI, "As observações não podem conter emojis.")
+      .optional()
+      .nullable(),
   })
   .superRefine((data, ctx) => {
     const parsed = parseDDMMMMYYYYToUTC3Date(data.dateFormatted, data.hour);
@@ -75,14 +83,27 @@ export type AppointmentInput = z.input<typeof appointmentInputSchema>;
 export type ValidatedAppointment = z.output<typeof appointmentInputSchema>;
 
 export const signInSchema = z.object({
-  email: z.string().trim().toLowerCase().email("Informe um endereço de e-mail válido."),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(REGEX.EMAIL, "Informe um endereço de e-mail válido."),
   password: z.string().min(6, "A senha deve ter pelo menos 6 caracteres."),
 });
 
 export const signUpSchema = z
   .object({
-    name: z.string().trim().min(2, "Informe seu nome (mínimo de 2 caracteres).").max(100, "Nome muito longo."),
-    email: z.string().trim().toLowerCase().email("Informe um endereço de e-mail válido."),
+    name: z
+      .string()
+      .trim()
+      .min(3, "Informe nome e sobrenome.")
+      .max(100, "Nome muito longo.")
+      .regex(REGEX.FULL_NAME, "Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(REGEX.EMAIL, "Informe um endereço de e-mail válido."),
     password: z.string().min(6, "A senha deve ter pelo menos 6 caracteres.").max(72, "A senha deve ter no máximo 72 caracteres."),
     confirmPassword: z.string(),
   })
@@ -92,7 +113,11 @@ export const signUpSchema = z
   });
 
 export const requestPasswordResetSchema = z.object({
-  email: z.string().trim().toLowerCase().email("Informe um endereço de e-mail válido."),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(REGEX.EMAIL, "Informe um endereço de e-mail válido."),
 });
 
 export const confirmPasswordResetSchema = z
@@ -109,19 +134,20 @@ export const confirmPasswordResetSchema = z
 /**
  * Flexible appointment schema supporting custom working hours (06:00h–22:00h),
  * custom durations (30/45/50/60 min), patient profile linking, package credits,
- * and Pro recurring series (WEEKLY / BIWEEKLY).
+ * and Pro recurring series (WEEKLY / BIWEEKLY / MONTHLY).
  */
 export const flexibleAppointmentInputSchema = z
   .object({
     name: z
       .string({ required_error: "O nome do paciente é obrigatório." })
       .trim()
-      .min(1, "O nome do paciente não pode ficar vazio.")
-      .max(120, "O nome deve ter no máximo 120 caracteres."),
+      .min(3, "Informe nome e sobrenome do paciente.")
+      .max(120, "O nome deve ter no máximo 120 caracteres.")
+      .regex(REGEX.FULL_NAME, "Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."),
     dateFormatted: z
       .string({ required_error: "A data é obrigatória." })
       .trim()
-      .regex(/^\d{2}\/[A-Za-zÀ-ÿ]+\/\d{4}$/, "A data deve estar no formato DD/MMMM/YYYY (ex: 05/Dezembro/2026) em UTC-3."),
+      .regex(REGEX.DATE_DD_MMMM_YYYY, "A data deve estar no formato DD/MMMM/YYYY (ex: 05/Dezembro/2026) em UTC-3."),
     hour: z.coerce
       .number({ invalid_type_error: "Selecione um horário válido." })
       .int("A hora deve ser um número inteiro.")
@@ -149,12 +175,18 @@ export const flexibleAppointmentInputSchema = z
       .optional()
       .nullable(),
     phone: z.string().trim().max(30, "O WhatsApp deve ter no máximo 30 caracteres.").optional().nullable(),
-    notes: z.string().trim().max(300, "As observações devem ter no máximo 300 caracteres.").optional().nullable(),
+    notes: z
+      .string()
+      .trim()
+      .max(300, "As observações devem ter no máximo 300 caracteres.")
+      .regex(REGEX.NO_EMOJI, "As observações não podem conter emojis.")
+      .optional()
+      .nullable(),
     patientId: z.string().uuid("Paciente inválido.").optional().nullable(),
     usePackageCredit: z.boolean().optional().default(false),
     recurrence: z
       .object({
-        frequency: z.enum(["WEEKLY", "BIWEEKLY"]),
+        frequency: z.enum(["WEEKLY", "BIWEEKLY", "MONTHLY"]),
         occurrences: z.coerce
           .number()
           .int()
@@ -179,7 +211,7 @@ export const flexibleAppointmentInputSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["phone"],
-          message: "Informe um WhatsApp válido com DDD (ex: (00) 9000-0000).",
+          message: "Informe um WhatsApp válido com DDD (ex: (00) 90000-0000).",
         });
       }
     }
@@ -208,8 +240,9 @@ export const patientInputSchema = z
     name: z
       .string({ required_error: "O nome do paciente é obrigatório." })
       .trim()
-      .min(2, "Informe o nome completo (mínimo 2 caracteres).")
-      .max(120, "O nome deve ter no máximo 120 caracteres."),
+      .min(3, "Informe nome e sobrenome do paciente.")
+      .max(120, "O nome deve ter no máximo 120 caracteres.")
+      .regex(REGEX.FULL_NAME, "Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."),
     phone: z.string().trim().max(30, "O WhatsApp deve ter no máximo 30 caracteres.").optional().nullable(),
     email: z.string().trim().toLowerCase().max(120, "E-mail muito longo.").optional().nullable(),
     cpf: z.string().trim().max(20).optional().nullable(),
@@ -222,17 +255,23 @@ export const patientInputSchema = z
       .nullable(),
     packageCredits: z.coerce.number().int().min(0).max(200).optional().default(0),
     packageTotal: z.coerce.number().int().min(0).max(200).optional().default(0),
-    notes: z.string().trim().max(500, "As observações devem ter no máximo 500 caracteres.").optional().nullable(),
+    notes: z
+      .string()
+      .trim()
+      .max(500, "As observações devem ter no máximo 500 caracteres.")
+      .regex(REGEX.NO_EMOJI, "As observações não podem conter emojis.")
+      .optional()
+      .nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.phone && data.phone.length > 0 && !normalizeBrazilWhatsAppPhone(data.phone)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["phone"],
-        message: "Informe um WhatsApp válido com DDD (ex: ).",
+        message: "Informe um WhatsApp válido com DDD (ex: (00) 90000-0000).",
       });
     }
-    if (data.email && data.email.length > 0 && !z.string().email().safeParse(data.email).success) {
+    if (data.email && data.email.length > 0 && !isValidEmail(data.email)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["email"],
@@ -283,11 +322,16 @@ export const scheduleConfigSchema = z
 
 export const blockedSlotSchema = z
   .object({
-    title: z.string().trim().min(1, "Informe um motivo (ex: Almoço, Feriado).").max(60, "Máximo de 60 caracteres."),
+    title: z
+      .string()
+      .trim()
+      .min(1, "Informe um motivo (ex: Almoço, Feriado).")
+      .max(60, "Máximo de 60 caracteres.")
+      .regex(REGEX.NO_EMOJI, "O motivo não pode conter emojis."),
     dayOfWeek: z.number().int().min(0).max(6).nullable().optional(),
     dateIso: z
       .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.")
+      .regex(REGEX.DATE_ISO, "Data inválida.")
       .nullable()
       .optional(),
     startMinutes: z.coerce
@@ -314,12 +358,24 @@ export const bookingAndFiscalProfileSchema = z
   .object({
     bookingEnabled: z.boolean().optional().default(false),
     bookingSlug: z.string().trim().max(60).optional().nullable(),
-    clinicName: z.string().trim().max(120).optional().nullable(),
+    clinicName: z
+      .string()
+      .trim()
+      .max(120)
+      .regex(REGEX.NO_EMOJI, "O nome da clínica não pode conter emojis.")
+      .optional()
+      .nullable(),
     professionalTitle: z.string().trim().max(100).optional().nullable(),
     professionalRegistry: z.string().trim().max(60).optional().nullable(),
     professionalCpf: z.string().trim().max(20).optional().nullable(),
     defaultBookingPriceCents: z.number().int().min(0).max(MAX_APPOINTMENT_PRICE_CENTS).optional().nullable(),
-    bookingDescription: z.string().trim().max(400).optional().nullable(),
+    bookingDescription: z
+      .string()
+      .trim()
+      .max(400)
+      .regex(REGEX.NO_EMOJI, "A descrição não pode conter emojis.")
+      .optional()
+      .nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.bookingSlug && data.bookingSlug.length > 0) {
@@ -336,6 +392,20 @@ export const bookingAndFiscalProfileSchema = z
         code: z.ZodIssueCode.custom,
         path: ["bookingSlug"],
         message: "Defina um link personalizado antes de ativar o agendamento online.",
+      });
+    }
+    if (data.professionalTitle && data.professionalTitle.length > 0 && !isValidSpecialtyTitle(data.professionalTitle)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["professionalTitle"],
+        message: "Especialidade inválida (use apenas letras, sem números ou símbolos).",
+      });
+    }
+    if (data.professionalRegistry && data.professionalRegistry.length > 0 && !isValidProfessionalRegistry(data.professionalRegistry)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["professionalRegistry"],
+        message: "Registro profissional inválido (ex: CRP 06/123456 ou CRM-SP 123456).",
       });
     }
     if (data.professionalCpf && data.professionalCpf.length > 0 && !isValidCPF(data.professionalCpf)) {
@@ -360,23 +430,34 @@ export const bookingAndFiscalProfileSchema = z
 export const publicBookingRequestSchema = z
   .object({
     slug: z.string().trim().min(3).max(60),
-    name: z.string({ required_error: "Informe seu nome completo." }).trim().min(2, "Informe seu nome completo.").max(120, "Nome muito longo."),
+    name: z
+      .string({ required_error: "Informe seu nome completo." })
+      .trim()
+      .min(3, "Informe seu nome e sobrenome.")
+      .max(120, "Nome muito longo.")
+      .regex(REGEX.FULL_NAME, "Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."),
     phone: z.string({ required_error: "Informe seu WhatsApp com DDD." }).trim().min(8, "Informe seu WhatsApp com DDD.").max(30),
     cpf: z.string().trim().max(20).optional().nullable(),
     dateFormatted: z
       .string()
       .trim()
-      .regex(/^\d{2}\/[A-Za-zÀ-ÿ]+\/\d{4}$/, "Data inválida."),
+      .regex(REGEX.DATE_DD_MMMM_YYYY, "Data inválida."),
     hour: z.coerce.number().int().min(6).max(22),
     minute: z.coerce.number().int().min(0).max(59).optional().default(0),
-    notes: z.string().trim().max(300).optional().nullable(),
+    notes: z
+      .string()
+      .trim()
+      .max(300)
+      .regex(REGEX.NO_EMOJI, "As observações não podem conter emojis.")
+      .optional()
+      .nullable(),
   })
   .superRefine((data, ctx) => {
     if (!normalizeBrazilWhatsAppPhone(data.phone)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["phone"],
-        message: "Informe um WhatsApp válido com DDD (ex: (11) 99999-9999).",
+        message: "Informe um WhatsApp válido com DDD (ex: (00) 90000-0000).",
       });
     }
     if (data.cpf && data.cpf.length > 0 && !isValidCPF(data.cpf)) {
@@ -410,7 +491,12 @@ export const publicBookingRequestSchema = z
 export const clinicalNoteInputSchema = z.object({
   patientId: z.string().uuid("Paciente inválido."),
   appointmentId: z.string().uuid().optional().nullable(),
-  sessionDateIso: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data da sessão."),
-  title: z.string().trim().min(2, "Informe um título breve (ex: Sessão 1 — Acolhimento).").max(120, "Título muito longo."),
+  sessionDateIso: z.string().regex(REGEX.DATE_ISO, "Informe a data da sessão."),
+  title: z
+    .string()
+    .trim()
+    .min(2, "Informe um título breve (ex: Sessão 1 — Acolhimento).")
+    .max(120, "Título muito longo.")
+    .regex(REGEX.NO_EMOJI, "O título não pode conter emojis."),
   content: z.string().trim().min(3, "Escreva a evolução clínica da sessão.").max(10000, "A nota clínica deve ter no máximo 10.000 caracteres."),
 });

@@ -17,8 +17,9 @@ You prioritize clean scopes and predictable outcomes. You avoid overcomplicated 
 3. Flexible clinic working hours (`06:00h`–`22:00h`), session durations (`30`/`45`/`50`/`60` min), active weekdays, and blocked times (weekly recurring breaks like lunch or specific holiday dates).
 4. A Virtual Assistant (**Marcaí Pro**) featuring a Gemini AI Copilot (`gemini-4-hydrogen` with automatic failover to `gemini-3.5-flash-lite` / `gemini-4-argon`), BRL financial summary (monthly received vs. pending revenue), and 1-click WhatsApp confirmations & Pix reminders (`wa.me`).
 5. Authentication with Google and with email/password.
-6. Freemium monetization via Stripe (Free tier: up to 25 appointments + patient profiles + flexible schedule; Marcaí Pro Monthly R$ 29,90/mês & Annual R$ 329,90/ano: unlimited appointments, AI Assistant, recurring series, public self-booking link, encrypted *Prontuário Simplificado*, PDF receipts & *Receita Saúde* CSV export).
-7. Planned roadmap (Phase 3, Marcaí Pro): Meta WhatsApp Cloud API automated 24h reminders + secured cron/webhook, and Google Calendar / Meet two-way sync.
+6. Freemium monetization via Stripe (Free tier: up to 25 appointments + patient profiles + flexible schedule; Marcaí Pro Monthly R$ 29,90/mês & Annual R$ 329,90/ano: unlimited appointments, AI Assistant, recurring series, public self-booking link, encrypted *Prontuário Simplificado*, PDF receipts & *Receita Saúde* CSV export, automated WhatsApp Cloud API reminders & confirmation webhooks, and Google Calendar / Meet two-way sync).
+7. Automated background WhatsApp reminders (Meta Cloud API v22 + HMAC-SHA256 webhook at `/api/webhooks/whatsapp` + `CRON_SECRET`-secured `/api/cron/whatsapp-reminders`) updating appointment confirmation status automatically (`PENDING` -> `REMINDER_SENT` -> `CONFIRMED` / `CANCELLED` / `RESCHEDULE_REQUESTED`).
+8. Google Calendar & Google Meet two-way sync (`/integrations`, OAuth 2.0 routes `/api/integrations/google/connect` & `/callback` with AES-256-GCM encrypted tokens, automatic Meet telehealth links, and `/api/cron/google-sync`).
 
 ### Exclude
 
@@ -66,6 +67,11 @@ prisma/schema.prisma is the source of truth; keep this section in sync with it.
 - priceCents: `Int?` (optional session value in BRL centavos)
 - phone: `String?` (optional patient WhatsApp number)
 - notes: `String?`
+- confirmationStatus: `String @default("PENDING")` (`PENDING` | `REMINDER_SENT` | `CONFIRMED` | `CANCELLED` | `RESCHEDULE_REQUESTED`)
+- confirmedAt: `DateTime?`
+- reminderSentAt: `DateTime?`
+- googleEventId: `String?`
+- meetLink: `String?`
 - userId: `String @db.Uuid`
 - patientId: `String? @db.Uuid` (optional link to `Patient`, `onDelete: SetNull`)
 - seriesId: `String? @db.Uuid` (optional link to `AppointmentSeries`, `onDelete: SetNull`)
@@ -103,6 +109,9 @@ prisma/schema.prisma is the source of truth; keep this section in sync with it.
 - professionalCpf: `String?` (11-digit cleaned CPF)
 - defaultBookingPriceCents: `Int?`
 - bookingDescription: `String?`
+- whatsappRemindersEnabled: `Boolean @default(false)` (Marcaí Pro)
+- whatsappLeadHours: `Int @default(24)` (`12` | `24` | `48`)
+- whatsappTemplateName: `String?` (optional Meta-approved template name)
 - created_at `DateTime @default(now)`
 - updated_at `DateTime @updatedAt`
 
@@ -137,10 +146,42 @@ prisma/schema.prisma is the source of truth; keep this section in sync with it.
 - id: `String @id @default(uuid)`
 - userId: `String @db.Uuid` (deleted in cascade with the user)
 - patientId: `String? @db.Uuid`
-- frequency: `String` (`WEEKLY` | `BIWEEKLY`)
+- frequency: `String` (`WEEKLY` | `BIWEEKLY` | `MONTHLY`)
 - durationMinutes: `Int @default(60)`
 - occurrences: `Int` (`2`..`24`)
 - created_at `DateTime @default(now)`
+
+**WhatsAppReminderLog** (`whatsapp_reminder_logs`):
+
+- id: `String @id @default(uuid)`
+- userId: `String @db.Uuid` (deleted in cascade with the user)
+- appointmentId: `String @db.Uuid` (deleted in cascade with the appointment)
+- phoneE164: `String`
+- providerMessageId: `String? @unique` (Meta Cloud API `wamid.*`)
+- status: `String @default("QUEUED")` (`QUEUED` | `SENT` | `DELIVERED` | `READ` | `REPLIED` | `FAILED`)
+- direction: `String @default("OUTBOUND")` (`OUTBOUND` | `INBOUND`)
+- bodyPreview: `String? @db.Text`
+- errorMessage: `String? @db.Text`
+- sentAt: `DateTime?`
+- created_at `DateTime @default(now)`
+- updated_at `DateTime @updatedAt`
+
+**GoogleCalendarIntegration** (`google_calendar_integrations`):
+
+- id: `String @id @default(uuid)`
+- userId: `String @unique @db.Uuid` (deleted in cascade with the user)
+- googleAccountEmail: `String`
+- calendarId: `String @default("primary")`
+- encryptedAccessToken / accessTokenIv / accessTokenAuthTag (AES-256-GCM bound to `google-calendar-oauth:<userId>:access`)
+- encryptedRefreshToken / refreshTokenIv / refreshTokenAuthTag (AES-256-GCM bound to `google-calendar-oauth:<userId>:refresh`)
+- tokenExpiresAt: `DateTime`
+- syncEnabled: `Boolean @default(true)`
+- autoCreateMeetLinks: `Boolean @default(true)`
+- syncToken: `String? @db.Text`
+- lastSyncedAt: `DateTime?`
+- lastSyncError: `String? @db.Text`
+- created_at `DateTime @default(now)`
+- updated_at `DateTime @updatedAt`
 
 **User**:
 

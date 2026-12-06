@@ -31,6 +31,7 @@ import {
   updateScheduleConfigAction,
 } from "@/actions/schedule";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { masks } from "@/lib/masks";
 
 interface ScheduleSettingsDialogProps {
   open: boolean;
@@ -308,8 +309,9 @@ export function ScheduleSettingsDialog({
                   <Input
                     id="block-title"
                     value={blockTitle}
-                    onChange={(e) => setBlockTitle(e.target.value)}
+                    onChange={(e) => setBlockTitle(masks.blockTitle(e.target.value))}
                     placeholder="Almoço, Feriado..."
+                    maxLength={60}
                     required
                   />
                 </div>

@@ -41,7 +41,8 @@ export const authConfig: NextAuthConfig = {
         nextUrl.pathname.startsWith("/dashboard") ||
         nextUrl.pathname.startsWith("/billing") ||
         nextUrl.pathname.startsWith("/patients") ||
-        nextUrl.pathname.startsWith("/fiscal");
+        nextUrl.pathname.startsWith("/fiscal") ||
+        nextUrl.pathname.startsWith("/integrations");
       const isOnAuth =
         nextUrl.pathname.startsWith("/auth") ||
         nextUrl.pathname.startsWith("/sign-in") ||

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Toaster } from "sonner";
 import { MotionProvider } from "@/components/motion/motion-primitives";
+import { CookieConsentProvider } from "@/components/legal/cookie-consent-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -30,7 +31,9 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-var(--surface-canvas) text-var(--text) font-sans">
         <MotionProvider>
-          {children}
+          <CookieConsentProvider>
+            {children}
+          </CookieConsentProvider>
           <Toaster
             position="top-right"
             toastOptions={{

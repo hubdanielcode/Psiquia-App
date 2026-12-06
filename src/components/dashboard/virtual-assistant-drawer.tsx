@@ -417,10 +417,10 @@ export function VirtualAssistantDrawer({
                       className={`flex flex-col gap-2 ${msg.role === "user" ? "items-end" : "items-start"}`}
                     >
                       <div
-                        className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap selection:text-[#DAB5FF] ${
+                        className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap selection:text-[#FFFFFF] ${
                           msg.role === "user"
-                            ? "bg-[#7A00AA] text-[#FFFFFF] selection:bg-[#282828]"
-                            : "border border-[#E5E5E5]/75 bg-[#FFFFFF] text-[#282828] selection:bg-[#7A00AA]"
+                            ? "bg-[#7A00AA] text-[#FFFFFF] selection:bg-[#14101F]"
+                            : "border border-[#E4E2EE] bg-[#FFFFFF] text-[#1E1B29] selection:bg-[#7A00AA]"
                         }`}
                       >
                         {msg.content}

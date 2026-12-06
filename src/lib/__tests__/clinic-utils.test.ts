@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_SCHEDULE_CONFIG,
   MAX_RECURRENCE_OCCURRENCES,
+  checkScheduleAvailabilityForDate,
   cleanCPF,
+  findOverlappingAppointment,
+  formatAppointmentConflictMessage,
   formatCPF,
   formatMinutesToHHMM,
   formatMinutesToTimeLabel,
@@ -123,9 +126,123 @@ test("getSlotBlockReason detects inactive weekdays, recurring weekly blocks, and
     getSlotBlockReason("2026-12-25", 5, 600, 60, config, blocks),
     "Natal"
   );
+
+  // checkScheduleAvailabilityForDate validates concrete UTC-3 Dates end-to-end
+  assert.ok(
+    checkScheduleAvailabilityForDate(
+      buildUTC3Date(2026, 11, 6, 10, 0), // Sunday 10:00
+      60,
+      config,
+      blocks
+    )?.includes("Domingo")
+  );
+  assert.ok(
+    checkScheduleAvailabilityForDate(
+      buildUTC3Date(2026, 11, 7, 19, 0), // Monday 19:00 (> 18:00 workEnd)
+      60,
+      config,
+      blocks
+    )?.includes("fora do seu expediente")
+  );
+  assert.ok(
+    checkScheduleAvailabilityForDate(
+      buildUTC3Date(2026, 11, 7, 12, 0), // Monday 12:00 (Almoço)
+      60,
+      config,
+      blocks
+    )?.includes("Almoço")
+  );
+  assert.ok(
+    checkScheduleAvailabilityForDate(
+      buildUTC3Date(2026, 11, 25, 10, 0), // Friday Dec 25 (Natal)
+      60,
+      config,
+      blocks
+    )?.includes("Natal")
+  );
+  assert.equal(
+    checkScheduleAvailabilityForDate(
+      buildUTC3Date(2026, 11, 7, 14, 0), // Monday 14:00 (open)
+      60,
+      config,
+      blocks
+    ),
+    null
+  );
 });
 
-test("generateRecurrenceDates builds WEEKLY and BIWEEKLY UTC-3 dates accurately", () => {
+test("findOverlappingAppointment blocks exact/partial overlaps, allows adjacent slots, and excludes self on edit", () => {
+  const existing = [
+    {
+      id: "appt-1",
+      name: "Marina Silva",
+      date: buildUTC3Date(2026, 11, 4, 10, 0), // 04/Dez/2026 10:00 (30m -> 10:00..10:30)
+      durationMinutes: 30,
+    },
+    {
+      id: "appt-2",
+      name: "Carlos Souza",
+      date: buildUTC3Date(2026, 11, 4, 11, 0), // 04/Dez/2026 11:00 (60m -> 11:00..12:00)
+      durationMinutes: 60,
+    },
+  ];
+
+  // Exact same slot on 04/12 at 10:00 -> conflict with Marina Silva
+  const exactConflict = findOverlappingAppointment(
+    buildUTC3Date(2026, 11, 4, 10, 0),
+    30,
+    existing
+  );
+  assert.equal(exactConflict?.id, "appt-1");
+  assert.ok(
+    formatAppointmentConflictMessage(exactConflict!).includes("Marina Silva")
+  );
+  assert.ok(
+    formatAppointmentConflictMessage(exactConflict!).includes("10:00h")
+  );
+
+  // Partial overlap: 10:30 for 60m (10:30..11:30) overlaps Carlos at 11:00..12:00
+  const partialConflict = findOverlappingAppointment(
+    buildUTC3Date(2026, 11, 4, 10, 30),
+    60,
+    existing
+  );
+  assert.equal(partialConflict?.id, "appt-2");
+
+  // Adjacent non-overlapping slot: 10:30 for 30m (10:30..11:00) fits cleanly between 10:00..10:30 and 11:00..12:00
+  assert.equal(
+    findOverlappingAppointment(
+      buildUTC3Date(2026, 11, 4, 10, 30),
+      30,
+      existing
+    ),
+    null
+  );
+
+  // Editing appt-1 itself (extending 10:00 from 30m to 60m) must exclude appt-1
+  assert.equal(
+    findOverlappingAppointment(
+      buildUTC3Date(2026, 11, 4, 10, 0),
+      60,
+      existing,
+      "appt-1"
+    ),
+    null
+  );
+
+  // Moving appt-1 onto Carlos's 11:00 slot still conflicts with appt-2
+  assert.equal(
+    findOverlappingAppointment(
+      buildUTC3Date(2026, 11, 4, 11, 0),
+      30,
+      existing,
+      "appt-1"
+    )?.id,
+    "appt-2"
+  );
+});
+
+test("generateRecurrenceDates builds WEEKLY, BIWEEKLY, and MONTHLY UTC-3 dates accurately", () => {
   const start = buildUTC3Date(2026, 11, 28, 14, 30); // 28/Dezembro/2026 14:30 UTC-3
 
   const weekly = generateRecurrenceDates(start, "WEEKLY", 3);
@@ -138,6 +255,22 @@ test("generateRecurrenceDates builds WEEKLY and BIWEEKLY UTC-3 dates accurately"
 
   const biweekly = generateRecurrenceDates(start, "BIWEEKLY", 2);
   assert.equal(formatDateDDMMMMYYYY(biweekly[1]), "11/Janeiro/2027");
+
+  // Monthly anchored to Jan 31 clamps Feb to 28 and restores Mar 31 & Apr 30
+  const jan31 = buildUTC3Date(2026, 0, 31, 19, 0);
+  const monthly = generateRecurrenceDates(jan31, "MONTHLY", 4);
+  assert.equal(monthly.length, 4);
+  assert.equal(formatDateDDMMMMYYYY(monthly[0]), "31/Janeiro/2026");
+  assert.equal(formatDateDDMMMMYYYY(monthly[1]), "28/Fevereiro/2026");
+  assert.equal(formatDateDDMMMMYYYY(monthly[2]), "31/Março/2026");
+  assert.equal(formatDateDDMMMMYYYY(monthly[3]), "30/Abril/2026");
+  assert.equal(getUTC3Parts(monthly[1]).hour, 19);
+  assert.equal(getUTC3Parts(monthly[1]).minute, 0);
+
+  // Leap year Feb 29 clamping
+  const leapStart = buildUTC3Date(2028, 0, 31, 10, 0);
+  const leapMonthly = generateRecurrenceDates(leapStart, "MONTHLY", 2);
+  assert.equal(formatDateDDMMMMYYYY(leapMonthly[1]), "29/Fevereiro/2028");
 
   const capped = generateRecurrenceDates(start, "WEEKLY", 99);
   assert.equal(capped.length, MAX_RECURRENCE_OCCURRENCES);

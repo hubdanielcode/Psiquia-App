@@ -4,6 +4,7 @@ import { getAppointmentsForCurrentUser } from "@/actions/appointments";
 import { getBillingSummaryForCurrentUser } from "@/actions/billing";
 import { getPatientsForCurrentUser } from "@/actions/patients";
 import { getScheduleSettingsForCurrentUser } from "@/actions/schedule";
+import { isServerGeminiConfigured } from "@/lib/gemini-env";
 import { DashboardWorkspace } from "@/components/dashboard/dashboard-workspace";
 
 export const dynamic = "force-dynamic";
@@ -30,9 +31,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     redirect("/auth?mode=signin");
   }
 
-  const geminiConfigured = Boolean(
-    (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim()
-  );
+  const geminiConfigured = isServerGeminiConfigured();
 
   return (
     <DashboardWorkspace

@@ -71,6 +71,7 @@ export const BILLING_PLANS = {
       "Link público de agendamento online (/agendar/seu-nome)",
       "Prontuário Simplificado criptografado (AES-256-GCM • LGPD/CFP)",
       "Resumo financeiro em R$, Recibos em PDF e Exportação Receita Saúde",
+      "Lembretes automáticos no WhatsApp (Meta API) e Google Calendar / Meet",
     ],
   },
 } as const;

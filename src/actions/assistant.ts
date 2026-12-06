@@ -16,6 +16,7 @@ import {
 } from "@/lib/assistant-utils";
 import {
   DEFAULT_SCHEDULE_CONFIG,
+  formatMinutesToTimeLabel,
   type BlockedSlotDTO,
   type ScheduleConfigDTO,
 } from "@/lib/clinic-utils";
@@ -25,13 +26,14 @@ import {
   getGeminiCandidateModels,
   isTransientGeminiError,
   rawCopilotResponseSchema,
-  sanitizeCopilotProposedAction,
+  sanitizeCopilotProposedActionWithReason,
   type CopilotHistoryTurn,
   type CopilotProposedAction,
   type CopilotReplyDTO,
   type CopilotWhatsAppDraft,
 } from "@/lib/assistant-copilot";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { getServerGeminiApiKey } from "@/lib/gemini-env";
 import type { ActionResult } from "@/actions/auth";
 
 export type {
@@ -82,7 +84,7 @@ const COPILOT_JSON_SCHEMA = {
         hour: {
           type: "integer",
           nullable: true,
-          description: "Hora inteira entre 8 e 20 (horário comercial UTC-3).",
+          description: "Hora inteira entre 6 e 22 (dentro do expediente configurado em UTC-3).",
         },
         isPaid: {
           type: "boolean",
@@ -115,8 +117,7 @@ const WEEKDAY_NAMES_PT_BR = [
 ] as const;
 
 function getGeminiApiKey(): string | null {
-  const key = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
-  return key.length > 0 ? key : null;
+  return getServerGeminiApiKey();
 }
 
 export async function askAssistantCopilotAction(input: {
@@ -215,21 +216,44 @@ export async function askAssistantCopilotAction(input: {
     freeHours: d.slots.map((s) => s.label),
   }));
 
+  const workStartLabel = formatMinutesToTimeLabel(scheduleConfig.workStartMinutes);
+  const workEndLabel = formatMinutesToTimeLabel(scheduleConfig.workEndMinutes);
+  const openWeekdays = [0, 1, 2, 3, 4, 5, 6]
+    .filter((d) => scheduleConfig.workingDays.includes(d))
+    .map((d) => WEEKDAY_NAMES_PT_BR[d]);
+  const closedWeekdays = [0, 1, 2, 3, 4, 5, 6]
+    .filter((d) => !scheduleConfig.workingDays.includes(d))
+    .map((d) => WEEKDAY_NAMES_PT_BR[d]);
+
+  const compactBlockedSlots = blockedSlots.map((b) => ({
+    title: b.title,
+    when: b.dateIso
+      ? `Data ${b.dateIso}`
+      : b.dayOfWeek !== null
+        ? `Toda ${WEEKDAY_NAMES_PT_BR[b.dayOfWeek]}`
+        : "Bloqueio",
+    interval: `${formatMinutesToTimeLabel(b.startMinutes)}–${formatMinutesToTimeLabel(b.endMinutes)}`,
+  }));
+
   const systemInstruction = [
     "Você é o Copiloto IA do Marcaí Pro, assistente clínico de agenda e financeiro para profissionais brasileiros.",
     "Regras obrigatórias:",
     "- Responda sempre em Português do Brasil (PT-BR), de forma cordial, direta e útil.",
     "- Todas as datas e horários são estritamente no fuso horário de Brasília (UTC-3).",
-    "- Horário comercial válido para agendamentos: horas inteiras de 08:00h (8) até 20:00h (20).",
+    `- Expediente configurado do profissional: das ${workStartLabel} até ${workEndLabel} (duração padrão: ${scheduleConfig.slotDurationMinutes} min).`,
+    `- Dias de atendimento (agenda aberta): ${openWeekdays.join(", ")}.`,
+    `- Dias SEM atendimento (agenda fechada): ${closedWeekdays.length > 0 ? closedWeekdays.join(", ") : "Nenhum (atendimento todos os dias)"}.`,
+    `- Bloqueios ativos (almoço, feriados, pausas): ${compactBlockedSlots.length > 0 ? JSON.stringify(compactBlockedSlots) : "Nenhum bloqueio configurado"}.`,
+    "- REGRA CRÍTICA DE DISPONIBILIDADE: NUNCA proponha agendar (create_appointment) ou remarcar (reschedule_appointment) em um dia em que a agenda está fechada (fora dos dias de atendimento), fora do expediente configurado, em um horário bloqueado ou em um horário que já tenha outro agendamento (conflito de horário). Se o profissional pedir um dia fechado, horário bloqueado ou já ocupado (mesmo sem informar a hora quando o dia inteiro estiver fechado), informe claramente o motivo, deixe proposedAction como null e sugira horários livres disponíveis.",
     "- Formato de data obrigatório em proposedAction.dateFormatted: DD/MMMM/YYYY com mês em português (ex: 07/Dezembro/2026).",
     "- Nunca invente pacientes, valores ou IDs que não estejam no contexto fornecido.",
-    "- Se o profissional pedir para agendar ou remarcar SEM informar o horário (hora entre 08:00h e 20:00h), NÃO chute o horário: pergunte qual horário ele prefere (sugerindo horários livres disponíveis na data) e deixe proposedAction como null até ele informar.",
-    "- Para ações que alteram a agenda (create_appointment, mark_paid, reschedule_appointment) quando todos os dados obrigatórios (paciente, data e hora) estiverem claros, preencha proposedAction (incluindo isPaid=true se o paciente já pagou) e explique no campo reply o que será feito ao clicar em Confirmar.",
+    `- Se o profissional pedir para agendar ou remarcar em um dia ABERTO sem informar o horário (dentro do expediente ${workStartLabel}–${workEndLabel}), NÃO chute o horário: pergunte qual horário ele prefere (sugerindo horários livres disponíveis na data) e deixe proposedAction como null até ele informar.`,
+    "- Para ações que alteram a agenda (create_appointment, mark_paid, reschedule_appointment) quando todos os dados obrigatórios (paciente, data aberta e hora disponível) estiverem claros, preencha proposedAction (incluindo isPaid=true se o paciente já pagou) e explique no campo reply o que será feito ao clicar em Confirmar.",
     "- Se o profissional pedir para redigir uma mensagem de cobrança, confirmação ou reagendamento, preencha whatsappDraft com a mensagem pronta e informe o telefone do paciente caso esteja cadastrado.",
     "",
     `Agora (UTC-3): ${WEEKDAY_NAMES_PT_BR[nowParts.dayOfWeek]}, ${formatDateDDMMMMYYYY(now)}, ${String(nowParts.hour).padStart(2, "0")}:${String(nowParts.minute).padStart(2, "0")}h.`,
     `Resumo financeiro do mês atual: recebido=${formatBRL(finance.monthReceivedCents)} (${finance.monthPaidCount} pagas), pendente no mês=${formatBRL(finance.monthPendingCents)} (${finance.monthUnpaidCount} pendentes), total pendente geral=${formatBRL(finance.totalPendingCents)} (${finance.totalUnpaidCount} pendentes).`,
-    `Horários livres nos próximos 7 dias (UTC-3): ${JSON.stringify(compactFreeSlots)}`,
+    `Horários livres nos próximos 7 dias (UTC-3; dias não listados estão fechados ou sem vagas): ${JSON.stringify(compactFreeSlots)}`,
     `Agendamentos do profissional: ${JSON.stringify(compactAppointments)}`,
   ].join("\n");
 
@@ -335,11 +359,21 @@ export async function askAssistantCopilotAction(input: {
       };
     }
 
-    // Validate proposedAction strictly against user's real appointments and UTC-3 schema
-    const safeAction = sanitizeCopilotProposedAction(
+    // Validate proposedAction strictly against user's real appointments, UTC-3 schema,
+    // working days, working hours, and blocked slots.
+    const sanitized = sanitizeCopilotProposedActionWithReason(
       validated.data.proposedAction,
-      appointments
+      appointments,
+      {
+        config: scheduleConfig,
+        blockedSlots,
+      }
     );
+
+    const safeAction = sanitized.action;
+    const finalReply = sanitized.blockedReason
+      ? `Não é possível confirmar esse agendamento: ${sanitized.blockedReason} Escolha um dia e horário de atendimento aberto ou ajuste sua disponibilidade em Horários.`
+      : validated.data.reply;
 
     const whatsappDraft: CopilotWhatsAppDraft | null = validated.data.whatsappDraft
       ? {
@@ -353,7 +387,7 @@ export async function askAssistantCopilotAction(input: {
       success: true,
       message: "Resposta gerada com sucesso.",
       data: {
-        reply: validated.data.reply,
+        reply: finalReply,
         proposedAction: safeAction,
         whatsappDraft,
       },

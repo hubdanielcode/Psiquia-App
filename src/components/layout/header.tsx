@@ -5,15 +5,18 @@ import { usePathname } from "next/navigation";
 import {
   Bell,
   CalendarDays,
+  Cookie,
   CreditCard,
   FileText,
   Home,
   LogOut,
+  Plug,
   Sparkles,
   Users,
 } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { useAssistantDrawer } from "@/components/layout/assistant-context";
+import { useCookieConsent } from "@/components/legal/cookie-consent-provider";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -37,6 +40,7 @@ export function Header({ user }: HeaderProps) {
   const pathname = usePathname();
   const isDashboard = pathname?.startsWith("/dashboard");
   const { toggleOpen, pendingCount } = useAssistantDrawer();
+  const { openSettings: openCookieSettings } = useCookieConsent();
 
   const initials = (user?.name || user?.email || "M")
     .split(" ")
@@ -155,6 +159,12 @@ export function Header({ user }: HeaderProps) {
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
+                    <Link href="/integrations" className="w-full">
+                      <Plug className="h-4 w-4 text-[#5B566E]" />
+                      Integrações (WhatsApp & Meet)
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
                     <Link href="/billing" className="w-full">
                       <CreditCard className="h-4 w-4 text-[#5B566E]" />
                       Plano e Cobrança
@@ -165,6 +175,10 @@ export function Header({ user }: HeaderProps) {
                       <Home className="h-4 w-4 text-[#5B566E]" />
                       Página Inicial
                     </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={openCookieSettings}>
+                    <Cookie className="h-4 w-4 text-[#5B566E]" />
+                    Configurar cookies
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem

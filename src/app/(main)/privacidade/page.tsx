@@ -5,6 +5,7 @@ import {
   LegalSection,
   type LegalTocItem,
 } from "@/components/legal/legal-document-shell";
+import { CookieSettingsButton } from "@/components/legal/cookie-consent-provider";
 import {
   LEGAL_COOKIES,
   LEGAL_OPERATOR,
@@ -353,6 +354,13 @@ export default function PrivacyPolicyPage() {
           estritamente necessários impedirá que você permaneça conectado à sua
           agenda ou conclua o checkout no Stripe.
         </p>
+
+        <div className="pt-1">
+          <CookieSettingsButton
+            variant="button"
+            label="Abrir configurações de cookies"
+          />
+        </div>
       </LegalSection>
 
       <LegalSection

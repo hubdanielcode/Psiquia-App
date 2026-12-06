@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Calendar, Clock, Crown, Loader2, Package, Phone, Repeat, Trash2, User, Users } from "lucide-react";
+import { Calendar, Clock, Crown, ExternalLink, Loader2, Package, Phone, Repeat, Trash2, User, Users, Video } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -24,6 +24,8 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatDateDDMMMMYYYY, formatDateISOKeyUTC3, formatHourLabel, getUTC3Parts, isoDateToDDMMMMYYYY } from "@/lib/date-utils";
 import { formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
+import { isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
+import { masks } from "@/lib/masks";
 import {
   ALLOWED_SLOT_DURATIONS,
   DEFAULT_SCHEDULE_CONFIG,
@@ -128,8 +130,8 @@ export function AppointmentDialog({
       setSlotValue(String(parts.hour * 60 + parts.minute));
       setDurationMinutes(appointment.durationMinutes || scheduleConfig.slotDurationMinutes);
       setIsPaid(appointment.isPaid);
-      setPriceInput(formatCentsForInput(appointment.priceCents));
-      setPhone(appointment.phone ?? "");
+      setPriceInput(masks.sessionPrice(formatCentsForInput(appointment.priceCents)));
+      setPhone(appointment.phone ? masks.phoneNumber(appointment.phone) : "");
       setNotes(appointment.notes ?? "");
     } else {
       const h = defaultHour ?? Math.floor(scheduleConfig.workStartMinutes / 60);
@@ -153,9 +155,9 @@ export function AppointmentDialog({
     const found = patients.find((p) => p.id === patientId);
     if (!found) return;
     setName(found.name);
-    if (found.phone) setPhone(found.phone);
+    if (found.phone) setPhone(masks.phoneNumber(found.phone));
     if (typeof found.defaultPriceCents === "number") {
-      setPriceInput(formatCentsForInput(found.defaultPriceCents));
+      setPriceInput(masks.sessionPrice(formatCentsForInput(found.defaultPriceCents)));
     }
     if (found.packageCredits > 0) {
       setUsePackageCredit(true);
@@ -171,6 +173,20 @@ export function AppointmentDialog({
     e.preventDefault();
     setFieldErrors({});
     setFormError(null);
+
+    if (!isValidFullName(name)) {
+      setFieldErrors({
+        name: ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."],
+      });
+      return;
+    }
+
+    if (phone.trim().length > 0 && !isValidPhoneBR(phone)) {
+      setFieldErrors({
+        phone: ["Informe um WhatsApp válido com DDD (ex: (00) 90000-0000)."],
+      });
+      return;
+    }
 
     const dateFormatted = isoDateToDDMMMMYYYY(dateIso);
     if (!dateFormatted) {
@@ -305,6 +321,28 @@ export function AppointmentDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {isEditing && appointment?.meetLink && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#99F6E4] bg-[#ECFDFB]/75 px-3.5 py-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <Video className="h-4 w-4 shrink-0 text-[#0F766E]" />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[#0F766E]">
+                  Sala de teleatendimento Google Meet
+                </p>
+                <p className="truncate text-[11px] text-[#5B566E]">
+                  {appointment.meetLink}
+                </p>
+              </div>
+            </div>
+            <Button asChild size="sm" variant="outline" className="h-8 shrink-0 gap-1.5 border-[#99F6E4] bg-white text-xs text-[#0F766E] hover:bg-[#ECFDFB]">
+              <a href={appointment.meetLink} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-3.5 w-3.5" />
+                Entrar
+              </a>
+            </Button>
+          </div>
+        )}
+
         <form
           onSubmit={handleSubmit}
           className="space-y-4 pt-1"
@@ -355,8 +393,24 @@ export function AppointmentDialog({
                 id="patient-name"
                 placeholder="Ex: Maria Clara Oliveira"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  const masked = masks.name(e.target.value);
+                  setName(masked);
+                  if (fieldErrors.name && isValidFullName(masked)) {
+                    setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                  }
+                }}
+                onBlur={() => {
+                  if (name.trim().length > 0 && !isValidFullName(name)) {
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      name: ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."],
+                    }));
+                  }
+                }}
+                aria-invalid={Boolean(fieldErrors.name?.[0])}
                 className="pl-9"
+                maxLength={120}
                 autoFocus={!patients.length}
                 required
               />
@@ -448,11 +502,12 @@ export function AppointmentDialog({
                 <Input
                   id="appt-phone"
                   type="tel"
+                  inputMode="tel"
                   placeholder="(00) 90000-0000"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(masks.phoneNumber(e.target.value))}
                   className="pl-9 tabular-nums"
-                  maxLength={30}
+                  maxLength={15}
                 />
               </div>
               {fieldErrors.phone?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.phone[0]}</p>}
@@ -464,11 +519,12 @@ export function AppointmentDialog({
                 <span className="pointer-events-none absolute left-3 top-2.5 text-xs font-bold text-[#282828]/50">R$</span>
                 <Input
                   id="appt-price"
-                  inputMode="decimal"
+                  inputMode="numeric"
                   placeholder="200,00"
                   value={priceInput}
-                  onChange={(e) => setPriceInput(e.target.value)}
+                  onChange={(e) => setPriceInput(masks.sessionPrice(e.target.value))}
                   className="pl-9 tabular-nums"
+                  maxLength={14}
                 />
               </div>
               {fieldErrors.priceCents?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.priceCents[0]}</p>}
@@ -481,7 +537,7 @@ export function AppointmentDialog({
               id="appt-notes"
               placeholder="Ex: Primeira consulta, retorno, plano particular"
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(e) => setNotes(masks.appointmentNotes(e.target.value))}
               maxLength={300}
             />
           </div>
@@ -524,7 +580,7 @@ export function AppointmentDialog({
                         PRO
                       </Badge>
                     </div>
-                    <p className="text-xs text-[#282828]/60">Crie uma série semanal ou quinzenal automaticamente.</p>
+                    <p className="text-xs text-[#282828]/60">Crie uma série semanal, quinzenal ou mensal automaticamente.</p>
                   </div>
                 </div>
                 {isPro ? (
@@ -565,8 +621,9 @@ export function AppointmentDialog({
                         </div>
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="WEEKLY">Semanal (7 dias)</SelectItem>
-                        <SelectItem value="BIWEEKLY">Quinzenal (14 dias)</SelectItem>
+                        <SelectItem value="WEEKLY">{masks.recurrenceFrequency("WEEKLY")}</SelectItem>
+                        <SelectItem value="BIWEEKLY">{masks.recurrenceFrequency("BIWEEKLY")}</SelectItem>
+                        <SelectItem value="MONTHLY">{masks.recurrenceFrequency("MONTHLY")}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -580,10 +637,11 @@ export function AppointmentDialog({
                     <Input
                       id="rec-count"
                       type="number"
+                      inputMode="numeric"
                       min={2}
                       max={24}
                       value={occurrences}
-                      onChange={(e) => setOccurrences(e.target.value)}
+                      onChange={(e) => setOccurrences(masks.recurrenceCount(e.target.value))}
                       className="tabular-nums"
                     />
                   </div>

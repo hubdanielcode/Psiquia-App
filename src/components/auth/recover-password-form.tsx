@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, KeyRound, Loader2, Lock, Mail } from "lucide-react";
+import { ArrowRight, CheckCircle2, Eye, EyeClosed, KeyRound, Loader2, Lock, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { requestPasswordResetAction, resetPasswordAction } from "@/actions/auth";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { isValidEmail } from "@/lib/masks-and-regex";
+import { masks } from "@/lib/masks";
 
 interface RecoverPasswordFormProps {
   token?: string;
@@ -21,6 +23,8 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = React.useState(false);
   const [isPending, setIsPending] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[] | undefined>>({});
@@ -32,6 +36,12 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
     setErrorMsg(null);
     setSuccessMsg(null);
     setFieldErrors({});
+
+    if (!isValidEmail(email)) {
+      setFieldErrors({ email: ["Informe um endereço de e-mail válido."] });
+      return;
+    }
+
     setIsPending(true);
 
     try {
@@ -107,17 +117,26 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
             <div className="space-y-1.5">
               <Label htmlFor="new-password">Nova senha</Label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
+                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#5B566E]/70" />
                 <Input
                   id="new-password"
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
                   placeholder="Mínimo 6 caracteres"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-9"
+                  className="pl-9 pr-10"
                   required
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Ocultar nova senha" : "Mostrar nova senha"}
+                  aria-pressed={showPassword}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#5B566E] transition-colors hover:bg-[#EEEDF5]/70 hover:text-[#1E1B29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A00AA]/35 cursor-pointer"
+                >
+                  {showPassword ? <Eye className="h-4 w-4" /> : <EyeClosed className="h-4 w-4" />}
+                </button>
               </div>
               {fieldErrors.password?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.password[0]}</p>}
             </div>
@@ -125,17 +144,26 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
             <div className="space-y-1.5">
               <Label htmlFor="confirm-new-password">Confirmar nova senha</Label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
+                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#5B566E]/70" />
                 <Input
                   id="confirm-new-password"
-                  type="password"
+                  type={showConfirmPassword ? "text" : "password"}
                   autoComplete="new-password"
                   placeholder="Repita a nova senha"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="pl-9"
+                  className="pl-9 pr-10"
                   required
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  aria-label={showConfirmPassword ? "Ocultar confirmação de senha" : "Mostrar confirmação de senha"}
+                  aria-pressed={showConfirmPassword}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#5B566E] transition-colors hover:bg-[#EEEDF5]/70 hover:text-[#1E1B29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A00AA]/35 cursor-pointer"
+                >
+                  {showConfirmPassword ? <Eye className="h-4 w-4" /> : <EyeClosed className="h-4 w-4" />}
+                </button>
               </div>
               {fieldErrors.confirmPassword?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.confirmPassword[0]}</p>}
             </div>
@@ -188,8 +216,9 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
                 type="email"
                 placeholder="voce@clinica.com.br"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => setEmail(masks.email(e.target.value))}
                 className="pl-9"
+                maxLength={120}
                 required
               />
             </div>

@@ -4,6 +4,8 @@
  * regardless of the host server or browser timezone.
  */
 
+import { REGEX } from "./masks-and-regex";
+
 export const UTC_MINUS_3_OFFSET_MS = -3 * 60 * 60 * 1000;
 
 export const WORKING_HOURS = [
@@ -108,7 +110,7 @@ export function formatDateISOKeyUTC3(date: Date): string {
  * Converts an HTML date input string (YYYY-MM-DD) into DD/MMMM/YYYY.
  */
 export function isoDateToDDMMMMYYYY(isoDate: string): string | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  const match = REGEX.DATE_ISO.exec(isoDate.trim());
   if (!match) return null;
   const year = Number(match[1]);
   const monthIndex = Number(match[2]) - 1;
@@ -135,7 +137,7 @@ export function parseDDMMMMYYYYToUTC3Date(
   hour: number,
   minute = 0
 ): Date | null {
-  const match = /^(\d{2})\/([A-Za-zÀ-ÿ]+)\/(\d{4})$/.exec(
+  const match = REGEX.DATE_DD_MMMM_YYYY.exec(
     formattedDate.trim()
   );
   if (!match) return null;
@@ -242,6 +244,29 @@ export function getWeekDaysUTC3(anchorDate: Date): Array<{
 export function addDaysUTC3(date: Date, days: number): Date {
   const p = getUTC3Parts(date);
   return buildUTC3Date(p.year, p.monthIndex, p.day + days, p.hour, p.minute);
+}
+
+/**
+ * Shifts a Date by a number of calendar months in UTC-3, clamping the day when
+ * the target month has fewer days (e.g. Jan 31 + 1 month -> Feb 28/29), while
+ * preserving the exact UTC-3 hour and minute.
+ */
+export function addMonthsUTC3(date: Date, months: number): Date {
+  const p = getUTC3Parts(date);
+  const totalMonths = p.year * 12 + p.monthIndex + months;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonthIndex = ((totalMonths % 12) + 12) % 12;
+  const daysInTargetMonth = new Date(
+    Date.UTC(targetYear, targetMonthIndex + 1, 0)
+  ).getUTCDate();
+  const clampedDay = Math.min(p.day, daysInTargetMonth);
+  return buildUTC3Date(
+    targetYear,
+    targetMonthIndex,
+    clampedDay,
+    p.hour,
+    p.minute
+  );
 }
 
 /**

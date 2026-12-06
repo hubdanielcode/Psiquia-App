@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { CalendarPlus, Check, CircleDollarSign, FileDown, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarPlus, Check, CheckCheck, CircleDollarSign, FileDown, Pencil, Plus, Trash2, Video } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatDateDDMMMMYYYY, formatHourUTC3 } from "@/lib/date-utils";
 import { formatBRL } from "@/lib/assistant-utils";
+import { formatConfirmationStatusLabel } from "@/lib/whatsapp-cloud";
 import type { AppointmentDTO } from "@/actions/appointments";
 
 interface AppointmentsTableProps {
@@ -62,7 +63,30 @@ export function AppointmentsTable({ appointments, isPro = false, onEdit, onToggl
             return (
               <TableRow key={appt.id}>
                 <TableCell>
-                  <p className="font-semibold text-[#1E1B29]">{appt.name}</p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="font-semibold text-[#1E1B29]">{appt.name}</p>
+                    {appt.confirmationStatus && appt.confirmationStatus !== "PENDING" && (
+                      <Badge
+                        variant={
+                          appt.confirmationStatus === "CONFIRMED"
+                            ? "teal"
+                            : appt.confirmationStatus === "CANCELLED"
+                              ? "outline"
+                              : appt.confirmationStatus === "RESCHEDULE_REQUESTED"
+                                ? "warning"
+                                : "secondary"
+                        }
+                        className={
+                          appt.confirmationStatus === "CANCELLED"
+                            ? "gap-1 border-red-200 bg-red-50 px-1.5 py-0 text-[10px] text-[#C62828]"
+                            : "gap-1 px-1.5 py-0 text-[10px]"
+                        }
+                      >
+                        <CheckCheck className="h-2.5 w-2.5" />
+                        {formatConfirmationStatusLabel(appt.confirmationStatus)}
+                      </Badge>
+                    )}
+                  </div>
                   {appt.notes && <p className="mt-0.5 max-w-xs truncate text-xs text-[#5B566E]">{appt.notes}</p>}
                 </TableCell>
                 <TableCell className="text-sm tabular-nums text-[#1E1B29]/85">{formatDateDDMMMMYYYY(dateObj)}</TableCell>
@@ -102,6 +126,24 @@ export function AppointmentsTable({ appointments, isPro = false, onEdit, onToggl
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="inline-flex items-center justify-end gap-1">
+                    {appt.meetLink && (
+                      <Button
+                        asChild
+                        variant="ghost"
+                        size="icon"
+                        title="Abrir sala no Google Meet"
+                        className="h-8 w-8 text-[#0F766E] hover:bg-[#ECFDFB]"
+                      >
+                        <a
+                          href={appt.meetLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Abrir Google Meet de ${appt.name}`}
+                        >
+                          <Video className="h-3.5 w-3.5" />
+                        </a>
+                      </Button>
+                    )}
                     {isPro && appt.isPaid && typeof appt.priceCents === "number" && appt.priceCents > 0 && (
                       <Button
                         asChild

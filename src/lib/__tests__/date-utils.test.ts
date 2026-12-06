@@ -6,6 +6,7 @@ import {
   UTC_MINUS_3_OFFSET_MS,
   WORKING_HOURS,
   addDaysUTC3,
+  addMonthsUTC3,
   buildUTC3Date,
   describeRelativeTimeUTC3,
   formatDateDDMMMMYYYY,
@@ -164,6 +165,19 @@ test("addDaysUTC3 shifts dates forward and backward while preserving UTC-3 clock
   const feb29Leap = addDaysUTC3(feb28Leap, 1);
   assert.equal(formatDateISOKeyUTC3(feb29Leap), "2024-02-29");
   assert.equal(getUTC3Parts(feb29Leap).hour, 14);
+});
+
+test("addMonthsUTC3 shifts months in UTC-3 with month-end clamping and year rollover", () => {
+  const jan31 = buildUTC3Date(2026, 0, 31, 20, 15);
+  assert.equal(formatDateISOKeyUTC3(addMonthsUTC3(jan31, 1)), "2026-02-28");
+  assert.equal(formatDateISOKeyUTC3(addMonthsUTC3(jan31, 2)), "2026-03-31");
+  assert.equal(formatDateISOKeyUTC3(addMonthsUTC3(jan31, 3)), "2026-04-30");
+  assert.equal(getUTC3Parts(addMonthsUTC3(jan31, 1)).hour, 20);
+  assert.equal(getUTC3Parts(addMonthsUTC3(jan31, 1)).minute, 15);
+
+  const dec15 = buildUTC3Date(2026, 11, 15, 21, 0);
+  assert.equal(formatDateISOKeyUTC3(addMonthsUTC3(dec15, 1)), "2027-01-15");
+  assert.equal(formatDateISOKeyUTC3(addMonthsUTC3(dec15, -1)), "2026-11-15");
 });
 
 test("describeRelativeTimeUTC3 formats imminent, started, today, tomorrow, past, and future sessions", () => {

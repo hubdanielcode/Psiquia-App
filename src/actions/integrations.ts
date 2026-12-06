@@ -1,0 +1,390 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
+import { isProSubscription } from "@/lib/billing";
+import { getAppBaseUrl } from "@/lib/stripe";
+import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import {
+  confirmationStatusSchema,
+  isWhatsAppCloudConfigured,
+  isWhatsAppWebhookConfigured,
+  whatsappSettingsSchema,
+  type ConfirmationStatus,
+} from "@/lib/whatsapp-cloud";
+import { dispatchDueWhatsAppReminders, type ReminderDispatchSummary } from "@/lib/whatsapp-dispatcher";
+import { googleCalendarSettingsSchema, isGoogleCalendarOAuthConfigured } from "@/lib/google-calendar";
+import { syncGoogleCalendarTwoWay, type GoogleTwoWaySyncSummary } from "@/lib/google-calendar-sync";
+import type { ActionResult } from "@/actions/auth";
+
+export interface WhatsAppLogDTO {
+  id: string;
+  appointmentId: string;
+  patientName: string;
+  appointmentDate: string;
+  phoneE164: string;
+  status: string;
+  direction: string;
+  bodyPreview: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+}
+
+export interface IntegrationsOverviewDTO {
+  isPro: boolean;
+  appBaseUrl: string;
+  whatsapp: {
+    cloudApiConfigured: boolean;
+    webhookConfigured: boolean;
+    webhookUrl: string;
+    enabled: boolean;
+    leadHours: number;
+    templateName: string | null;
+    recentLogs: WhatsAppLogDTO[];
+  };
+  googleCalendar: {
+    oauthConfigured: boolean;
+    connected: boolean;
+    accountEmail: string | null;
+    calendarId: string;
+    syncEnabled: boolean;
+    autoCreateMeetLinks: boolean;
+    lastSyncedAt: string | null;
+    lastSyncError: string | null;
+  };
+}
+
+async function requireUserId(): Promise<string | null> {
+  const session = await auth();
+  return session?.user?.id ?? null;
+}
+
+export async function getIntegrationsOverview(): Promise<IntegrationsOverviewDTO | null> {
+  const userId = await requireUserId();
+  if (!userId) return null;
+
+  const [subscription, scheduleConfig, googleIntegration, recentLogRows] = await Promise.all([
+    prisma.subscription.findUnique({ where: { userId } }),
+    prisma.clinicScheduleConfig.findUnique({ where: { userId } }),
+    prisma.googleCalendarIntegration.findUnique({ where: { userId } }),
+    prisma.whatsAppReminderLog.findMany({
+      where: { userId },
+      include: {
+        appointment: {
+          select: { name: true, date: true },
+        },
+      },
+      orderBy: { created_at: "desc" },
+      take: 25,
+    }),
+  ]);
+
+  const appBaseUrl = getAppBaseUrl();
+
+  return {
+    isPro: isProSubscription(subscription),
+    appBaseUrl,
+    whatsapp: {
+      cloudApiConfigured: isWhatsAppCloudConfigured(),
+      webhookConfigured: isWhatsAppWebhookConfigured(),
+      webhookUrl: `${appBaseUrl}/api/webhooks/whatsapp`,
+      enabled: scheduleConfig?.whatsappRemindersEnabled ?? false,
+      leadHours: scheduleConfig?.whatsappLeadHours ?? 24,
+      templateName: scheduleConfig?.whatsappTemplateName ?? null,
+      recentLogs: recentLogRows.map((row) => ({
+        id: row.id,
+        appointmentId: row.appointmentId,
+        patientName: row.appointment.name,
+        appointmentDate: row.appointment.date.toISOString(),
+        phoneE164: row.phoneE164,
+        status: row.status,
+        direction: row.direction,
+        bodyPreview: row.bodyPreview,
+        errorMessage: row.errorMessage,
+        createdAt: row.created_at.toISOString(),
+      })),
+    },
+    googleCalendar: {
+      oauthConfigured: isGoogleCalendarOAuthConfigured(),
+      connected: Boolean(googleIntegration),
+      accountEmail: googleIntegration?.googleAccountEmail ?? null,
+      calendarId: googleIntegration?.calendarId ?? "primary",
+      syncEnabled: googleIntegration?.syncEnabled ?? true,
+      autoCreateMeetLinks: googleIntegration?.autoCreateMeetLinks ?? true,
+      lastSyncedAt: googleIntegration?.lastSyncedAt ? googleIntegration.lastSyncedAt.toISOString() : null,
+      lastSyncError: googleIntegration?.lastSyncError ?? null,
+    },
+  };
+}
+
+export async function updateWhatsAppAutomationSettingsAction(input: {
+  whatsappRemindersEnabled: boolean;
+  whatsappLeadHours: number;
+  whatsappTemplateName?: string | null;
+}): Promise<ActionResult<{ enabled: boolean; leadHours: number; templateName: string | null }>> {
+  const userId = await requireUserId();
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  const parsed = whatsappSettingsSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: parsed.error.issues[0]?.message ?? "Configuração de WhatsApp inválida.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  try {
+    const subscription = await prisma.subscription.findUnique({
+      where: { userId },
+    });
+    if (!isProSubscription(subscription)) {
+      return {
+        success: false,
+        message: "Lembretes automáticos via WhatsApp Cloud API são exclusivos do Marcaí Pro.",
+      };
+    }
+
+    const updated = await prisma.clinicScheduleConfig.upsert({
+      where: { userId },
+      create: {
+        userId,
+        whatsappRemindersEnabled: parsed.data.whatsappRemindersEnabled,
+        whatsappLeadHours: parsed.data.whatsappLeadHours,
+        whatsappTemplateName: parsed.data.whatsappTemplateName,
+      },
+      update: {
+        whatsappRemindersEnabled: parsed.data.whatsappRemindersEnabled,
+        whatsappLeadHours: parsed.data.whatsappLeadHours,
+        whatsappTemplateName: parsed.data.whatsappTemplateName,
+      },
+    });
+
+    revalidatePath("/integrations");
+    revalidatePath("/dashboard");
+
+    return {
+      success: true,
+      message: updated.whatsappRemindersEnabled
+        ? `Lembretes automáticos ativados (${updated.whatsappLeadHours}h antes da sessão).`
+        : "Lembretes automáticos pausados.",
+      data: {
+        enabled: updated.whatsappRemindersEnabled,
+        leadHours: updated.whatsappLeadHours,
+        templateName: updated.whatsappTemplateName,
+      },
+    };
+  } catch (error) {
+    console.error("updateWhatsAppAutomationSettingsAction error:", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível salvar as configurações de WhatsApp."),
+    };
+  }
+}
+
+export async function runWhatsAppRemindersNowAction(): Promise<ActionResult<ReminderDispatchSummary>> {
+  const userId = await requireUserId();
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  try {
+    const subscription = await prisma.subscription.findUnique({
+      where: { userId },
+    });
+    if (!isProSubscription(subscription)) {
+      return {
+        success: false,
+        message: "Disparo automático de lembretes é exclusivo do Marcaí Pro.",
+      };
+    }
+
+    if (!isWhatsAppCloudConfigured()) {
+      return {
+        success: false,
+        message: "Configure WHATSAPP_CLOUD_ACCESS_TOKEN e WHATSAPP_CLOUD_PHONE_NUMBER_ID no .env para disparar mensagens reais via Meta API.",
+      };
+    }
+
+    const summary = await dispatchDueWhatsAppReminders({ userId });
+    revalidatePath("/integrations");
+    revalidatePath("/dashboard");
+
+    if (summary.eligibleAppointments === 0) {
+      return {
+        success: true,
+        message:
+          summary.skippedNoPhone > 0
+            ? `Nenhum lembrete enviado (${summary.skippedNoPhone} sessão(ões) na janela sem WhatsApp cadastrado).`
+            : "Nenhuma sessão pendente na janela de lembrete neste momento.",
+        data: summary,
+      };
+    }
+
+    return {
+      success: true,
+      message: `Disparo concluído: ${summary.sentCount} enviado(s), ${summary.failedCount} falha(s).`,
+      data: summary,
+    };
+  } catch (error) {
+    console.error("runWhatsAppRemindersNowAction error:", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível executar a fila de lembretes agora."),
+    };
+  }
+}
+
+export async function updateGoogleCalendarSettingsAction(input: {
+  syncEnabled: boolean;
+  autoCreateMeetLinks: boolean;
+}): Promise<ActionResult<{ syncEnabled: boolean; autoCreateMeetLinks: boolean }>> {
+  const userId = await requireUserId();
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  const parsed = googleCalendarSettingsSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: "Configuração do Google Calendar inválida.",
+    };
+  }
+
+  try {
+    const existing = await prisma.googleCalendarIntegration.findUnique({
+      where: { userId },
+    });
+    if (!existing) {
+      return {
+        success: false,
+        message: "Conecte sua conta Google antes de alterar estas opções.",
+      };
+    }
+
+    const updated = await prisma.googleCalendarIntegration.update({
+      where: { userId },
+      data: {
+        syncEnabled: parsed.data.syncEnabled,
+        autoCreateMeetLinks: parsed.data.autoCreateMeetLinks,
+      },
+    });
+
+    revalidatePath("/integrations");
+    return {
+      success: true,
+      message: "Preferências do Google Calendar e Meet salvas.",
+      data: {
+        syncEnabled: updated.syncEnabled,
+        autoCreateMeetLinks: updated.autoCreateMeetLinks,
+      },
+    };
+  } catch (error) {
+    console.error("updateGoogleCalendarSettingsAction error:", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível salvar as preferências do Google Calendar."),
+    };
+  }
+}
+
+export async function syncGoogleCalendarNowAction(): Promise<ActionResult<GoogleTwoWaySyncSummary>> {
+  const userId = await requireUserId();
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  try {
+    const summary = await syncGoogleCalendarTwoWay(userId);
+    revalidatePath("/integrations");
+    revalidatePath("/dashboard");
+
+    return {
+      success: true,
+      message: `Sincronização concluída: ${summary.importedCount} importado(s), ${summary.updatedCount} atualizado(s), ${summary.pushedCount} enviado(s) ao Google.`,
+      data: summary,
+    };
+  } catch (error) {
+    console.error("syncGoogleCalendarNowAction error:", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível sincronizar com o Google Calendar agora."),
+    };
+  }
+}
+
+export async function disconnectGoogleCalendarAction(): Promise<ActionResult<null>> {
+  const userId = await requireUserId();
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  try {
+    await prisma.googleCalendarIntegration.deleteMany({
+      where: { userId },
+    });
+
+    revalidatePath("/integrations");
+    return {
+      success: true,
+      message: "Google Calendar desconectado com sucesso.",
+      data: null,
+    };
+  } catch (error) {
+    console.error("disconnectGoogleCalendarAction error:", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível desconectar o Google Calendar."),
+    };
+  }
+}
+
+export async function updateAppointmentConfirmationStatusAction(
+  appointmentId: string,
+  status: ConfirmationStatus,
+): Promise<ActionResult<{ confirmationStatus: ConfirmationStatus }>> {
+  const userId = await requireUserId();
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  const parsed = confirmationStatusSchema.safeParse(status);
+  if (!parsed.success) {
+    return { success: false, message: "Status de confirmação inválido." };
+  }
+
+  try {
+    const existing = await prisma.appointment.findFirst({
+      where: { id: appointmentId, userId },
+    });
+    if (!existing) {
+      return { success: false, message: "Agendamento não encontrado." };
+    }
+
+    await prisma.appointment.update({
+      where: { id: existing.id },
+      data: {
+        confirmationStatus: parsed.data,
+        ...(parsed.data === "CONFIRMED" ? { confirmedAt: new Date() } : {}),
+      },
+    });
+
+    revalidatePath("/dashboard");
+    return {
+      success: true,
+      message: "Status de confirmação atualizado.",
+      data: { confirmationStatus: parsed.data },
+    };
+  } catch (error) {
+    console.error("updateAppointmentConfirmationStatusAction error:", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível atualizar o status de confirmação."),
+    };
+  }
+}

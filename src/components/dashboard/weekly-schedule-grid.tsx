@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Ban, CalendarPlus, Check, Clock, Plus, Repeat } from "lucide-react";
+import { Ban, CalendarPlus, Check, CheckCheck, Clock, Plus, Repeat, Video } from "lucide-react";
+import { formatConfirmationStatusLabel } from "@/lib/whatsapp-cloud";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -48,19 +49,8 @@ export function WeeklyScheduleGrid({
   onCreateFirst,
 }: WeeklyScheduleGridProps) {
   const prefersReduced = useReducedMotion();
-  const [now, setNow] = React.useState<Date>(() => new Date());
-
-  React.useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
 
   const slots = React.useMemo(() => generateScheduleSlots(scheduleConfig), [scheduleConfig]);
-
-  const nowParts = React.useMemo(() => getUTC3Parts(now), [now]);
-  const nowTotalMinutes = nowParts.hour * 60 + nowParts.minute;
-  const nowTodayIso = React.useMemo(() => formatDateISOKeyUTC3(now), [now]);
-  const slotStep = scheduleConfig.slotDurationMinutes || 60;
 
   // Index appointments by "YYYY-MM-DD|rowMinutes" in UTC-3 for O(1) lookup per cell
   const slotMap = React.useMemo(() => {
@@ -152,11 +142,6 @@ export function WeeklyScheduleGrid({
                     blockedSlots,
                   );
 
-                  const isNowInsideSlot =
-                    day.isoKey === nowTodayIso && nowTotalMinutes >= slot.totalMinutes && nowTotalMinutes < slot.totalMinutes + slotStep;
-
-                  const nowOffsetPercent = isNowInsideSlot ? Math.min(92, Math.max(6, ((nowTotalMinutes - slot.totalMinutes) / slotStep) * 100)) : 0;
-
                   return (
                     <div
                       key={key}
@@ -167,18 +152,6 @@ export function WeeklyScheduleGrid({
                         !blockReason && cellAppointments.length === 0 && "hover:bg-[#F6F5FA]",
                       )}
                     >
-                      {/* Gently pulsing UTC-3 current-time indicator line */}
-                      {isNowInsideSlot && (
-                        <div
-                          aria-label={`Horário atual: ${formatHourUTC3(now)}`}
-                          style={{ top: `${nowOffsetPercent}%` }}
-                          className="pointer-events-none absolute inset-x-0 z-10 flex items-center"
-                        >
-                          <span className="animate-now-dot -ml-1 h-2 w-2 rounded-full bg-[#0D9488] shadow-[0_0_0_3px_rgba(13,148,136,0.18)]" />
-                          <span className="h-[1.5px] flex-1 bg-[#0D9488]/85" />
-                        </div>
-                      )}
-
                       {cellAppointments.length === 0 ? (
                         blockReason ? (
                           <div className="flex h-full min-h-15.5 w-full items-center justify-center rounded-lg px-1 text-center">
@@ -226,12 +199,20 @@ export function WeeklyScheduleGrid({
                               >
                                 <div className="flex items-center justify-between gap-1">
                                   <p className="truncate text-xs font-semibold text-[#1E1B29]">{appt.name}</p>
-                                  {appt.seriesId && (
-                                    <Repeat
-                                      className="h-3 w-3 shrink-0 text-[#5B566E]"
-                                      aria-label="Sessão recorrente"
-                                    />
-                                  )}
+                                  <div className="flex shrink-0 items-center gap-1">
+                                    {appt.meetLink && (
+                                      <Video
+                                        className="h-3 w-3 text-[#0F766E]"
+                                        aria-label="Google Meet disponível"
+                                      />
+                                    )}
+                                    {appt.seriesId && (
+                                      <Repeat
+                                        className="h-3 w-3 text-[#5B566E]"
+                                        aria-label="Sessão recorrente"
+                                      />
+                                    )}
+                                  </div>
                                 </div>
                                 <div className="mt-1 flex items-center justify-between gap-1">
                                   <span className="text-[10px] font-medium tabular-nums text-[#5B566E]">
@@ -247,6 +228,26 @@ export function WeeklyScheduleGrid({
                                     <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">Cobrar</span>
                                   )}
                                 </div>
+                                {appt.confirmationStatus && appt.confirmationStatus !== "PENDING" && (
+                                  <div className="mt-1 flex items-center gap-1">
+                                    <span
+                                      className={cn(
+                                        "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold",
+                                        appt.confirmationStatus === "CONFIRMED" &&
+                                          "bg-emerald-50 text-emerald-700",
+                                        appt.confirmationStatus === "REMINDER_SENT" &&
+                                          "bg-[#F3E8FA] text-[#7A00AA]",
+                                        appt.confirmationStatus === "CANCELLED" &&
+                                          "bg-red-50 text-[#C62828]",
+                                        appt.confirmationStatus === "RESCHEDULE_REQUESTED" &&
+                                          "bg-amber-50 text-amber-800",
+                                      )}
+                                    >
+                                      <CheckCheck className="h-2.5 w-2.5" />
+                                      {formatConfirmationStatusLabel(appt.confirmationStatus)}
+                                    </span>
+                                  </div>
+                                )}
                               </motion.button>
                             );
                           })}

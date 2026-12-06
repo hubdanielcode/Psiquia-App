@@ -59,7 +59,9 @@ import {
   type PatientHistoryDTO,
 } from "@/actions/patients";
 import { buildWhatsAppUrl, formatBRL, formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
-import { formatCPF } from "@/lib/clinic-utils";
+import { formatCPF, isValidCPF } from "@/lib/clinic-utils";
+import { isValidEmail, isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
+import { masks } from "@/lib/masks";
 import { formatDateDDMMMMYYYY, formatDateISOKeyUTC3, formatHourUTC3 } from "@/lib/date-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
@@ -127,10 +129,10 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
   const openEdit = (p: PatientDTO) => {
     setEditing(p);
     setName(p.name);
-    setPhone(p.phone ?? "");
+    setPhone(p.phone ? masks.phoneNumber(p.phone) : "");
     setEmail(p.email ?? "");
     setCpf(p.cpf ? formatCPF(p.cpf) : "");
-    setPriceInput(formatCentsForInput(p.defaultPriceCents));
+    setPriceInput(masks.sessionPrice(formatCentsForInput(p.defaultPriceCents)));
     setPackageCredits(String(p.packageCredits));
     setNotes(p.notes ?? "");
     setFieldErrors({});
@@ -143,9 +145,27 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
     setFieldErrors({});
     setFormError(null);
 
+    const clientErrors: Record<string, string[]> = {};
+    if (!isValidFullName(name)) {
+      clientErrors.name = ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."];
+    }
+    if (phone.trim().length > 0 && !isValidPhoneBR(phone)) {
+      clientErrors.phone = ["Informe um WhatsApp válido com DDD (ex: (00) 90000-0000)."];
+    }
+    if (cpf.trim().length > 0 && !isValidCPF(cpf)) {
+      clientErrors.cpf = ["CPF inválido. Confira os 11 dígitos."];
+    }
+    if (email.trim().length > 0 && !isValidEmail(email)) {
+      clientErrors.email = ["Informe um e-mail válido."];
+    }
+
     const parsedPrice = parseBRLInputToCents(priceInput);
     if (!parsedPrice.valid) {
-      setFieldErrors({ defaultPriceCents: ["Informe um valor válido em reais (ex: 200,00)."] });
+      clientErrors.defaultPriceCents = ["Informe um valor válido em reais (ex: 200,00)."];
+    }
+
+    if (Object.keys(clientErrors).length > 0 || !parsedPrice.valid) {
+      setFieldErrors(clientErrors);
       return;
     }
 
@@ -543,9 +563,25 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                 <Input
                   id="p-name"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    const masked = masks.name(e.target.value);
+                    setName(masked);
+                    if (fieldErrors.name && isValidFullName(masked)) {
+                      setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                    }
+                  }}
+                  onBlur={() => {
+                    if (name.trim().length > 0 && !isValidFullName(name)) {
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        name: ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."],
+                      }));
+                    }
+                  }}
+                  aria-invalid={Boolean(fieldErrors.name?.[0])}
                   placeholder="Ex: Marina Albuquerque"
                   className="pl-9"
+                  maxLength={120}
                   required
                 />
               </div>
@@ -558,9 +594,12 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                 <Input
                   id="p-phone"
                   type="tel"
+                  inputMode="tel"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(masks.phoneNumber(e.target.value))}
                   placeholder="(00) 90000-0000"
+                  maxLength={15}
+                  className="tabular-nums"
                 />
                 {fieldErrors.phone?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.phone[0]}</p>}
               </div>
@@ -569,10 +608,12 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                 <Label htmlFor="p-cpf">CPF (opcional — para recibos)</Label>
                 <Input
                   id="p-cpf"
+                  inputMode="numeric"
                   value={cpf}
-                  onChange={(e) => setCpf(e.target.value)}
+                  onChange={(e) => setCpf(masks.cpf(e.target.value))}
                   placeholder="000.000.000-00"
-                  maxLength={18}
+                  maxLength={14}
+                  className="tabular-nums"
                 />
                 {fieldErrors.cpf?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.cpf[0]}</p>}
               </div>
@@ -585,10 +626,11 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                   <span className="pointer-events-none absolute left-3 top-2.5 text-xs font-bold text-[#282828]/50">R$</span>
                   <Input
                     id="p-price"
-                    inputMode="decimal"
+                    inputMode="numeric"
                     value={priceInput}
-                    onChange={(e) => setPriceInput(e.target.value)}
+                    onChange={(e) => setPriceInput(masks.sessionPrice(e.target.value))}
                     placeholder="200,00"
+                    maxLength={14}
                     className="pl-9 tabular-nums"
                   />
                 </div>
@@ -600,10 +642,11 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                 <Input
                   id="p-credits"
                   type="number"
+                  inputMode="numeric"
                   min={0}
                   max={200}
                   value={packageCredits}
-                  onChange={(e) => setPackageCredits(e.target.value)}
+                  onChange={(e) => setPackageCredits(masks.packageCredits(e.target.value))}
                   className="tabular-nums"
                 />
               </div>
@@ -615,8 +658,9 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                 id="p-email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => setEmail(masks.email(e.target.value))}
                 placeholder="paciente@email.com"
+                maxLength={120}
               />
               {fieldErrors.email?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.email[0]}</p>}
             </div>
@@ -626,7 +670,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
               <Input
                 id="p-notes"
                 value={notes}
-                onChange={(e) => setNotes(e.target.value)}
+                onChange={(e) => setNotes(masks.patientNotes(e.target.value))}
                 placeholder="Ex: Prefere horários à tarde, convênio particular"
                 maxLength={500}
               />
@@ -785,8 +829,9 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                       <Input
                         id="cn-title"
                         value={noteTitle}
-                        onChange={(e) => setNoteTitle(e.target.value)}
+                        onChange={(e) => setNoteTitle(masks.clinicalNoteTitle(e.target.value))}
                         placeholder="Ex: Sessão 4 — Evolução"
+                        maxLength={120}
                         required
                       />
                     </div>

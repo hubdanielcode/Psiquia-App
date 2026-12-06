@@ -34,7 +34,9 @@ import {
   formatCentsForInput,
   parseBRLInputToCents,
 } from "@/lib/assistant-utils";
-import { formatCPF } from "@/lib/clinic-utils";
+import { formatCPF, isValidCPF } from "@/lib/clinic-utils";
+import { isValidProfessionalRegistry, isValidSpecialtyTitle } from "@/lib/masks-and-regex";
+import { masks } from "@/lib/masks";
 import { buildReceitaSaudeCsv } from "@/lib/fiscal-utils";
 import { formatDateDDMMMMYYYY, formatHourUTC3, getUTC3Parts } from "@/lib/date-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
@@ -54,7 +56,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
     data.profile.professionalCpf ? formatCPF(data.profile.professionalCpf) : ""
   );
   const [bookingPriceInput, setBookingPriceInput] = React.useState(
-    formatCentsForInput(data.profile.defaultBookingPriceCents)
+    masks.sessionPrice(formatCentsForInput(data.profile.defaultBookingPriceCents))
   );
   const [bookingDescription, setBookingDescription] = React.useState(
     data.profile.bookingDescription ?? ""
@@ -104,6 +106,18 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
     const parsedPrice = parseBRLInputToCents(bookingPriceInput);
     if (!parsedPrice.valid) {
       toast.error("Informe um valor de consulta válido em reais (ex: 200,00).");
+      return;
+    }
+    if (professionalTitle.trim().length > 0 && !isValidSpecialtyTitle(professionalTitle)) {
+      toast.error("Especialidade inválida (use apenas letras, sem números ou símbolos).");
+      return;
+    }
+    if (professionalRegistry.trim().length > 0 && !isValidProfessionalRegistry(professionalRegistry)) {
+      toast.error("Registro profissional inválido (ex: CRP 06/123456 ou CRM-SP 123456).");
+      return;
+    }
+    if (professionalCpf.trim().length > 0 && !isValidCPF(professionalCpf)) {
+      toast.error("CPF do profissional inválido. Confira os 11 dígitos.");
       return;
     }
 
@@ -264,7 +278,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                   <Input
                     id="booking-slug"
                     value={bookingSlug}
-                    onChange={(e) => setBookingSlug(e.target.value)}
+                    onChange={(e) => setBookingSlug(masks.bookingSlug(e.target.value))}
                     placeholder="dra-camila-silva"
                     maxLength={50}
                   />
@@ -301,10 +315,11 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                   <span className="pointer-events-none absolute left-3 top-2.5 text-xs font-bold text-[#282828]/50">R$</span>
                   <Input
                     id="booking-price"
-                    inputMode="decimal"
+                    inputMode="numeric"
                     value={bookingPriceInput}
-                    onChange={(e) => setBookingPriceInput(e.target.value)}
+                    onChange={(e) => setBookingPriceInput(masks.sessionPrice(e.target.value))}
                     placeholder="200,00"
+                    maxLength={14}
                     className="pl-9 tabular-nums"
                   />
                 </div>
@@ -315,7 +330,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                 <Input
                   id="booking-desc"
                   value={bookingDescription}
-                  onChange={(e) => setBookingDescription(e.target.value)}
+                  onChange={(e) => setBookingDescription(masks.bookingDescription(e.target.value))}
                   placeholder="Ex: Atendimento presencial e online. Duração de 50 minutos."
                   maxLength={400}
                 />
@@ -344,7 +359,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                   <Input
                     id="clinic-name"
                     value={clinicName}
-                    onChange={(e) => setClinicName(e.target.value)}
+                    onChange={(e) => setClinicName(masks.clinicName(e.target.value))}
                     placeholder="Ex: Dra. Camila Silva"
                     maxLength={120}
                   />
@@ -356,7 +371,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                     <Input
                       id="prof-title"
                       value={professionalTitle}
-                      onChange={(e) => setProfessionalTitle(e.target.value)}
+                      onChange={(e) => setProfessionalTitle(masks.professionalTitle(e.target.value))}
                       placeholder="Ex: Psicóloga Clínica"
                       maxLength={100}
                     />
@@ -366,9 +381,9 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                     <Input
                       id="prof-reg"
                       value={professionalRegistry}
-                      onChange={(e) => setProfessionalRegistry(e.target.value)}
+                      onChange={(e) => setProfessionalRegistry(masks.professionalRegistry(e.target.value))}
                       placeholder="Ex: CRP 06/123456"
-                      maxLength={60}
+                      maxLength={30}
                     />
                   </div>
                 </div>
@@ -377,10 +392,12 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                   <Label htmlFor="prof-cpf">CPF do profissional</Label>
                   <Input
                     id="prof-cpf"
+                    inputMode="numeric"
                     value={professionalCpf}
-                    onChange={(e) => setProfessionalCpf(e.target.value)}
+                    onChange={(e) => setProfessionalCpf(masks.cpf(e.target.value))}
                     placeholder="000.000.000-00"
-                    maxLength={18}
+                    maxLength={14}
+                    className="tabular-nums"
                   />
                 </div>
               </div>

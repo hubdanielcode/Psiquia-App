@@ -6,8 +6,11 @@ import {
   isTransientGeminiError,
   rawCopilotResponseSchema,
   sanitizeCopilotProposedAction,
+  sanitizeCopilotProposedActionWithReason,
+  type CopilotScheduleGuard,
   type OwnedAppointmentLike,
 } from "../assistant-copilot";
+import { buildUTC3Date } from "../date-utils";
 
 const OWNED_APPOINTMENTS: OwnedAppointmentLike[] = [
   {
@@ -286,4 +289,170 @@ test("sanitizeCopilotProposedAction enforces ownership and state rules for mark_
     null
   );
   assert.equal(sanitizeCopilotProposedAction(null, OWNED_APPOINTMENTS), null);
+});
+
+test("sanitizeCopilotProposedActionWithReason blocks closed weekdays, out-of-hours, and BlockedSlots", () => {
+  const scheduleGuard: CopilotScheduleGuard = {
+    config: {
+      workStartMinutes: 420, // 07:00
+      workEndMinutes: 1080, // 18:00
+      slotDurationMinutes: 60,
+      workingDays: [1, 2, 3, 4, 5], // Mon–Fri only (Saturday & Sunday closed)
+    },
+    blockedSlots: [
+      {
+        id: "block-lunch",
+        title: "Almoço",
+        dayOfWeek: 1, // Monday
+        dateIso: null,
+        startMinutes: 720, // 12:00
+        endMinutes: 780, // 13:00
+      },
+      {
+        id: "block-holiday",
+        title: "Natal",
+        dayOfWeek: null,
+        dateIso: "2026-12-25", // Friday
+        startMinutes: 0,
+        endMinutes: 1440,
+      },
+    ],
+  };
+
+  // Closed weekday: 06/Dezembro/2026 is a Sunday (dayOfWeek = 0)
+  const closedDay = sanitizeCopilotProposedActionWithReason(
+    {
+      type: "create_appointment",
+      name: "Bruno Matias",
+      dateFormatted: "06/Dezembro/2026",
+      hour: 10,
+      isPaid: true,
+    },
+    OWNED_APPOINTMENTS,
+    scheduleGuard
+  );
+  assert.equal(closedDay.action, null);
+  assert.ok(closedDay.blockedReason?.includes("fechada"));
+  assert.ok(closedDay.blockedReason?.includes("Domingo"));
+
+  // Recurring weekly block: 07/Dezembro/2026 is a Monday, 12:00h is Almoço
+  const lunchReschedule = sanitizeCopilotProposedActionWithReason(
+    {
+      type: "reschedule_appointment",
+      appointmentId: "appt-unpaid-1",
+      dateFormatted: "07/Dezembro/2026",
+      hour: 12,
+    },
+    OWNED_APPOINTMENTS,
+    scheduleGuard
+  );
+  assert.equal(lunchReschedule.action, null);
+  assert.ok(lunchReschedule.blockedReason?.includes("Almoço"));
+
+  // Specific holiday date block: 25/Dezembro/2026 is Friday (working day) but blocked as Natal
+  const holidayCreate = sanitizeCopilotProposedActionWithReason(
+    {
+      type: "create_appointment",
+      name: "Bruno Matias",
+      dateFormatted: "25/Dezembro/2026",
+      hour: 10,
+    },
+    OWNED_APPOINTMENTS,
+    scheduleGuard
+  );
+  assert.equal(holidayCreate.action, null);
+  assert.ok(holidayCreate.blockedReason?.includes("Natal"));
+
+  // Outside configured working hours (19:00h > 18:00h)
+  const afterHours = sanitizeCopilotProposedActionWithReason(
+    {
+      type: "create_appointment",
+      name: "Bruno Matias",
+      dateFormatted: "07/Dezembro/2026",
+      hour: 19,
+    },
+    OWNED_APPOINTMENTS,
+    scheduleGuard
+  );
+  assert.equal(afterHours.action, null);
+  assert.ok(afterHours.blockedReason?.includes("fora do seu expediente"));
+
+  // Open working day & custom early working hour (Monday 07:00h -> allowed because workStartMinutes = 420)
+  const validEarly = sanitizeCopilotProposedActionWithReason(
+    {
+      type: "create_appointment",
+      name: "Bruno Matias",
+      dateFormatted: "07/Dezembro/2026",
+      hour: 7,
+      isPaid: true,
+    },
+    OWNED_APPOINTMENTS,
+    scheduleGuard
+  );
+  assert.equal(validEarly.blockedReason, null);
+  assert.deepEqual(validEarly.action, {
+    type: "create_appointment",
+    name: "Bruno Matias",
+    dateFormatted: "07/Dezembro/2026",
+    hour: 7,
+    isPaid: true,
+    priceCents: null,
+    phone: null,
+    notes: null,
+  });
+
+  // Double-booking conflict on an open slot (04/Dezembro/2026 10:00h already booked)
+  const datedOwned: OwnedAppointmentLike[] = [
+    {
+      ...OWNED_APPOINTMENTS[0],
+      date: buildUTC3Date(2026, 11, 4, 10, 0), // Friday 04/12 10:00
+      durationMinutes: 60,
+    },
+    {
+      ...OWNED_APPOINTMENTS[1],
+      date: buildUTC3Date(2026, 11, 4, 14, 0), // Friday 04/12 14:00
+      durationMinutes: 60,
+    },
+  ];
+
+  const doubleBookCreate = sanitizeCopilotProposedActionWithReason(
+    {
+      type: "create_appointment",
+      name: "Outro Paciente",
+      dateFormatted: "04/Dezembro/2026",
+      hour: 10,
+    },
+    datedOwned,
+    scheduleGuard
+  );
+  assert.equal(doubleBookCreate.action, null);
+  assert.ok(doubleBookCreate.blockedReason?.includes("Rafael Mendes"));
+
+  // Rescheduling appt-paid-2 onto appt-unpaid-1's 10:00 slot -> blocked
+  const doubleBookReschedule = sanitizeCopilotProposedActionWithReason(
+    {
+      type: "reschedule_appointment",
+      appointmentId: "appt-paid-2",
+      dateFormatted: "04/Dezembro/2026",
+      hour: 10,
+    },
+    datedOwned,
+    scheduleGuard
+  );
+  assert.equal(doubleBookReschedule.action, null);
+  assert.ok(doubleBookReschedule.blockedReason?.includes("Rafael Mendes"));
+
+  // Rescheduling appt-paid-2 to an open 15:00 slot -> succeeds
+  const openReschedule = sanitizeCopilotProposedActionWithReason(
+    {
+      type: "reschedule_appointment",
+      appointmentId: "appt-paid-2",
+      dateFormatted: "04/Dezembro/2026",
+      hour: 15,
+    },
+    datedOwned,
+    scheduleGuard
+  );
+  assert.equal(openReschedule.blockedReason, null);
+  assert.equal(openReschedule.action?.type, "reschedule_appointment");
 });

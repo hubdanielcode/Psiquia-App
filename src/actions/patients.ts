@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { patientInputSchema } from "@/lib/validations";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { normalizeConfirmationStatus } from "@/lib/whatsapp-cloud";
 import type { ActionResult } from "@/actions/auth";
 import type { AppointmentDTO } from "@/actions/appointments";
 
@@ -120,6 +121,10 @@ export async function getPatientHistoryAction(
       priceCents: a.priceCents,
       phone: a.phone,
       notes: a.notes,
+      confirmationStatus: normalizeConfirmationStatus(a.confirmationStatus),
+      reminderSentAt: a.reminderSentAt ? a.reminderSentAt.toISOString() : null,
+      googleEventId: a.googleEventId ?? null,
+      meetLink: a.meetLink ?? null,
       patientId: a.patientId,
       seriesId: a.seriesId,
       created_at: a.created_at.toISOString(),

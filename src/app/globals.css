@@ -96,7 +96,7 @@
   body {
     background-color: var(--surface-canvas);
     color: var(--text);
-    @apply antialiased selection:bg-[#E5E5E5] selection:text-[#DAB5FF];
+    @apply antialiased selection:bg-[#7A00AA] selection:text-[#FFFFFF];
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
@@ -122,18 +122,6 @@
   }
 }
 
-@keyframes marcai-now-pulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.55;
-    transform: scale(1.18);
-  }
-}
-
 .animate-mesh-a {
   animation: marcai-mesh-drift-a 26s ease-in-out infinite;
 }
@@ -142,18 +130,13 @@
   animation: marcai-mesh-drift-b 30s ease-in-out infinite;
 }
 
-.animate-now-dot {
-  animation: marcai-now-pulse 2.4s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
 
   .animate-mesh-a,
-  .animate-mesh-b,
-  .animate-now-dot {
+  .animate-mesh-b {
     animation: none !important;
   }
 }
