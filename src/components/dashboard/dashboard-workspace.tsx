@@ -2,12 +2,30 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, CreditCard, Crown, LayoutGrid, List, Loader2, Lock, Plus, SlidersHorizontal, Sparkles, Users } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  CreditCard,
+  Crown,
+  LayoutGrid,
+  List,
+  Loader2,
+  Lock,
+  Plus,
+  SlidersHorizontal,
+  Sparkles,
+  Users,
+} from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MOTION_EASE_OUT, StaggerGroup, StaggerItem } from "@/components/motion/motion-primitives";
 import { useAssistantDrawer } from "@/components/layout/assistant-context";
 import { WeeklyScheduleGrid } from "@/components/dashboard/weekly-schedule-grid";
 import { AppointmentsTable } from "@/components/dashboard/appointments-table";
@@ -193,20 +211,12 @@ export function DashboardWorkspace({
       return next.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     });
     if (usedPackageForPatientId) {
-      setPatients((prev) =>
-        prev.map((p) =>
-          p.id === usedPackageForPatientId
-            ? { ...p, packageCredits: Math.max(0, p.packageCredits - 1) }
-            : p
-        )
-      );
+      setPatients((prev) => prev.map((p) => (p.id === usedPackageForPatientId ? { ...p, packageCredits: Math.max(0, p.packageCredits - 1) } : p)));
     }
   };
 
   const handleSeriesSaved = (created: AppointmentDTO[]) => {
-    setAppointments((prev) =>
-      [...prev, ...created].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    );
+    setAppointments((prev) => [...prev, ...created].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()));
   };
 
   const handleDeleted = (deletedId: string) => {
@@ -247,9 +257,7 @@ export function DashboardWorkspace({
     }
   };
 
-  const handleExecuteProposedAction = async (
-    action: CopilotProposedAction
-  ): Promise<boolean> => {
+  const handleExecuteProposedAction = async (action: CopilotProposedAction): Promise<boolean> => {
     try {
       if (action.type === "create_appointment") {
         const res = await createAppointmentAction({
@@ -277,9 +285,7 @@ export function DashboardWorkspace({
           return false;
         }
         toast.success(res.message);
-        setAppointments((prev) =>
-          prev.map((item) => (item.id === res.data!.id ? res.data! : item))
-        );
+        setAppointments((prev) => prev.map((item) => (item.id === res.data!.id ? res.data! : item)));
         return true;
       }
 
@@ -309,12 +315,7 @@ export function DashboardWorkspace({
 
       return false;
     } catch (error) {
-      toast.error(
-        getFriendlyErrorMessage(
-          error,
-          "Não foi possível executar a ação sugerida agora. Tente novamente."
-        )
-      );
+      toast.error(getFriendlyErrorMessage(error, "Não foi possível executar a ação sugerida agora. Tente novamente."));
       return false;
     }
   };
@@ -334,18 +335,19 @@ export function DashboardWorkspace({
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Section 1: Greeting, Primary "Novo Agendamento" Button & KPI Summary */}
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6 lg:px-8">
+      {/* Section 1: Greeting, Primary CTA & Multi-Tone Metric Cards */}
       <section className="space-y-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-bold uppercase tracking-widest text-[#7A00AA]">
-                Painel da Agenda • {formatDateDDMMMMYYYY(new Date())} (UTC-3)
-              </p>
+              <p className="text-xs font-medium text-[#5B566E]">{formatDateDDMMMMYYYY(new Date())} · Horário de Brasília (UTC-3)</p>
               {billing.isPro ? (
                 <Link href="/billing">
-                  <Badge variant="purpleSoft" className="gap-1 hover:bg-[#7A00AA]/15">
+                  <Badge
+                    variant="purpleSoft"
+                    className="gap-1 hover:bg-[#7A00AA]/15"
+                  >
                     <Crown className="h-3 w-3" />
                     Marcaí Pro
                   </Badge>
@@ -353,30 +355,30 @@ export function DashboardWorkspace({
               ) : (
                 <Link
                   href="/billing"
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                     appointments.length >= FREE_APPOINTMENT_LIMIT
                       ? "border-[#C62828]/30 bg-[#C62828]/8 text-[#C62828] hover:bg-[#C62828]/12"
-                      : "border-[#E5E5E5] bg-[#FFFFFF] text-[#282828]/75 hover:border-[#7A00AA]/40 hover:text-[#7A00AA]"
+                      : "border-[#E4E2EE] bg-[#FFFFFF] text-[#5B566E] hover:border-[#CFCBDD] hover:text-[#1E1B29]"
                   }`}
                 >
                   <span>
-                    Plano Gratuito • {appointments.length}/{FREE_APPOINTMENT_LIMIT}
+                    Plano Gratuito · {appointments.length}/{FREE_APPOINTMENT_LIMIT}
                   </span>
-                  <span className="text-[#7A00AA]">• Upgrade</span>
+                  <span className="font-semibold text-[#7A00AA]">Upgrade</span>
                 </Link>
               )}
             </div>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#282828] sm:text-3xl">Olá, {userName.split(" ")[0]}</h1>
+            <h1 className="mt-1 text-2xl font-bold tracking-2xl text-[#1E1B29] sm:text-3xl">Olá, {userName.split(" ")[0]}</h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               asChild
               variant="outline"
-              className="h-11 rounded-xl border-[#E5E5E5] px-3.5 hover:border-[#7A00AA]/40 hover:bg-[#7A00AA]/4 hover:text-[#7A00AA]"
+              className="h-10 px-3.5"
             >
               <Link href="/patients">
-                <Users className="h-4 w-4 text-[#7A00AA]" />
+                <Users className="h-4 w-4 text-[#5B566E]" />
                 <span className="hidden sm:inline">Pacientes</span>
               </Link>
             </Button>
@@ -384,21 +386,21 @@ export function DashboardWorkspace({
               type="button"
               variant="outline"
               onClick={() => setScheduleDialogOpen(true)}
-              className="h-11 rounded-xl border-[#E5E5E5] px-3.5 hover:border-[#7A00AA]/40 hover:bg-[#7A00AA]/4 hover:text-[#7A00AA]"
+              className="h-10 px-3.5"
             >
-              <SlidersHorizontal className="h-4 w-4 text-[#7A00AA]" />
+              <SlidersHorizontal className="h-4 w-4 text-[#5B566E]" />
               <span className="hidden sm:inline">Horários</span>
             </Button>
             <Button
               type="button"
               variant="outline"
               onClick={() => setIsOpen(true)}
-              className="h-11 rounded-xl border-[#E5E5E5] px-4 hover:border-[#7A00AA]/40 hover:bg-[#7A00AA]/4 hover:text-[#7A00AA]"
+              className="h-10 px-3.5"
             >
               <Sparkles className="h-4 w-4 text-[#7A00AA]" />
               Assistente Virtual
               {!billing.canUseAssistant && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-[#7A00AA]/10 px-1.5 py-0.5 text-[10px] font-extrabold text-[#7A00AA]">
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-[#F3E8FA] px-1.5 py-0.5 text-[10px] font-semibold text-[#7A00AA]">
                   <Lock className="h-2.5 w-2.5" />
                   PRO
                 </span>
@@ -407,7 +409,7 @@ export function DashboardWorkspace({
             <Button
               type="button"
               onClick={() => openCreateModal()}
-              className="h-11 rounded-xl px-5 font-bold shadow-sm"
+              className="h-10 px-4.5 font-semibold"
             >
               <Plus className="h-4 w-4" />
               Novo Agendamento
@@ -415,61 +417,76 @@ export function DashboardWorkspace({
           </div>
         </div>
 
-        {/* Clean 3-Card Summary Row */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="flex items-center justify-between rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-4">
-            <div>
-              <p className="text-xs font-semibold text-[#282828]/60">Sessões nesta semana</p>
-              <p className="mt-1 text-2xl font-extrabold tabular-nums text-[#282828]">{weekAppointmentsCount}</p>
+        {/* 3 Layered Metric Cards with Supporting Colors (Neutral, Teal, Amber/Teal) */}
+        <StaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <StaggerItem>
+            <div className="flex h-full items-center justify-between rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] p-5 shadow-var(--shadow-sm) transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-var(--shadow-md)">
+              <div>
+                <p className="text-xs font-medium text-[#5B566E]">Sessões nesta semana</p>
+                <p className="mt-1.5 text-2xl font-bold tracking-[-0.02em] tabular-nums text-[#1E1B29]">{weekAppointmentsCount}</p>
+              </div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-[#E4E2EE] bg-[#EEEDF5] text-[#1E1B29]">
+                <CalendarDays className="h-5 w-5" />
+              </div>
             </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#7A00AA]/10 text-[#7A00AA]">
-              <CalendarDays className="h-5 w-5" />
-            </div>
-          </div>
+          </StaggerItem>
 
-          <div className="flex items-center justify-between rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-4">
-            <div className="min-w-0 pr-2">
-              <p className="text-xs font-semibold text-[#282828]/60">Próximo atendimento</p>
-              {nextUpcoming ? (
-                <>
-                  <p className="mt-1 truncate text-base font-extrabold text-[#282828]">{nextUpcoming.name}</p>
-                  <p className="text-xs font-semibold text-[#7A00AA]">{describeRelativeTimeUTC3(new Date(nextUpcoming.date))}</p>
-                </>
-              ) : (
-                <p className="mt-1 text-sm font-semibold text-[#282828]/45">Nenhum horário futuro</p>
-              )}
+          <StaggerItem>
+            <div className="flex h-full items-center justify-between rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] p-5 shadow-var(--shadow-sm) transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-var(--shadow-md)">
+              <div className="min-w-0 pr-2">
+                <p className="text-xs font-medium text-[#5B566E]">Próximo atendimento</p>
+                {nextUpcoming ? (
+                  <>
+                    <p className="mt-1 truncate text-base font-semibold text-[#1E1B29]">{nextUpcoming.name}</p>
+                    <p className="mt-0.5 text-xs font-medium text-[#0F766E]">{describeRelativeTimeUTC3(new Date(nextUpcoming.date))}</p>
+                  </>
+                ) : (
+                  <p className="mt-1.5 text-sm font-medium text-[#5B566E]/75">Nenhum horário futuro</p>
+                )}
+              </div>
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-[#99F6E4] bg-[#ECFDFB] text-[#0F766E]">
+                <Clock className="h-5 w-5" />
+              </div>
             </div>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#7A00AA]/10 text-[#7A00AA]">
-              <Sparkles className="h-5 w-5" />
-            </div>
-          </div>
+          </StaggerItem>
 
-          <button
-            type="button"
-            onClick={() => setIsOpen(true)}
-            className="flex items-center justify-between rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-4 text-left transition-colors hover:border-[#7A00AA]/40 cursor-pointer"
-          >
-            <div>
-              <p className="text-xs font-semibold text-[#282828]/60">Pagamentos a cobrar</p>
-              <p className="mt-1 text-2xl font-extrabold tabular-nums text-[#282828]">{unpaidCount}</p>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#282828] text-[#FFFFFF]">
-              <CreditCard className="h-5 w-5" />
-            </div>
-          </button>
-        </div>
+          <StaggerItem>
+            <button
+              type="button"
+              onClick={() => setIsOpen(true)}
+              className="flex h-full w-full items-center justify-between rounded-2xll border border-[#E4E2EE] bg-[#FFFFFF] p-5 text-left shadow-var(--shadow-sm) transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#CFCBDD] hover:shadow-var(--shadow-md) active:scale-[0.99] cursor-pointer"
+            >
+              <div>
+                <p className="text-xs font-medium text-[#5B566E]">Pagamentos a cobrar</p>
+                <div className="mt-1.5 flex items-baseline gap-2">
+                  <p className="text-2xl font-bold tracking-[-0.02em] tabular-nums text-[#1E1B29]">{unpaidCount}</p>
+                  <span className={`text-xs font-medium ${unpaidCount === 0 ? "text-[#0F766E]" : "text-amber-800"}`}>
+                    {unpaidCount === 0 ? "Tudo em dia" : "Pendentes"}
+                  </span>
+                </div>
+              </div>
+              <div
+                className={`flex h-10 w-10 items-center justify-center rounded-[12px] border ${
+                  unpaidCount === 0 ? "border-[#99F6E4] bg-[#ECFDFB] text-[#0F766E]" : "border-amber-200 bg-amber-50 text-amber-800"
+                }`}
+              >
+                {unpaidCount === 0 ? <CheckCircle2 className="h-5 w-5" /> : <CreditCard className="h-5 w-5" />}
+              </div>
+            </button>
+          </StaggerItem>
+        </StaggerGroup>
       </section>
 
-      {/* Section 2: Week Navigator, View Toggle & Schedule Grid (08:00h - 20:00h) */}
+      {/* Section 2: Week Navigator, Sliding View Switcher & Schedule */}
       <section className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <div className="inline-flex items-center rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] p-1">
+          <div className="flex items-center gap-3">
+            <div className="inline-flex items-center rounded-[10px] border border-[#E4E2EE] bg-[#FFFFFF] p-0.5 shadow-var(--shadow-sm)">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 rounded-lg"
+                className="h-8 w-8 rounded-[8px]"
                 onClick={() => setWeekAnchor((d) => addDaysUTC3(d, -7))}
                 aria-label="Semana anterior"
               >
@@ -479,7 +496,7 @@ export function DashboardWorkspace({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-8 rounded-lg px-3 text-xs font-bold"
+                className="h-8 rounded-[8px] px-3 text-xs font-semibold text-[#1E1B29]"
                 onClick={() => setWeekAnchor(new Date())}
               >
                 Hoje
@@ -488,7 +505,7 @@ export function DashboardWorkspace({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 rounded-lg"
+                className="h-8 w-8 rounded-[8px]"
                 onClick={() => setWeekAnchor((d) => addDaysUTC3(d, 7))}
                 aria-label="Próxima semana"
               >
@@ -496,50 +513,89 @@ export function DashboardWorkspace({
               </Button>
             </div>
 
-            <span className="text-sm font-bold text-[#282828] tabular-nums">{weekRangeLabel}</span>
+            <span className="text-sm font-semibold text-[#1E1B29] tabular-nums">{weekRangeLabel}</span>
           </div>
 
-          <Tabs
-            value={viewMode}
-            onValueChange={(v) => setViewMode(v === "table" ? "table" : "grid")}
+          {/* Sliding View Switcher */}
+          <div
+            role="tablist"
+            aria-label="Visualização da agenda"
+            className="relative inline-flex items-center rounded-[10px] border border-[#E4E2EE] bg-[#EEEDF5] p-1"
           >
-            <TabsList>
-              <TabsTrigger
-                value="grid"
-                className="gap-1.5"
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                Grade Semanal
-              </TabsTrigger>
-              <TabsTrigger
-                value="table"
-                className="gap-1.5"
-              >
-                <List className="h-3.5 w-3.5" />
-                Tabela ({appointments.length})
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+            {(
+              [
+                { id: "grid", label: "Grade Semanal", Icon: LayoutGrid },
+                { id: "table", label: `Tabela (${appointments.length})`, Icon: List },
+              ] as const
+            ).map(({ id, label, Icon }) => {
+              const active = viewMode === id;
+              return (
+                <button
+                  key={id}
+                  role="tab"
+                  type="button"
+                  aria-selected={active}
+                  onClick={() => setViewMode(id)}
+                  className={`relative z-10 inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    active ? "text-[#7A00AA]" : "text-[#5B566E] hover:text-[#1E1B29]"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="dashboard-view-pill"
+                      transition={{ duration: 0.2, ease: MOTION_EASE_OUT }}
+                      className="absolute inset-0 -z-10 rounded-[8px] bg-[#FFFFFF] shadow-var(--shadow-sm)"
+                    />
+                  )}
+                  <Icon className="h-3.5 w-3.5" />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {viewMode === "grid" ? (
-          <WeeklyScheduleGrid
-            weekDays={weekDays}
-            appointments={appointments}
-            scheduleConfig={scheduleConfig}
-            blockedSlots={blockedSlots}
-            onSelectEmptySlot={(iso, hour, minute) => openCreateModal(iso, hour, minute)}
-            onSelectAppointment={openEditModal}
-          />
-        ) : (
-          <AppointmentsTable
-            appointments={appointments}
-            isPro={billing.isPro}
-            onEdit={openEditModal}
-            onTogglePaid={handleTogglePaid}
-            onDelete={handleDeleteFromTable}
-          />
-        )}
+        <AnimatePresence
+          mode="wait"
+          initial={false}
+        >
+          {viewMode === "grid" ? (
+            <motion.div
+              key="grid"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: MOTION_EASE_OUT }}
+            >
+              <WeeklyScheduleGrid
+                weekDays={weekDays}
+                appointments={appointments}
+                scheduleConfig={scheduleConfig}
+                blockedSlots={blockedSlots}
+                onSelectEmptySlot={(iso, hour, minute) => openCreateModal(iso, hour, minute)}
+                onSelectAppointment={openEditModal}
+                onCreateFirst={() => openCreateModal()}
+              />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="table"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: MOTION_EASE_OUT }}
+            >
+              <AppointmentsTable
+                appointments={appointments}
+                isPro={billing.isPro}
+                onEdit={openEditModal}
+                onTogglePaid={handleTogglePaid}
+                onDelete={handleDeleteFromTable}
+                onCreateFirst={() => openCreateModal()}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </section>
 
       {/* Appointment Create / Edit Modal */}
@@ -593,12 +649,10 @@ export function DashboardWorkspace({
             <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-[#7A00AA] text-[#FFFFFF]">
               <Crown className="h-5 w-5" />
             </div>
-            <DialogTitle className="text-xl font-extrabold">
-              Limite de {FREE_APPOINTMENT_LIMIT} agendamentos atingido
-            </DialogTitle>
+            <DialogTitle className="text-xl font-extrabold">Limite de {FREE_APPOINTMENT_LIMIT} agendamentos atingido</DialogTitle>
             <DialogDescription>
-              O plano Gratuito inclui até {FREE_APPOINTMENT_LIMIT} agendamentos na sua agenda. Faça upgrade para o{" "}
-              <strong>Marcaí Pro</strong> para liberar agendamentos ilimitados e o Assistente Virtual de cobranças.
+              O plano Gratuito inclui até {FREE_APPOINTMENT_LIMIT} agendamentos na sua agenda. Faça upgrade para o <strong>Marcaí Pro</strong> para
+              liberar agendamentos ilimitados e o Assistente Virtual de cobranças.
             </DialogDescription>
           </DialogHeader>
 

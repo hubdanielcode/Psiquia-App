@@ -95,7 +95,7 @@ export function PublicBookingClient({ data }: PublicBookingClientProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F2FC] text-[#282828]">
+    <div className="min-h-screen bg-[#F6F5FA] text-[#1E1B29]">
       <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
         {/* Professional Header */}
         <div className="rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-6 shadow-xs">

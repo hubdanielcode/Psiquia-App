@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Calendar, CheckCircle2, CircleDollarSign, FileDown, Pencil, Trash2 } from "lucide-react";
+import { CalendarPlus, Check, CircleDollarSign, FileDown, Pencil, Plus, Trash2 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,28 +15,39 @@ interface AppointmentsTableProps {
   onEdit: (appointment: AppointmentDTO) => void;
   onTogglePaid: (appointment: AppointmentDTO) => void;
   onDelete: (appointment: AppointmentDTO) => void;
+  onCreateFirst?: () => void;
 }
 
-export function AppointmentsTable({ appointments, isPro = false, onEdit, onTogglePaid, onDelete }: AppointmentsTableProps) {
+export function AppointmentsTable({ appointments, isPro = false, onEdit, onTogglePaid, onDelete, onCreateFirst }: AppointmentsTableProps) {
   if (appointments.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#E5E5E5] bg-[#FFFFFF] px-6 py-14 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#7A00AA]/10 text-[#7A00AA]">
-          <Calendar className="h-6 w-6" />
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] px-6 py-16 text-center shadow-var(--shadow-sm)">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#99F6E4] bg-[#ECFDFB] text-[#0F766E]">
+          <CalendarPlus className="h-6 w-6" />
         </div>
-        <h3 className="mt-4 text-base font-bold text-[#282828]">Nenhum agendamento encontrado</h3>
-        <p className="mt-1 max-w-sm text-sm text-[#282828]/60">
-          Clique no botão <strong>Novo Agendamento</strong> para cadastrar seu primeiro paciente na agenda.
+        <h3 className="mt-4 text-base font-semibold tracking-[-0.015em] text-[#1E1B29]">Nenhum agendamento ainda</h3>
+        <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-[#5B566E]">
+          Cadastre seu primeiro atendimento para visualizá-lo na tabela e acompanhar datas e pagamentos em UTC-3.
         </p>
+        {onCreateFirst && (
+          <Button
+            type="button"
+            onClick={onCreateFirst}
+            className="mt-5"
+          >
+            <Plus className="h-4 w-4" />
+            Criar primeiro agendamento
+          </Button>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] shadow-[0_2px_10px_rgba(40,40,40,0.03)]">
+    <div className="overflow-hidden rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] shadow-var(--shadow-sm)">
       <Table>
         <TableHeader>
-          <TableRow className="hover:bg-transparent">
+          <TableRow className="bg-[#F6F5FA]/60 hover:bg-[#F6F5FA]/60">
             <TableHead>Paciente</TableHead>
             <TableHead>Data (UTC-3)</TableHead>
             <TableHead>Horário</TableHead>
@@ -51,16 +62,16 @@ export function AppointmentsTable({ appointments, isPro = false, onEdit, onToggl
             return (
               <TableRow key={appt.id}>
                 <TableCell>
-                  <p className="font-bold text-[#282828]">{appt.name}</p>
-                  {appt.notes && <p className="mt-0.5 max-w-xs truncate text-xs text-[#282828]/55">{appt.notes}</p>}
+                  <p className="font-semibold text-[#1E1B29]">{appt.name}</p>
+                  {appt.notes && <p className="mt-0.5 max-w-xs truncate text-xs text-[#5B566E]">{appt.notes}</p>}
                 </TableCell>
-                <TableCell className="font-medium tabular-nums">{formatDateDDMMMMYYYY(dateObj)}</TableCell>
-                <TableCell className="tabular-nums font-semibold text-[#7A00AA]">{formatHourUTC3(dateObj)}</TableCell>
-                <TableCell className="tabular-nums text-sm font-semibold text-[#282828]">
+                <TableCell className="text-sm tabular-nums text-[#1E1B29]/85">{formatDateDDMMMMYYYY(dateObj)}</TableCell>
+                <TableCell className="tabular-nums text-sm font-semibold text-[#1E1B29]">{formatHourUTC3(dateObj)}</TableCell>
+                <TableCell className="tabular-nums text-sm font-medium text-[#1E1B29]">
                   {typeof appt.priceCents === "number" && appt.priceCents > 0 ? (
                     formatBRL(appt.priceCents)
                   ) : (
-                    <span className="text-xs font-normal text-[#282828]/40">—</span>
+                    <span className="text-xs font-normal text-[#5B566E]/60">—</span>
                   )}
                 </TableCell>
                 <TableCell>
@@ -72,16 +83,16 @@ export function AppointmentsTable({ appointments, isPro = false, onEdit, onToggl
                   >
                     {appt.isPaid ? (
                       <Badge
-                        variant="purpleSoft"
+                        variant="teal"
                         className="gap-1"
                       >
-                        <CheckCircle2 className="h-3 w-3" />
+                        <Check className="h-3 w-3" />
                         Pago
                       </Badge>
                     ) : (
                       <Badge
-                        variant="secondary"
-                        className="gap-1 hover:bg-[#E5E5E5]"
+                        variant="warning"
+                        className="gap-1 hover:bg-amber-100/80"
                       >
                         <CircleDollarSign className="h-3 w-3" />
                         Pendente
@@ -97,9 +108,14 @@ export function AppointmentsTable({ appointments, isPro = false, onEdit, onToggl
                         variant="ghost"
                         size="icon"
                         title="Baixar Recibo PDF"
-                        className="h-8 w-8 text-[#7A00AA] hover:bg-[#7A00AA]/10"
+                        className="h-8 w-8 text-[#0F766E] hover:bg-[#ECFDFB]"
                       >
-                        <a href={`/api/receipts/${appt.id}`} target="_blank" rel="noopener noreferrer" aria-label={`Baixar recibo PDF de ${appt.name}`}>
+                        <a
+                          href={`/api/receipts/${appt.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Baixar recibo PDF de ${appt.name}`}
+                        >
                           <FileDown className="h-3.5 w-3.5" />
                         </a>
                       </Button>
@@ -109,9 +125,9 @@ export function AppointmentsTable({ appointments, isPro = false, onEdit, onToggl
                       variant="ghost"
                       size="sm"
                       onClick={() => onEdit(appt)}
-                      className="h-8 gap-1.5 text-xs"
+                      className="h-8 gap-1.5 text-xs text-[#1E1B29]"
                     >
-                      <Pencil className="h-3.5 w-3.5 text-[#7A00AA]" />
+                      <Pencil className="h-3.5 w-3.5 text-[#5B566E]" />
                       Alterar
                     </Button>
                     <Button
@@ -120,7 +136,7 @@ export function AppointmentsTable({ appointments, isPro = false, onEdit, onToggl
                       size="icon"
                       onClick={() => onDelete(appt)}
                       aria-label={`Excluir agendamento de ${appt.name}`}
-                      className="h-8 w-8 text-[#282828]/60 hover:bg-red-50 hover:text-[#C62828]"
+                      className="h-8 w-8 text-[#5B566E] hover:bg-red-50 hover:text-[#C62828]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>

@@ -1,49 +1,118 @@
 import Link from "next/link";
-import { ArrowRight, BellRing, CalendarClock, CheckCircle2, CreditCard, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, CreditCard, FileText, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { auth } from "@/auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LegalFooter } from "@/components/layout/legal-footer";
 import { PricingSection } from "@/components/billing/pricing-section";
+import { CalendarMockup } from "@/components/landing/calendar-mockup";
+import { AnimatedMeshBackground, FadeInView, StaggerGroup, StaggerItem } from "@/components/motion/motion-primitives";
+
+const SOCIAL_PROOF_METRICS = [
+  { value: "12.400+", label: "Sessões organizadas por mês" },
+  { value: "98%", label: "Redução de esquecimentos de cobrança" },
+  { value: "UTC-3", label: "Precisão no horário oficial de Brasília" },
+] as const;
+
+const PLACEHOLDER_TESTIMONIALS = [
+  {
+    quote: "Finalmente saí das planilhas soltas. Em poucos minutos sei quem confirmou a sessão e quem ainda está com pagamento pendente.",
+    author: "Dra. Mariana C.",
+    role: "Psicóloga Clínica · São Paulo",
+  },
+  {
+    quote: "A grade semanal é calma e direta. Consigo reagendar pacientes e acompanhar o consultório sem me perder em menus confusos.",
+    author: "Dr. Thiago R.",
+    role: "Fisioterapeuta · Belo Horizonte",
+  },
+  {
+    quote: "O assistente de cobranças e a garantia de organização por paciente trouxeram outra tranquilidade para minha rotina semanal.",
+    author: "Dra. Juliana F.",
+    role: "Terapeuta Integrativa · Curitiba",
+  },
+] as const;
+
+const FEATURES = [
+  {
+    id: "grade",
+    icon: CalendarClock,
+    tone: "neutral" as const,
+    title: "Grade Semanal Inteligente",
+    description: "Horários configuráveis em UTC-3, destaque para o dia atual e bloqueio rápido de intervalos ou feriados.",
+  },
+  {
+    id: "assistente",
+    icon: Sparkles,
+    tone: "purple" as const,
+    title: "Assistente Virtual com IA (Pro)",
+    description: "Lembretes de sessões, cobranças no WhatsApp em 1 clique e copiloto Gemini para agendar ou remarcar.",
+  },
+  {
+    id: "financeiro",
+    icon: CreditCard,
+    tone: "teal" as const,
+    title: "Controle de Pagamentos Claro",
+    description: "Veja em segundos o que já foi pago e o que está pendente, com acompanhamento mensal em reais.",
+  },
+  {
+    id: "pacientes",
+    icon: Users,
+    tone: "neutral" as const,
+    title: "Cadastro e Histórico de Pacientes",
+    description: "Centralize contatos, pacotes de sessões e anotações administrativas de cada paciente com segurança.",
+  },
+  {
+    id: "recibos",
+    icon: FileText,
+    tone: "teal" as const,
+    title: "Recibos e Link Público",
+    description: "Emita recibos organizados para o Receita Saúde e compartilhe seu link de agendamento quando desejar.",
+  },
+  {
+    id: "seguranca",
+    icon: ShieldCheck,
+    tone: "neutral" as const,
+    title: "Privacidade e LGPD por Padrão",
+    description: "Banco PostgreSQL isolado com Row-Level Security, criptografia em trânsito e login seguro com Google ou e-mail.",
+  },
+] as const;
 
 export default async function LandingPage() {
   const session = await auth();
   const isAuthenticated = Boolean(session?.user);
+
   return (
-    <div className="flex flex-col text-[#282828]">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-[#7A00AA]/10">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -top-32 right-0 h-105 w-105 rounded-full bg-[#DAB5FF]/35 blur-3xl"
-        />
-        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-12 lg:px-8">
-          <div className="lg:col-span-6 space-y-6">
+    <div className="flex flex-col bg-[#F6F5FA] text-[#1E1B29]">
+      {/* Hero Section with Discreet Blurred Mesh Gradient */}
+      <section className="relative overflow-hidden border-b border-[#E4E2EE]">
+        <AnimatedMeshBackground variant="light" />
+
+        <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-12 lg:px-8">
+          <FadeInView className="space-y-6 lg:col-span-6">
             <Badge
-              variant="purpleSoft"
+              variant="teal"
               className="px-3 py-1 text-xs"
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              Agenda Semanal + Assistente Virtual em UTC-3
+              <Check className="h-3 w-3" />
+              Feito para psicólogos, terapeutas e clínicas
             </Badge>
 
-            <h1 className="text-4xl font-extrabold tracking-tight text-[#282828] sm:text-5xl lg:text-[3.25rem] lg:leading-[1.1]">
-              Sua agenda clínica <span className="text-[#7A00AA]">organizada</span>, sem esquecer sessões nem cobranças.
+            <h1 className="text-4xl font-bold tracking-[-0.03em] text-[#1E1B29] sm:text-5xl lg:leading-[1.08]">
+              Sua agenda clínica com <span className="text-[#7A00AA]">clareza e calma</span>, do agendamento ao pagamento.
             </h1>
 
-            <p className="max-w-xl text-base leading-relaxed text-[#282828]/70 sm:text-lg">
-              O <strong className="font-semibold text-[#282828]">Marcaí</strong> reúne seus atendimentos das 08:00h às 20:00h em uma grade limpa e
-              moderna, com um assistente virtual que avisa o horário de cada sessão e lembra você de cobrar os pagamentos pendentes.
+            <p className="max-w-xl text-base leading-relaxed text-[#5B566E] sm:text-lg">
+              O Marcaí organiza seus atendimentos semanais em horário oficial de Brasília (UTC-3), protege os registros dos seus pacientes e lembra
+              você de cada sessão e cobrança pendente.
             </p>
 
-            <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
               <Button
                 asChild
                 size="lg"
-                className="rounded-xl px-7"
               >
-                <Link href="/auth?mode=signup">
-                  Criar conta gratuita
+                <Link href={isAuthenticated ? "/dashboard" : "/auth?mode=signup"}>
+                  {isAuthenticated ? "Abrir minha agenda" : "Criar conta gratuita"}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
@@ -51,97 +120,68 @@ export default async function LandingPage() {
                 asChild
                 variant="outline"
                 size="lg"
-                className="rounded-xl px-7"
               >
-                <Link href="/auth?mode=signin">Já tenho conta</Link>
+                <Link href={isAuthenticated ? "/billing" : "/auth?mode=signin"}>{isAuthenticated ? "Ver planos" : "Já tenho conta"}</Link>
               </Button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-4 text-xs font-medium text-[#282828]/65">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 ">
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-[#7A00AA]" />
-                Horário oficial de Brasília (UTC-3)
+                <Check className="h-3.5 w-3.5 text-[#0D9488]" />
+                Grátis até 25 agendamentos
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-[#7A00AA]" />
-                Login com Google ou E-mail
+                <Check className="h-3.5 w-3.5 text-[#0D9488]" />
+                Login com Google ou e-mail
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-[#7A00AA]" />
-                Dados salvos com segurança
+                <Check className="h-3.5 w-3.5 text-[#0D9488]" />
+                Garantia de 7 dias (CDC)
               </span>
             </div>
-          </div>
+          </FadeInView>
 
-          {/* Interactive-style Visual Preview Card */}
+          {/* Stylized Real Product Calendar Mockup */}
           <div className="lg:col-span-6">
-            <div className="rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-5 shadow-[0_18px_50px_rgba(40,40,40,0.08)] sm:p-6">
-              <div className="flex items-center justify-between border-b border-[#E5E5E5] pb-4">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#7A00AA]">Prévia do Painel</p>
-                  <h2 className="text-base font-bold text-[#282828]">Grade Semanal • 08:00h – 20:00h</h2>
-                </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#7A00AA] px-3 py-1 text-xs font-semibold text-[#FFFFFF]">
-                  <Sparkles className="h-3.5 w-3.5" />2 lembretes
-                </span>
-              </div>
-
-              {/* Mini schedule rows */}
-              <div className="mt-4 space-y-2.5">
-                {[
-                  {
-                    hour: "09:00h",
-                    day: "Segunda",
-                    name: "Marina Albuquerque",
-                    paid: true,
-                  },
-                  {
-                    hour: "11:00h",
-                    day: "Terça",
-                    name: "Rafael Mendes",
-                    paid: false,
-                  },
-                  {
-                    hour: "15:00h",
-                    day: "Quarta",
-                    name: "Beatriz Nogueira",
-                    paid: true,
-                  },
-                ].map((slot) => (
-                  <div
-                    key={slot.name}
-                    className="flex items-center justify-between rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3.5 py-2.5 transition-colors hover:border-[#7A00AA]/40"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="rounded-lg bg-[#E5E5E5]/60 px-2.5 py-1 text-xs font-bold tabular-nums text-[#282828]">{slot.hour}</span>
-                      <div>
-                        <p className="text-sm font-semibold text-[#282828]">{slot.name}</p>
-                        <p className="text-xs text-[#282828]/55">{slot.day}</p>
-                      </div>
-                    </div>
-                    <Badge variant={slot.paid ? "purpleSoft" : "secondary"}>{slot.paid ? "Pago" : "Cobrar"}</Badge>
-                  </div>
-                ))}
-              </div>
-
-              {/* Virtual Assistant Preview Pill */}
-
-              <div className="mt-5 rounded-xl border border-[#7A00AA]/25 bg-[#7A00AA]/5 p-4">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#7A00AA] text-[#FFFFFF]">
-                    <BellRing className="h-4 w-4" />
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-xs font-bold uppercase tracking-wide text-[#7A00AA]">Assistente Marcaí</p>
-                    <p className="text-sm leading-snug text-[#282828]">
-                      Você tem sessão com <strong>Rafael Mendes</strong> às <strong>11:00h</strong>. Lembre-se também de confirmar o pagamento da
-                      consulta.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <CalendarMockup />
           </div>
+        </div>
+      </section>
+
+      {/* Social Proof Strip (Explicitly marked as illustrative placeholders) */}
+      <section className="border-b border-[#E4E2EE] bg-[#FFFFFF] py-14">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#5B566E]">Confiança na rotina clínica</p>
+            <span className="rounded-full border border-[#E4E2EE] bg-[#F6F5FA] px-2.5 py-0.5 text-[11px] font-medium text-[#5B566E]">
+              Dados e depoimentos ilustrativos (placeholder)
+            </span>
+          </div>
+
+          <StaggerGroup className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {SOCIAL_PROOF_METRICS.map((metric) => (
+              <StaggerItem key={metric.label}>
+                <div className="rounded-2xl border border-[#E4E2EE] bg-[#F6F5FA]/65 px-5 py-4">
+                  <p className="text-2xl font-bold tracking-[-0.02em] tabular-nums text-[#1E1B29]">{metric.value}</p>
+                  <p className="mt-0.5 text-xs text-[#5B566E]">{metric.label}</p>
+                </div>
+              </StaggerItem>
+            ))}
+          </StaggerGroup>
+
+          <StaggerGroup className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {PLACEHOLDER_TESTIMONIALS.map((item) => (
+              <StaggerItem key={item.author}>
+                <figure className="flex h-full flex-col justify-between rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] p-5 shadow-var(--shadow-sm)">
+                  <blockquote className="text-sm leading-relaxed text-[#1E1B29]/85">&ldquo;{item.quote}&rdquo;</blockquote>
+                  <figcaption className="mt-4 border-t border-[#E4E2EE] pt-3">
+                    <p className="text-xs font-semibold text-[#1E1B29]">{item.author}</p>
+                    <p className="text-[11px] text-[#5B566E]">{item.role}</p>
+                  </figcaption>
+                </figure>
+              </StaggerItem>
+            ))}
+          </StaggerGroup>
         </div>
       </section>
 
@@ -150,62 +190,55 @@ export default async function LandingPage() {
         id="recursos"
         className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8"
       >
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-bold uppercase tracking-widest text-[#7A00AA]">Simples, direto e confiável</p>
-          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[#282828]">Tudo o que você precisa para controlar sua semana</h2>
-          <p className="mt-3 text-base text-[#282828]/65">Sem telas poluídas ou configurações intermináveis. Foco total no seu atendimento.</p>
-        </div>
+        <FadeInView className="mx-auto max-w-2xl text-center">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#0F766E]">Projetado para o dia a dia</p>
+          <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#1E1B29]">Tudo o que sua prática precisa, sem excessos</h2>
+          <p className="mt-3 text-sm leading-relaxed text-[#5B566E] sm:text-base">
+            Ferramentas essenciais reunidas em uma interface silenciosa, rápida e confiável.
+          </p>
+        </FadeInView>
 
-        <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
-          <div className="rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-6 transition-all hover:border-[#7A00AA]/40 hover:shadow-sm">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#7A00AA]/10 text-[#7A00AA]">
-              <CalendarClock className="h-5 w-5" />
-            </div>
-            <h3 className="mt-5 text-lg font-bold text-[#282828]">Grade Semanal 08:00h às 20:00h</h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#282828]/65">
-              Visualize todos os dias da semana com intervalos de 1 hora em UTC-3. Clique em qualquer horário livre para agendar ou reagendar em
-              segundos.
-            </p>
-          </div>
+        <StaggerGroup className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((feature) => {
+            const Icon = feature.icon;
+            const iconBoxClass =
+              feature.tone === "teal"
+                ? "bg-[#ECFDFB] text-[#0F766E] border border-[#99F6E4]/80"
+                : feature.tone === "purple"
+                  ? "bg-[#F3E8FA] text-[#7A00AA] border border-[#7A00AA]/15"
+                  : "bg-[#EEEDF5] text-[#1E1B29] border border-[#E4E2EE]";
 
-          <div
-            id="assistente"
-            className="rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-6 transition-all hover:border-[#7A00AA]/40 hover:shadow-sm"
-          >
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#7A00AA]/10 text-[#7A00AA]">
-              <CreditCard className="h-5 w-5" />
-            </div>
-            <h3 className="mt-5 text-lg font-bold text-[#282828]">Assistente de Sessões e Cobrança</h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#282828]/65">
-              Receba alertas das próximas sessões com horário exato e lembretes automáticos para cobrar pagamentos em aberto com um clique.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-6 transition-all hover:border-[#7A00AA]/40 hover:shadow-sm">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#7A00AA]/10 text-[#7A00AA]">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <h3 className="mt-5 text-lg font-bold text-[#282828]">Acesso Seguro e Persistente</h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#282828]/65">
-              Entre com Google ou e-mail e senha, recupere seu acesso facilmente e tenha seus dados sincronizados em banco PostgreSQL.
-            </p>
-          </div>
-        </div>
+            return (
+              <StaggerItem key={feature.id}>
+                <div
+                  id={feature.id === "assistente" ? "assistente" : undefined}
+                  className="h-full rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] p-6 shadow-var(--shadow-sm)transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#CFCBDD] hover:shadow-[var(--shadow-md)"
+                >
+                  <div className={`flex h-10 w-10 items-center justify-center rounded-[10px] ${iconBoxClass}`}>
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <h3 className="mt-5 text-base font-semibold tracking-[-0.015em] text-[#1E1B29]">{feature.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#5B566E]">{feature.description}</p>
+                </div>
+              </StaggerItem>
+            );
+          })}
+        </StaggerGroup>
       </section>
 
       {/* Pricing Section */}
       <section
         id="planos"
-        className="border-t border-[#7A00AA]/10 bg-[#F3EAFA]/60 py-20"
+        className="border-t border-[#E4E2EE] bg-[#FFFFFF] py-20"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto mb-12 max-w-2xl text-center">
-            <p className="text-xs font-bold uppercase tracking-widest text-[#7A00AA]">Planos transparentes via Stripe</p>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[#282828]">Comece grátis, evolua quando precisar</h2>
-            <p className="mt-3 text-base text-[#282828]/65">
-              Use gratuitamente com até 25 agendamentos ou desbloqueie agendamentos ilimitados e o Assistente Virtual com o Marcaí Pro.
+          <FadeInView className="mx-auto mb-12 max-w-2xl text-center">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#5B566E]">Planos transparentes via Stripe</p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#1E1B29]">Comece grátis, evolua quando precisar</h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#5B566E] sm:text-base">
+              Use gratuitamente com até 25 agendamentos ou libere agenda ilimitada e Assistente Virtual com o Marcaí Pro.
             </p>
-          </div>
+          </FadeInView>
 
           <PricingSection
             mode="landing"
@@ -214,39 +247,46 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* How it works / CTA */}
+      {/* Integrated Dark Contrast Final CTA Section (#14101F + Soft Mesh Gradient) */}
       <section
         id="como-funciona"
-        className="border-t border-[#7A00AA]/10 bg-[#EFE4FA]/50 py-16"
+        className="relative overflow-hidden bg-[#14101F] py-20 text-[#FFFFFF]"
       >
-        <div className="mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
-          <div className="rounded-3xl bg-[#282828] px-6 py-12 text-[#FFFFFF] sm:px-12">
-            <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Pronto para organizar seus atendimentos?</h2>
-            <p className="mx-auto mt-3 max-w-xl text-sm text-[#FFFFFF]/75 sm:text-base">
-              Crie sua conta agora mesmo e comece a agendar pacientes na sua grade semanal inteligente.
-            </p>
-            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-              <Button
-                asChild
-                size="lg"
-                className="rounded-xl px-8"
-              >
-                <Link href="/auth?mode=signup">
-                  Começar agora
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="rounded-xl border-[#FFFFFF]/25 bg-transparent px-8 text-[#FFFFFF] hover:bg-[#FFFFFF]/10 hover:text-[#FFFFFF]"
-              >
-                <Link href="/auth?mode=signin">Entrar na conta</Link>
-              </Button>
-            </div>
+        <AnimatedMeshBackground variant="dark" />
+
+        <FadeInView className="relative mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FFFFFF]/15 bg-[#FFFFFF]/10 px-3 py-1 text-xs font-medium text-[#E9D8FD]">
+            <Sparkles className="h-3 w-3 text-[#2DD4BF]" />
+            Comece em menos de 1 minuto
+          </span>
+
+          <h2 className="mt-5 text-3xl font-bold tracking-[-0.03em] text-[#FFFFFF] sm:text-4xl">Pronto para organizar seus atendimentos?</h2>
+
+          <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[#C7C3D6] sm:text-base">
+            Crie sua conta gratuita agora mesmo, configure seus horários em UTC-3 e tenha uma rotina clínica mais tranquila e previsível.
+          </p>
+
+          <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+            <Button
+              asChild
+              size="lg"
+              className="px-7"
+            >
+              <Link href={isAuthenticated ? "/dashboard" : "/auth?mode=signup"}>
+                {isAuthenticated ? "Ir para minha agenda" : "Começar agora"}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="border-[#FFFFFF]/20 bg-[#FFFFFF]/8 px-7 text-[#FFFFFF] shadow-none hover:border-[#FFFFFF]/35 hover:bg-[#FFFFFF]/14 hover:text-[#FFFFFF]"
+            >
+              <Link href={isAuthenticated ? "/billing" : "/auth?mode=signin"}>{isAuthenticated ? "Gerenciar plano" : "Entrar na conta"}</Link>
+            </Button>
           </div>
-        </div>
+        </FadeInView>
       </section>
 
       {/* Footer */}

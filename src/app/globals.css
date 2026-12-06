@@ -23,35 +23,65 @@
   --color-ring: var(--ring);
   --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-md: var(--radius-button);
+  --radius-lg: var(--radius-button-lg);
+  --radius-xl: var(--radius-card);
 }
 
 :root {
   --font-plus-jakarta: "Plus Jakarta Sans";
 
-  /* Core brand palette: #FFFFFF, #7A00AA, #E5E5E5, #282828 + soft lavender canvas */
-  --background: #f7f2fc;
-  --foreground: #282828;
-  --card: #ffffff;
-  --card-foreground: #282828;
-  --popover: #ffffff;
-  --popover-foreground: #282828;
+  /* Brand Primary — Purple (strictly for primary CTAs, active item, Pro emphasis) */
   --primary: #7a00aa;
+  --primary-hover: #65008e;
+  --primary-soft: #f3e8fa;
   --primary-foreground: #ffffff;
-  --secondary: #e5e5e5;
-  --secondary-foreground: #282828;
-  --muted: #f2eaf9;
-  --muted-foreground: #5c5c5c;
-  --accent: #f1e4fb;
-  --accent-foreground: #7a00aa;
+
+  /* Secondary Positive Accent — Teal/Aqua (paid, confirmed, checkmarks, 7-day guarantee) */
+  --accent: #0d9488;
+  --accent-foreground: #0f766e;
+  --accent-soft: #ecfdfb;
+  --accent-border: #99f6e4;
+
+  /* Layered Neutral Surfaces */
+  --surface-canvas: #f6f5fa;
+  --surface: #ffffff;
+  --surface-2: #eeedf5;
+  --surface-dark: #14101f;
+
+  /* Semantic Aliases */
+  --background: var(--surface-canvas);
+  --foreground: #1e1b29;
+  --text: #1e1b29;
+  --muted-text: #5b566e;
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--text);
+  --muted: var(--surface-2);
+  --muted-foreground: var(--muted-text);
   --destructive: #c62828;
   --destructive-foreground: #ffffff;
-  --border: #e5e5e5;
-  --input: #e5e5e5;
+  --border: #e4e2ee;
+  --input: #dcd9e8;
   --ring: #7a00aa;
+
+  /* Radii */
   --radius: 0.75rem;
+  --radius-button: 10px;
+  --radius-button-lg: 12px;
+  --radius-card: 16px;
+
+  /* 3-Level Diffuse Shadows */
+  --shadow-sm: 0 1px 2px rgba(20, 16, 31, 0.04), 0 1px 3px rgba(20, 16, 31, 0.03);
+  --shadow-md: 0 6px 18px -4px rgba(20, 16, 31, 0.07), 0 2px 6px -2px rgba(20, 16, 31, 0.04);
+  --shadow-lg: 0 18px 42px -10px rgba(20, 16, 31, 0.11), 0 6px 16px -4px rgba(20, 16, 31, 0.05);
+
+  /* Spacing Scale */
+  --space-card: 1.5rem;
+  --space-section: 5rem;
 }
 
 @layer base {
@@ -64,30 +94,85 @@
   }
 
   body {
-    @apply bg-background text-foreground antialiased selection:bg-[#E5E5E5] selection:text-[#DAB5FF];
-    background-image:
-      radial-gradient(circle at 12% 0%, rgba(218, 181, 255, 0.28), transparent 42%),
-      radial-gradient(circle at 88% 8%, rgba(122, 0, 170, 0.06), transparent 38%);
-    background-attachment: fixed;
+    background-color: var(--surface-canvas);
+    color: var(--text);
+    @apply antialiased selection:bg-[#E5E5E5] selection:text-[#DAB5FF];
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
-/* Custom subtle scrollbars matching #E5E5E5 and #282828 */
+/* Marketing-only subtle slow mesh drift (never used inside /dashboard) */
+@keyframes marcai-mesh-drift-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, 4%, 0) scale(1.06);
+  }
+}
+
+@keyframes marcai-mesh-drift-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-4%, -3%, 0) scale(1.05);
+  }
+}
+
+@keyframes marcai-now-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.18);
+  }
+}
+
+.animate-mesh-a {
+  animation: marcai-mesh-drift-a 26s ease-in-out infinite;
+}
+
+.animate-mesh-b {
+  animation: marcai-mesh-drift-b 30s ease-in-out infinite;
+}
+
+.animate-now-dot {
+  animation: marcai-now-pulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-mesh-a,
+  .animate-mesh-b,
+  .animate-now-dot {
+    animation: none !important;
+  }
+}
+
+/* Subtle neutral scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f7f2fc;
+  background: var(--surface-canvas);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #e5e5e5;
+  background: #d8d5e5;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #c8c8c8;
+  background: #bcb7d1;
 }
