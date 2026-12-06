@@ -39,7 +39,9 @@ export const authConfig: NextAuthConfig = {
       const isLoggedIn = !!auth?.user;
       const isProtectedRoute =
         nextUrl.pathname.startsWith("/dashboard") ||
-        nextUrl.pathname.startsWith("/billing");
+        nextUrl.pathname.startsWith("/billing") ||
+        nextUrl.pathname.startsWith("/patients") ||
+        nextUrl.pathname.startsWith("/fiscal");
       const isOnAuth =
         nextUrl.pathname.startsWith("/auth") ||
         nextUrl.pathname.startsWith("/sign-in") ||

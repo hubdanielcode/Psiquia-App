@@ -1,7 +1,6 @@
 "use server";
 
 import { GoogleGenAI } from "@google/genai";
-import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
@@ -13,98 +12,34 @@ import {
 } from "@/lib/date-utils";
 import {
   computeFinancialSummary,
-  findFreeSlotsInRange,
   formatBRL,
 } from "@/lib/assistant-utils";
-import { appointmentInputSchema } from "@/lib/validations";
+import {
+  DEFAULT_SCHEDULE_CONFIG,
+  type BlockedSlotDTO,
+  type ScheduleConfigDTO,
+} from "@/lib/clinic-utils";
+import { computePublicAvailableSlots } from "@/lib/booking-utils";
+import {
+  copilotRequestSchema,
+  getGeminiCandidateModels,
+  isTransientGeminiError,
+  rawCopilotResponseSchema,
+  sanitizeCopilotProposedAction,
+  type CopilotHistoryTurn,
+  type CopilotProposedAction,
+  type CopilotReplyDTO,
+  type CopilotWhatsAppDraft,
+} from "@/lib/assistant-copilot";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import type { ActionResult } from "@/actions/auth";
 
-export interface CopilotHistoryTurn {
-  role: "user" | "assistant";
-  content: string;
-}
-
-export type CopilotProposedAction =
-  | {
-      type: "create_appointment";
-      name: string;
-      dateFormatted: string;
-      hour: number;
-      isPaid: boolean;
-      priceCents: number | null;
-      phone: string | null;
-      notes: string | null;
-    }
-  | {
-      type: "mark_paid";
-      appointmentId: string;
-      patientName: string;
-    }
-  | {
-      type: "reschedule_appointment";
-      appointmentId: string;
-      patientName: string;
-      newDateFormatted: string;
-      newHour: number;
-    };
-
-export interface CopilotWhatsAppDraft {
-  patientName: string;
-  phone: string | null;
-  message: string;
-}
-
-export interface CopilotReplyDTO {
-  reply: string;
-  proposedAction: CopilotProposedAction | null;
-  whatsappDraft: CopilotWhatsAppDraft | null;
-}
-
-const copilotRequestSchema = z.object({
-  message: z
-    .string()
-    .trim()
-    .min(1, "Digite uma mensagem para o assistente.")
-    .max(500, "A mensagem deve ter no máximo 500 caracteres."),
-  history: z
-    .array(
-      z.object({
-        role: z.enum(["user", "assistant"]),
-        content: z.string().trim().min(1).max(4000),
-      })
-    )
-    .max(8)
-    .optional()
-    .default([]),
-});
-
-const rawCopilotResponseSchema = z.object({
-  reply: z.string().min(1),
-  whatsappDraft: z
-    .object({
-      patientName: z.string().min(1),
-      phone: z.string().nullable().optional(),
-      message: z.string().min(1),
-    })
-    .nullable()
-    .optional(),
-  proposedAction: z
-    .object({
-      type: z.enum(["create_appointment", "mark_paid", "reschedule_appointment"]),
-      appointmentId: z.string().nullable().optional(),
-      name: z.string().nullable().optional(),
-      patientName: z.string().nullable().optional(),
-      dateFormatted: z.string().nullable().optional(),
-      hour: z.number().int().nullable().optional(),
-      isPaid: z.boolean().nullable().optional(),
-      priceCents: z.number().int().nullable().optional(),
-      phone: z.string().nullable().optional(),
-      notes: z.string().nullable().optional(),
-    })
-    .nullable()
-    .optional(),
-});
+export type {
+  CopilotHistoryTurn,
+  CopilotProposedAction,
+  CopilotReplyDTO,
+  CopilotWhatsAppDraft,
+};
 
 const COPILOT_JSON_SCHEMA = {
   type: "object",
@@ -202,13 +137,15 @@ export async function askAssistantCopilotAction(input: {
     };
   }
 
-  const [subscription, appointments] = await Promise.all([
+  const [subscription, appointments, scheduleRow, blockRows] = await Promise.all([
     prisma.subscription.findUnique({ where: { userId } }),
     prisma.appointment.findMany({
       where: { userId },
       orderBy: { date: "asc" },
       take: 150,
     }),
+    prisma.clinicScheduleConfig.findUnique({ where: { userId } }),
+    prisma.blockedSlot.findMany({ where: { userId } }),
   ]);
 
   if (!isProSubscription(subscription)) {
@@ -230,7 +167,35 @@ export async function askAssistantCopilotAction(input: {
   const now = new Date();
   const nowParts = getUTC3Parts(now);
   const finance = computeFinancialSummary(appointments, now);
-  const freeSlots = findFreeSlotsInRange(appointments, now, 7);
+  const scheduleConfig: ScheduleConfigDTO = scheduleRow
+    ? {
+        workStartMinutes: scheduleRow.workStartMinutes,
+        workEndMinutes: scheduleRow.workEndMinutes,
+        slotDurationMinutes: scheduleRow.slotDurationMinutes,
+        workingDays:
+          scheduleRow.workingDays.length > 0
+            ? scheduleRow.workingDays
+            : DEFAULT_SCHEDULE_CONFIG.workingDays,
+      }
+    : DEFAULT_SCHEDULE_CONFIG;
+
+  const blockedSlots: BlockedSlotDTO[] = blockRows.map((b) => ({
+    id: b.id,
+    title: b.title,
+    dayOfWeek: b.dayOfWeek,
+    dateIso: b.dateIso,
+    startMinutes: b.startMinutes,
+    endMinutes: b.endMinutes,
+  }));
+
+  const freeSlots = computePublicAvailableSlots(
+    scheduleConfig,
+    blockedSlots,
+    appointments,
+    now,
+    7,
+    0
+  );
 
   const compactAppointments = appointments.map((a) => ({
     id: a.id,
@@ -238,6 +203,7 @@ export async function askAssistantCopilotAction(input: {
     dateFormatted: formatDateDDMMMMYYYY(a.date),
     hour: getUTC3Parts(a.date).hour,
     hourLabel: formatHourUTC3(a.date),
+    durationMinutes: a.durationMinutes,
     isPaid: a.isPaid,
     priceBRL: typeof a.priceCents === "number" ? formatBRL(a.priceCents) : null,
     phone: a.phone,
@@ -246,7 +212,7 @@ export async function askAssistantCopilotAction(input: {
 
   const compactFreeSlots = freeSlots.map((d) => ({
     day: `${d.weekdayShort} (${d.dateFormatted})`,
-    freeHours: d.freeHours.map((h) => formatHourLabel(h)),
+    freeHours: d.slots.map((s) => s.label),
   }));
 
   const systemInstruction = [
@@ -278,10 +244,7 @@ export async function askAssistantCopilotAction(input: {
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const primaryModel = process.env.GEMINI_MODEL?.trim() || "gemini-4-hydrogen";
-    const candidateModels = Array.from(
-      new Set([primaryModel, "gemini-3.5-flash-lite", "gemini-4-argon"])
-    );
+    const candidateModels = getGeminiCandidateModels(process.env.GEMINI_MODEL);
 
     let rawText = "";
     let lastError: unknown = null;
@@ -317,22 +280,7 @@ export async function askAssistantCopilotAction(input: {
         }
       } catch (modelError) {
         lastError = modelError;
-        const statusCode =
-          typeof modelError === "object" && modelError !== null && "statusCode" in modelError
-            ? Number((modelError as { statusCode?: unknown }).statusCode)
-            : typeof modelError === "object" && modelError !== null && "status" in modelError
-              ? Number((modelError as { status?: unknown }).status)
-              : NaN;
-        const errMsg = modelError instanceof Error ? modelError.message.toLowerCase() : "";
-        const isTransient =
-          statusCode === 503 ||
-          statusCode === 429 ||
-          statusCode === 500 ||
-          statusCode === 504 ||
-          errMsg.includes("high demand") ||
-          errMsg.includes("service_unavailable") ||
-          errMsg.includes("timeout") ||
-          errMsg.includes("aborted");
+        const isTransient = isTransientGeminiError(modelError);
 
         console.warn(
           `[assistant] Model ${candidateModel} failed (transient=${isTransient}):`,
@@ -388,65 +336,10 @@ export async function askAssistantCopilotAction(input: {
     }
 
     // Validate proposedAction strictly against user's real appointments and UTC-3 schema
-    let safeAction: CopilotProposedAction | null = null;
-    const rawAction = validated.data.proposedAction;
-
-    if (rawAction?.type === "create_appointment") {
-      const check = appointmentInputSchema.safeParse({
-        name: rawAction.name ?? rawAction.patientName ?? "",
-        dateFormatted: rawAction.dateFormatted ?? "",
-        hour: rawAction.hour ?? -1,
-        isPaid: Boolean(rawAction.isPaid),
-        priceCents: rawAction.priceCents ?? null,
-        phone: rawAction.phone ?? null,
-        notes: rawAction.notes ?? null,
-      });
-      if (check.success) {
-        safeAction = {
-          type: "create_appointment",
-          name: check.data.name,
-          dateFormatted: check.data.dateFormatted,
-          hour: check.data.hour,
-          isPaid: check.data.isPaid,
-          priceCents: check.data.priceCents,
-          phone: check.data.phone,
-          notes: check.data.notes,
-        };
-      }
-    } else if (rawAction?.type === "mark_paid" && rawAction.appointmentId) {
-      const target = appointments.find((a) => a.id === rawAction.appointmentId);
-      if (target && !target.isPaid) {
-        safeAction = {
-          type: "mark_paid",
-          appointmentId: target.id,
-          patientName: target.name,
-        };
-      }
-    } else if (
-      rawAction?.type === "reschedule_appointment" &&
-      rawAction.appointmentId
-    ) {
-      const target = appointments.find((a) => a.id === rawAction.appointmentId);
-      if (target) {
-        const check = appointmentInputSchema.safeParse({
-          name: target.name,
-          dateFormatted: rawAction.dateFormatted ?? "",
-          hour: rawAction.hour ?? -1,
-          priceCents: target.priceCents,
-          phone: target.phone,
-          notes: target.notes,
-        });
-        if (check.success) {
-          safeAction = {
-            type: "reschedule_appointment",
-            appointmentId: target.id,
-            patientName: target.name,
-            newDateFormatted: check.data.dateFormatted,
-            newHour: check.data.hour,
-          };
-        }
-      }
-    }
+    const safeAction = sanitizeCopilotProposedAction(
+      validated.data.proposedAction,
+      appointments
+    );
 
     const whatsappDraft: CopilotWhatsAppDraft | null = validated.data.whatsappDraft
       ? {

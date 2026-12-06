@@ -104,19 +104,22 @@ test("normalizes month casing/accents, accepts 0..23 general hours, and rejects 
   assert.ok(upper instanceof Date);
   assert.equal(formatDateDDMMMMYYYY(upper), "07/Março/2026");
 
-  // General-purpose parser allows 0..23 (8..20 working-hour enforcement lives in Zod schema)
+  // General-purpose parser allows 0..23 hours and 0..59 minutes (8..20 restriction lives in Zod schema)
   const midnight = parseDDMMMMYYYYToUTC3Date("07/Março/2026", 0);
-  const lateNight = parseDDMMMMYYYYToUTC3Date("07/Março/2026", 23);
-  assert.ok(midnight && getUTC3Parts(midnight).hour === 0);
-  assert.ok(lateNight && getUTC3Parts(lateNight).hour === 23);
+  const lateNight = parseDDMMMMYYYYToUTC3Date("07/Março/2026", 23, 59);
+  assert.ok(midnight && getUTC3Parts(midnight).hour === 0 && getUTC3Parts(midnight).minute === 0);
+  assert.ok(lateNight && getUTC3Parts(lateNight).hour === 23 && getUTC3Parts(lateNight).minute === 59);
 
-  // Single-digit day, English month, 2-digit JS Date.UTC trap year, invalid hours
+  // Single-digit day, English month, 2-digit JS Date.UTC trap year, invalid hours & minutes
   assert.equal(parseDDMMMMYYYYToUTC3Date("7/Março/2026", 9), null);
   assert.equal(parseDDMMMMYYYYToUTC3Date("07/March/2026", 9), null);
   assert.equal(parseDDMMMMYYYYToUTC3Date("05/Janeiro/0050", 9), null);
   assert.equal(parseDDMMMMYYYYToUTC3Date("07/Março/2026", -1), null);
   assert.equal(parseDDMMMMYYYYToUTC3Date("07/Março/2026", 24), null);
   assert.equal(parseDDMMMMYYYYToUTC3Date("07/Março/2026", 10.5), null);
+  assert.equal(parseDDMMMMYYYYToUTC3Date("07/Março/2026", 10, -1), null);
+  assert.equal(parseDDMMMMYYYYToUTC3Date("07/Março/2026", 10, 60), null);
+  assert.equal(parseDDMMMMYYYYToUTC3Date("07/Março/2026", 10, 15.5), null);
 });
 
 test("getWeekDaysUTC3 aligns weeks Monday-to-Sunday across Sunday anchors and year boundaries", () => {
@@ -214,7 +217,8 @@ test("describeRelativeTimeUTC3 formats imminent, started, today, tomorrow, past,
 
 test("formatHourLabel and formatHourUTC3 pad hours and minutes cleanly", () => {
   assert.equal(formatHourLabel(8), "08:00h");
-  assert.equal(formatHourLabel(9), "09:00h");
+  assert.equal(formatHourLabel(8, 30), "08:30h");
+  assert.equal(formatHourLabel(9, 5), "09:05h");
   assert.equal(formatHourLabel(12), "12:00h");
   assert.equal(formatHourLabel(20), "20:00h");
 

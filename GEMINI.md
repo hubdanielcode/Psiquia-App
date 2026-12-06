@@ -12,23 +12,26 @@ You prioritize clean scopes and predictable outcomes. You avoid overcomplicated 
 
 ### Include
 
-1. Create, read, update and delete appointments on the user's agenda.
-2. A virtual assistant (Marcaí Pro) that reminds the user of scheduled appointments (with the time of each session) and reminds them to collect payment from patients.
-3. Authentication with Google and with email/password.
-4. Freemium monetization via Stripe (Free tier up to 25 appointments; Marcaí Pro Monthly R$ 29,90/mês & Annual R$ 329,90/ano with unlimited appointments and Virtual Assistant).
+1. Create, read, update and delete appointments on the user's agenda (single sessions and Marcaí Pro recurring weekly/biweekly series).
+2. Normalized patient profiles (`Cadastro de Pacientes`) storing WhatsApp, CPF (Modulo-11 validated), default session fee (BRL), session packages (`pacotes` with credit deduction), and full chronological session history with auto-fill on booking.
+3. Flexible clinic working hours (`06:00h`–`22:00h`), session durations (`30`/`45`/`50`/`60` min), active weekdays, and blocked times (weekly recurring breaks like lunch or specific holiday dates).
+4. A Virtual Assistant (**Marcaí Pro**) featuring a Gemini AI Copilot (`gemini-4-hydrogen` with automatic failover to `gemini-3.5-flash-lite` / `gemini-4-argon`), BRL financial summary (monthly received vs. pending revenue), and 1-click WhatsApp confirmations & Pix reminders (`wa.me`).
+5. Authentication with Google and with email/password.
+6. Freemium monetization via Stripe (Free tier: up to 25 appointments + patient profiles + flexible schedule; Marcaí Pro Monthly R$ 29,90/mês & Annual R$ 329,90/ano: unlimited appointments, AI Assistant, recurring series, public self-booking link, encrypted *Prontuário Simplificado*, PDF receipts & *Receita Saúde* CSV export).
+7. Planned roadmap (Phase 3, Marcaí Pro): Meta WhatsApp Cloud API automated 24h reminders + secured cron/webhook, and Google Calendar / Meet two-way sync.
 
 ### Exclude
 
 1. Overcomplicated architecture.
 2. Consumption tracking.
-3. External integrations (including sending email).
+3. Transactional email delivery (password reset links are logged in development only until an email provider is configured).
 
 ## Stack
 
 - Frontend: shadcn/ui, Tailwind CSS.
 - Backend: Supabase as a PostgreSQL database only (never Supabase Auth), Prisma 7.
 - Payments: Stripe (`stripe` Node SDK — Checkout Sessions, Customer Billing Portal, signed Webhooks).
-- AI Copilot (Marcaí Pro): Google Gemini (`@google/genai` Interactions API with `gemini-4-hydrogen`).
+- AI Copilot (Marcaí Pro): Google Gemini (`@google/genai` Interactions API with `gemini-4-hydrogen`, `thinking_level: "low"`, `store: false`, and fast failover to `gemini-3.5-flash-lite` / `gemini-4-argon`).
 - Auth: Auth.js v5 (`next-auth` beta), JWT sessions.
 - Overall: Next.js (App Router), TypeScript.
 - Validation: Zod.
@@ -53,19 +56,91 @@ Use these before improvising. Each one holds the detailed procedure for its topi
 
 prisma/schema.prisma is the source of truth; keep this section in sync with it.
 
-**Appointments**
+**Appointment** (`appointments`):
 
 - id: `String @id @default(uuid)`
 - name: `String @required`
 - date: `DateTime @required`
-
+- durationMinutes: `Int @default(60)` (`30` | `45` | `50` | `60`)
 - isPaid: `Boolean @default(false)`
 - priceCents: `Int?` (optional session value in BRL centavos)
 - phone: `String?` (optional patient WhatsApp number)
 - notes: `String?`
 - userId: `String @db.Uuid`
+- patientId: `String? @db.Uuid` (optional link to `Patient`, `onDelete: SetNull`)
+- seriesId: `String? @db.Uuid` (optional link to `AppointmentSeries`, `onDelete: SetNull`)
 - created_at `DateTime @default(now)`
 - updated_at `DateTime @updatedAt`
+
+**Patient** (`patients`):
+
+- id: `String @id @default(uuid)`
+- userId: `String @db.Uuid` (deleted in cascade with the user)
+- name: `String @required`
+- phone: `String?`
+- email: `String?`
+- cpf: `String?` (11-digit cleaned CPF, validated with Modulo-11)
+- defaultPriceCents: `Int?`
+- packageCredits: `Int @default(0)`
+- packageTotal: `Int @default(0)`
+- notes: `String?`
+- created_at `DateTime @default(now)`
+- updated_at `DateTime @updatedAt`
+
+**ClinicScheduleConfig** (`clinic_schedule_configs`):
+
+- id: `String @id @default(uuid)`
+- userId: `String @unique @db.Uuid` (deleted in cascade with the user)
+- workStartMinutes: `Int @default(480)` (`08:00`)
+- workEndMinutes: `Int @default(1200)` (`20:00`)
+- slotDurationMinutes: `Int @default(60)` (`30` | `45` | `50` | `60`)
+- workingDays: `Int[] @default([1, 2, 3, 4, 5, 6, 0])`
+- bookingSlug: `String? @unique` (public `/agendar/[slug]` URL)
+- bookingEnabled: `Boolean @default(false)` (Marcaí Pro)
+- clinicName: `String?`
+- professionalTitle: `String?`
+- professionalRegistry: `String?` (CRP/CRM/CRN)
+- professionalCpf: `String?` (11-digit cleaned CPF)
+- defaultBookingPriceCents: `Int?`
+- bookingDescription: `String?`
+- created_at `DateTime @default(now)`
+- updated_at `DateTime @updatedAt`
+
+**ClinicalNote** (`clinical_notes`):
+
+- id: `String @id @default(uuid)`
+- userId: `String @db.Uuid` (deleted in cascade with the user)
+- patientId: `String @db.Uuid` (deleted in cascade with the patient)
+- appointmentId: `String? @db.Uuid` (`onDelete: SetNull`)
+- sessionDate: `DateTime`
+- title: `String`
+- encryptedContent: `String @db.Text` (AES-256-GCM ciphertext, AAD bound to `userId:patientId`)
+- iv: `String` (base64 12-byte nonce)
+- authTag: `String` (base64 16-byte GCM tag)
+- keyVersion: `Int @default(1)`
+- created_at `DateTime @default(now)`
+- updated_at `DateTime @updatedAt`
+
+**BlockedSlot** (`blocked_slots`):
+
+- id: `String @id @default(uuid)`
+- userId: `String @db.Uuid` (deleted in cascade with the user)
+- title: `String @required` (e.g. `"Almoço"`, `"Feriado"`)
+- dayOfWeek: `Int?` (`0`..`6` for weekly recurring block)
+- dateIso: `String?` (`YYYY-MM-DD` in UTC-3 for date-specific block)
+- startMinutes: `Int`
+- endMinutes: `Int`
+- created_at `DateTime @default(now)`
+
+**AppointmentSeries** (`appointment_series`):
+
+- id: `String @id @default(uuid)`
+- userId: `String @db.Uuid` (deleted in cascade with the user)
+- patientId: `String? @db.Uuid`
+- frequency: `String` (`WEEKLY` | `BIWEEKLY`)
+- durationMinutes: `Int @default(60)`
+- occurrences: `Int` (`2`..`24`)
+- created_at `DateTime @default(now)`
 
 **User**:
 
@@ -116,20 +191,25 @@ prisma/schema.prisma is the source of truth; keep this section in sync with it.
 
 - A name cannot be empty.
 - Date must be a Date object formatted as `DD/MMMM/YYYY` and must be in UTC-3.
-- Appointment hour must be between 08:00 and 20:00, in 1-hour steps.
+- Default working hours are `08:00h`–`20:00h` in 1-hour steps; clinics can customize hours between `06:00h`–`22:00h` with `30`, `45`, `50`, or `60`-minute durations and weekly or date-specific blocked slots.
+- Optional patient CPF must pass Brazilian Modulo-11 validation; optional WhatsApp must normalize to valid Brazilian E.164 digits (`55` + DDD + 8/9 digits); optional session prices are stored as non-negative integer BRL centavos.
 
 ## UI
 
 Multi-page layout:
 
-- Landing page.
-- Sign in / Sign up page (changes accordingly).
-- Recover password page.
-- Dashboard page with two sections:
-  1. A button that opens a small form to schedule a new patient.
-  2. A weekly section with the days of the week (Monday, Tuesday, Wednesday...) divided by working hours (08:00h to 20:00h) in 1-hour cells.
+- Landing page (`/` with `#recursos`, `#assistente`, `#planos`, `#como-funciona`) + legal pages (`/termos`, `/privacidade`, `/reembolso`, `/dpa`).
+- Sign in / Sign up page (`/auth`, `/sign-in`, `/sign-up`).
+- Recover password page (`/recover-password`).
+- Dashboard page (`/dashboard`) with:
+  1. Quick actions (**Novo Agendamento**, **Assistente Virtual**, **Horários**, **Pacientes**) and KPI summary cards.
+  2. A dynamic weekly schedule grid (default `08:00h`–`20:00h`, adapting to custom clinic hours, durations, and blocked slots) plus a table view with BRL values.
+- Patients page (`/patients`): searchable patient profiles with CPF, WhatsApp, default fee, package credits (`pacotes`), chronological session history, and AES-256-GCM encrypted *Prontuário Simplificado* (Pro).
+- Fiscal & Public Link page (`/fiscal`, Pro): configure public self-booking link (`/agendar/[slug]`), professional fiscal profile (CRP/CRM/CRN + CPF), download 1-click PDF receipts (`/api/receipts/[appointmentId]`), and export *Receita Saúde* CSV.
+- Public Self-Booking page (`/agendar/[slug]`): mobile-first public scheduling page showing only open, unblocked UTC-3 slots for Pro clinicians.
+- Billing page (`/billing`): Free vs. Marcaí Pro plan status, appointment usage meter, Stripe Checkout (Monthly/Annual), and Stripe Customer Portal.
 
-A header is shown on the main pages (landing, dashboard) but not on the sign in / sign up pages.
+A header is shown on the main pages (landing, dashboard, patients, billing, legal) but not on the sign in / sign up pages.
 
 ## Definition of Done
 

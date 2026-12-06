@@ -10,12 +10,12 @@ export default async function LandingPage() {
   const session = await auth();
   const isAuthenticated = Boolean(session?.user);
   return (
-    <div className="flex flex-col bg-[#FFFFFF] text-[#282828]">
+    <div className="flex flex-col text-[#282828]">
       {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-[#E5E5E5]">
+      <section className="relative overflow-hidden border-b border-[#7A00AA]/10">
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-32 right-0 h-105 w-105 rounded-full bg-[#7A00AA]/6 blur-3xl"
+          className="pointer-events-none absolute -top-32 right-0 h-105 w-105 rounded-full bg-[#DAB5FF]/35 blur-3xl"
         />
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-12 lg:px-8">
           <div className="lg:col-span-6 space-y-6">
@@ -196,7 +196,7 @@ export default async function LandingPage() {
       {/* Pricing Section */}
       <section
         id="planos"
-        className="border-t border-[#E5E5E5] bg-[#FFFFFF] py-20"
+        className="border-t border-[#7A00AA]/10 bg-[#F3EAFA]/60 py-20"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto mb-12 max-w-2xl text-center">
@@ -217,7 +217,7 @@ export default async function LandingPage() {
       {/* How it works / CTA */}
       <section
         id="como-funciona"
-        className="border-t border-[#E5E5E5] bg-[#E5E5E5]/30 py-16"
+        className="border-t border-[#7A00AA]/10 bg-[#EFE4FA]/50 py-16"
       >
         <div className="mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
           <div className="rounded-3xl bg-[#282828] px-6 py-12 text-[#FFFFFF] sm:px-12">

@@ -66,11 +66,11 @@ export const BILLING_PLANS = {
       helperText: "Cobrança anual via Stripe (equivale a R$ 27,49/mês). Cancele quando quiser.",
     },
     features: [
-      "Agendamentos ilimitados na agenda",
-      "Assistente Virtual com Copiloto IA (Gemini) para agendar e remarcar",
-      "Confirmações e cobranças Pix no WhatsApp em 1 clique",
-      "Resumo financeiro em R$ (recebido no mês e a receber)",
-      "Gerenciamento completo pelo portal Stripe",
+      "Agendamentos ilimitados e séries recorrentes (semanal/quinzenal)",
+      "Assistente Virtual com Copiloto IA (Gemini) e WhatsApp em 1 clique",
+      "Link público de agendamento online (/agendar/seu-nome)",
+      "Prontuário Simplificado criptografado (AES-256-GCM • LGPD/CFP)",
+      "Resumo financeiro em R$, Recibos em PDF e Exportação Receita Saúde",
     ],
   },
 } as const;

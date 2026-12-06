@@ -15,7 +15,7 @@ export default function GlobalError({
 
   return (
     <html lang="pt-BR">
-      <body className="flex min-h-screen items-center justify-center bg-[#FFFFFF] px-4 text-[#282828] font-sans">
+      <body className="flex min-h-screen items-center justify-center bg-[#F7F2FC] px-4 text-[#282828] font-sans">
         <div className="w-full max-w-md rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-8 text-center shadow-lg">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#7A00AA]/10 text-xl font-extrabold text-[#7A00AA]">
             !

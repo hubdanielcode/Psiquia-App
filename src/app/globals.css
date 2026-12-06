@@ -31,8 +31,8 @@
 :root {
   --font-plus-jakarta: "Plus Jakarta Sans";
 
-  /* Core brand palette: #FFFFFF, #7A00AA, #E5E5E5, #282828 */
-  --background: #ffffff;
+  /* Core brand palette: #FFFFFF, #7A00AA, #E5E5E5, #282828 + soft lavender canvas */
+  --background: #f7f2fc;
   --foreground: #282828;
   --card: #ffffff;
   --card-foreground: #282828;
@@ -42,9 +42,9 @@
   --primary-foreground: #ffffff;
   --secondary: #e5e5e5;
   --secondary-foreground: #282828;
-  --muted: #f4f4f4;
+  --muted: #f2eaf9;
   --muted-foreground: #5c5c5c;
-  --accent: #f6ebfa;
+  --accent: #f1e4fb;
   --accent-foreground: #7a00aa;
   --destructive: #c62828;
   --destructive-foreground: #ffffff;
@@ -64,7 +64,11 @@
   }
 
   body {
-    @apply bg-background text-foreground antialiased selection:bg-[#7A00AA] selection:text-[#DAB5FF];
+    @apply bg-background text-foreground antialiased selection:bg-[#E5E5E5] selection:text-[#DAB5FF];
+    background-image:
+      radial-gradient(circle at 12% 0%, rgba(218, 181, 255, 0.28), transparent 42%),
+      radial-gradient(circle at 88% 8%, rgba(122, 0, 170, 0.06), transparent 38%);
+    background-attachment: fixed;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
@@ -76,7 +80,7 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #ffffff;
+  background: #f7f2fc;
 }
 
 ::-webkit-scrollbar-thumb {

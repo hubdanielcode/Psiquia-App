@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Calendar, CheckCircle2, CircleDollarSign, Pencil, Trash2 } from "lucide-react";
+import { Calendar, CheckCircle2, CircleDollarSign, FileDown, Pencil, Trash2 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,12 +11,13 @@ import type { AppointmentDTO } from "@/actions/appointments";
 
 interface AppointmentsTableProps {
   appointments: AppointmentDTO[];
+  isPro?: boolean;
   onEdit: (appointment: AppointmentDTO) => void;
   onTogglePaid: (appointment: AppointmentDTO) => void;
   onDelete: (appointment: AppointmentDTO) => void;
 }
 
-export function AppointmentsTable({ appointments, onEdit, onTogglePaid, onDelete }: AppointmentsTableProps) {
+export function AppointmentsTable({ appointments, isPro = false, onEdit, onTogglePaid, onDelete }: AppointmentsTableProps) {
   if (appointments.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#E5E5E5] bg-[#FFFFFF] px-6 py-14 text-center">
@@ -90,6 +91,19 @@ export function AppointmentsTable({ appointments, onEdit, onTogglePaid, onDelete
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="inline-flex items-center justify-end gap-1">
+                    {isPro && appt.isPaid && typeof appt.priceCents === "number" && appt.priceCents > 0 && (
+                      <Button
+                        asChild
+                        variant="ghost"
+                        size="icon"
+                        title="Baixar Recibo PDF"
+                        className="h-8 w-8 text-[#7A00AA] hover:bg-[#7A00AA]/10"
+                      >
+                        <a href={`/api/receipts/${appt.id}`} target="_blank" rel="noopener noreferrer" aria-label={`Baixar recibo PDF de ${appt.name}`}>
+                          <FileDown className="h-3.5 w-3.5" />
+                        </a>
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant="ghost"

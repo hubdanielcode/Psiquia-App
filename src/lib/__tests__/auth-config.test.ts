@@ -15,17 +15,36 @@ test("authConfig uses JWT session strategy and /auth sign-in page", () => {
   assert.equal(authConfig.trustHost, true);
 });
 
-test("middleware matcher covers protected and auth routes while excluding public webhook", () => {
+test("middleware matcher covers all protected and auth routes while excluding public routes", () => {
   const matcher = middlewareConfig.matcher;
-  assert.ok(matcher.includes("/dashboard/:path*"));
-  assert.ok(matcher.includes("/billing/:path*"));
-  assert.ok(matcher.includes("/auth"));
-  assert.ok(matcher.includes("/sign-in"));
-  assert.ok(matcher.includes("/sign-up"));
-  assert.equal(matcher.includes("/api/stripe/webhook"), false);
+  for (const requiredMatcher of [
+    "/dashboard/:path*",
+    "/billing/:path*",
+    "/patients/:path*",
+    "/fiscal/:path*",
+    "/auth",
+    "/sign-in",
+    "/sign-up",
+  ]) {
+    assert.ok(
+      matcher.includes(requiredMatcher),
+      `Expected middleware matcher to include ${requiredMatcher}`
+    );
+  }
+
+  for (const publicPath of [
+    "/api/stripe/webhook",
+    "/agendar/dra-camila",
+    "/termos",
+    "/privacidade",
+    "/dpa",
+    "/reembolso",
+  ]) {
+    assert.equal(matcher.includes(publicPath), false);
+  }
 });
 
-test("authorized callback blocks unauthenticated access to /dashboard and /billing routes", async () => {
+test("authorized callback blocks unauthenticated access to /dashboard, /billing, /patients, and /fiscal routes", async () => {
   const authorized = authConfig.callbacks?.authorized;
   assert.ok(authorized);
 
@@ -34,6 +53,10 @@ test("authorized callback blocks unauthenticated access to /dashboard and /billi
     "/dashboard/settings",
     "/billing",
     "/billing/invoices",
+    "/patients",
+    "/patients/550e8400-e29b-41d4-a716-446655440000",
+    "/fiscal",
+    "/fiscal/export",
   ]) {
     assert.equal(
       await authorized({ auth: null, request: makeRequest(protectedPath) }),
@@ -42,14 +65,19 @@ test("authorized callback blocks unauthenticated access to /dashboard and /billi
     );
   }
 
-  // Public routes and Stripe webhook remain accessible when logged out
+  // Public, self-booking, legal, and Stripe webhook routes remain accessible when logged out
   for (const path of [
     "/",
     "/auth",
     "/sign-in",
     "/sign-up",
     "/recover-password",
+    "/agendar/dra-camila-silva",
     "/api/stripe/webhook",
+    "/termos",
+    "/privacidade",
+    "/dpa",
+    "/reembolso",
   ]) {
     assert.equal(
       await authorized({ auth: null, request: makeRequest(path) }),
@@ -72,9 +100,16 @@ test("authorized callback allows protected routes and redirects auth routes when
     "/dashboard",
     "/billing",
     "/billing/manage",
+    "/patients",
+    "/fiscal",
+    "/agendar/dra-camila-silva",
     "/",
     "/recover-password",
     "/api/stripe/webhook",
+    "/termos",
+    "/privacidade",
+    "/dpa",
+    "/reembolso",
   ]) {
     assert.equal(
       await authorized({ auth: fakeAuth, request: makeRequest(allowedPath) }),

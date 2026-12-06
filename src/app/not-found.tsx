@@ -4,7 +4,7 @@ import { BrandLogo } from "@/components/layout/brand-logo";
 
 export default function NotFoundPage() {
   return (
-    <div className="flex min-h-screen w-full flex-col items-center justify-center bg-[#FFFFFF] px-4 py-12 text-[#282828]">
+    <div className="flex min-h-screen w-full flex-col items-center justify-center bg-transparent px-4 py-12 text-[#282828]">
       <div className="w-full max-w-md rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-8 text-center shadow-[0_12px_36px_rgba(40,40,40,0.06)]">
         <div className="mb-6 flex justify-center">
           <BrandLogo href="/" size="sm" />

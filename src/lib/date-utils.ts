@@ -132,7 +132,8 @@ export function isoDateToDDMMMMYYYY(isoDate: string): string | null {
  */
 export function parseDDMMMMYYYYToUTC3Date(
   formattedDate: string,
-  hour: number
+  hour: number,
+  minute = 0
 ): Date | null {
   const match = /^(\d{2})\/([A-Za-zÀ-ÿ]+)\/(\d{4})$/.exec(
     formattedDate.trim()
@@ -143,18 +144,27 @@ export function parseDDMMMMYYYYToUTC3Date(
   const monthIndex = NORMALIZED_MONTH_MAP.get(normalizeMonthText(match[2]));
   const year = Number(match[3]);
 
-  if (monthIndex === undefined || !Number.isInteger(hour) || hour < 0 || hour > 23) {
+  if (
+    monthIndex === undefined ||
+    !Number.isInteger(hour) ||
+    hour < 0 ||
+    hour > 23 ||
+    !Number.isInteger(minute) ||
+    minute < 0 ||
+    minute > 59
+  ) {
     return null;
   }
 
-  const candidate = buildUTC3Date(year, monthIndex, day, hour, 0);
+  const candidate = buildUTC3Date(year, monthIndex, day, hour, minute);
   const parts = getUTC3Parts(candidate);
 
   if (
     parts.year !== year ||
     parts.monthIndex !== monthIndex ||
     parts.day !== day ||
-    parts.hour !== hour
+    parts.hour !== hour ||
+    parts.minute !== minute
   ) {
     return null;
   }
@@ -163,10 +173,10 @@ export function parseDDMMMMYYYYToUTC3Date(
 }
 
 /**
- * Formats an hour number as "08:00h" .. "20:00h".
+ * Formats an hour (and optional minute) as "08:00h" or "08:30h".
  */
-export function formatHourLabel(hour: number): string {
-  return `${String(hour).padStart(2, "0")}:00h`;
+export function formatHourLabel(hour: number, minute = 0): string {
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}h`;
 }
 
 /**

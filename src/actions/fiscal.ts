@@ -1,0 +1,71 @@
+"use server";
+
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
+import { isProSubscription } from "@/lib/billing";
+import type { BookingAndFiscalProfileDTO } from "@/actions/booking";
+
+export interface FiscalPaidAppointmentDTO {
+  id: string;
+  receiptNumber: string;
+  patientName: string;
+  patientCpf: string | null;
+  sessionDate: string;
+  paymentDate: string;
+  durationMinutes: number;
+  priceCents: number | null;
+}
+
+export interface FiscalPageDataDTO {
+  isPro: boolean;
+  userName: string;
+  profile: BookingAndFiscalProfileDTO;
+  paidAppointments: FiscalPaidAppointmentDTO[];
+}
+
+export async function getFiscalPageDataForCurrentUser(): Promise<FiscalPageDataDTO | null> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return null;
+
+  const [subscription, configRow, paidRows] = await Promise.all([
+    prisma.subscription.findUnique({ where: { userId } }),
+    prisma.clinicScheduleConfig.findUnique({ where: { userId } }),
+    prisma.appointment.findMany({
+      where: { userId, isPaid: true },
+      orderBy: { date: "desc" },
+      include: {
+        patient: {
+          select: { cpf: true },
+        },
+      },
+    }),
+  ]);
+
+  const isPro = isProSubscription(subscription);
+
+  return {
+    isPro,
+    userName: session?.user?.name || session?.user?.email || "Profissional",
+    profile: {
+      bookingEnabled: Boolean(configRow?.bookingEnabled),
+      bookingSlug: configRow?.bookingSlug ?? null,
+      clinicName: configRow?.clinicName ?? null,
+      professionalTitle: configRow?.professionalTitle ?? null,
+      professionalRegistry: configRow?.professionalRegistry ?? null,
+      professionalCpf: configRow?.professionalCpf ?? null,
+      defaultBookingPriceCents: configRow?.defaultBookingPriceCents ?? null,
+      bookingDescription: configRow?.bookingDescription ?? null,
+    },
+    paidAppointments: paidRows.map((a) => ({
+      id: a.id,
+      receiptNumber: a.id.slice(0, 8).toUpperCase(),
+      patientName: a.name,
+      patientCpf: a.patient?.cpf ?? null,
+      sessionDate: a.date.toISOString(),
+      paymentDate: a.updated_at.toISOString(),
+      durationMinutes: a.durationMinutes,
+      priceCents: a.priceCents,
+    })),
+  };
+}

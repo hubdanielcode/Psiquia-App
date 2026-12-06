@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Calendar, Clock, Loader2, Phone, Trash2, User } from "lucide-react";
+import Link from "next/link";
+import { Calendar, Clock, Crown, Loader2, Package, Phone, Repeat, Trash2, User, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -16,13 +17,28 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { WORKING_HOURS, formatDateDDMMMMYYYY, formatDateISOKeyUTC3, formatHourLabel, getUTC3Parts, isoDateToDDMMMMYYYY } from "@/lib/date-utils";
+import { formatDateDDMMMMYYYY, formatDateISOKeyUTC3, formatHourLabel, getUTC3Parts, isoDateToDDMMMMYYYY } from "@/lib/date-utils";
 import { formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
-import { createAppointmentAction, deleteAppointmentAction, updateAppointmentAction, type AppointmentDTO } from "@/actions/appointments";
+import {
+  ALLOWED_SLOT_DURATIONS,
+  DEFAULT_SCHEDULE_CONFIG,
+  generateScheduleSlots,
+  type RecurrenceFrequency,
+  type ScheduleConfigDTO,
+} from "@/lib/clinic-utils";
+import {
+  createAppointmentAction,
+  createAppointmentSeriesAction,
+  deleteAppointmentAction,
+  updateAppointmentAction,
+  type AppointmentDTO,
+} from "@/actions/appointments";
+import type { PatientDTO } from "@/actions/patients";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
 interface AppointmentDialogProps {
@@ -31,50 +47,121 @@ interface AppointmentDialogProps {
   appointment?: AppointmentDTO | null;
   defaultDateIso?: string; // YYYY-MM-DD in UTC-3
   defaultHour?: number;
-  onSaved: (saved: AppointmentDTO, isNew: boolean) => void;
+  defaultMinute?: number;
+  patients?: PatientDTO[];
+  scheduleConfig?: ScheduleConfigDTO;
+  isPro?: boolean;
+  onSaved: (saved: AppointmentDTO, isNew: boolean, usedPackageForPatientId?: string | null) => void;
+  onSeriesSaved?: (created: AppointmentDTO[]) => void;
   onDeleted: (deletedId: string) => void;
+  onDeletedMany?: (deletedIds: string[]) => void;
 }
 
-export function AppointmentDialog({ open, onOpenChange, appointment, defaultDateIso, defaultHour, onSaved, onDeleted }: AppointmentDialogProps) {
+export function AppointmentDialog({
+  open,
+  onOpenChange,
+  appointment,
+  defaultDateIso,
+  defaultHour,
+  defaultMinute = 0,
+  patients = [],
+  scheduleConfig = DEFAULT_SCHEDULE_CONFIG,
+  isPro = false,
+  onSaved,
+  onSeriesSaved,
+  onDeleted,
+  onDeletedMany,
+}: AppointmentDialogProps) {
   const isEditing = Boolean(appointment);
 
+  const [selectedPatientId, setSelectedPatientId] = React.useState<string>("none");
   const [name, setName] = React.useState("");
   const [dateIso, setDateIso] = React.useState("");
-  const [hour, setHour] = React.useState<number>(9);
+  const [slotValue, setSlotValue] = React.useState("540"); // totalMinutes (e.g. 9*60)
+  const [durationMinutes, setDurationMinutes] = React.useState<number>(scheduleConfig.slotDurationMinutes);
   const [isPaid, setIsPaid] = React.useState(false);
+  const [usePackageCredit, setUsePackageCredit] = React.useState(false);
   const [priceInput, setPriceInput] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [notes, setNotes] = React.useState("");
+
+  // Pro recurring series state
+  const [isRecurring, setIsRecurring] = React.useState(false);
+  const [frequency, setFrequency] = React.useState<RecurrenceFrequency>("WEEKLY");
+  const [occurrences, setOccurrences] = React.useState("4");
+
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isDeleting, setIsDeleting] = React.useState(false);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[] | undefined>>({});
   const [formError, setFormError] = React.useState<string | null>(null);
 
+  const slotOptions = React.useMemo(() => {
+    const base = generateScheduleSlots(scheduleConfig);
+    const currentMin = Number(slotValue);
+    if (Number.isFinite(currentMin) && !base.some((s) => s.totalMinutes === currentMin)) {
+      const h = Math.floor(currentMin / 60);
+      const m = currentMin % 60;
+      return [...base, { totalMinutes: currentMin, hour: h, minute: m, label: formatHourLabel(h, m) }].sort(
+        (a, b) => a.totalMinutes - b.totalMinutes,
+      );
+    }
+    return base;
+  }, [scheduleConfig, slotValue]);
+
+  const selectedPatient = React.useMemo(() => patients.find((p) => p.id === selectedPatientId) ?? null, [patients, selectedPatientId]);
+
   React.useEffect(() => {
     if (!open) return;
     setFieldErrors({});
     setFormError(null);
+    setIsRecurring(false);
+    setFrequency("WEEKLY");
+    setOccurrences("4");
+    setUsePackageCredit(false);
 
     if (appointment) {
       const apptDate = new Date(appointment.date);
       const parts = getUTC3Parts(apptDate);
+      setSelectedPatientId(appointment.patientId ?? "none");
       setName(appointment.name);
       setDateIso(formatDateISOKeyUTC3(apptDate));
-      setHour(parts.hour >= 8 && parts.hour <= 20 ? parts.hour : 8);
+      setSlotValue(String(parts.hour * 60 + parts.minute));
+      setDurationMinutes(appointment.durationMinutes || scheduleConfig.slotDurationMinutes);
       setIsPaid(appointment.isPaid);
       setPriceInput(formatCentsForInput(appointment.priceCents));
       setPhone(appointment.phone ?? "");
       setNotes(appointment.notes ?? "");
     } else {
+      const h = defaultHour ?? Math.floor(scheduleConfig.workStartMinutes / 60);
+      const m = defaultMinute ?? 0;
+      setSelectedPatientId("none");
       setName("");
       setDateIso(defaultDateIso || formatDateISOKeyUTC3(new Date()));
-      setHour(defaultHour ?? 9);
+      setSlotValue(String(h * 60 + m));
+      setDurationMinutes(scheduleConfig.slotDurationMinutes);
       setIsPaid(false);
       setPriceInput("");
       setPhone("");
       setNotes("");
     }
-  }, [open, appointment, defaultDateIso, defaultHour]);
+  }, [open, appointment, defaultDateIso, defaultHour, defaultMinute, scheduleConfig]);
+
+  const handleSelectPatient = (patientId: string) => {
+    setSelectedPatientId(patientId);
+    setUsePackageCredit(false);
+    if (patientId === "none") return;
+    const found = patients.find((p) => p.id === patientId);
+    if (!found) return;
+    setName(found.name);
+    if (found.phone) setPhone(found.phone);
+    if (typeof found.defaultPriceCents === "number") {
+      setPriceInput(formatCentsForInput(found.defaultPriceCents));
+    }
+    if (found.packageCredits > 0) {
+      setUsePackageCredit(true);
+      setIsPaid(true);
+    }
+  };
 
   const formattedPreview = React.useMemo(() => {
     return isoDateToDDMMMMYYYY(dateIso) ?? "Data inválida";
@@ -101,16 +188,57 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
       return;
     }
 
+    const totalMin = Number(slotValue);
+    const hour = Math.floor(totalMin / 60);
+    const minute = totalMin % 60;
+    const patientId = selectedPatientId !== "none" ? selectedPatientId : null;
+
     setIsSubmitting(true);
     try {
+      if (!isEditing && isRecurring) {
+        const count = Number.parseInt(occurrences, 10) || 4;
+        const res = await createAppointmentSeriesAction({
+          name,
+          dateFormatted,
+          hour,
+          minute,
+          durationMinutes,
+          isPaid,
+          priceCents: parsedPrice.cents,
+          phone: phone.trim() || null,
+          notes: notes.trim() || null,
+          patientId,
+          recurrence: {
+            frequency,
+            occurrences: count,
+          },
+        });
+
+        if (!res.success || !res.data) {
+          setFieldErrors(res.fieldErrors ?? {});
+          setFormError(res.message);
+          toast.error(res.message);
+          return;
+        }
+
+        toast.success(res.message);
+        onSeriesSaved?.(res.data);
+        onOpenChange(false);
+        return;
+      }
+
       const payload = {
         name,
         dateFormatted,
         hour,
-        isPaid,
+        minute,
+        durationMinutes,
+        isPaid: usePackageCredit ? true : isPaid,
         priceCents: parsedPrice.cents,
         phone: phone.trim() || null,
         notes: notes.trim() || null,
+        patientId,
+        usePackageCredit: !isEditing && usePackageCredit,
       };
 
       const res = isEditing && appointment ? await updateAppointmentAction(appointment.id, payload) : await createAppointmentAction(payload);
@@ -123,7 +251,7 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
       }
 
       toast.success(res.message);
-      onSaved(res.data, !isEditing);
+      onSaved(res.data, !isEditing, !isEditing && usePackageCredit ? patientId : null);
       onOpenChange(false);
     } catch (error) {
       const msg = getFriendlyErrorMessage(error, "Não foi possível salvar o agendamento agora. Tente novamente em instantes.");
@@ -134,19 +262,24 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
     }
   };
 
-  const handleDelete = async () => {
+  const handleDelete = async (scope: "single" | "future" = "single") => {
     if (!appointment) return;
     setFormError(null);
     setIsDeleting(true);
     try {
-      const res = await deleteAppointmentAction(appointment.id);
+      const res = await deleteAppointmentAction(appointment.id, scope);
       if (!res.success) {
         setFormError(res.message);
         toast.error(res.message);
         return;
       }
       toast.success(res.message);
-      onDeleted(appointment.id);
+      const ids = res.data?.deletedIds ?? [appointment.id];
+      if (ids.length > 1 && onDeletedMany) {
+        onDeletedMany(ids);
+      } else {
+        onDeleted(appointment.id);
+      }
       onOpenChange(false);
     } catch (error) {
       const msg = getFriendlyErrorMessage(error, "Não foi possível excluir o agendamento agora. Tente novamente em instantes.");
@@ -162,13 +295,13 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
       open={open}
       onOpenChange={onOpenChange}
     >
-      <DialogContent className="sm:max-w-115">
+      <DialogContent className="sm:max-w-125 max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl font-extrabold">{isEditing ? "Editar agendamento" : "Agendar novo paciente"}</DialogTitle>
           <DialogDescription>
             {isEditing
               ? `Altere a data, horário ou pagamento de ${appointment?.name}.`
-              : "Preencha os dados abaixo para reservar um horário na sua agenda (UTC-3)."}
+              : "Preencha os dados ou selecione um paciente cadastrado para preenchimento automático (UTC-3)."}
           </DialogDescription>
         </DialogHeader>
 
@@ -176,6 +309,44 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
           onSubmit={handleSubmit}
           className="space-y-4 pt-1"
         >
+          {/* Patient Profile Picker (Auto-fill) */}
+          {patients.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="appt-patient-select">Paciente cadastrado (opcional)</Label>
+                <Link
+                  href="/patients"
+                  className="text-[11px] font-semibold text-[#7A00AA] hover:underline"
+                >
+                  Gerenciar pacientes
+                </Link>
+              </div>
+              <Select
+                value={selectedPatientId}
+                onValueChange={handleSelectPatient}
+              >
+                <SelectTrigger id="appt-patient-select">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Users className="h-4 w-4 shrink-0 text-[#7A00AA]" />
+                    <SelectValue placeholder="Digitar manualmente" />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Digitar manualmente</SelectItem>
+                  {patients.map((p) => (
+                    <SelectItem
+                      key={p.id}
+                      value={p.id}
+                    >
+                      {p.name}
+                      {p.packageCredits > 0 ? ` • Pacote: ${p.packageCredits} cred.` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <Label htmlFor="patient-name">Nome do paciente</Label>
             <div className="relative">
@@ -186,15 +357,15 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="pl-9"
-                autoFocus
+                autoFocus={!patients.length}
                 required
               />
             </div>
             {fieldErrors.name?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.name[0]}</p>}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5 sm:col-span-1">
               <Label htmlFor="appt-date">Data (UTC-3)</Label>
               <div className="relative">
                 <Calendar className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
@@ -207,15 +378,15 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
                   required
                 />
               </div>
-              <p className="text-[11px] font-semibold text-[#7A00AA]">Formato: {formattedPreview}</p>
+              <p className="text-[11px] font-semibold text-[#7A00AA] truncate">{formattedPreview}</p>
               {fieldErrors.dateFormatted?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.dateFormatted[0]}</p>}
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="appt-hour">Horário (08h – 20h)</Label>
+              <Label htmlFor="appt-hour">Horário</Label>
               <Select
-                value={String(hour)}
-                onValueChange={(val) => setHour(Number(val))}
+                value={slotValue}
+                onValueChange={setSlotValue}
               >
                 <SelectTrigger
                   id="appt-hour"
@@ -227,18 +398,45 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
                   </div>
                 </SelectTrigger>
                 <SelectContent>
-                  {WORKING_HOURS.map((h) => (
+                  {slotOptions.map((s) => (
                     <SelectItem
-                      key={h}
-                      value={String(h)}
+                      key={s.totalMinutes}
+                      value={String(s.totalMinutes)}
                       className="tabular-nums"
                     >
-                      {formatHourLabel(h)}
+                      {s.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               {fieldErrors.hour?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.hour[0]}</p>}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="appt-duration">Duração</Label>
+              <Select
+                value={String(durationMinutes)}
+                onValueChange={(v) => setDurationMinutes(Number(v))}
+              >
+                <SelectTrigger
+                  id="appt-duration"
+                  className="tabular-nums"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <SelectValue placeholder="60 min" />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  {ALLOWED_SLOT_DURATIONS.map((mins) => (
+                    <SelectItem
+                      key={mins}
+                      value={String(mins)}
+                    >
+                      {mins} min
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -250,7 +448,7 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
                 <Input
                   id="appt-phone"
                   type="tel"
-                  placeholder="(11) 99999-9999"
+                  placeholder="(00) 90000-0000"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   className="pl-9 tabular-nums"
@@ -288,13 +486,120 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
             />
           </div>
 
+          {/* Package Credit Switch (when selected patient has credits) */}
+          {!isEditing && !isRecurring && selectedPatient && selectedPatient.packageCredits > 0 && (
+            <div className="flex items-center justify-between rounded-xl border border-[#7A00AA]/25 bg-[#7A00AA]/5 px-4 py-3">
+              <div className="flex items-start gap-2.5">
+                <Package className="mt-0.5 h-4 w-4 shrink-0 text-[#7A00AA]" />
+                <div>
+                  <p className="text-sm font-semibold text-[#282828]">Usar 1 crédito do pacote ({selectedPatient.packageCredits} disponíveis)</p>
+                  <p className="text-xs text-[#282828]/60">Desconta 1 sessão do pacote e marca automaticamente como paga.</p>
+                </div>
+              </div>
+              <Switch
+                checked={usePackageCredit}
+                onCheckedChange={(checked) => {
+                  setUsePackageCredit(checked);
+                  if (checked) setIsPaid(true);
+                }}
+                aria-label="Usar crédito do pacote"
+              />
+            </div>
+          )}
+
+          {/* Pro Recurring Series Toggle */}
+          {!isEditing && (
+            <div className="space-y-3 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-4 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-start gap-2">
+                  <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-[#7A00AA]" />
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-sm font-semibold text-[#282828]">Repetir agendamento</p>
+                      <Badge
+                        variant="purpleSoft"
+                        className="gap-0.5 text-[10px]"
+                      >
+                        <Crown className="h-2.5 w-2.5" />
+                        PRO
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-[#282828]/60">Crie uma série semanal ou quinzenal automaticamente.</p>
+                  </div>
+                </div>
+                {isPro ? (
+                  <Switch
+                    checked={isRecurring}
+                    onCheckedChange={(checked) => {
+                      setIsRecurring(checked);
+                      if (checked) setUsePackageCredit(false);
+                    }}
+                    aria-label="Repetir agendamento"
+                  />
+                ) : (
+                  <Link
+                    href="/billing"
+                    className="text-xs font-bold text-[#7A00AA] hover:underline"
+                  >
+                    Liberar Pro
+                  </Link>
+                )}
+              </div>
+
+              {isPro && isRecurring && (
+                <div className="grid grid-cols-2 gap-3 border-t border-[#E5E5E5] pt-3">
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor="rec-freq"
+                      className="text-xs"
+                    >
+                      Frequência
+                    </Label>
+                    <Select
+                      value={frequency}
+                      onValueChange={(v) => setFrequency(v as RecurrenceFrequency)}
+                    >
+                      <SelectTrigger id="rec-freq">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <SelectValue />
+                        </div>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="WEEKLY">Semanal (7 dias)</SelectItem>
+                        <SelectItem value="BIWEEKLY">Quinzenal (14 dias)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor="rec-count"
+                      className="text-xs"
+                    >
+                      Nº de sessões (2–24)
+                    </Label>
+                    <Input
+                      id="rec-count"
+                      type="number"
+                      min={2}
+                      max={24}
+                      value={occurrences}
+                      onChange={(e) => setOccurrences(e.target.value)}
+                      className="tabular-nums"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex items-center justify-between rounded-xl border border-[#E5E5E5] bg-[#E5E5E5]/25 px-4 py-3">
             <div>
               <p className="text-sm font-semibold text-[#282828]">Pagamento já realizado?</p>
               <p className="text-xs text-[#282828]/60">Se pendente, o Assistente Virtual lembrará você de cobrar.</p>
             </div>
             <Switch
-              checked={isPaid}
+              checked={usePackageCredit ? true : isPaid}
+              disabled={usePackageCredit}
               onCheckedChange={setIsPaid}
               aria-label="Pagamento já realizado"
             />
@@ -329,12 +634,19 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
                     <AlertDialogTitle>Excluir agendamento?</AlertDialogTitle>
                     <AlertDialogDescription>
                       O agendamento de <strong>{appointment.name}</strong> em <strong>{formatDateDDMMMMYYYY(new Date(appointment.date))}</strong> será
-                      removido permanentemente da sua agenda.
+                      removido permanentemente.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
-                  <AlertDialogFooter>
+                  <AlertDialogFooter className="flex-col gap-2 sm:flex-row">
                     <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleDelete}>{isDeleting ? "Excluindo..." : "Sim, excluir"}</AlertDialogAction>
+                    {appointment.seriesId && (
+                      <AlertDialogAction onClick={() => handleDelete("future")}>
+                        {isDeleting ? "Excluindo..." : "Esta e próximas da série"}
+                      </AlertDialogAction>
+                    )}
+                    <AlertDialogAction onClick={() => handleDelete("single")}>
+                      {isDeleting ? "Excluindo..." : appointment.seriesId ? "Apenas esta" : "Sim, excluir"}
+                    </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
@@ -362,6 +674,8 @@ export function AppointmentDialog({ open, onOpenChange, appointment, defaultDate
                   </>
                 ) : isEditing ? (
                   "Salvar alterações"
+                ) : isRecurring ? (
+                  `Criar série (${occurrences}x)`
                 ) : (
                   "Confirmar agendamento"
                 )}

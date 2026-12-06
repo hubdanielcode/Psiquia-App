@@ -44,20 +44,105 @@ CREATE TABLE IF NOT EXISTS public.password_reset_tokens (
 
 CREATE INDEX IF NOT EXISTS password_reset_tokens_email_idx ON public.password_reset_tokens (email);
 
+CREATE TABLE IF NOT EXISTS public.patients (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "userId" uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  phone text,
+  email text,
+  cpf text,
+  "defaultPriceCents" integer,
+  "packageCredits" integer NOT NULL DEFAULT 0,
+  "packageTotal" integer NOT NULL DEFAULT 0,
+  notes text,
+  created_at timestamptz(6) NOT NULL DEFAULT now(),
+  updated_at timestamptz(6) NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS patients_userId_name_idx ON public.patients ("userId", name);
+
+CREATE TABLE IF NOT EXISTS public.clinic_schedule_configs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "userId" uuid NOT NULL UNIQUE REFERENCES public.users(id) ON DELETE CASCADE,
+  "workStartMinutes" integer NOT NULL DEFAULT 480,
+  "workEndMinutes" integer NOT NULL DEFAULT 1200,
+  "slotDurationMinutes" integer NOT NULL DEFAULT 60,
+  "workingDays" integer[] NOT NULL DEFAULT ARRAY[1,2,3,4,5,6,0],
+  "bookingSlug" text UNIQUE,
+  "bookingEnabled" boolean NOT NULL DEFAULT false,
+  "clinicName" text,
+  "professionalTitle" text,
+  "professionalRegistry" text,
+  "professionalCpf" text,
+  "defaultBookingPriceCents" integer,
+  "bookingDescription" text,
+  created_at timestamptz(6) NOT NULL DEFAULT now(),
+  updated_at timestamptz(6) NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.clinical_notes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "userId" uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  "patientId" uuid NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
+  "appointmentId" uuid REFERENCES public.appointments(id) ON DELETE SET NULL,
+  "sessionDate" timestamptz(6) NOT NULL,
+  title text NOT NULL,
+  "encryptedContent" text NOT NULL,
+  iv text NOT NULL,
+  "authTag" text NOT NULL,
+  "keyVersion" integer NOT NULL DEFAULT 1,
+  created_at timestamptz(6) NOT NULL DEFAULT now(),
+  updated_at timestamptz(6) NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS clinical_notes_userId_patientId_sessionDate_idx
+  ON public.clinical_notes ("userId", "patientId", "sessionDate");
+
+CREATE TABLE IF NOT EXISTS public.blocked_slots (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "userId" uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  title text NOT NULL,
+  "dayOfWeek" integer,
+  "dateIso" text,
+  "startMinutes" integer NOT NULL,
+  "endMinutes" integer NOT NULL,
+  created_at timestamptz(6) NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS blocked_slots_userId_dayOfWeek_idx ON public.blocked_slots ("userId", "dayOfWeek");
+CREATE INDEX IF NOT EXISTS blocked_slots_userId_dateIso_idx ON public.blocked_slots ("userId", "dateIso");
+
+CREATE TABLE IF NOT EXISTS public.appointment_series (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "userId" uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  "patientId" uuid REFERENCES public.patients(id) ON DELETE SET NULL,
+  frequency text NOT NULL,
+  "durationMinutes" integer NOT NULL DEFAULT 60,
+  occurrences integer NOT NULL,
+  created_at timestamptz(6) NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS appointment_series_userId_idx ON public.appointment_series ("userId");
+
 CREATE TABLE IF NOT EXISTS public.appointments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL,
   date timestamptz(6) NOT NULL,
+  "durationMinutes" integer NOT NULL DEFAULT 60,
   "isPaid" boolean NOT NULL DEFAULT false,
   "priceCents" integer,
   phone text,
   notes text,
   "userId" uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  "patientId" uuid REFERENCES public.patients(id) ON DELETE SET NULL,
+  "seriesId" uuid REFERENCES public.appointment_series(id) ON DELETE SET NULL,
   created_at timestamptz(6) NOT NULL DEFAULT now(),
   updated_at timestamptz(6) NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS appointments_userId_date_idx ON public.appointments ("userId", date);
+CREATE INDEX IF NOT EXISTS appointments_patientId_idx ON public.appointments ("patientId");
+CREATE INDEX IF NOT EXISTS appointments_seriesId_idx ON public.appointments ("seriesId");
 
 CREATE TABLE IF NOT EXISTS public.subscriptions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -82,9 +167,19 @@ ALTER TABLE public.accounts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.password_reset_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.patients ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.clinic_schedule_configs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.blocked_slots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.appointment_series ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.clinical_notes ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.users FROM anon, authenticated;
 REVOKE ALL ON TABLE public.accounts FROM anon, authenticated;
 REVOKE ALL ON TABLE public.password_reset_tokens FROM anon, authenticated;
 REVOKE ALL ON TABLE public.appointments FROM anon, authenticated;
 REVOKE ALL ON TABLE public.subscriptions FROM anon, authenticated;
+REVOKE ALL ON TABLE public.patients FROM anon, authenticated;
+REVOKE ALL ON TABLE public.clinic_schedule_configs FROM anon, authenticated;
+REVOKE ALL ON TABLE public.blocked_slots FROM anon, authenticated;
+REVOKE ALL ON TABLE public.appointment_series FROM anon, authenticated;
+REVOKE ALL ON TABLE public.clinical_notes FROM anon, authenticated;

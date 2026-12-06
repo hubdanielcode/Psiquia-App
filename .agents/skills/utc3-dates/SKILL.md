@@ -14,6 +14,7 @@ description: >-
 JavaScript `Date` methods like `.getHours()`, `.getDate()`, and `.toLocaleDateString()` depend on the host server or browser timezone. A server running in UTC shifts appointments scheduled at `21:00` UTC-3 into the next calendar day. All date math in Marcaí must go through `src/lib/date-utils.ts` so behavior is identical in every environment.
 
 ## Why it matters
+
 JavaScript `Date` methods like `.getHours()`, `.getDate()`, and `.toLocaleDateString()` depend on the host server or browser timezone. A server running in UTC shifts appointments scheduled at `21:00` UTC-3 into the next calendar day. All date math in Marcaí must go through `src/lib/date-utils.ts` so behavior is identical in every environment.
 
 ## Steps
@@ -37,6 +38,7 @@ JavaScript `Date` methods like `.getHours()`, `.getDate()`, and `.toLocaleDateSt
 4. **Add or update unit tests** in `src/lib/__tests__/date-utils.test.ts` whenever you add a new date helper or fix a timezone bug.
 
 ## Verify
+
 - Run `npm test` — all date and validation tests must pass.
 - Run `npm run typecheck` — must exit 0.
 
@@ -44,6 +46,7 @@ JavaScript `Date` methods like `.getHours()`, `.getDate()`, and `.toLocaleDateSt
 - Run `npm run typecheck` — must exit 0.
 
 ## Don't
+
 - Never use local-timezone `Date` getters/setters (`getDate`, `getHours`, `setHours`, `toLocaleDateString`) for business logic.
 - Never hardcode month or weekday names — reuse `PT_BR_MONTHS` and `PT_BR_WEEKDAYS`.
 - Never accept hours outside `WORKING_HOURS` (`8` to `20`) for appointments.

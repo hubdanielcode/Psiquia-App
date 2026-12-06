@@ -32,9 +32,9 @@ export function LegalDocumentShell({
   children,
 }: LegalDocumentShellProps) {
   return (
-    <div className="flex min-h-full flex-col bg-[#FFFFFF] text-[#282828]">
+    <div className="flex min-h-full flex-col text-[#282828]">
       {/* Top Banner */}
-      <section className="border-b border-[#E5E5E5] bg-[#FFFFFF]">
+      <section className="border-b border-[#7A00AA]/10 bg-[#F3EAFA]/55">
         <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
           <Link
             href="/"

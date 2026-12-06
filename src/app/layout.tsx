@@ -32,7 +32,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-[#FFFFFF] text-[#282828] font-sans">
+      <body className="min-h-screen bg-background text-[#282828] font-sans">
         {children}
         <Toaster
           position="top-right"

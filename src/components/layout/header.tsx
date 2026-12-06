@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, CalendarDays, CreditCard, LogOut, Sparkles, User as UserIcon } from "lucide-react";
+import { Bell, CalendarDays, CreditCard, FileText, Home, LogOut, Sparkles, Users } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { useAssistantDrawer } from "@/components/layout/assistant-context";
 import { Button } from "@/components/ui/button";
@@ -36,7 +36,7 @@ export function Header({ user }: HeaderProps) {
     .join("");
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-[#E5E5E5] bg-[#FFFFFF]/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 w-full border-b border-[#7A00AA]/10 bg-[#FFFFFF]/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-8">
           <BrandLogo href="/" />
@@ -138,6 +138,24 @@ export function Header({ user }: HeaderProps) {
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link
+                      href="/patients"
+                      className="w-full"
+                    >
+                      <Users className="h-4 w-4" />
+                      Pacientes
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link
+                      href="/fiscal"
+                      className="w-full"
+                    >
+                      <FileText className="h-4 w-4" />
+                      Recibos e Link Público
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link
                       href="/billing"
                       className="w-full"
                     >
@@ -150,7 +168,7 @@ export function Header({ user }: HeaderProps) {
                       href="/"
                       className="w-full"
                     >
-                      <UserIcon className="h-4 w-4" />
+                      <Home className="h-4 w-4" />
                       Página Inicial
                     </Link>
                   </DropdownMenuItem>

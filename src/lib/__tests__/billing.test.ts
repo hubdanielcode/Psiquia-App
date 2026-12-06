@@ -186,6 +186,24 @@ test("formatSubscriptionStatusLabel returns PT-BR labels for every status and ca
     BILLING_PLANS.FREE.features.some((f) => f.includes(String(FREE_APPOINTMENT_LIMIT)))
   );
   assert.ok(
+    BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("séries recorrentes"))
+  );
+  assert.ok(
     BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("assistente virtual"))
+  );
+  assert.ok(
+    BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("gemini"))
+  );
+  assert.ok(
+    BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("whatsapp"))
+  );
+  assert.ok(
+    BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("/agendar/"))
+  );
+  assert.ok(
+    BILLING_PLANS.PRO.features.some((f) => f.includes("AES-256-GCM"))
+  );
+  assert.ok(
+    BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("receita saúde"))
   );
 });

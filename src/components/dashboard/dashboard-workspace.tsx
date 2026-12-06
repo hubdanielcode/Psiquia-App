@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, CreditCard, Crown, LayoutGrid, List, Loader2, Lock, Plus, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, CreditCard, Crown, LayoutGrid, List, Loader2, Lock, Plus, SlidersHorizontal, Sparkles, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,8 +12,11 @@ import { useAssistantDrawer } from "@/components/layout/assistant-context";
 import { WeeklyScheduleGrid } from "@/components/dashboard/weekly-schedule-grid";
 import { AppointmentsTable } from "@/components/dashboard/appointments-table";
 import { AppointmentDialog } from "@/components/dashboard/appointment-dialog";
+import { ScheduleSettingsDialog } from "@/components/dashboard/schedule-settings-dialog";
 import { VirtualAssistantDrawer } from "@/components/dashboard/virtual-assistant-drawer";
 import { addDaysUTC3, describeRelativeTimeUTC3, formatDateDDMMMMYYYY, formatDateISOKeyUTC3, getWeekDaysUTC3 } from "@/lib/date-utils";
+import { DEFAULT_SCHEDULE_CONFIG, type BlockedSlotDTO, type ScheduleConfigDTO } from "@/lib/clinic-utils";
+import type { PatientDTO } from "@/actions/patients";
 import {
   createAppointmentAction,
   deleteAppointmentAction,
@@ -30,6 +33,9 @@ interface DashboardWorkspaceProps {
   userName: string;
   initialAppointments: AppointmentDTO[];
   initialBilling: BillingSummaryDTO;
+  initialPatients?: PatientDTO[];
+  initialScheduleConfig?: ScheduleConfigDTO;
+  initialBlockedSlots?: BlockedSlotDTO[];
   geminiConfigured?: boolean;
   checkoutSuccess?: boolean;
   checkoutSessionId?: string;
@@ -39,22 +45,30 @@ export function DashboardWorkspace({
   userName,
   initialAppointments,
   initialBilling,
+  initialPatients = [],
+  initialScheduleConfig = DEFAULT_SCHEDULE_CONFIG,
+  initialBlockedSlots = [],
   geminiConfigured = false,
   checkoutSuccess = false,
   checkoutSessionId,
 }: DashboardWorkspaceProps) {
   const [appointments, setAppointments] = React.useState<AppointmentDTO[]>(initialAppointments);
   const [billing, setBilling] = React.useState<BillingSummaryDTO>(initialBilling);
+  const [patients, setPatients] = React.useState<PatientDTO[]>(initialPatients);
+  const [scheduleConfig, setScheduleConfig] = React.useState<ScheduleConfigDTO>(initialScheduleConfig);
+  const [blockedSlots, setBlockedSlots] = React.useState<BlockedSlotDTO[]>(initialBlockedSlots);
   const [weekAnchor, setWeekAnchor] = React.useState<Date>(() => new Date());
   const [viewMode, setViewMode] = React.useState<"grid" | "table">("grid");
 
   // Modal state
   const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [scheduleDialogOpen, setScheduleDialogOpen] = React.useState(false);
   const [upgradeDialogOpen, setUpgradeDialogOpen] = React.useState(false);
   const [busyUpgradeInterval, setBusyUpgradeInterval] = React.useState<BillingInterval | null>(null);
   const [selectedAppointment, setSelectedAppointment] = React.useState<AppointmentDTO | null>(null);
   const [prefillDateIso, setPrefillDateIso] = React.useState<string | undefined>(undefined);
   const [prefillHour, setPrefillHour] = React.useState<number | undefined>(undefined);
+  const [prefillMinute, setPrefillMinute] = React.useState<number | undefined>(undefined);
   const checkoutSyncedRef = React.useRef(false);
 
   const { isOpen, setIsOpen, setPendingCount, setIsDashboardActive } = useAssistantDrawer();
@@ -153,14 +167,15 @@ export function DashboardWorkspace({
 
   const canAddMoreAppointments = canCreateAppointment(billing.isPro, appointments.length);
 
-  const openCreateModal = (dateIso?: string, hour?: number) => {
+  const openCreateModal = (dateIso?: string, hour?: number, minute?: number) => {
     if (!canAddMoreAppointments) {
       setUpgradeDialogOpen(true);
       return;
     }
     setSelectedAppointment(null);
     setPrefillDateIso(dateIso ?? formatDateISOKeyUTC3(new Date()));
-    setPrefillHour(hour ?? 9);
+    setPrefillHour(hour ?? Math.floor(scheduleConfig.workStartMinutes / 60));
+    setPrefillMinute(minute ?? 0);
     setDialogOpen(true);
   };
 
@@ -168,18 +183,39 @@ export function DashboardWorkspace({
     setSelectedAppointment(appt);
     setPrefillDateIso(undefined);
     setPrefillHour(undefined);
+    setPrefillMinute(undefined);
     setDialogOpen(true);
   };
 
-  const handleSaved = (saved: AppointmentDTO, isNew: boolean) => {
+  const handleSaved = (saved: AppointmentDTO, isNew: boolean, usedPackageForPatientId?: string | null) => {
     setAppointments((prev) => {
       const next = isNew ? [...prev, saved] : prev.map((item) => (item.id === saved.id ? saved : item));
       return next.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     });
+    if (usedPackageForPatientId) {
+      setPatients((prev) =>
+        prev.map((p) =>
+          p.id === usedPackageForPatientId
+            ? { ...p, packageCredits: Math.max(0, p.packageCredits - 1) }
+            : p
+        )
+      );
+    }
+  };
+
+  const handleSeriesSaved = (created: AppointmentDTO[]) => {
+    setAppointments((prev) =>
+      [...prev, ...created].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    );
   };
 
   const handleDeleted = (deletedId: string) => {
     setAppointments((prev) => prev.filter((item) => item.id !== deletedId));
+  };
+
+  const handleDeletedMany = (deletedIds: string[]) => {
+    const idSet = new Set(deletedIds);
+    setAppointments((prev) => prev.filter((item) => !idSet.has(item.id)));
   };
 
   const handleTogglePaid = async (appt: AppointmentDTO) => {
@@ -335,6 +371,25 @@ export function DashboardWorkspace({
 
           <div className="flex flex-wrap items-center gap-2.5">
             <Button
+              asChild
+              variant="outline"
+              className="h-11 rounded-xl border-[#E5E5E5] px-3.5 hover:border-[#7A00AA]/40 hover:bg-[#7A00AA]/4 hover:text-[#7A00AA]"
+            >
+              <Link href="/patients">
+                <Users className="h-4 w-4 text-[#7A00AA]" />
+                <span className="hidden sm:inline">Pacientes</span>
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setScheduleDialogOpen(true)}
+              className="h-11 rounded-xl border-[#E5E5E5] px-3.5 hover:border-[#7A00AA]/40 hover:bg-[#7A00AA]/4 hover:text-[#7A00AA]"
+            >
+              <SlidersHorizontal className="h-4 w-4 text-[#7A00AA]" />
+              <span className="hidden sm:inline">Horários</span>
+            </Button>
+            <Button
               type="button"
               variant="outline"
               onClick={() => setIsOpen(true)}
@@ -471,12 +526,15 @@ export function DashboardWorkspace({
           <WeeklyScheduleGrid
             weekDays={weekDays}
             appointments={appointments}
-            onSelectEmptySlot={(iso, hour) => openCreateModal(iso, hour)}
+            scheduleConfig={scheduleConfig}
+            blockedSlots={blockedSlots}
+            onSelectEmptySlot={(iso, hour, minute) => openCreateModal(iso, hour, minute)}
             onSelectAppointment={openEditModal}
           />
         ) : (
           <AppointmentsTable
             appointments={appointments}
+            isPro={billing.isPro}
             onEdit={openEditModal}
             onTogglePaid={handleTogglePaid}
             onDelete={handleDeleteFromTable}
@@ -491,8 +549,24 @@ export function DashboardWorkspace({
         appointment={selectedAppointment}
         defaultDateIso={prefillDateIso}
         defaultHour={prefillHour}
+        defaultMinute={prefillMinute}
+        patients={patients}
+        scheduleConfig={scheduleConfig}
+        isPro={billing.isPro}
         onSaved={handleSaved}
+        onSeriesSaved={handleSeriesSaved}
         onDeleted={handleDeleted}
+        onDeletedMany={handleDeletedMany}
+      />
+
+      {/* Schedule Hours, Durations & Blocked Times Modal */}
+      <ScheduleSettingsDialog
+        open={scheduleDialogOpen}
+        onOpenChange={setScheduleDialogOpen}
+        config={scheduleConfig}
+        blockedSlots={blockedSlots}
+        onConfigSaved={setScheduleConfig}
+        onBlockedSlotsChanged={setBlockedSlots}
       />
 
       {/* Collapsible Virtual Assistant Drawer */}

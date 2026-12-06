@@ -4,7 +4,7 @@ import { LEGAL_NAV_ITEMS } from "@/lib/legal";
 
 export function LegalFooter() {
   return (
-    <footer className="border-t border-[#E5E5E5] bg-[#FFFFFF] py-10">
+    <footer className="border-t border-[#7A00AA]/10 bg-[#FFFFFF]/80 backdrop-blur-sm py-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
           <div className="space-y-1.5">

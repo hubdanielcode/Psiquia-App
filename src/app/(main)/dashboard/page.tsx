@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getAppointmentsForCurrentUser } from "@/actions/appointments";
 import { getBillingSummaryForCurrentUser } from "@/actions/billing";
+import { getPatientsForCurrentUser } from "@/actions/patients";
+import { getScheduleSettingsForCurrentUser } from "@/actions/schedule";
 import { DashboardWorkspace } from "@/components/dashboard/dashboard-workspace";
 
 export const dynamic = "force-dynamic";
@@ -16,9 +18,11 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     redirect("/auth?mode=signin");
   }
 
-  const [appointments, billing, resolvedSearchParams] = await Promise.all([
+  const [appointments, billing, patients, scheduleSettings, resolvedSearchParams] = await Promise.all([
     getAppointmentsForCurrentUser(),
     getBillingSummaryForCurrentUser(),
+    getPatientsForCurrentUser(),
+    getScheduleSettingsForCurrentUser(),
     searchParams,
   ]);
 
@@ -35,6 +39,9 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       userName={session.user.name || session.user.email || "Profissional"}
       initialAppointments={appointments}
       initialBilling={billing}
+      initialPatients={patients}
+      initialScheduleConfig={scheduleSettings.config}
+      initialBlockedSlots={scheduleSettings.blockedSlots}
       geminiConfigured={geminiConfigured}
       checkoutSuccess={resolvedSearchParams.billing === "success"}
       checkoutSessionId={resolvedSearchParams.session_id}

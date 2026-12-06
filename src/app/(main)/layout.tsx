@@ -11,7 +11,7 @@ export default async function MainLayout({
 
   return (
     <AssistantDrawerProvider>
-      <div className="flex min-h-screen flex-col bg-[#FFFFFF] text-[#282828]">
+      <div className="flex min-h-screen flex-col text-[#282828]">
         <Header user={session?.user} />
         <main className="flex-1">{children}</main>
       </div>
