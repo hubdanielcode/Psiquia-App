@@ -1,0 +1,20 @@
+// Copy into src/lib/validations.ts and rename "Entity" / fields.
+import { z } from "zod";
+
+export const entityInputSchema = z.object({
+  name: z
+    .string({ required_error: "O nome é obrigatório." })
+    .trim()
+    .min(1, "O nome não pode ficar vazio.")
+    .max(120, "O nome deve ter no máximo 120 caracteres."),
+  notes: z
+    .string()
+    .trim()
+    .max(300, "As observações devem ter no máximo 300 caracteres.")
+    .optional()
+    .nullable()
+    .transform((value) => (value && value.length > 0 ? value : null)),
+});
+
+export type EntityInput = z.input<typeof entityInputSchema>;
+export type ValidatedEntity = z.output<typeof entityInputSchema>;
