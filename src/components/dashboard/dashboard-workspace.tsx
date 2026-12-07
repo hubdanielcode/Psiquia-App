@@ -19,6 +19,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Users,
+  WifiOff,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
@@ -32,12 +33,13 @@ import { AppointmentsTable } from "@/components/dashboard/appointments-table";
 import { AppointmentDialog } from "@/components/dashboard/appointment-dialog";
 import { ScheduleSettingsDialog } from "@/components/dashboard/schedule-settings-dialog";
 import { VirtualAssistantDrawer } from "@/components/dashboard/virtual-assistant-drawer";
-import { addDaysUTC3, describeRelativeTimeUTC3, formatDateDDMMMMYYYY, formatDateISOKeyUTC3, getWeekDaysUTC3 } from "@/lib/date-utils";
+import { addDaysUTC3, describeRelativeTimeUTC3, formatDateDDMMYY, formatDateISOKeyUTC3, getWeekDaysUTC3 } from "@/lib/date-utils";
 import { DEFAULT_SCHEDULE_CONFIG, type BlockedSlotDTO, type ScheduleConfigDTO } from "@/lib/clinic-utils";
 import type { PatientDTO } from "@/actions/patients";
 import {
   createAppointmentAction,
   deleteAppointmentAction,
+  getAppointmentsInRangeAction,
   toggleAppointmentPaidAction,
   updateAppointmentAction,
   type AppointmentDTO,
@@ -46,14 +48,26 @@ import type { CopilotProposedAction } from "@/actions/assistant";
 import { createCheckoutSessionAction, syncCheckoutSessionAction } from "@/actions/billing";
 import { BILLING_PLANS, FREE_APPOINTMENT_LIMIT, canCreateAppointment, type BillingInterval, type BillingSummaryDTO } from "@/lib/billing";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import type { PixSettingsDTO } from "@/lib/pix-brcode";
+import type { WhatsAppVideoSettingsDTO } from "@/lib/whatsapp-video";
+import {
+  buildTodayOfflineSnapshot,
+  loadTodayOfflineSnapshot,
+  saveTodayOfflineSnapshot,
+  type OfflineTodaySnapshot,
+} from "@/lib/pwa-offline";
 
 interface DashboardWorkspaceProps {
   userName: string;
   initialAppointments: AppointmentDTO[];
+  initialHasMoreHistorical?: boolean;
   initialBilling: BillingSummaryDTO;
   initialPatients?: PatientDTO[];
   initialScheduleConfig?: ScheduleConfigDTO;
   initialBlockedSlots?: BlockedSlotDTO[];
+  pixSettings?: PixSettingsDTO;
+  whatsappNeutralCopy?: boolean;
+  whatsappVideoSettings?: WhatsAppVideoSettingsDTO;
   geminiConfigured?: boolean;
   checkoutSuccess?: boolean;
   checkoutSessionId?: string;
@@ -62,15 +76,23 @@ interface DashboardWorkspaceProps {
 export function DashboardWorkspace({
   userName,
   initialAppointments,
+  initialHasMoreHistorical = false,
   initialBilling,
   initialPatients = [],
   initialScheduleConfig = DEFAULT_SCHEDULE_CONFIG,
   initialBlockedSlots = [],
+  pixSettings,
+  whatsappNeutralCopy = false,
+  whatsappVideoSettings = { enabled: false, defaultCallLink: null },
   geminiConfigured = false,
   checkoutSuccess = false,
   checkoutSessionId,
 }: DashboardWorkspaceProps) {
   const [appointments, setAppointments] = React.useState<AppointmentDTO[]>(initialAppointments);
+  const [hasMoreHistorical, setHasMoreHistorical] = React.useState(initialHasMoreHistorical);
+  const [loadingHistory, setLoadingHistory] = React.useState(false);
+  const [isOffline, setIsOffline] = React.useState(false);
+  const [offlineSnapshot, setOfflineSnapshot] = React.useState<OfflineTodaySnapshot | null>(null);
   const [billing, setBilling] = React.useState<BillingSummaryDTO>(initialBilling);
   const [patients, setPatients] = React.useState<PatientDTO[]>(initialPatients);
   const [scheduleConfig, setScheduleConfig] = React.useState<ScheduleConfigDTO>(initialScheduleConfig);
@@ -90,6 +112,55 @@ export function DashboardWorkspace({
   const checkoutSyncedRef = React.useRef(false);
 
   const { isOpen, setIsOpen, setPendingCount, setIsDashboardActive } = useAssistantDrawer();
+
+  // Persist today's UTC-3 schedule snapshot for offline PWA read-only resilience
+  React.useEffect(() => {
+    const snap = buildTodayOfflineSnapshot(appointments);
+    saveTodayOfflineSnapshot(snap);
+    setOfflineSnapshot(snap);
+  }, [appointments]);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncOnline = () => {
+      const offline = !navigator.onLine;
+      setIsOffline(offline);
+      if (offline) {
+        const cached = loadTodayOfflineSnapshot();
+        if (cached) setOfflineSnapshot(cached);
+      }
+    };
+    syncOnline();
+    window.addEventListener("online", syncOnline);
+    window.addEventListener("offline", syncOnline);
+    return () => {
+      window.removeEventListener("online", syncOnline);
+      window.removeEventListener("offline", syncOnline);
+    };
+  }, []);
+
+  const handleLoadFullHistory = async () => {
+    setLoadingHistory(true);
+    try {
+      const res = await getAppointmentsInRangeAction({ take: 500 });
+      if (!res.success || !res.data) {
+        toast.error(res.message);
+        return;
+      }
+      setAppointments((prev) => {
+        const map = new Map<string, AppointmentDTO>();
+        for (const a of prev) map.set(a.id, a);
+        for (const a of res.data!) map.set(a.id, a);
+        return Array.from(map.values()).sort(
+          (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+        );
+      });
+      setHasMoreHistorical(false);
+      toast.success("Histórico de agendamentos carregado.");
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
 
   // Sync Stripe Checkout return when user comes back from payment
   React.useEffect(() => {
@@ -341,7 +412,7 @@ export function DashboardWorkspace({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-medium text-[#5B566E]">{formatDateDDMMMMYYYY(new Date())} · Horário de Brasília (UTC-3)</p>
+              <p className="text-xs font-medium text-[#5B566E]">{formatDateDDMMYY(new Date())} · Horário de Brasília (UTC-3)</p>
               {billing.isPro ? (
                 <Link href="/billing">
                   <Badge
@@ -572,6 +643,7 @@ export function DashboardWorkspace({
                 appointments={appointments}
                 scheduleConfig={scheduleConfig}
                 blockedSlots={blockedSlots}
+                whatsappVideoSettings={whatsappVideoSettings}
                 onSelectEmptySlot={(iso, hour, minute) => openCreateModal(iso, hour, minute)}
                 onSelectAppointment={openEditModal}
                 onCreateFirst={() => openCreateModal()}
@@ -588,14 +660,60 @@ export function DashboardWorkspace({
               <AppointmentsTable
                 appointments={appointments}
                 isPro={billing.isPro}
+                whatsappVideoSettings={whatsappVideoSettings}
+                whatsappNeutralCopy={whatsappNeutralCopy}
                 onEdit={openEditModal}
                 onTogglePaid={handleTogglePaid}
                 onDelete={handleDeleteFromTable}
                 onCreateFirst={() => openCreateModal()}
               />
+              {hasMoreHistorical && (
+                <div className="mt-4 flex justify-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={loadingHistory}
+                    onClick={handleLoadFullHistory}
+                    className="gap-2 rounded-xl text-xs"
+                  >
+                    {loadingHistory && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    Carregar agendamentos anteriores (fora da janela de 90 dias)
+                  </Button>
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
+
+        {isOffline && (
+          <div className="mt-6 rounded-2xl border border-amber-300 bg-amber-50/90 p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-amber-950">
+              <WifiOff className="h-4 w-4 text-amber-700" />
+              Modo offline — Agenda de hoje (somente leitura)
+            </div>
+            <p className="mt-1 text-xs text-amber-900">
+              Sem conexão com a internet. Exibindo o cache local da sua agenda de hoje ({offlineSnapshot?.dateIsoKey ?? "hoje"}).
+            </p>
+            {offlineSnapshot && offlineSnapshot.appointments.length > 0 && (
+              <ul className="mt-3 space-y-1.5 text-xs">
+                {offlineSnapshot.appointments.map((a) => (
+                  <li
+                    key={a.id}
+                    className="flex items-center justify-between rounded-lg border border-amber-200 bg-white px-3 py-2"
+                  >
+                    <span className="discreet-blur font-semibold text-[#1E1B29]">
+                      {a.hourLabel} — {a.name} ({a.durationMinutes} min)
+                    </span>
+                    <Badge variant={a.isPaid ? "teal" : "warning"}>
+                      {a.isPaid ? "Pago" : "Pendente"}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Appointment Create / Edit Modal */}
@@ -608,6 +726,8 @@ export function DashboardWorkspace({
         defaultMinute={prefillMinute}
         patients={patients}
         scheduleConfig={scheduleConfig}
+        whatsappVideoSettings={whatsappVideoSettings}
+        whatsappNeutralCopy={whatsappNeutralCopy}
         isPro={billing.isPro}
         onSaved={handleSaved}
         onSeriesSaved={handleSeriesSaved}
@@ -630,6 +750,11 @@ export function DashboardWorkspace({
         open={isOpen}
         onOpenChange={setIsOpen}
         appointments={appointments}
+        scheduleConfig={scheduleConfig}
+        blockedSlots={blockedSlots}
+        pixSettings={pixSettings}
+        whatsappNeutralCopy={whatsappNeutralCopy}
+        whatsappVideoSettings={whatsappVideoSettings}
         onMarkAsPaid={handleMarkAsPaidFromAssistant}
         onSelectAppointment={openEditModal}
         onExecuteProposedAction={handleExecuteProposedAction}

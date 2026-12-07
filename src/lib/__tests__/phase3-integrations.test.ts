@@ -14,6 +14,12 @@ import {
   whatsappSettingsSchema,
 } from "../whatsapp-cloud";
 import {
+  buildWhatsAppCallInviteUrl,
+  buildWhatsAppVideoCallLaunchUrl,
+  isValidWhatsAppCallLink,
+  normalizeWhatsAppCallLink,
+} from "../whatsapp-video";
+import {
   buildGoogleCalendarAuthUrl,
   buildGoogleEventBody,
   createSignedOAuthState,
@@ -141,7 +147,7 @@ test("buildMetaWhatsAppPayload supports template and text modes and extractMetaW
     clinicName: "Clínica Equilíbrio",
   });
   assert.ok(reminderText.includes("Marina"));
-  assert.ok(reminderText.includes("07/Dezembro/2026"));
+  assert.ok(reminderText.includes("07/12/26"));
   assert.ok(reminderText.includes("14:00h"));
   assert.ok(reminderText.includes("Clínica Equilíbrio"));
 
@@ -329,4 +335,106 @@ test("Google Calendar event mapping builds Meet payloads, extracts video links, 
   });
   assert.equal(cancelled?.cancelled, true);
   assert.equal(cancelled?.googleEventId, "g-evt-cancel");
+});
+
+test("WhatsApp Video Call helpers validate call.whatsapp.com URLs, build launch/invite links, and embed in reminders", () => {
+  assert.equal(
+    normalizeWhatsAppCallLink("https://call.whatsapp.com/video/AbCdEf123456/"),
+    "https://call.whatsapp.com/video/AbCdEf123456"
+  );
+  assert.equal(
+    isValidWhatsAppCallLink("https://call.whatsapp.com/voice/XyZ987654321"),
+    true
+  );
+  // Reject non-HTTPS, foreign hosts, and malformed paths
+  assert.equal(isValidWhatsAppCallLink("http://call.whatsapp.com/video/AbCdEf123456"), false);
+  assert.equal(isValidWhatsAppCallLink("https://evil.example.com/video/AbCdEf123456"), false);
+  assert.equal(isValidWhatsAppCallLink("javascript:alert(1)"), false);
+
+  // Explicit per-appointment call link takes priority
+  const callLinkLaunch = buildWhatsAppVideoCallLaunchUrl({
+    whatsappCallLink: "https://call.whatsapp.com/video/AbCdEf123456",
+    videoCallsEnabled: false,
+    phone: "(00) 90000-0000",
+    patientName: "Marina Silva",
+  });
+  assert.deepEqual(callLinkLaunch, {
+    href: "https://call.whatsapp.com/video/AbCdEf123456",
+    mode: "call_link",
+  });
+
+  // Fallback to clinic default call link when enabled
+  const defaultLaunch = buildWhatsAppVideoCallLaunchUrl({
+    whatsappCallLink: null,
+    defaultWhatsappCallLink: "https://call.whatsapp.com/video/ClinicDefault99",
+    videoCallsEnabled: true,
+    phone: null,
+    patientName: "Marina Silva",
+  });
+  assert.deepEqual(defaultLaunch, {
+    href: "https://call.whatsapp.com/video/ClinicDefault99",
+    mode: "call_link",
+  });
+
+  // Direct WhatsApp chat launch when enabled with patient phone and no call link
+  const directLaunch = buildWhatsAppVideoCallLaunchUrl({
+    whatsappCallLink: null,
+    defaultWhatsappCallLink: null,
+    videoCallsEnabled: true,
+    phone: "(11) 99999-8888",
+    patientName: "Marina Silva",
+    neutralCopy: true,
+  });
+  assert.equal(directLaunch?.mode, "direct_chat");
+  assert.ok(directLaunch?.href.startsWith("https://wa.me/5511999998888?text="));
+  assert.equal(directLaunch?.href.includes("sess%C3%A3o"), false);
+
+  // Disabled with no explicit call link -> null
+  assert.equal(
+    buildWhatsAppVideoCallLaunchUrl({
+      whatsappCallLink: null,
+      videoCallsEnabled: false,
+      phone: "(11) 99999-8888",
+      patientName: "Marina Silva",
+    }),
+    null
+  );
+
+  const apptDate = buildUTC3Date(2026, 11, 7, 15, 0);
+  const inviteUrl = buildWhatsAppCallInviteUrl({
+    whatsappCallLink: "https://call.whatsapp.com/video/AbCdEf123456",
+    phone: "(11) 99999-8888",
+    patientName: "Marina Silva",
+    date: apptDate,
+  });
+  assert.ok(inviteUrl.startsWith("https://wa.me/5511999998888?text="));
+  assert.ok(decodeURIComponent(inviteUrl).includes("https://call.whatsapp.com/video/AbCdEf123456"));
+
+  // Automated reminder embeds WhatsApp video call link when present
+  const reminderWithCall = buildAutomatedReminderText({
+    patientName: "Marina Silva",
+    date: apptDate,
+    whatsappCallLink: "https://call.whatsapp.com/video/AbCdEf123456",
+  });
+  assert.ok(reminderWithCall.includes("https://call.whatsapp.com/video/AbCdEf123456"));
+
+  // Settings schema validates defaultWhatsappCallLink
+  assert.equal(
+    whatsappSettingsSchema.safeParse({
+      whatsappRemindersEnabled: false,
+      whatsappLeadHours: 24,
+      whatsappVideoCallsEnabled: true,
+      defaultWhatsappCallLink: "https://call.whatsapp.com/video/AbCdEf123456",
+    }).success,
+    true
+  );
+  assert.equal(
+    whatsappSettingsSchema.safeParse({
+      whatsappRemindersEnabled: false,
+      whatsappLeadHours: 24,
+      whatsappVideoCallsEnabled: true,
+      defaultWhatsappCallLink: "https://not-whatsapp.com/video/123",
+    }).success,
+    false
+  );
 });

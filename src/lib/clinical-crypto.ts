@@ -11,16 +11,25 @@ const IV_LENGTH = 12; // 96-bit GCM nonce
 
 /**
  * Resolves a 32-byte AES-256 key from CLINICAL_NOTES_ENCRYPTION_KEY (64-char hex,
- * 32-byte base64, or arbitrary secret hashed via SHA-256). Falls back to deriving
- * from AUTH_SECRET in local/non-production setups when dedicated key is not yet set.
+ * 32-byte base64, or arbitrary secret hashed via SHA-256).
+ * Fails closed in production if CLINICAL_NOTES_ENCRYPTION_KEY is missing so rotating
+ * AUTH_SECRET can never break decryption of persisted notes or OAuth tokens.
  */
-export function resolveClinicalEncryptionKey(rawOverride?: string): Buffer {
-  const raw = (
-    rawOverride ??
-    process.env.CLINICAL_NOTES_ENCRYPTION_KEY ??
-    process.env.AUTH_SECRET ??
-    ""
+export function resolveClinicalEncryptionKey(
+  rawOverride?: string,
+  nodeEnv: string = process.env.NODE_ENV ?? "development"
+): Buffer {
+  const dedicated = (
+    rawOverride ?? process.env.CLINICAL_NOTES_ENCRYPTION_KEY ?? ""
   ).trim();
+
+  if (nodeEnv === "production" && !dedicated) {
+    throw new Error(
+      "CLINICAL_NOTES_ENCRYPTION_KEY is required in production (AUTH_SECRET fallback is disabled to protect encrypted clinical data)."
+    );
+  }
+
+  const raw = dedicated || (process.env.AUTH_SECRET ?? "").trim();
 
   if (!raw) {
     throw new Error(

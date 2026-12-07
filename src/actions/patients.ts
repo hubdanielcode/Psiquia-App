@@ -125,6 +125,7 @@ export async function getPatientHistoryAction(
       reminderSentAt: a.reminderSentAt ? a.reminderSentAt.toISOString() : null,
       googleEventId: a.googleEventId ?? null,
       meetLink: a.meetLink ?? null,
+      whatsappCallLink: a.whatsappCallLink ?? null,
       patientId: a.patientId,
       seriesId: a.seriesId,
       created_at: a.created_at.toISOString(),

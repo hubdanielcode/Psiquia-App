@@ -2,6 +2,7 @@
 
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
+import { headers } from "next/headers";
 import { AuthError } from "next-auth";
 import { prisma } from "@/lib/prisma";
 import { signIn, signOut, isGoogleAuthConfigured } from "@/auth";
@@ -15,6 +16,12 @@ import {
   getFriendlyErrorMessage,
   isNextRedirectError,
 } from "@/lib/friendly-errors";
+import {
+  checkRateLimit,
+  formatRateLimitMessage,
+  getClientIpFromHeaders,
+} from "@/lib/rate-limit";
+import { sendPasswordResetEmail } from "@/lib/email";
 
 export interface ActionResult<T = undefined> {
   success: boolean;
@@ -33,6 +40,19 @@ export async function signInWithCredentialsAction(input: {
       success: false,
       message: "Revise os campos informados.",
       fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const reqHeaders = await headers();
+  const ip = getClientIpFromHeaders(reqHeaders);
+  const rate = checkRateLimit(`auth:signin:${ip}:${parsed.data.email}`, {
+    limit: 10,
+    windowMs: 15 * 60_000,
+  });
+  if (!rate.allowed) {
+    return {
+      success: false,
+      message: formatRateLimitMessage(rate.retryAfterSeconds),
     };
   }
 
@@ -86,6 +106,19 @@ export async function signUpAction(input: {
   }
 
   const { name, email, password } = parsed.data;
+
+  const reqHeaders = await headers();
+  const ip = getClientIpFromHeaders(reqHeaders);
+  const rate = checkRateLimit(`auth:signup:${ip}`, {
+    limit: 6,
+    windowMs: 15 * 60_000,
+  });
+  if (!rate.allowed) {
+    return {
+      success: false,
+      message: formatRateLimitMessage(rate.retryAfterSeconds),
+    };
+  }
 
   try {
     const existing = await prisma.user.findUnique({ where: { email } });
@@ -162,6 +195,19 @@ export async function requestPasswordResetAction(input: {
 
   const { email } = parsed.data;
 
+  const reqHeaders = await headers();
+  const ip = getClientIpFromHeaders(reqHeaders);
+  const rate = checkRateLimit(`auth:reset:${ip}:${email}`, {
+    limit: 5,
+    windowMs: 15 * 60_000,
+  });
+  if (!rate.allowed) {
+    return {
+      success: false,
+      message: formatRateLimitMessage(rate.retryAfterSeconds),
+    };
+  }
+
   try {
     const user = await prisma.user.findUnique({ where: { email } });
 
@@ -189,18 +235,25 @@ export async function requestPasswordResetAction(input: {
     });
 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-    const resetUrl = `${baseUrl}/recover-password?token=${rawToken}`;
+    const resetUrl = `${baseUrl.replace(/\/+$/, "")}/recover-password?token=${rawToken}`;
 
-    if (process.env.NODE_ENV !== "production") {
-      console.info(`[Marcaí Dev] Link de recuperação de senha: ${resetUrl}`);
+    const emailResult = await sendPasswordResetEmail({
+      to: email,
+      recipientName: user.name,
+      resetUrl,
+    });
+
+    if (process.env.NODE_ENV === "production" && !emailResult.sent && emailResult.errorMessage) {
+      console.error("[auth] Password reset email delivery issue:", emailResult.errorMessage);
     }
 
     return {
       success: true,
-      message:
-        "Link de redefinição gerado com sucesso! Ele expira em 1 hora.",
+      message: emailResult.sent
+        ? "Enviamos o link de redefinição para o seu e-mail! Ele expira em 1 hora."
+        : "Link de redefinição gerado com sucesso! Ele expira em 1 hora.",
       data:
-        process.env.NODE_ENV !== "production"
+        process.env.NODE_ENV !== "production" && !emailResult.sent
           ? { devResetUrl: `/recover-password?token=${rawToken}` }
           : undefined,
     };

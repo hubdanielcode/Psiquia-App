@@ -1,25 +1,37 @@
 "use client";
 
 import * as React from "react";
-import { CalendarPlus, Check, CheckCheck, CircleDollarSign, FileDown, Pencil, Plus, Trash2, Video } from "lucide-react";
+import { CalendarPlus, Check, CheckCheck, CircleDollarSign, FileDown, Pencil, PhoneCall, Plus, Trash2, Video } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatDateDDMMMMYYYY, formatHourUTC3 } from "@/lib/date-utils";
+import { formatDateDDMMYY, formatHourUTC3 } from "@/lib/date-utils";
 import { formatBRL } from "@/lib/assistant-utils";
 import { formatConfirmationStatusLabel } from "@/lib/confirmation-status";
+import { buildWhatsAppVideoCallLaunchUrl, type WhatsAppVideoSettingsDTO } from "@/lib/whatsapp-video";
 import type { AppointmentDTO } from "@/actions/appointments";
 
 interface AppointmentsTableProps {
   appointments: AppointmentDTO[];
   isPro?: boolean;
+  whatsappVideoSettings?: WhatsAppVideoSettingsDTO;
+  whatsappNeutralCopy?: boolean;
   onEdit: (appointment: AppointmentDTO) => void;
   onTogglePaid: (appointment: AppointmentDTO) => void;
   onDelete: (appointment: AppointmentDTO) => void;
   onCreateFirst?: () => void;
 }
 
-export function AppointmentsTable({ appointments, isPro = false, onEdit, onTogglePaid, onDelete, onCreateFirst }: AppointmentsTableProps) {
+export function AppointmentsTable({
+  appointments,
+  isPro = false,
+  whatsappVideoSettings,
+  whatsappNeutralCopy = false,
+  onEdit,
+  onTogglePaid,
+  onDelete,
+  onCreateFirst,
+}: AppointmentsTableProps) {
   if (appointments.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] px-6 py-16 text-center shadow-var(--shadow-sm)">
@@ -60,11 +72,19 @@ export function AppointmentsTable({ appointments, isPro = false, onEdit, onToggl
         <TableBody>
           {appointments.map((appt) => {
             const dateObj = new Date(appt.date);
+            const waVideoLaunch = buildWhatsAppVideoCallLaunchUrl({
+              whatsappCallLink: appt.whatsappCallLink,
+              defaultWhatsappCallLink: whatsappVideoSettings?.defaultCallLink,
+              videoCallsEnabled: whatsappVideoSettings?.enabled,
+              phone: appt.phone,
+              patientName: appt.name,
+              neutralCopy: whatsappNeutralCopy,
+            });
             return (
               <TableRow key={appt.id}>
                 <TableCell>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="font-semibold text-[#1E1B29]">{appt.name}</p>
+                    <p className="discreet-blur font-semibold text-[#1E1B29]">{appt.name}</p>
                     {appt.confirmationStatus && appt.confirmationStatus !== "PENDING" && (
                       <Badge
                         variant={
@@ -87,11 +107,11 @@ export function AppointmentsTable({ appointments, isPro = false, onEdit, onToggl
                       </Badge>
                     )}
                   </div>
-                  {appt.notes && <p className="mt-0.5 max-w-xs truncate text-xs text-[#5B566E]">{appt.notes}</p>}
+                  {appt.notes && <p className="discreet-blur mt-0.5 max-w-xs truncate text-xs text-[#5B566E]">{appt.notes}</p>}
                 </TableCell>
-                <TableCell className="text-sm tabular-nums text-[#1E1B29]/85">{formatDateDDMMMMYYYY(dateObj)}</TableCell>
+                <TableCell className="text-sm tabular-nums text-[#1E1B29]/85">{formatDateDDMMYY(dateObj)}</TableCell>
                 <TableCell className="tabular-nums text-sm font-semibold text-[#1E1B29]">{formatHourUTC3(dateObj)}</TableCell>
-                <TableCell className="tabular-nums text-sm font-medium text-[#1E1B29]">
+                <TableCell className="discreet-blur tabular-nums text-sm font-medium text-[#1E1B29]">
                   {typeof appt.priceCents === "number" && appt.priceCents > 0 ? (
                     formatBRL(appt.priceCents)
                   ) : (
@@ -141,6 +161,28 @@ export function AppointmentsTable({ appointments, isPro = false, onEdit, onToggl
                           aria-label={`Abrir Google Meet de ${appt.name}`}
                         >
                           <Video className="h-3.5 w-3.5" />
+                        </a>
+                      </Button>
+                    )}
+                    {waVideoLaunch && (
+                      <Button
+                        asChild
+                        variant="ghost"
+                        size="icon"
+                        title={
+                          waVideoLaunch.mode === "call_link"
+                            ? "Abrir chamada de vídeo no WhatsApp"
+                            : "Abrir WhatsApp para iniciar chamada de vídeo"
+                        }
+                        className="h-8 w-8 text-emerald-700 hover:bg-emerald-50"
+                      >
+                        <a
+                          href={waVideoLaunch.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Chamada de vídeo WhatsApp com ${appt.name}`}
+                        >
+                          <PhoneCall className="h-3.5 w-3.5" />
                         </a>
                       </Button>
                     )}

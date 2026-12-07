@@ -23,7 +23,7 @@ import {
   patientInputSchema,
   scheduleConfigSchema,
 } from "../validations";
-import { buildUTC3Date, formatDateDDMMMMYYYY, getUTC3Parts } from "../date-utils";
+import { buildUTC3Date, formatDateDDMMYY, getUTC3Parts } from "../date-utils";
 
 test("CPF validation and formatting enforce Modulo-11 check digits", () => {
   assert.equal(isValidCPF("52998224725"), true);
@@ -243,34 +243,34 @@ test("findOverlappingAppointment blocks exact/partial overlaps, allows adjacent 
 });
 
 test("generateRecurrenceDates builds WEEKLY, BIWEEKLY, and MONTHLY UTC-3 dates accurately", () => {
-  const start = buildUTC3Date(2026, 11, 28, 14, 30); // 28/Dezembro/2026 14:30 UTC-3
+  const start = buildUTC3Date(2026, 11, 28, 14, 30); // 28/12/26 14:30 UTC-3
 
   const weekly = generateRecurrenceDates(start, "WEEKLY", 3);
   assert.equal(weekly.length, 3);
-  assert.equal(formatDateDDMMMMYYYY(weekly[0]), "28/Dezembro/2026");
-  assert.equal(formatDateDDMMMMYYYY(weekly[1]), "04/Janeiro/2027");
-  assert.equal(formatDateDDMMMMYYYY(weekly[2]), "11/Janeiro/2027");
+  assert.equal(formatDateDDMMYY(weekly[0]), "28/12/26");
+  assert.equal(formatDateDDMMYY(weekly[1]), "04/01/27");
+  assert.equal(formatDateDDMMYY(weekly[2]), "11/01/27");
   assert.equal(getUTC3Parts(weekly[2]).hour, 14);
   assert.equal(getUTC3Parts(weekly[2]).minute, 30);
 
   const biweekly = generateRecurrenceDates(start, "BIWEEKLY", 2);
-  assert.equal(formatDateDDMMMMYYYY(biweekly[1]), "11/Janeiro/2027");
+  assert.equal(formatDateDDMMYY(biweekly[1]), "11/01/27");
 
   // Monthly anchored to Jan 31 clamps Feb to 28 and restores Mar 31 & Apr 30
   const jan31 = buildUTC3Date(2026, 0, 31, 19, 0);
   const monthly = generateRecurrenceDates(jan31, "MONTHLY", 4);
   assert.equal(monthly.length, 4);
-  assert.equal(formatDateDDMMMMYYYY(monthly[0]), "31/Janeiro/2026");
-  assert.equal(formatDateDDMMMMYYYY(monthly[1]), "28/Fevereiro/2026");
-  assert.equal(formatDateDDMMMMYYYY(monthly[2]), "31/Março/2026");
-  assert.equal(formatDateDDMMMMYYYY(monthly[3]), "30/Abril/2026");
+  assert.equal(formatDateDDMMYY(monthly[0]), "31/01/26");
+  assert.equal(formatDateDDMMYY(monthly[1]), "28/02/26");
+  assert.equal(formatDateDDMMYY(monthly[2]), "31/03/26");
+  assert.equal(formatDateDDMMYY(monthly[3]), "30/04/26");
   assert.equal(getUTC3Parts(monthly[1]).hour, 19);
   assert.equal(getUTC3Parts(monthly[1]).minute, 0);
 
   // Leap year Feb 29 clamping
   const leapStart = buildUTC3Date(2028, 0, 31, 10, 0);
   const leapMonthly = generateRecurrenceDates(leapStart, "MONTHLY", 2);
-  assert.equal(formatDateDDMMMMYYYY(leapMonthly[1]), "29/Fevereiro/2028");
+  assert.equal(formatDateDDMMYY(leapMonthly[1]), "29/02/28");
 
   const capped = generateRecurrenceDates(start, "WEEKLY", 99);
   assert.equal(capped.length, MAX_RECURRENCE_OCCURRENCES);
@@ -336,7 +336,7 @@ test("Phase 1 Zod schemas validate patients, schedule config, blocked slots, and
 
   const flex = flexibleAppointmentInputSchema.safeParse({
     name: "Bruno Matias",
-    dateFormatted: "07/Dezembro/2026",
+    dateFormatted: "07/12/26",
     hour: 7,
     minute: 30,
     durationMinutes: 45,

@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Ban, CalendarPlus, Check, CheckCheck, Clock, Plus, Repeat, Video } from "lucide-react";
+import { Ban, CalendarPlus, Check, CheckCheck, Clock, PhoneCall, Plus, Repeat, Video } from "lucide-react";
 import { formatConfirmationStatusLabel } from "@/lib/confirmation-status";
+import { buildWhatsAppVideoCallLaunchUrl, type WhatsAppVideoSettingsDTO } from "@/lib/whatsapp-video";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ interface WeeklyScheduleGridProps {
   appointments: AppointmentDTO[];
   scheduleConfig?: ScheduleConfigDTO;
   blockedSlots?: BlockedSlotDTO[];
+  whatsappVideoSettings?: WhatsAppVideoSettingsDTO;
   onSelectEmptySlot: (dateIso: string, hour: number, minute: number) => void;
   onSelectAppointment: (appointment: AppointmentDTO) => void;
   onCreateFirst?: () => void;
@@ -44,6 +46,7 @@ export function WeeklyScheduleGrid({
   appointments,
   scheduleConfig = DEFAULT_SCHEDULE_CONFIG,
   blockedSlots = [],
+  whatsappVideoSettings,
   onSelectEmptySlot,
   onSelectAppointment,
   onCreateFirst,
@@ -198,12 +201,24 @@ export function WeeklyScheduleGrid({
                                 )}
                               >
                                 <div className="flex items-center justify-between gap-1">
-                                  <p className="truncate text-xs font-semibold text-[#1E1B29]">{appt.name}</p>
+                                  <p className="discreet-blur truncate text-xs font-semibold text-[#1E1B29]">{appt.name}</p>
                                   <div className="flex shrink-0 items-center gap-1">
                                     {appt.meetLink && (
                                       <Video
                                         className="h-3 w-3 text-[#0F766E]"
                                         aria-label="Google Meet disponível"
+                                      />
+                                    )}
+                                    {buildWhatsAppVideoCallLaunchUrl({
+                                      whatsappCallLink: appt.whatsappCallLink,
+                                      defaultWhatsappCallLink: whatsappVideoSettings?.defaultCallLink,
+                                      videoCallsEnabled: whatsappVideoSettings?.enabled,
+                                      phone: appt.phone,
+                                      patientName: appt.name,
+                                    }) && (
+                                      <PhoneCall
+                                        className="h-3 w-3 text-emerald-600"
+                                        aria-label="Chamada de vídeo WhatsApp disponível"
                                       />
                                     )}
                                     {appt.seriesId && (

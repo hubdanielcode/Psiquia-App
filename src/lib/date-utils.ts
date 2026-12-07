@@ -1,6 +1,6 @@
 /**
  * Fixed UTC-3 (Brasília) date utilities for Marcaí.
- * Guarantees deterministic DD/MMMM/YYYY formatting and 08:00h–20:00h weekly grid placement
+ * Guarantees deterministic DD/MM/YY formatting and 08:00h–20:00h weekly grid placement
  * regardless of the host server or browser timezone.
  */
 
@@ -46,18 +46,6 @@ export interface UTC3DateParts {
   dayOfWeek: number; // 0 (Dom) .. 6 (Sáb)
 }
 
-function normalizeMonthText(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-const NORMALIZED_MONTH_MAP = new Map<string, number>(
-  PT_BR_MONTHS.map((name, index) => [normalizeMonthText(name), index])
-);
-
 /**
  * Extracts calendar components of a Date as observed in fixed UTC-3.
  */
@@ -89,13 +77,14 @@ export function buildUTC3Date(
 }
 
 /**
- * Formats a Date as exact DD/MMMM/YYYY in UTC-3 (e.g. "05/Dezembro/2026").
+ * Formats a Date as exact DD/MM/YY in UTC-3 (e.g. "05/12/26").
  */
-export function formatDateDDMMMMYYYY(date: Date): string {
+export function formatDateDDMMYY(date: Date): string {
   const { day, monthIndex, year } = getUTC3Parts(date);
   const dd = String(day).padStart(2, "0");
-  const mmmm = PT_BR_MONTHS[monthIndex];
-  return `${dd}/${mmmm}/${year}`;
+  const mm = String(monthIndex + 1).padStart(2, "0");
+  const yy = String(Math.abs(year) % 100).padStart(2, "0");
+  return `${dd}/${mm}/${yy}`;
 }
 
 /**
@@ -107,9 +96,9 @@ export function formatDateISOKeyUTC3(date: Date): string {
 }
 
 /**
- * Converts an HTML date input string (YYYY-MM-DD) into DD/MMMM/YYYY.
+ * Converts an HTML date input string (YYYY-MM-DD) into DD/MM/YY.
  */
-export function isoDateToDDMMMMYYYY(isoDate: string): string | null {
+export function isoDateToDDMMYY(isoDate: string): string | null {
   const match = REGEX.DATE_ISO.exec(isoDate.trim());
   if (!match) return null;
   const year = Number(match[1]);
@@ -125,29 +114,28 @@ export function isoDateToDDMMMMYYYY(isoDate: string): string | null {
   ) {
     return null;
   }
-  return formatDateDDMMMMYYYY(candidate);
+  return formatDateDDMMYY(candidate);
 }
 
 /**
- * Parses a DD/MMMM/YYYY string + working hour into a real UTC Date object anchored to UTC-3.
- * Returns null if the string format or calendar day is invalid (e.g. 31/Fevereiro/2026).
+ * Parses a DD/MM/YY string (2000–2099) + hour into a real UTC Date object anchored to UTC-3.
+ * Returns null if the string format or calendar day is invalid (e.g. 31/02/26 or 29/02/26).
  */
-export function parseDDMMMMYYYYToUTC3Date(
+export function parseDDMMYYToUTC3Date(
   formattedDate: string,
   hour: number,
   minute = 0
 ): Date | null {
-  const match = REGEX.DATE_DD_MMMM_YYYY.exec(
-    formattedDate.trim()
-  );
+  const match = REGEX.DATE_DD_MM_YY.exec(formattedDate.trim());
   if (!match) return null;
 
   const day = Number(match[1]);
-  const monthIndex = NORMALIZED_MONTH_MAP.get(normalizeMonthText(match[2]));
-  const year = Number(match[3]);
+  const monthIndex = Number(match[2]) - 1;
+  const year = 2000 + Number(match[3]);
 
   if (
-    monthIndex === undefined ||
+    monthIndex < 0 ||
+    monthIndex > 11 ||
     !Number.isInteger(hour) ||
     hour < 0 ||
     hour > 23 ||
@@ -182,7 +170,7 @@ export function formatHourLabel(hour: number, minute = 0): string {
 }
 
 /**
- * Formats a Date's time in UTC-3 as "HH:00h".
+ * Formats a Date's time in UTC-3 as "HH:MMh".
  */
 export function formatHourUTC3(date: Date): string {
   const { hour, minute } = getUTC3Parts(date);
@@ -228,7 +216,7 @@ export function getWeekDaysUTC3(anchorDate: Date): Array<{
     return {
       date: dayDate,
       isoKey,
-      formatted: formatDateDDMMMMYYYY(dayDate),
+      formatted: formatDateDDMMYY(dayDate),
       dayNumber: String(p.day).padStart(2, "0"),
       monthShort: PT_BR_MONTHS[p.monthIndex].slice(0, 3),
       weekdayShort: weekday.short,
@@ -294,5 +282,5 @@ export function describeRelativeTimeUTC3(
   if (apptKey === tomorrowKey) {
     return `Amanhã às ${hourStr}`;
   }
-  return `${formatDateDDMMMMYYYY(appointmentDate)} às ${hourStr}`;
+  return `${formatDateDDMMYY(appointmentDate)} às ${hourStr}`;
 }

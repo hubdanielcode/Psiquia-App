@@ -159,3 +159,13 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #bcb7d1;
 }
+
+/* Privacy-first Modo Discreto: instantly blurs patient names and R$ values */
+.discreet-blur {
+  transition: filter 150ms ease;
+}
+
+html[data-discreet="true"] .discreet-blur {
+  filter: blur(6px);
+  user-select: none;
+}

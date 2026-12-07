@@ -9,7 +9,7 @@ import {
   LEGAL_SUBPROCESSORS,
   LEGAL_VERSION,
 } from "../legal";
-import { parseDDMMMMYYYYToUTC3Date } from "../date-utils";
+import { parseDDMMYYToUTC3Date } from "../date-utils";
 
 test("exposes all four required legal navigation routes with complete metadata", () => {
   const hrefs = LEGAL_NAV_ITEMS.map((item) => item.href);
@@ -24,8 +24,8 @@ test("exposes all four required legal navigation routes with complete metadata",
   }
 });
 
-test("exposes valid operator identification, version, and UTC-3 DD/MMMM/YYYY last-updated date", () => {
-  assert.ok(parseDDMMMMYYYYToUTC3Date(LEGAL_LAST_UPDATED, 12) instanceof Date);
+test("exposes valid operator identification, version, and UTC-3 DD/MM/YY last-updated date", () => {
+  assert.ok(parseDDMMYYToUTC3Date(LEGAL_LAST_UPDATED, 12) instanceof Date);
   assert.ok(LEGAL_VERSION.trim().length > 0);
   assert.equal(LEGAL_OPERATOR.brandName, "Marcaí");
   assert.ok(LEGAL_OPERATOR.companyName.trim().length > 0);

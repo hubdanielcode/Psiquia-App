@@ -27,7 +27,7 @@ import {
   type BillingInterval,
   type BillingSummaryDTO,
 } from "@/lib/billing";
-import { formatDateDDMMMMYYYY } from "@/lib/date-utils";
+import { formatDateDDMMYY } from "@/lib/date-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
 interface BillingPanelProps {
@@ -110,7 +110,7 @@ export function BillingPanel({
   );
 
   const formattedRenewalDate = billing.currentPeriodEnd
-    ? formatDateDDMMMMYYYY(new Date(billing.currentPeriodEnd))
+    ? formatDateDDMMYY(new Date(billing.currentPeriodEnd))
     : null;
 
   return (

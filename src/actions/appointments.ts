@@ -19,7 +19,7 @@ import {
   type RecurrenceFrequency,
   type ScheduleConfigDTO,
 } from "@/lib/clinic-utils";
-import { formatDateDDMMMMYYYY } from "@/lib/date-utils";
+import { addDaysUTC3, formatDateDDMMYY } from "@/lib/date-utils";
 import {
   deleteAppointmentFromGoogleCalendar,
   pushAppointmentToGoogleCalendar,
@@ -46,6 +46,7 @@ export interface AppointmentDTO {
   reminderSentAt: string | null;
   googleEventId: string | null;
   meetLink: string | null;
+  whatsappCallLink: string | null;
   patientId: string | null;
   seriesId: string | null;
   created_at: string;
@@ -65,6 +66,7 @@ function serializeAppointment(row: {
   reminderSentAt?: Date | null;
   googleEventId?: string | null;
   meetLink?: string | null;
+  whatsappCallLink?: string | null;
   patientId: string | null;
   seriesId: string | null;
   created_at: Date;
@@ -83,6 +85,7 @@ function serializeAppointment(row: {
     reminderSentAt: row.reminderSentAt ? row.reminderSentAt.toISOString() : null,
     googleEventId: row.googleEventId ?? null,
     meetLink: row.meetLink ?? null,
+    whatsappCallLink: row.whatsappCallLink ?? null,
     patientId: row.patientId,
     seriesId: row.seriesId,
     created_at: row.created_at.toISOString(),
@@ -98,6 +101,7 @@ async function requireUserId(): Promise<string | null> {
 async function loadUserScheduleGuard(userId: string): Promise<{
   config: ScheduleConfigDTO;
   blockedSlots: BlockedSlotDTO[];
+  defaultWhatsappCallLink: string | null;
 }> {
   const [scheduleRow, blockRows] = await Promise.all([
     prisma.clinicScheduleConfig.findUnique({ where: { userId } }),
@@ -125,19 +129,114 @@ async function loadUserScheduleGuard(userId: string): Promise<{
     endMinutes: b.endMinutes,
   }));
 
-  return { config, blockedSlots };
+  const defaultWhatsappCallLink =
+    scheduleRow?.whatsappVideoCallsEnabled && scheduleRow.defaultWhatsappCallLink
+      ? scheduleRow.defaultWhatsappCallLink
+      : null;
+
+  return { config, blockedSlots, defaultWhatsappCallLink };
+}
+
+export interface DashboardAppointmentsWindowDTO {
+  appointments: AppointmentDTO[];
+  hasMoreHistorical: boolean;
+  windowStartIso: string;
+  windowEndIso: string;
+}
+
+/**
+ * Bounded appointment fetch for `/dashboard` SSR: loads [today - 90d, today + 180d]
+ * plus any unpaid balances (capped at 500 rows) so large accounts never perform
+ * unbounded full-table loads into memory.
+ */
+export async function getDashboardAppointmentsForCurrentUser(): Promise<DashboardAppointmentsWindowDTO> {
+  const userId = await requireUserId();
+  const now = new Date();
+  const windowStart = addDaysUTC3(now, -90);
+  const windowEnd = addDaysUTC3(now, 180);
+
+  if (!userId) {
+    return {
+      appointments: [],
+      hasMoreHistorical: false,
+      windowStartIso: windowStart.toISOString(),
+      windowEndIso: windowEnd.toISOString(),
+    };
+  }
+
+  const [windowRows, olderCount] = await Promise.all([
+    prisma.appointment.findMany({
+      where: {
+        userId,
+        OR: [
+          { date: { gte: windowStart, lte: windowEnd } },
+          { isPaid: false },
+        ],
+      },
+      orderBy: { date: "asc" },
+      take: 500,
+    }),
+    prisma.appointment.count({
+      where: {
+        userId,
+        isPaid: true,
+        OR: [{ date: { lt: windowStart } }, { date: { gt: windowEnd } }],
+      },
+    }),
+  ]);
+
+  return {
+    appointments: windowRows.map(serializeAppointment),
+    hasMoreHistorical: olderCount > 0,
+    windowStartIso: windowStart.toISOString(),
+    windowEndIso: windowEnd.toISOString(),
+  };
+}
+
+/**
+ * On-demand paginated/range fetch when the clinician navigates outside the initial
+ * dashboard date window or requests older historical appointments.
+ */
+export async function getAppointmentsInRangeAction(input?: {
+  startIso?: string;
+  endIso?: string;
+  take?: number;
+}): Promise<ActionResult<AppointmentDTO[]>> {
+  const userId = await requireUserId();
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  const startDate = input?.startIso ? new Date(input.startIso) : undefined;
+  const endDate = input?.endIso ? new Date(input.endIso) : undefined;
+  const safeTake = Math.min(500, Math.max(20, input?.take ?? 300));
+
+  const rows = await prisma.appointment.findMany({
+    where: {
+      userId,
+      ...(startDate || endDate
+        ? {
+            date: {
+              ...(startDate && !Number.isNaN(startDate.getTime()) ? { gte: startDate } : {}),
+              ...(endDate && !Number.isNaN(endDate.getTime()) ? { lte: endDate } : {}),
+            },
+          }
+        : {}),
+    },
+    orderBy: { date: "asc" },
+    take: safeTake,
+  });
+
+  return {
+    success: true,
+    message: "Agendamentos carregados.",
+    data: rows.map(serializeAppointment),
+  };
 }
 
 export async function getAppointmentsForCurrentUser(): Promise<AppointmentDTO[]> {
-  const userId = await requireUserId();
-  if (!userId) return [];
-
-  const rows = await prisma.appointment.findMany({
-    where: { userId },
-    orderBy: { date: "asc" },
-  });
-
-  return rows.map(serializeAppointment);
+  const { appointments } = await getDashboardAppointmentsForCurrentUser();
+  return appointments;
 }
 
 export async function createAppointmentAction(input: {
@@ -151,6 +250,7 @@ export async function createAppointmentAction(input: {
   phone?: string | null;
   notes?: string | null;
   patientId?: string | null;
+  whatsappCallLink?: string | null;
   usePackageCredit?: boolean;
 }): Promise<ActionResult<AppointmentDTO>> {
   const userId = await requireUserId();
@@ -252,6 +352,9 @@ export async function createAppointmentAction(input: {
           priceCents: parsed.data.priceCents,
           phone: parsed.data.phone,
           notes: parsed.data.notes,
+          whatsappCallLink:
+            parsed.data.whatsappCallLink ??
+            scheduleGuard.defaultWhatsappCallLink,
           userId,
           patientId: validPatientId,
         },
@@ -297,6 +400,7 @@ export async function createAppointmentSeriesAction(input: {
   phone?: string | null;
   notes?: string | null;
   patientId?: string | null;
+  whatsappCallLink?: string | null;
   recurrence: {
     frequency: RecurrenceFrequency;
     occurrences: number;
@@ -363,7 +467,7 @@ export async function createAppointmentSeriesAction(input: {
       if (availabilityError) {
         return {
           success: false,
-          message: `Não foi possível criar a série: em ${formatDateDDMMMMYYYY(occurrenceDate)} — ${availabilityError}`,
+          message: `Não foi possível criar a série: em ${formatDateDDMMYY(occurrenceDate)} — ${availabilityError}`,
         };
       }
 
@@ -375,7 +479,7 @@ export async function createAppointmentSeriesAction(input: {
       if (conflict) {
         return {
           success: false,
-          message: `Não foi possível criar a série: em ${formatDateDDMMMMYYYY(occurrenceDate)} — ${formatAppointmentConflictMessage(conflict)}`,
+          message: `Não foi possível criar a série: em ${formatDateDDMMYY(occurrenceDate)} — ${formatAppointmentConflictMessage(conflict)}`,
         };
       }
     }
@@ -402,6 +506,9 @@ export async function createAppointmentSeriesAction(input: {
             priceCents: parsed.data.priceCents,
             phone: parsed.data.phone,
             notes: parsed.data.notes,
+            whatsappCallLink:
+              parsed.data.whatsappCallLink ??
+              scheduleGuard.defaultWhatsappCallLink,
             userId,
             patientId: validPatientId,
             seriesId: series.id,
@@ -463,6 +570,7 @@ export async function updateAppointmentAction(
     phone?: string | null;
     notes?: string | null;
     patientId?: string | null;
+    whatsappCallLink?: string | null;
   }
 ): Promise<ActionResult<AppointmentDTO>> {
   const userId = await requireUserId();
@@ -558,6 +666,9 @@ export async function updateAppointmentAction(
         priceCents: parsed.data.priceCents,
         phone: parsed.data.phone,
         notes: parsed.data.notes,
+        ...(input.whatsappCallLink !== undefined
+          ? { whatsappCallLink: parsed.data.whatsappCallLink }
+          : {}),
         patientId: validPatientId,
       },
     });

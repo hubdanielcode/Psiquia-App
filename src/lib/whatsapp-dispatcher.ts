@@ -101,6 +101,10 @@ export async function dispatchDueWhatsAppReminders(options?: {
         date: appt.date,
         clinicName: cfg.clinicName,
         templateName: cfg.whatsappTemplateName,
+        neutralCopy: cfg.whatsappNeutralCopy,
+        whatsappCallLink:
+          appt.whatsappCallLink ??
+          (cfg.whatsappVideoCallsEnabled ? cfg.defaultWhatsappCallLink : null),
       });
 
       const sendResult = await sendMetaWhatsAppMessage(payload);

@@ -1,13 +1,25 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
 import { MotionProvider } from "@/components/motion/motion-primitives";
 import { CookieConsentProvider } from "@/components/legal/cookie-consent-provider";
+import { PrivacyModeProvider } from "@/components/layout/privacy-mode-context";
+import { PwaRegister } from "@/components/pwa/pwa-register";
 import "./globals.css";
+
+export const viewport: Viewport = {
+  themeColor: "#7A00AA",
+};
 
 export const metadata: Metadata = {
   title: "Marcaí — Agenda Inteligente com Assistente Virtual",
   description:
     "Organize seus atendimentos semanais, receba lembretes de sessões e nunca esqueça de cobrar seus pacientes com o Marcaí.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Marcaí",
+  },
 };
 
 export default function RootLayout({
@@ -31,9 +43,12 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-var(--surface-canvas) text-var(--text) font-sans">
         <MotionProvider>
-          <CookieConsentProvider>
-            {children}
-          </CookieConsentProvider>
+          <PrivacyModeProvider>
+            <CookieConsentProvider>
+              <PwaRegister />
+              {children}
+            </CookieConsentProvider>
+          </PrivacyModeProvider>
           <Toaster
             position="top-right"
             toastOptions={{

@@ -1,11 +1,12 @@
 import {
   WORKING_HOURS,
   addDaysUTC3,
-  formatDateDDMMMMYYYY,
+  formatDateDDMMYY,
   formatDateISOKeyUTC3,
   formatHourUTC3,
   getUTC3Parts,
 } from "./date-utils";
+import { generatePixBrCode } from "./pix-brcode";
 
 export const MAX_APPOINTMENT_PRICE_CENTS = 10_000_000; // R$ 100.000,00
 
@@ -160,30 +161,77 @@ export function parseBRLInputToCents(
   return { valid: true, cents };
 }
 
+export interface WhatsAppMessageOptions {
+  neutralCopy?: boolean;
+  pixKey?: string | null;
+  pixReceiverName?: string | null;
+  pixCity?: string | null;
+  appointmentId?: string | null;
+  whatsappCallLink?: string | null;
+}
+
 /**
  * Generates warm, professional PT-BR WhatsApp messages strictly using UTC-3 dates.
+ * Supports ultra-neutral CFP lock-screen copy (`neutralCopy: true`) and automatic
+ * EMVCo Pix Copia e Cola embedding when `pixKey` is configured.
  */
 export function buildWhatsAppMessage(
   template: WhatsAppTemplateKey,
-  appt: { name: string; date: Date | string; priceCents?: number | null }
+  appt: { name: string; date: Date | string; priceCents?: number | null },
+  options?: WhatsAppMessageOptions
 ): string {
   const dateObj = appt.date instanceof Date ? appt.date : new Date(appt.date);
-  const formattedDate = formatDateDDMMMMYYYY(dateObj);
+  const formattedDate = formatDateDDMMYY(dateObj);
   const formattedHour = formatHourUTC3(dateObj);
+  const neutral = Boolean(options?.neutralCopy);
   const priceSegment =
     typeof appt.priceCents === "number" && appt.priceCents > 0
       ? ` no valor de ${formatBRL(appt.priceCents)}`
       : "";
 
   if (template === "confirm") {
-    return `Olá ${appt.name}, tudo bem? Passando para confirmar nossa sessão no dia ${formattedDate} às ${formattedHour}. Posso contar com a sua presença?`;
+    const callSuffix = options?.whatsappCallLink?.trim()
+      ? `\n\nLink da chamada de vídeo: ${options.whatsappCallLink.trim()}`
+      : "";
+    if (neutral) {
+      return `Olá ${appt.name}, tudo bem? Passando para confirmar seu compromisso no dia ${formattedDate} às ${formattedHour}. Posso contar com a sua presença?${callSuffix}`;
+    }
+    return `Olá ${appt.name}, tudo bem? Passando para confirmar nossa sessão no dia ${formattedDate} às ${formattedHour}. Posso contar com a sua presença?${callSuffix}`;
   }
 
   if (template === "reschedule") {
+    if (neutral) {
+      return `Olá ${appt.name}, tudo bem? Gostaria de verificar se precisamos reagendar seu compromisso do dia ${formattedDate} às ${formattedHour}. Qual horário fica melhor para você?`;
+    }
     return `Olá ${appt.name}, tudo bem? Gostaria de verificar se precisamos reagendar sua sessão do dia ${formattedDate} às ${formattedHour}. Qual horário fica melhor para você?`;
   }
 
-  return `Olá ${appt.name}, tudo bem? Passando para lembrar do pagamento${priceSegment} referente à sua sessão do dia ${formattedDate} às ${formattedHour}. Caso prefira, posso enviar a chave Pix por aqui. Qualquer dúvida estou à disposição!`;
+  const eventLabel = neutral ? "ao compromisso" : "à sua sessão";
+  const pixKey = options?.pixKey?.trim();
+  if (pixKey) {
+    const brCode = generatePixBrCode({
+      pixKey,
+      receiverName: options?.pixReceiverName,
+      city: options?.pixCity,
+      amountCents: appt.priceCents,
+      txid: options?.appointmentId
+        ? `MARCAI${options.appointmentId.replace(/[^A-Za-z0-9]/g, "").slice(0, 12)}`
+        : undefined,
+    });
+
+    if (brCode) {
+      return [
+        `Olá ${appt.name}, tudo bem? Passando para lembrar do pagamento${priceSegment} referente ${eventLabel} do dia ${formattedDate} às ${formattedHour}.`,
+        "",
+        `Chave Pix: ${pixKey}`,
+        `Pix Copia e Cola:\n${brCode}`,
+        "",
+        "Qualquer dúvida estou à disposição!",
+      ].join("\n");
+    }
+  }
+
+  return `Olá ${appt.name}, tudo bem? Passando para lembrar do pagamento${priceSegment} referente ${eventLabel} do dia ${formattedDate} às ${formattedHour}. Caso prefira, posso enviar a chave Pix por aqui. Qualquer dúvida estou à disposição!`;
 }
 
 /**
@@ -293,7 +341,7 @@ export function findFreeSlotsInRange(
 
     result.push({
       isoKey,
-      dateFormatted: formatDateDDMMMMYYYY(dayDate),
+      dateFormatted: formatDateDDMMYY(dayDate),
       weekdayShort: WEEKDAY_SHORT_PT_BR[parts.dayOfWeek],
       freeHours: [...freeHours],
     });

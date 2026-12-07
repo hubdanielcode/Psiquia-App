@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   WORKING_HOURS,
   buildUTC3Date,
-  formatDateDDMMMMYYYY,
+  formatDateDDMMYY,
   formatDateISOKeyUTC3,
   formatHourUTC3,
   getUTC3Parts,
@@ -124,7 +124,7 @@ test("weekly schedule grid places boundary hours and overlapping appointments in
 });
 
 test("virtual assistant separates upcoming session reminders (next 7d + 30m grace), unpaid reminders, and gates badge for Free tier", () => {
-  const now = buildUTC3Date(2026, 11, 5, 10, 0); // 05/Dezembro/2026 10:00 UTC-3
+  const now = buildUTC3Date(2026, 11, 5, 10, 0); // 05/12/26 10:00 UTC-3
 
   const appointments: MockAppointment[] = [
     // Started 20 min ago -> INCLUDED in upcoming (within 30m grace) and unpaid
@@ -189,14 +189,14 @@ test("dashboard freemium usage bar and creation gate match FREE_APPOINTMENT_LIMI
   assert.equal(canCreateAppointment(true, FREE_APPOINTMENT_LIMIT + 100), true);
 });
 
-test("payment reminder message formats patient name, DD/MMMM/YYYY date, and UTC-3 time", () => {
+test("payment reminder message formats patient name, DD/MM/YY date, and UTC-3 time", () => {
   const dateObj = buildUTC3Date(2026, 11, 5, 14, 0);
-  const text = `Olá Maria Silva, tudo bem? Passando para lembrar do pagamento referente à sua sessão do dia ${formatDateDDMMMMYYYY(
+  const text = `Olá Maria Silva, tudo bem? Passando para lembrar do pagamento referente à sua sessão do dia ${formatDateDDMMYY(
     dateObj
   )} às ${formatHourUTC3(dateObj)}. Qualquer dúvida estou à disposição!`;
 
   assert.ok(text.includes("Maria Silva"));
-  assert.ok(text.includes("05/Dezembro/2026"));
+  assert.ok(text.includes("05/12/26"));
   assert.ok(text.includes("14:00h"));
 });
 

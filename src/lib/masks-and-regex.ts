@@ -31,7 +31,7 @@ export const REGEX = {
   SPECIALTY_TITLE: regex.professionalTitle,
   PASSWORD_MIN_LENGTH: regex.passwordMinLength,
   PASSWORD_STRONG: regex.passwordStrong,
-  DATE_DD_MMMM_YYYY: regex.dateUTC3Display,
+  DATE_DD_MM_YY: regex.dateUTC3Display,
   DATE_ISO: regex.dateIso,
   DATE_BR: regex.dateBR,
   TIME_HHMM: regex.time,
@@ -49,6 +49,7 @@ export function unmaskDigits(value: string | null | undefined): string {
 export const maskCPF = masks.cpf;
 export const maskPhoneBR = masks.phoneNumber;
 export const maskCurrencyBRL = masks.sessionPrice;
+export const maskDateDDMMYY = masks.dateDDMMYY;
 export const maskDateBR = masks.dateBR;
 export const maskTimeHHMM = masks.time;
 export const maskBookingSlug = masks.bookingSlug;

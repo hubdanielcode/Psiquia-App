@@ -20,12 +20,13 @@ You prioritize clean scopes and predictable outcomes. You avoid overcomplicated 
 6. Freemium monetization via Stripe (Free tier: up to 25 appointments + patient profiles + flexible schedule; Marcaí Pro Monthly R$ 29,90/mês & Annual R$ 329,90/ano: unlimited appointments, AI Assistant, recurring series, public self-booking link, encrypted *Prontuário Simplificado*, PDF receipts & *Receita Saúde* CSV export, automated WhatsApp Cloud API reminders & confirmation webhooks, and Google Calendar / Meet two-way sync).
 7. Automated background WhatsApp reminders (Meta Cloud API v22 + HMAC-SHA256 webhook at `/api/webhooks/whatsapp` + `CRON_SECRET`-secured `/api/cron/whatsapp-reminders`) updating appointment confirmation status automatically (`PENDING` -> `REMINDER_SENT` -> `CONFIRMED` / `CANCELLED` / `RESCHEDULE_REQUESTED`).
 8. Google Calendar & Google Meet two-way sync (`/integrations`, OAuth 2.0 routes `/api/integrations/google/connect` & `/callback` with AES-256-GCM encrypted tokens, automatic Meet telehealth links, and `/api/cron/google-sync`).
+9. Privacy-first **Modo Discreto** (`Alt+D` / header toggle blurring patient names & BRL values across `/dashboard`, `/patients`, and `/fiscal`), CFP-neutral reminder copy toggle (`whatsappNeutralCopy`), 1-click EMVCo **Pix Copia e Cola** generator (`pixKey`/`pixReceiverName`/`pixCity`), 1-click full account backup export (`/api/export/account?format=json|csv`), installable offline-resilient mobile PWA (`manifest.webmanifest` + `/sw.js`), and proactive Copilot churn-risk / gap-filling insights.
+10. Production hardening: sliding-window rate limiting (auth, public booking, Copilot, export), fail-closed `CLINICAL_NOTES_ENCRYPTION_KEY` in production, bounded `/dashboard` date-window fetch, Copilot notes minimization & sliding-window context, and Resend transactional password-reset emails (`RESEND_API_KEY`).
 
 ### Exclude
 
 1. Overcomplicated architecture.
 2. Consumption tracking.
-3. Transactional email delivery (password reset links are logged in development only until an email provider is configured).
 
 ## Stack
 
@@ -48,7 +49,7 @@ Use these before improvising. Each one holds the detailed procedure for its topi
 | `setup-auth`              | Sign in/up, Google login, password recovery, sessions, route protection                                 |
 | `add-crud-feature`        | Adding or extending an entity, server actions, Zod schemas, dashboard forms                             |
 | `shadcn-select-with-icon` | Any shadcn `Select` that shows an icon next to the value                                                |
-| `utc3-dates`              | Any date parsing, formatting (`DD/MMMM/YYYY`), week grid, working hours (`08:00`–`20:00`), or timezones |
+| `utc3-dates`              | Any date parsing, formatting (`DD/MM/YY`), week grid, working hours (`08:00`–`20:00`), or timezones |
 | `add-unit-test`           | Writing or updating unit tests in `src/lib/__tests__/` (`node:test` + `tsx`)                            |
 | `pre-commit-check`        | Verifying typecheck, tests, SelectTrigger safety, and `.env` safety before committing                   |
 | `commit-messages-writer`  | Writing Conventional Commits messages and committing staged changes after confirmation                  |
@@ -72,6 +73,7 @@ prisma/schema.prisma is the source of truth; keep this section in sync with it.
 - reminderSentAt: `DateTime?`
 - googleEventId: `String?`
 - meetLink: `String?`
+- whatsappCallLink: `String?` (validated `https://call.whatsapp.com/video/...` telehealth room link)
 - userId: `String @db.Uuid`
 - patientId: `String? @db.Uuid` (optional link to `Patient`, `onDelete: SetNull`)
 - seriesId: `String? @db.Uuid` (optional link to `AppointmentSeries`, `onDelete: SetNull`)
@@ -112,6 +114,12 @@ prisma/schema.prisma is the source of truth; keep this section in sync with it.
 - whatsappRemindersEnabled: `Boolean @default(false)` (Marcaí Pro)
 - whatsappLeadHours: `Int @default(24)` (`12` | `24` | `48`)
 - whatsappTemplateName: `String?` (optional Meta-approved template name)
+- whatsappNeutralCopy: `Boolean @default(false)` (ultra-neutral CFP lock-screen copy)
+- whatsappVideoCallsEnabled: `Boolean @default(false)` (1-click WhatsApp video call telehealth buttons & reminders)
+- defaultWhatsappCallLink: `String?` (optional reusable `https://call.whatsapp.com/video/...` room link)
+- pixKey: `String?` (saved Pix key for 1-click EMVCo Pix Copia e Cola)
+- pixReceiverName: `String?`
+- pixCity: `String?`
 - created_at `DateTime @default(now)`
 - updated_at `DateTime @updatedAt`
 
@@ -231,7 +239,7 @@ prisma/schema.prisma is the source of truth; keep this section in sync with it.
 ## Validations
 
 - A name cannot be empty.
-- Date must be a Date object formatted as `DD/MMMM/YYYY` and must be in UTC-3.
+- Date must be a Date object formatted as `DD/MM/YY` and must be in UTC-3.
 - Default working hours are `08:00h`–`20:00h` in 1-hour steps; clinics can customize hours between `06:00h`–`22:00h` with `30`, `45`, `50`, or `60`-minute durations and weekly or date-specific blocked slots.
 - Optional patient CPF must pass Brazilian Modulo-11 validation; optional WhatsApp must normalize to valid Brazilian E.164 digits (`55` + DDD + 8/9 digits); optional session prices are stored as non-negative integer BRL centavos.
 

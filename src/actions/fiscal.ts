@@ -56,6 +56,9 @@ export async function getFiscalPageDataForCurrentUser(): Promise<FiscalPageDataD
       professionalCpf: configRow?.professionalCpf ?? null,
       defaultBookingPriceCents: configRow?.defaultBookingPriceCents ?? null,
       bookingDescription: configRow?.bookingDescription ?? null,
+      pixKey: configRow?.pixKey ?? null,
+      pixReceiverName: configRow?.pixReceiverName ?? null,
+      pixCity: configRow?.pixCity ?? null,
     },
     paidAppointments: paidRows.map((a) => ({
       id: a.id,

@@ -5,8 +5,8 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
 import {
-  formatDateDDMMMMYYYY,
-  formatHourLabel,
+  addDaysUTC3,
+  formatDateDDMMYY,
   formatHourUTC3,
   getUTC3Parts,
 } from "@/lib/date-utils";
@@ -14,6 +14,8 @@ import {
   computeFinancialSummary,
   formatBRL,
 } from "@/lib/assistant-utils";
+import { computeProactiveCopilotInsights } from "@/lib/copilot-insights";
+import { checkRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
 import {
   DEFAULT_SCHEDULE_CONFIG,
   formatMinutesToTimeLabel,
@@ -79,7 +81,7 @@ const COPILOT_JSON_SCHEMA = {
         dateFormatted: {
           type: "string",
           nullable: true,
-          description: "Data exata no formato DD/MMMM/YYYY em PT-BR (ex: 07/Dezembro/2026).",
+          description: "Data exata no formato DD/MM/YY (ex: 07/12/26).",
         },
         hour: {
           type: "integer",
@@ -130,6 +132,17 @@ export async function askAssistantCopilotAction(input: {
     return { success: false, message: "Sessão expirada. Faça login novamente." };
   }
 
+  const rateCheck = checkRateLimit(`copilot:${userId}`, {
+    limit: 20,
+    windowMs: 10 * 60_000,
+  });
+  if (!rateCheck.allowed) {
+    return {
+      success: false,
+      message: formatRateLimitMessage(rateCheck.retryAfterSeconds),
+    };
+  }
+
   const parsed = copilotRequestSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -138,16 +151,64 @@ export async function askAssistantCopilotAction(input: {
     };
   }
 
-  const [subscription, appointments, scheduleRow, blockRows] = await Promise.all([
+  const now = new Date();
+  const recentWindowStart = addDaysUTC3(now, -60);
+  const churnWindowStart = addDaysUTC3(now, -180);
+
+  const [
+    subscription,
+    recentAndUpcoming,
+    olderUnpaid,
+    churnHistory,
+    scheduleRow,
+    blockRows,
+  ] = await Promise.all([
     prisma.subscription.findUnique({ where: { userId } }),
     prisma.appointment.findMany({
-      where: { userId },
+      where: {
+        userId,
+        date: { gte: recentWindowStart },
+      },
       orderBy: { date: "asc" },
       take: 150,
+    }),
+    prisma.appointment.findMany({
+      where: {
+        userId,
+        isPaid: false,
+        date: { lt: recentWindowStart },
+      },
+      orderBy: { date: "desc" },
+      take: 100,
+    }),
+    prisma.appointment.findMany({
+      where: {
+        userId,
+        date: { gte: churnWindowStart },
+      },
+      select: {
+        id: true,
+        name: true,
+        patientId: true,
+        phone: true,
+        date: true,
+        durationMinutes: true,
+        confirmationStatus: true,
+      },
+      orderBy: { date: "desc" },
+      take: 400,
     }),
     prisma.clinicScheduleConfig.findUnique({ where: { userId } }),
     prisma.blockedSlot.findMany({ where: { userId } }),
   ]);
+
+  // Deduplicate recent/upcoming + older unpaid so financial totals and current/future bookings are always complete
+  const apptMap = new Map<string, (typeof recentAndUpcoming)[number]>();
+  for (const a of olderUnpaid) apptMap.set(a.id, a);
+  for (const a of recentAndUpcoming) apptMap.set(a.id, a);
+  const appointments = Array.from(apptMap.values()).sort(
+    (a, b) => a.date.getTime() - b.date.getTime()
+  );
 
   if (!isProSubscription(subscription)) {
     return {
@@ -165,9 +226,9 @@ export async function askAssistantCopilotAction(input: {
     };
   }
 
-  const now = new Date();
   const nowParts = getUTC3Parts(now);
   const finance = computeFinancialSummary(appointments, now);
+  const neutralCopyEnabled = Boolean(scheduleRow?.whatsappNeutralCopy);
   const scheduleConfig: ScheduleConfigDTO = scheduleRow
     ? {
         workStartMinutes: scheduleRow.workStartMinutes,
@@ -198,18 +259,28 @@ export async function askAssistantCopilotAction(input: {
     0
   );
 
-  const compactAppointments = appointments.map((a) => ({
+  // LGPD/CFP data minimization: NEVER forward raw appointment clinical notes to Gemini
+  const compactAppointments = recentAndUpcoming.map((a) => ({
     id: a.id,
     name: a.name,
-    dateFormatted: formatDateDDMMMMYYYY(a.date),
+    dateFormatted: formatDateDDMMYY(a.date),
     hour: getUTC3Parts(a.date).hour,
     hourLabel: formatHourUTC3(a.date),
     durationMinutes: a.durationMinutes,
     isPaid: a.isPaid,
+    confirmationStatus: a.confirmationStatus,
     priceBRL: typeof a.priceCents === "number" ? formatBRL(a.priceCents) : null,
     phone: a.phone,
-    notes: a.notes,
+    hasNotes: Boolean(a.notes),
   }));
+
+  const proactiveInsights = computeProactiveCopilotInsights({
+    appointments: churnHistory,
+    scheduleConfig,
+    blockedSlots,
+    now,
+    neutralCopy: neutralCopyEnabled,
+  });
 
   const compactFreeSlots = freeSlots.map((d) => ({
     day: `${d.weekdayShort} (${d.dateFormatted})`,
@@ -245,16 +316,20 @@ export async function askAssistantCopilotAction(input: {
     `- Dias SEM atendimento (agenda fechada): ${closedWeekdays.length > 0 ? closedWeekdays.join(", ") : "Nenhum (atendimento todos os dias)"}.`,
     `- Bloqueios ativos (almoço, feriados, pausas): ${compactBlockedSlots.length > 0 ? JSON.stringify(compactBlockedSlots) : "Nenhum bloqueio configurado"}.`,
     "- REGRA CRÍTICA DE DISPONIBILIDADE: NUNCA proponha agendar (create_appointment) ou remarcar (reschedule_appointment) em um dia em que a agenda está fechada (fora dos dias de atendimento), fora do expediente configurado, em um horário bloqueado ou em um horário que já tenha outro agendamento (conflito de horário). Se o profissional pedir um dia fechado, horário bloqueado ou já ocupado (mesmo sem informar a hora quando o dia inteiro estiver fechado), informe claramente o motivo, deixe proposedAction como null e sugira horários livres disponíveis.",
-    "- Formato de data obrigatório em proposedAction.dateFormatted: DD/MMMM/YYYY com mês em português (ex: 07/Dezembro/2026).",
+    "- Formato de data obrigatório em proposedAction.dateFormatted: DD/MM/YY (ex: 07/12/26).",
     "- Nunca invente pacientes, valores ou IDs que não estejam no contexto fornecido.",
     `- Se o profissional pedir para agendar ou remarcar em um dia ABERTO sem informar o horário (dentro do expediente ${workStartLabel}–${workEndLabel}), NÃO chute o horário: pergunte qual horário ele prefere (sugerindo horários livres disponíveis na data) e deixe proposedAction como null até ele informar.`,
     "- Para ações que alteram a agenda (create_appointment, mark_paid, reschedule_appointment) quando todos os dados obrigatórios (paciente, data aberta e hora disponível) estiverem claros, preencha proposedAction (incluindo isPaid=true se o paciente já pagou) e explique no campo reply o que será feito ao clicar em Confirmar.",
     "- Se o profissional pedir para redigir uma mensagem de cobrança, confirmação ou reagendamento, preencha whatsappDraft com a mensagem pronta e informe o telefone do paciente caso esteja cadastrado.",
+    neutralCopyEnabled
+      ? "- MODO NEUTRO CFP ATIVO: Ao redigir qualquer mensagem em whatsappDraft, use linguagem estritamente neutra ('compromisso' ou 'horário agendado'), nunca mencione 'sessão', 'terapia', 'consulta clínica' ou nome de especialidade."
+      : "- Mantenha mensagens de WhatsApp cordiais, respeitosas e objetivas.",
     "",
-    `Agora (UTC-3): ${WEEKDAY_NAMES_PT_BR[nowParts.dayOfWeek]}, ${formatDateDDMMMMYYYY(now)}, ${String(nowParts.hour).padStart(2, "0")}:${String(nowParts.minute).padStart(2, "0")}h.`,
+    `Agora (UTC-3): ${WEEKDAY_NAMES_PT_BR[nowParts.dayOfWeek]}, ${formatDateDDMMYY(now)}, ${String(nowParts.hour).padStart(2, "0")}:${String(nowParts.minute).padStart(2, "0")}h.`,
     `Resumo financeiro do mês atual: recebido=${formatBRL(finance.monthReceivedCents)} (${finance.monthPaidCount} pagas), pendente no mês=${formatBRL(finance.monthPendingCents)} (${finance.monthUnpaidCount} pendentes), total pendente geral=${formatBRL(finance.totalPendingCents)} (${finance.totalUnpaidCount} pendentes).`,
+    `Insights proativos da agenda (risco de abandono e lacunas): ${proactiveInsights.promptSummary}`,
     `Horários livres nos próximos 7 dias (UTC-3; dias não listados estão fechados ou sem vagas): ${JSON.stringify(compactFreeSlots)}`,
-    `Agendamentos do profissional: ${JSON.stringify(compactAppointments)}`,
+    `Agendamentos recentes e futuros do profissional (últimos 60 dias e próximos): ${JSON.stringify(compactAppointments)}`,
   ].join("\n");
 
   const conversationTranscript = parsed.data.history

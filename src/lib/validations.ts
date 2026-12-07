@@ -1,14 +1,15 @@
 import { z } from "zod";
-import { formatDateDDMMMMYYYY, parseDDMMMMYYYYToUTC3Date } from "./date-utils";
+import { formatDateDDMMYY, parseDDMMYYToUTC3Date } from "./date-utils";
 import { MAX_APPOINTMENT_PRICE_CENTS, normalizeBrazilWhatsAppPhone } from "./assistant-utils";
 import { ALLOWED_SLOT_DURATIONS, MAX_RECURRENCE_OCCURRENCES, cleanCPF, isValidCPF } from "./clinic-utils";
 import { normalizeBookingSlug } from "./booking-utils";
+import { isValidWhatsAppCallLink, normalizeWhatsAppCallLink } from "./whatsapp-video";
 import { REGEX, isValidEmail, isValidProfessionalRegistry, isValidSpecialtyTitle } from "./masks-and-regex";
 
 /**
  * Validates that:
  * 1. Patient name is non-empty.
- * 2. Date is a valid Date formatted as DD/MMMM/YYYY in UTC-3.
+ * 2. Date is a valid Date formatted as DD/MM/YY in UTC-3.
  * 3. Hour is within working hours 08:00h - 20:00h (1h intervals).
  */
 export const appointmentInputSchema = z
@@ -22,7 +23,7 @@ export const appointmentInputSchema = z
     dateFormatted: z
       .string({ required_error: "A data é obrigatória." })
       .trim()
-      .regex(REGEX.DATE_DD_MMMM_YYYY, "A data deve estar no formato DD/MMMM/YYYY (ex: 05/Dezembro/2026) em UTC-3."),
+      .regex(REGEX.DATE_DD_MM_YY, "A data deve estar no formato DD/MM/YY (ex: 05/12/26) em UTC-3."),
     hour: z.coerce
       .number({ invalid_type_error: "Selecione um horário válido." })
       .int("O horário deve ser em intervalos inteiros de 1 hora.")
@@ -46,12 +47,12 @@ export const appointmentInputSchema = z
       .nullable(),
   })
   .superRefine((data, ctx) => {
-    const parsed = parseDDMMMMYYYYToUTC3Date(data.dateFormatted, data.hour);
+    const parsed = parseDDMMYYToUTC3Date(data.dateFormatted, data.hour);
     if (!parsed || Number.isNaN(parsed.getTime())) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["dateFormatted"],
-        message: "Data inválida. Informe uma data real no formato DD/MMMM/YYYY (UTC-3).",
+        message: "Data inválida. Informe uma data real no formato DD/MM/YY (UTC-3).",
       });
     }
 
@@ -66,11 +67,11 @@ export const appointmentInputSchema = z
     }
   })
   .transform((data) => {
-    const parsedDate = parseDDMMMMYYYYToUTC3Date(data.dateFormatted, data.hour)!;
+    const parsedDate = parseDDMMYYToUTC3Date(data.dateFormatted, data.hour)!;
     return {
       name: data.name,
       date: parsedDate,
-      dateFormatted: formatDateDDMMMMYYYY(parsedDate),
+      dateFormatted: formatDateDDMMYY(parsedDate),
       hour: data.hour,
       isPaid: data.isPaid,
       priceCents: typeof data.priceCents === "number" ? data.priceCents : null,
@@ -147,7 +148,7 @@ export const flexibleAppointmentInputSchema = z
     dateFormatted: z
       .string({ required_error: "A data é obrigatória." })
       .trim()
-      .regex(REGEX.DATE_DD_MMMM_YYYY, "A data deve estar no formato DD/MMMM/YYYY (ex: 05/Dezembro/2026) em UTC-3."),
+      .regex(REGEX.DATE_DD_MM_YY, "A data deve estar no formato DD/MM/YY (ex: 05/12/26) em UTC-3."),
     hour: z.coerce
       .number({ invalid_type_error: "Selecione um horário válido." })
       .int("A hora deve ser um número inteiro.")
@@ -183,6 +184,12 @@ export const flexibleAppointmentInputSchema = z
       .optional()
       .nullable(),
     patientId: z.string().uuid("Paciente inválido.").optional().nullable(),
+    whatsappCallLink: z
+      .string()
+      .trim()
+      .max(240, "O link de chamada do WhatsApp é muito longo.")
+      .optional()
+      .nullable(),
     usePackageCredit: z.boolean().optional().default(false),
     recurrence: z
       .object({
@@ -197,12 +204,12 @@ export const flexibleAppointmentInputSchema = z
       .nullable(),
   })
   .superRefine((data, ctx) => {
-    const parsed = parseDDMMMMYYYYToUTC3Date(data.dateFormatted, data.hour, data.minute);
+    const parsed = parseDDMMYYToUTC3Date(data.dateFormatted, data.hour, data.minute);
     if (!parsed || Number.isNaN(parsed.getTime())) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["dateFormatted"],
-        message: "Data inválida. Informe uma data real no formato DD/MMMM/YYYY (UTC-3).",
+        message: "Data inválida. Informe uma data real no formato DD/MM/YY (UTC-3).",
       });
     }
 
@@ -215,13 +222,24 @@ export const flexibleAppointmentInputSchema = z
         });
       }
     }
+
+    if (data.whatsappCallLink && data.whatsappCallLink.trim().length > 0) {
+      if (!isValidWhatsAppCallLink(data.whatsappCallLink)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["whatsappCallLink"],
+          message:
+            "Informe um link válido de chamada do WhatsApp (ex: https://call.whatsapp.com/video/...).",
+        });
+      }
+    }
   })
   .transform((data) => {
-    const parsedDate = parseDDMMMMYYYYToUTC3Date(data.dateFormatted, data.hour, data.minute)!;
+    const parsedDate = parseDDMMYYToUTC3Date(data.dateFormatted, data.hour, data.minute)!;
     return {
       name: data.name,
       date: parsedDate,
-      dateFormatted: formatDateDDMMMMYYYY(parsedDate),
+      dateFormatted: formatDateDDMMYY(parsedDate),
       hour: data.hour,
       minute: data.minute,
       durationMinutes: data.durationMinutes,
@@ -230,6 +248,7 @@ export const flexibleAppointmentInputSchema = z
       phone: data.phone && data.phone.length > 0 ? data.phone : null,
       notes: data.notes && data.notes.length > 0 ? data.notes : null,
       patientId: data.patientId ?? null,
+      whatsappCallLink: normalizeWhatsAppCallLink(data.whatsappCallLink),
       usePackageCredit: data.usePackageCredit,
       recurrence: data.recurrence ?? null,
     };
@@ -441,7 +460,7 @@ export const publicBookingRequestSchema = z
     dateFormatted: z
       .string()
       .trim()
-      .regex(REGEX.DATE_DD_MMMM_YYYY, "Data inválida."),
+      .regex(REGEX.DATE_DD_MM_YY, "Data inválida."),
     hour: z.coerce.number().int().min(6).max(22),
     minute: z.coerce.number().int().min(0).max(59).optional().default(0),
     notes: z
@@ -467,7 +486,7 @@ export const publicBookingRequestSchema = z
         message: "CPF inválido. Confira os 11 dígitos.",
       });
     }
-    const parsed = parseDDMMMMYYYYToUTC3Date(data.dateFormatted, data.hour, data.minute);
+    const parsed = parseDDMMYYToUTC3Date(data.dateFormatted, data.hour, data.minute);
     if (!parsed || Number.isNaN(parsed.getTime())) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -481,7 +500,7 @@ export const publicBookingRequestSchema = z
     name: data.name,
     phone: data.phone,
     cpf: data.cpf && data.cpf.length > 0 ? cleanCPF(data.cpf) : null,
-    date: parseDDMMMMYYYYToUTC3Date(data.dateFormatted, data.hour, data.minute)!,
+    date: parseDDMMYYToUTC3Date(data.dateFormatted, data.hour, data.minute)!,
     dateFormatted: data.dateFormatted,
     hour: data.hour,
     minute: data.minute,

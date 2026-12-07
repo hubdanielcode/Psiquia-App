@@ -124,6 +124,13 @@ const masks = {
         .slice(0, 120),
     ),
 
+  dateDDMMYY: (value: string) =>
+    value
+      .replace(/\D/g, "")
+      .slice(0, 6)
+      .replace(/(\d{2})(\d)/, "$1/$2")
+      .replace(/(\d{2})(\d)/, "$1/$2"),
+
   dateBR: (value: string) =>
     value
       .replace(/\D/g, "")

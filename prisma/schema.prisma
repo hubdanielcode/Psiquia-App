@@ -77,6 +77,7 @@ model Appointment {
   reminderSentAt     DateTime?          @db.Timestamptz(6)
   googleEventId      String?
   meetLink           String?
+  whatsappCallLink   String?
   userId             String             @db.Uuid
   patientId          String?            @db.Uuid
   seriesId           String?            @db.Uuid
@@ -137,6 +138,12 @@ model ClinicScheduleConfig {
   whatsappRemindersEnabled Boolean  @default(false)
   whatsappLeadHours        Int      @default(24)
   whatsappTemplateName     String?
+  whatsappNeutralCopy      Boolean  @default(false)
+  whatsappVideoCallsEnabled Boolean @default(false)
+  defaultWhatsappCallLink  String?
+  pixKey                   String?
+  pixReceiverName          String?
+  pixCity                  String?
   created_at               DateTime @default(now()) @db.Timestamptz(6)
   updated_at               DateTime @updatedAt @db.Timestamptz(6)
 

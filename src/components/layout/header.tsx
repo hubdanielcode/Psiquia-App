@@ -7,6 +7,8 @@ import {
   CalendarDays,
   Cookie,
   CreditCard,
+  Eye,
+  EyeOff,
   FileText,
   Home,
   LogOut,
@@ -16,6 +18,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { useAssistantDrawer } from "@/components/layout/assistant-context";
+import { usePrivacyMode } from "@/components/layout/privacy-mode-context";
 import { useCookieConsent } from "@/components/legal/cookie-consent-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +43,7 @@ export function Header({ user }: HeaderProps) {
   const pathname = usePathname();
   const isDashboard = pathname?.startsWith("/dashboard");
   const { toggleOpen, pendingCount } = useAssistantDrawer();
+  const { isDiscreet, toggleDiscreet } = usePrivacyMode();
   const { openSettings: openCookieSettings } = useCookieConsent();
 
   const initials = (user?.name || user?.email || "M")
@@ -87,6 +91,25 @@ export function Header({ user }: HeaderProps) {
         <div className="flex items-center gap-2.5">
           {user ? (
             <>
+              <Button
+                type="button"
+                variant={isDiscreet ? "default" : "outline"}
+                size="sm"
+                onClick={toggleDiscreet}
+                title="Modo Discreto (Alt+D): oculta nomes de pacientes e valores em R$"
+                aria-pressed={isDiscreet}
+                className="h-9 gap-1.5 rounded-[10px] px-3"
+              >
+                {isDiscreet ? (
+                  <EyeOff className="h-3.5 w-3.5" />
+                ) : (
+                  <Eye className="h-3.5 w-3.5 text-[#5B566E]" />
+                )}
+                <span className="hidden md:inline text-xs">
+                  {isDiscreet ? "Discreto ativo" : "Modo Discreto"}
+                </span>
+              </Button>
+
               {isDashboard ? (
                 <Button
                   type="button"

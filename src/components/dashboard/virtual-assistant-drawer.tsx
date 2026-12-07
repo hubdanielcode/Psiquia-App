@@ -16,9 +16,11 @@ import {
   Loader2,
   Lock,
   MessageCircle,
+  QrCode,
   Send,
   Sparkles,
   TrendingUp,
+  UserRoundX,
   Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -28,8 +30,12 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { describeRelativeTimeUTC3, formatDateDDMMMMYYYY, formatDateISOKeyUTC3, formatHourLabel, formatHourUTC3 } from "@/lib/date-utils";
+import { describeRelativeTimeUTC3, formatDateDDMMYY, formatDateISOKeyUTC3, formatHourLabel, formatHourUTC3 } from "@/lib/date-utils";
 import { buildWhatsAppMessage, buildWhatsAppUrl, computeFinancialSummary, formatBRL } from "@/lib/assistant-utils";
+import { computeProactiveCopilotInsights } from "@/lib/copilot-insights";
+import { generatePixBrCode, type PixSettingsDTO } from "@/lib/pix-brcode";
+import type { WhatsAppVideoSettingsDTO } from "@/lib/whatsapp-video";
+import type { BlockedSlotDTO, ScheduleConfigDTO } from "@/lib/clinic-utils";
 import { BILLING_PLANS, type BillingInterval } from "@/lib/billing";
 import { askAssistantCopilotAction, type CopilotProposedAction, type CopilotWhatsAppDraft } from "@/actions/assistant";
 import type { AppointmentDTO } from "@/actions/appointments";
@@ -38,6 +44,11 @@ interface VirtualAssistantDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   appointments: AppointmentDTO[];
+  scheduleConfig?: ScheduleConfigDTO;
+  blockedSlots?: BlockedSlotDTO[];
+  pixSettings?: PixSettingsDTO;
+  whatsappNeutralCopy?: boolean;
+  whatsappVideoSettings?: WhatsAppVideoSettingsDTO;
   onMarkAsPaid: (appointment: AppointmentDTO) => Promise<void>;
   onSelectAppointment: (appointment: AppointmentDTO) => void;
   onExecuteProposedAction?: (action: CopilotProposedAction) => Promise<boolean>;
@@ -60,15 +71,20 @@ type AssistantTab = "copilot" | "finance" | "reminders";
 
 const COPILOT_STARTERS = [
   "Quais horários livres eu tenho amanhã?",
+  "Quais pacientes sumiram e como preencher meus horários vazios?",
   "Faça um resumo financeiro deste mês",
   "Escreva uma cobrança gentil no WhatsApp para o próximo pagamento pendente",
-  "Quais são minhas próximas sessões?",
 ] as const;
 
 export function VirtualAssistantDrawer({
   open,
   onOpenChange,
   appointments,
+  scheduleConfig,
+  blockedSlots,
+  pixSettings,
+  whatsappNeutralCopy = false,
+  whatsappVideoSettings,
   onMarkAsPaid,
   onSelectAppointment,
   onExecuteProposedAction,
@@ -116,6 +132,34 @@ export function VirtualAssistantDrawer({
   }, [appointments]);
 
   const finance = React.useMemo(() => computeFinancialSummary(appointments, now), [appointments, now]);
+
+  const proactiveInsights = React.useMemo(
+    () =>
+      computeProactiveCopilotInsights({
+        appointments,
+        scheduleConfig,
+        blockedSlots,
+        now,
+        neutralCopy: whatsappNeutralCopy,
+      }),
+    [appointments, scheduleConfig, blockedSlots, now, whatsappNeutralCopy]
+  );
+
+  const waOptionsFor = React.useCallback(
+    (appt: { id: string; whatsappCallLink?: string | null }) => ({
+      neutralCopy: whatsappNeutralCopy,
+      pixKey: pixSettings?.pixKey ?? null,
+      pixReceiverName: pixSettings?.pixReceiverName ?? null,
+      pixCity: pixSettings?.pixCity ?? null,
+      appointmentId: appt.id,
+      whatsappCallLink:
+        appt.whatsappCallLink ??
+        (whatsappVideoSettings?.enabled
+          ? whatsappVideoSettings.defaultCallLink
+          : null),
+    }),
+    [whatsappNeutralCopy, pixSettings, whatsappVideoSettings]
+  );
 
   const handleCopyText = async (key: string, text: string, successLabel = "Mensagem copiada!") => {
     try {
@@ -391,6 +435,88 @@ export function VirtualAssistantDrawer({
                     </p>
                   </div>
 
+                  {/* Proactive Insights: Patient Drop-Off & Gap-Filling */}
+                  {(proactiveInsights.churnRisks.length > 0 || proactiveInsights.gapSuggestions.length > 0) && (
+                    <div className="rounded-2xl border border-[#99F6E4] bg-[#ECFDFB]/65 p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0F766E]">
+                          <Sparkles className="h-3.5 w-3.5" />
+                          Insights Proativos da Agenda
+                        </span>
+                        <Badge variant="teal" className="text-[10px]">
+                          {proactiveInsights.churnRisks.length} retorno(s)
+                        </Badge>
+                      </div>
+
+                      {proactiveInsights.churnRisks.length > 0 && (
+                        <div className="space-y-2">
+                          <p className="flex items-center gap-1.5 text-[11px] font-bold text-[#1E1B29]">
+                            <UserRoundX className="h-3.5 w-3.5 text-amber-600" />
+                            Risco de abandono (+3 semanas sem agendar)
+                          </p>
+                          {proactiveInsights.churnRisks.slice(0, 3).map((risk) => (
+                            <div
+                              key={risk.key}
+                              className="flex items-center justify-between gap-2 rounded-xl border border-[#E4E2EE] bg-white px-3 py-2 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <p className="discreet-blur truncate font-bold text-[#1E1B29]">
+                                  {risk.patientName}
+                                </p>
+                                <p className="text-[11px] text-[#5B566E]">
+                                  Há {risk.daysSinceLastSession} dias (última: {risk.lastSessionDateFormatted})
+                                </p>
+                              </div>
+                              <Button
+                                asChild
+                                size="sm"
+                                variant="outline"
+                                className="h-7 shrink-0 gap-1 rounded-lg border-emerald-200 bg-emerald-50/70 px-2 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                              >
+                                <a
+                                  href={buildWhatsAppUrl(risk.phone, risk.suggestedReengagementMessage)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  <MessageCircle className="h-3 w-3" />
+                                  Retomar
+                                </a>
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {proactiveInsights.gapSuggestions.length > 0 && (
+                        <div className="space-y-1.5">
+                          <p className="text-[11px] font-bold text-[#1E1B29]">
+                            Lacunas livres para preencher:
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {proactiveInsights.gapSuggestions.slice(0, 3).map((gap) => (
+                              <button
+                                key={`${gap.isoKey}-${gap.slotLabel}`}
+                                type="button"
+                                disabled={isThinking}
+                                onClick={() =>
+                                  handleSendChat(
+                                    gap.suggestedPatientName
+                                      ? `Redija uma mensagem de WhatsApp convidando ${gap.suggestedPatientName} para a vaga de ${gap.weekdayShort} (${gap.dateFormatted}) às ${gap.slotLabel}.`
+                                      : `Como posso preencher o horário livre de ${gap.weekdayShort} (${gap.dateFormatted}) às ${gap.slotLabel}?`
+                                  )
+                                }
+                                className="rounded-lg border border-[#99F6E4] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F766E] transition-colors hover:bg-[#ECFDFB] cursor-pointer"
+                              >
+                                {gap.weekdayShort} {gap.slotLabel}
+                                {gap.isAdjacentGap ? " • lacuna" : ""}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="space-y-2">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-[#282828]/55">Sugestões rápidas</p>
                     <div className="flex flex-col gap-2">
@@ -620,7 +746,7 @@ export function VirtualAssistantDrawer({
                   <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
                   Recebido no mês
                 </div>
-                <p className="mt-1.5 text-xl font-extrabold tabular-nums text-[#282828]">{formatBRL(finance.monthReceivedCents)}</p>
+                <p className="discreet-blur mt-1.5 text-xl font-extrabold tabular-nums text-[#282828]">{formatBRL(finance.monthReceivedCents)}</p>
                 <p className="mt-0.5 text-[11px] text-[#282828]/55">
                   {finance.monthPaidCount} {finance.monthPaidCount === 1 ? "sessão paga" : "sessões pagas"}
                 </p>
@@ -630,7 +756,7 @@ export function VirtualAssistantDrawer({
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[#282828]/60">
                   <Wallet className="h-3.5 w-3.5 text-[#7A00AA]" />A receber no mês
                 </div>
-                <p className="mt-1.5 text-xl font-extrabold tabular-nums text-[#7A00AA]">{formatBRL(finance.monthPendingCents)}</p>
+                <p className="discreet-blur mt-1.5 text-xl font-extrabold tabular-nums text-[#7A00AA]">{formatBRL(finance.monthPendingCents)}</p>
                 <p className="mt-0.5 text-[11px] text-[#282828]/55">
                   {finance.monthUnpaidCount} {finance.monthUnpaidCount === 1 ? "pendente" : "pendentes"}
                 </p>
@@ -640,7 +766,7 @@ export function VirtualAssistantDrawer({
             <div className="flex items-center justify-between rounded-2xl bg-[#282828] px-4 py-3.5 text-[#FFFFFF]">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FFFFFF]/65">Total pendente geral</p>
-                <p className="mt-0.5 text-xl font-extrabold tabular-nums">{formatBRL(finance.totalPendingCents)}</p>
+                <p className="discreet-blur mt-0.5 text-xl font-extrabold tabular-nums">{formatBRL(finance.totalPendingCents)}</p>
               </div>
               <Badge
                 variant="purpleSoft"
@@ -678,7 +804,16 @@ export function VirtualAssistantDrawer({
                 <div className="space-y-2.5">
                   {paymentReminders.map((appt) => {
                     const dateObj = new Date(appt.date);
-                    const waMessage = buildWhatsAppMessage("payment", appt);
+                    const waMessage = buildWhatsAppMessage("payment", appt, waOptionsFor(appt));
+                    const pixCode = pixSettings?.pixKey
+                      ? generatePixBrCode({
+                          pixKey: pixSettings.pixKey,
+                          receiverName: pixSettings.pixReceiverName,
+                          city: pixSettings.pixCity,
+                          amountCents: appt.priceCents,
+                          txid: `MARCAI${appt.id.replace(/[^A-Za-z0-9]/g, "").slice(0, 12)}`,
+                        })
+                      : null;
                     return (
                       <div
                         key={appt.id}
@@ -686,17 +821,17 @@ export function VirtualAssistantDrawer({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-bold text-[#282828]">{appt.name}</p>
+                            <p className="discreet-blur truncate text-sm font-bold text-[#282828]">{appt.name}</p>
                             <p className="text-xs text-[#282828]/60 tabular-nums">
-                              {formatDateDDMMMMYYYY(dateObj)} às {formatHourUTC3(dateObj)}
+                              {formatDateDDMMYY(dateObj)} às {formatHourUTC3(dateObj)}
                             </p>
                           </div>
-                          <span className="shrink-0 text-sm font-extrabold tabular-nums text-[#7A00AA]">
+                          <span className="discreet-blur shrink-0 text-sm font-extrabold tabular-nums text-[#7A00AA]">
                             {typeof appt.priceCents === "number" && appt.priceCents > 0 ? formatBRL(appt.priceCents) : "Sem valor"}
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <Button
                             asChild
                             size="sm"
@@ -708,9 +843,21 @@ export function VirtualAssistantDrawer({
                               rel="noopener noreferrer"
                             >
                               <MessageCircle className="h-3.5 w-3.5" />
-                              Cobrar no WhatsApp
+                              {pixCode ? "Cobrar + Pix" : "Cobrar"}
                             </a>
                           </Button>
+                          {pixCode && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleCopyText(`pix-fin-${appt.id}`, pixCode, "Pix Copia e Cola copiado!")}
+                              className="h-8 gap-1 rounded-lg border-[#99F6E4] bg-[#ECFDFB]/60 text-xs font-semibold text-[#0F766E] hover:bg-[#ECFDFB]"
+                            >
+                              {copiedId === `pix-fin-${appt.id}` ? <Check className="h-3.5 w-3.5" /> : <QrCode className="h-3.5 w-3.5" />}
+                              Pix
+                            </Button>
+                          )}
                           <Button
                             type="button"
                             variant="outline"
@@ -751,7 +898,7 @@ export function VirtualAssistantDrawer({
                 <div className="space-y-2.5">
                   {upcomingReminders.map((appt) => {
                     const dateObj = new Date(appt.date);
-                    const confirmMsg = buildWhatsAppMessage("confirm", appt);
+                    const confirmMsg = buildWhatsAppMessage("confirm", appt, waOptionsFor(appt));
                     return (
                       <div
                         key={appt.id}
@@ -766,14 +913,18 @@ export function VirtualAssistantDrawer({
                           className="flex w-full items-start justify-between gap-3 text-left cursor-pointer"
                         >
                           <div className="min-w-0 space-y-0.5">
-                            <p className="truncate text-sm font-bold text-[#282828]">{appt.name}</p>
+                            <p className="discreet-blur truncate text-sm font-bold text-[#282828]">{appt.name}</p>
                             <p className="flex items-center gap-1.5 text-xs font-semibold text-[#7A00AA]">
                               <BellRing className="h-3.5 w-3.5 shrink-0" />
                               {describeRelativeTimeUTC3(dateObj, now)}
                             </p>
                             <p className="text-[11px] text-[#282828]/55 tabular-nums">
-                              {formatDateDDMMMMYYYY(dateObj)} • {formatHourUTC3(dateObj)}
-                              {typeof appt.priceCents === "number" && appt.priceCents > 0 ? ` • ${formatBRL(appt.priceCents)}` : ""}
+                              {formatDateDDMMYY(dateObj)} • {formatHourUTC3(dateObj)}
+                              {typeof appt.priceCents === "number" && appt.priceCents > 0 ? (
+                                <span className="discreet-blur">{` • ${formatBRL(appt.priceCents)}`}</span>
+                              ) : (
+                                ""
+                              )}
                             </p>
                           </div>
                           <Badge variant={appt.isPaid ? "purpleSoft" : "secondary"}>{appt.isPaid ? "Pago" : "Pendente"}</Badge>
@@ -843,7 +994,16 @@ export function VirtualAssistantDrawer({
                   {paymentReminders.map((appt) => {
                     const dateObj = new Date(appt.date);
                     const isPastOrToday = dateObj.getTime() <= now.getTime() || formatDateISOKeyUTC3(dateObj) === todayKey;
-                    const paymentMsg = buildWhatsAppMessage("payment", appt);
+                    const paymentMsg = buildWhatsAppMessage("payment", appt, waOptionsFor(appt));
+                    const pixCode = pixSettings?.pixKey
+                      ? generatePixBrCode({
+                          pixKey: pixSettings.pixKey,
+                          receiverName: pixSettings.pixReceiverName,
+                          city: pixSettings.pixCity,
+                          amountCents: appt.priceCents,
+                          txid: `MARCAI${appt.id.replace(/[^A-Za-z0-9]/g, "").slice(0, 12)}`,
+                        })
+                      : null;
 
                     return (
                       <div
@@ -852,10 +1012,14 @@ export function VirtualAssistantDrawer({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-bold text-[#282828]">{appt.name}</p>
+                            <p className="discreet-blur truncate text-sm font-bold text-[#282828]">{appt.name}</p>
                             <p className="mt-0.5 text-xs text-[#282828]/60 tabular-nums">
-                              Sessão: {formatDateDDMMMMYYYY(dateObj)} às {formatHourUTC3(dateObj)}
-                              {typeof appt.priceCents === "number" && appt.priceCents > 0 ? ` • ${formatBRL(appt.priceCents)}` : ""}
+                              Sessão: {formatDateDDMMYY(dateObj)} às {formatHourUTC3(dateObj)}
+                              {typeof appt.priceCents === "number" && appt.priceCents > 0 ? (
+                                <span className="discreet-blur">{` • ${formatBRL(appt.priceCents)}`}</span>
+                              ) : (
+                                ""
+                              )}
                             </p>
                           </div>
                           {isPastOrToday && (
@@ -883,6 +1047,18 @@ export function VirtualAssistantDrawer({
                               WhatsApp
                             </a>
                           </Button>
+                          {pixCode && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleCopyText(`pix-rem-${appt.id}`, pixCode, "Pix Copia e Cola copiado!")}
+                              className="h-8 gap-1 rounded-lg border-[#99F6E4] bg-[#ECFDFB]/60 text-xs font-semibold text-[#0F766E] hover:bg-[#ECFDFB]"
+                            >
+                              {copiedId === `pix-rem-${appt.id}` ? <Check className="h-3.5 w-3.5" /> : <QrCode className="h-3.5 w-3.5" />}
+                              Pix
+                            </Button>
+                          )}
                           <Button
                             type="button"
                             size="sm"

@@ -41,6 +41,9 @@ export interface IntegrationsOverviewDTO {
     enabled: boolean;
     leadHours: number;
     templateName: string | null;
+    neutralCopy: boolean;
+    videoCallsEnabled: boolean;
+    defaultCallLink: string | null;
     recentLogs: WhatsAppLogDTO[];
   };
   googleCalendar: {
@@ -92,6 +95,9 @@ export async function getIntegrationsOverview(): Promise<IntegrationsOverviewDTO
       enabled: scheduleConfig?.whatsappRemindersEnabled ?? false,
       leadHours: scheduleConfig?.whatsappLeadHours ?? 24,
       templateName: scheduleConfig?.whatsappTemplateName ?? null,
+      neutralCopy: scheduleConfig?.whatsappNeutralCopy ?? false,
+      videoCallsEnabled: scheduleConfig?.whatsappVideoCallsEnabled ?? false,
+      defaultCallLink: scheduleConfig?.defaultWhatsappCallLink ?? null,
       recentLogs: recentLogRows.map((row) => ({
         id: row.id,
         appointmentId: row.appointmentId,
@@ -122,7 +128,19 @@ export async function updateWhatsAppAutomationSettingsAction(input: {
   whatsappRemindersEnabled: boolean;
   whatsappLeadHours: number;
   whatsappTemplateName?: string | null;
-}): Promise<ActionResult<{ enabled: boolean; leadHours: number; templateName: string | null }>> {
+  whatsappNeutralCopy?: boolean;
+  whatsappVideoCallsEnabled?: boolean;
+  defaultWhatsappCallLink?: string | null;
+}): Promise<
+  ActionResult<{
+    enabled: boolean;
+    leadHours: number;
+    templateName: string | null;
+    neutralCopy: boolean;
+    videoCallsEnabled: boolean;
+    defaultCallLink: string | null;
+  }>
+> {
   const userId = await requireUserId();
   if (!userId) {
     return { success: false, message: "Sessão expirada. Faça login novamente." };
@@ -141,10 +159,10 @@ export async function updateWhatsAppAutomationSettingsAction(input: {
     const subscription = await prisma.subscription.findUnique({
       where: { userId },
     });
-    if (!isProSubscription(subscription)) {
+    if (!isProSubscription(subscription) && parsed.data.whatsappRemindersEnabled) {
       return {
         success: false,
-        message: "Lembretes automáticos via WhatsApp Cloud API são exclusivos do Marcaí Pro.",
+        message: "Lembretes automáticos no WhatsApp são exclusivos do Marcaí Pro.",
       };
     }
 
@@ -155,11 +173,17 @@ export async function updateWhatsAppAutomationSettingsAction(input: {
         whatsappRemindersEnabled: parsed.data.whatsappRemindersEnabled,
         whatsappLeadHours: parsed.data.whatsappLeadHours,
         whatsappTemplateName: parsed.data.whatsappTemplateName,
+        whatsappNeutralCopy: parsed.data.whatsappNeutralCopy,
+        whatsappVideoCallsEnabled: parsed.data.whatsappVideoCallsEnabled,
+        defaultWhatsappCallLink: parsed.data.defaultWhatsappCallLink,
       },
       update: {
         whatsappRemindersEnabled: parsed.data.whatsappRemindersEnabled,
         whatsappLeadHours: parsed.data.whatsappLeadHours,
         whatsappTemplateName: parsed.data.whatsappTemplateName,
+        whatsappNeutralCopy: parsed.data.whatsappNeutralCopy,
+        whatsappVideoCallsEnabled: parsed.data.whatsappVideoCallsEnabled,
+        defaultWhatsappCallLink: parsed.data.defaultWhatsappCallLink,
       },
     });
 
@@ -170,11 +194,18 @@ export async function updateWhatsAppAutomationSettingsAction(input: {
       success: true,
       message: updated.whatsappRemindersEnabled
         ? `Lembretes automáticos ativados (${updated.whatsappLeadHours}h antes da sessão).`
-        : "Lembretes automáticos pausados.",
+        : updated.whatsappVideoCallsEnabled
+          ? "Preferências de WhatsApp e chamada de vídeo salvas!"
+          : updated.whatsappNeutralCopy
+            ? "Preferências salvas (texto neutro CFP ativado)."
+            : "Configurações de WhatsApp salvas.",
       data: {
         enabled: updated.whatsappRemindersEnabled,
         leadHours: updated.whatsappLeadHours,
         templateName: updated.whatsappTemplateName,
+        neutralCopy: updated.whatsappNeutralCopy,
+        videoCallsEnabled: updated.whatsappVideoCallsEnabled,
+        defaultCallLink: updated.defaultWhatsappCallLink,
       },
     };
   } catch (error) {
@@ -206,7 +237,7 @@ export async function runWhatsAppRemindersNowAction(): Promise<ActionResult<Remi
     if (!isWhatsAppCloudConfigured()) {
       return {
         success: false,
-        message: "Configure WHATSAPP_CLOUD_ACCESS_TOKEN e WHATSAPP_CLOUD_PHONE_NUMBER_ID no .env para disparar mensagens reais via Meta API.",
+        message: "O envio automático pelo WhatsApp está temporariamente indisponível. Tente novamente mais tarde.",
       };
     }
 
@@ -234,7 +265,7 @@ export async function runWhatsAppRemindersNowAction(): Promise<ActionResult<Remi
     console.error("runWhatsAppRemindersNowAction error:", error);
     return {
       success: false,
-      message: getFriendlyErrorMessage(error, "Não foi possível executar a fila de lembretes agora."),
+      message: getFriendlyErrorMessage(error, "Não foi possível enviar os lembretes agora. Tente novamente em instantes."),
     };
   }
 }

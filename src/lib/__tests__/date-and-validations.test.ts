@@ -2,34 +2,34 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildUTC3Date,
-  formatDateDDMMMMYYYY,
+  formatDateDDMMYY,
   formatHourUTC3,
   getUTC3Parts,
   getWeekDaysUTC3,
-  isoDateToDDMMMMYYYY,
-  parseDDMMMMYYYYToUTC3Date,
+  isoDateToDDMMYY,
+  parseDDMMYYToUTC3Date,
 } from "../date-utils";
 import { appointmentInputSchema } from "../validations";
 import { getFriendlyErrorMessage } from "../friendly-errors";
 
-test("formats and parses DD/MMMM/YYYY strictly in UTC-3", () => {
-  const date = buildUTC3Date(2026, 11, 5, 14); // 05/Dezembro/2026 14:00 UTC-3 = 17:00 UTC
+test("formats and parses DD/MM/YY strictly in UTC-3", () => {
+  const date = buildUTC3Date(2026, 11, 5, 14); // 05/12/26 14:00 UTC-3 = 17:00 UTC
   assert.equal(date.toISOString(), "2026-12-05T17:00:00.000Z");
-  assert.equal(formatDateDDMMMMYYYY(date), "05/Dezembro/2026");
+  assert.equal(formatDateDDMMYY(date), "05/12/26");
   assert.equal(formatHourUTC3(date), "14:00h");
 
-  const parsed = parseDDMMMMYYYYToUTC3Date("05/Dezembro/2026", 14);
+  const parsed = parseDDMMYYToUTC3Date("05/12/26", 14);
   assert.ok(parsed instanceof Date);
   assert.equal(parsed.toISOString(), "2026-12-05T17:00:00.000Z");
 });
 
-test("rejects impossible calendar dates like 31/Fevereiro/2026", () => {
-  const invalid = parseDDMMMMYYYYToUTC3Date("31/Fevereiro/2026", 10);
+test("rejects impossible calendar dates like 31/02/26", () => {
+  const invalid = parseDDMMYYToUTC3Date("31/02/26", 10);
   assert.equal(invalid, null);
 
   const result = appointmentInputSchema.safeParse({
     name: "Maria Silva",
-    dateFormatted: "31/Fevereiro/2026",
+    dateFormatted: "31/02/26",
     hour: 10,
   });
   assert.equal(result.success, false);
@@ -38,21 +38,21 @@ test("rejects impossible calendar dates like 31/Fevereiro/2026", () => {
 test("rejects empty patient name and out-of-bounds working hours", () => {
   const emptyName = appointmentInputSchema.safeParse({
     name: "   ",
-    dateFormatted: "05/Dezembro/2026",
+    dateFormatted: "05/12/26",
     hour: 10,
   });
   assert.equal(emptyName.success, false);
 
   const tooEarly = appointmentInputSchema.safeParse({
     name: "João Souza",
-    dateFormatted: "05/Dezembro/2026",
+    dateFormatted: "05/12/26",
     hour: 7,
   });
   assert.equal(tooEarly.success, false);
 
   const tooLate = appointmentInputSchema.safeParse({
     name: "João Souza",
-    dateFormatted: "05/Dezembro/2026",
+    dateFormatted: "05/12/26",
     hour: 21,
   });
   assert.equal(tooLate.success, false);
@@ -61,7 +61,7 @@ test("rejects empty patient name and out-of-bounds working hours", () => {
 test("accepts valid appointment at boundary hours 08:00h and 20:00h", () => {
   const eightAm = appointmentInputSchema.safeParse({
     name: "Ana Costa",
-    dateFormatted: "07/Março/2026",
+    dateFormatted: "07/03/26",
     hour: 8,
     isPaid: false,
   });
@@ -69,12 +69,12 @@ test("accepts valid appointment at boundary hours 08:00h and 20:00h", () => {
   if (eightAm.success) {
     assert.ok(eightAm.data.date instanceof Date);
     assert.equal(getUTC3Parts(eightAm.data.date).hour, 8);
-    assert.equal(eightAm.data.dateFormatted, "07/Março/2026");
+    assert.equal(eightAm.data.dateFormatted, "07/03/26");
   }
 
   const eightPm = appointmentInputSchema.safeParse({
     name: "Carlos Lima",
-    dateFormatted: "07/Março/2026",
+    dateFormatted: "07/03/26",
     hour: 20,
     isPaid: true,
   });
@@ -85,14 +85,14 @@ test("accepts valid appointment at boundary hours 08:00h and 20:00h", () => {
 });
 
 test("week helper returns 7 days starting on Monday in UTC-3", () => {
-  const anchor = buildUTC3Date(2026, 11, 5, 10); // Saturday 05/12/2026
+  const anchor = buildUTC3Date(2026, 11, 5, 10); // Saturday 05/12/26
   const week = getWeekDaysUTC3(anchor);
   assert.equal(week.length, 7);
   assert.equal(week[0].weekdayShort, "Seg");
   assert.equal(week[0].isoKey, "2026-11-30");
   assert.equal(week[6].weekdayShort, "Dom");
   assert.equal(week[6].isoKey, "2026-12-06");
-  assert.equal(isoDateToDDMMMMYYYY("2026-12-05"), "05/Dezembro/2026");
+  assert.equal(isoDateToDDMMYY("2026-12-05"), "05/12/26");
 });
 
 test("translates technical Prisma and network errors into friendly PT-BR messages", () => {

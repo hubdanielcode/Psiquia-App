@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { z } from "zod";
 import {
-  formatDateDDMMMMYYYY,
+  formatDateDDMMYY,
   formatHourUTC3,
 } from "./date-utils";
 import { normalizeBrazilWhatsAppPhone } from "./assistant-utils";
@@ -11,39 +11,74 @@ import {
   normalizeConfirmationStatus,
   formatConfirmationStatusLabel,
 } from "./confirmation-status";
+import {
+  isValidWhatsAppCallLink,
+  normalizeWhatsAppCallLink,
+} from "./whatsapp-video";
 
 export {
   CONFIRMATION_STATUSES,
   type ConfirmationStatus,
   normalizeConfirmationStatus,
   formatConfirmationStatusLabel,
+  isValidWhatsAppCallLink,
+  normalizeWhatsAppCallLink,
 };
 
 export const ALLOWED_WHATSAPP_LEAD_HOURS = [12, 24, 48] as const;
 export type WhatsAppLeadHours = (typeof ALLOWED_WHATSAPP_LEAD_HOURS)[number];
 
-export const whatsappSettingsSchema = z.object({
-  whatsappRemindersEnabled: z.boolean(),
-  whatsappLeadHours: z.coerce
-    .number()
-    .int()
-    .refine(
-      (val): val is WhatsAppLeadHours =>
-        ALLOWED_WHATSAPP_LEAD_HOURS.includes(val as WhatsAppLeadHours),
-      { message: "Escolha uma antecedência válida: 12h, 24h ou 48h." }
+export const whatsappSettingsSchema = z
+  .object({
+    whatsappRemindersEnabled: z.boolean(),
+    whatsappLeadHours: z.coerce
+      .number()
+      .int()
+      .refine(
+        (val): val is WhatsAppLeadHours =>
+          ALLOWED_WHATSAPP_LEAD_HOURS.includes(val as WhatsAppLeadHours),
+        { message: "Escolha uma antecedência válida: 12h, 24h ou 48h." }
+      ),
+    whatsappTemplateName: z
+      .string()
+      .trim()
+      .max(100, "O nome do template deve ter no máximo 100 caracteres.")
+      .regex(
+        /^[a-z0-9_]*$/,
+        "Use apenas letras minúsculas, números e underline (ex: lembrete_consulta_24h)."
+      )
+      .optional()
+      .nullable()
+      .transform((v) => (v && v.length > 0 ? v : null)),
+    whatsappNeutralCopy: z.boolean().optional().default(false),
+    whatsappVideoCallsEnabled: z.boolean().optional().default(false),
+    defaultWhatsappCallLink: z
+      .string()
+      .trim()
+      .max(240, "O link de chamada do WhatsApp é muito longo.")
+      .optional()
+      .nullable(),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.defaultWhatsappCallLink &&
+      data.defaultWhatsappCallLink.length > 0 &&
+      !isValidWhatsAppCallLink(data.defaultWhatsappCallLink)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["defaultWhatsappCallLink"],
+        message:
+          "Informe um link válido do WhatsApp (ex: https://call.whatsapp.com/video/...).",
+      });
+    }
+  })
+  .transform((data) => ({
+    ...data,
+    defaultWhatsappCallLink: normalizeWhatsAppCallLink(
+      data.defaultWhatsappCallLink
     ),
-  whatsappTemplateName: z
-    .string()
-    .trim()
-    .max(100, "O nome do template deve ter no máximo 100 caracteres.")
-    .regex(
-      /^[a-z0-9_]*$/,
-      "Use apenas letras minúsculas, números e underline (ex: lembrete_consulta_24h)."
-    )
-    .optional()
-    .nullable()
-    .transform((v) => (v && v.length > 0 ? v : null)),
-});
+  }));
 
 export type WhatsAppSettingsInput = z.infer<typeof whatsappSettingsSchema>;
 
@@ -202,10 +237,27 @@ export function buildAutomatedReminderText(params: {
   patientName: string;
   date: Date;
   clinicName?: string | null;
+  neutralCopy?: boolean;
+  whatsappCallLink?: string | null;
 }): string {
   const firstName = params.patientName.trim().split(/\s+/)[0] || params.patientName;
-  const dateStr = formatDateDDMMMMYYYY(params.date);
+  const dateStr = formatDateDDMMYY(params.date);
   const hourStr = formatHourUTC3(params.date);
+  const callLink = normalizeWhatsAppCallLink(params.whatsappCallLink);
+
+  if (params.neutralCopy) {
+    return [
+      `Olá, ${firstName}! Lembrete do seu compromisso agendado:`,
+      `📅 Data: ${dateStr} às ${hourStr} (UTC-3).`,
+      ...(callLink ? [`📹 Link da chamada: ${callLink}`] : []),
+      "",
+      "Responda com:",
+      "1 - Confirmar",
+      "2 - Cancelar",
+      "3 - Solicitar outro horário",
+    ].join("\n");
+  }
+
   const clinicPrefix = params.clinicName?.trim()
     ? ` (${params.clinicName.trim()})`
     : "";
@@ -213,6 +265,7 @@ export function buildAutomatedReminderText(params: {
   return [
     `Olá, ${firstName}! Lembrete automático do seu atendimento${clinicPrefix}:`,
     `📅 Data: ${dateStr} às ${hourStr} (UTC-3).`,
+    ...(callLink ? [`📹 Chamada de vídeo (WhatsApp): ${callLink}`] : []),
     "",
     "Responda com:",
     "1 - Confirmar presença",
@@ -250,11 +303,15 @@ export function buildMetaWhatsAppPayload(params: {
   date: Date;
   clinicName?: string | null;
   templateName?: string | null;
+  neutralCopy?: boolean;
+  whatsappCallLink?: string | null;
 }): { payload: MetaWhatsAppPayload; bodyPreview: string } {
   const bodyPreview = buildAutomatedReminderText({
     patientName: params.patientName,
     date: params.date,
     clinicName: params.clinicName,
+    neutralCopy: params.neutralCopy,
+    whatsappCallLink: params.whatsappCallLink,
   });
 
   if (params.templateName?.trim()) {
@@ -275,7 +332,7 @@ export function buildMetaWhatsAppPayload(params: {
               type: "body",
               parameters: [
                 { type: "text", text: firstName },
-                { type: "text", text: formatDateDDMMMMYYYY(params.date) },
+                { type: "text", text: formatDateDDMMYY(params.date) },
                 { type: "text", text: formatHourUTC3(params.date) },
               ],
             },

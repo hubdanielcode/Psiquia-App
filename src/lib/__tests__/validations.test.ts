@@ -17,7 +17,7 @@ import { MAX_RECURRENCE_OCCURRENCES } from "../clinic-utils";
 test("appointmentInputSchema validates, trims, coerces hour, and normalizes output", () => {
   const result = appointmentInputSchema.safeParse({
     name: "  Maria Clara Oliveira  ",
-    dateFormatted: "07/marco/2026",
+    dateFormatted: "07/03/26",
     hour: "14",
     phone: "   ",
     notes: "   ",
@@ -26,7 +26,7 @@ test("appointmentInputSchema validates, trims, coerces hour, and normalizes outp
   assert.equal(result.success, true);
   if (result.success) {
     assert.equal(result.data.name, "Maria Clara Oliveira");
-    assert.equal(result.data.dateFormatted, "07/Março/2026");
+    assert.equal(result.data.dateFormatted, "07/03/26");
     assert.equal(result.data.hour, 14);
     assert.equal(result.data.isPaid, false);
     assert.equal(result.data.priceCents, null);
@@ -41,7 +41,7 @@ test("appointmentInputSchema enforces name, notes, date, and hour bounds", () =>
   // Exact min and max boundaries succeed
   const minValid = appointmentInputSchema.safeParse({
     name: "A",
-    dateFormatted: "05/Dezembro/2026",
+    dateFormatted: "05/12/26",
     hour: 8,
     notes: null,
   });
@@ -50,7 +50,7 @@ test("appointmentInputSchema enforces name, notes, date, and hour bounds", () =>
   const maxValidName = "Maria Clara Oliveira ".repeat(6).trim().slice(0, 120);
   const maxValid = appointmentInputSchema.safeParse({
     name: maxValidName,
-    dateFormatted: "05/Dezembro/2026",
+    dateFormatted: "05/12/26",
     hour: 20,
     isPaid: true,
     notes: "N".repeat(300),
@@ -71,7 +71,7 @@ test("appointmentInputSchema enforces name, notes, date, and hour bounds", () =>
   assert.equal(
     appointmentInputSchema.safeParse({
       name: "A".repeat(121),
-      dateFormatted: "05/Dezembro/2026",
+      dateFormatted: "05/12/26",
       hour: 10,
     }).success,
     false
@@ -79,7 +79,7 @@ test("appointmentInputSchema enforces name, notes, date, and hour bounds", () =>
   assert.equal(
     appointmentInputSchema.safeParse({
       name: "Paciente",
-      dateFormatted: "05/Dezembro/2026",
+      dateFormatted: "05/12/26",
       hour: 10,
       notes: "N".repeat(301),
     }).success,
@@ -90,7 +90,7 @@ test("appointmentInputSchema enforces name, notes, date, and hour bounds", () =>
   for (const badHour of [7, 21, 10.5, -1, "", "abc", null, undefined]) {
     const res = appointmentInputSchema.safeParse({
       name: "Paciente",
-      dateFormatted: "05/Dezembro/2026",
+      dateFormatted: "05/12/26",
       hour: badHour,
     });
     assert.equal(res.success, false, `Expected hour=${String(badHour)} to fail`);
@@ -100,11 +100,12 @@ test("appointmentInputSchema enforces name, notes, date, and hour bounds", () =>
   for (const badDate of [
     "2026-12-05",
     "05/12/2026",
-    "5/Dezembro/2026",
-    "05/December/2026",
-    "29/Fevereiro/2026",
-    "31/Fevereiro/2026",
-    "31/Abril/2026",
+    "5/12/26",
+    "05/Dezembro/2026",
+    "29/02/26",
+    "31/02/26",
+    "31/04/26",
+    "05/13/26",
     "",
   ]) {
     const res = appointmentInputSchema.safeParse({
@@ -292,7 +293,7 @@ test("password reset schemas validate email, token length boundaries, and matchi
 test("appointmentInputSchema validates optional WhatsApp phone and BRL priceCents boundaries", () => {
   const valid = appointmentInputSchema.safeParse({
     name: "Paciente Pro",
-    dateFormatted: "05/Dezembro/2026",
+    dateFormatted: "05/12/26",
     hour: 15,
     phone: "  (11) 98888-7777  ",
     priceCents: 25000,
@@ -307,7 +308,7 @@ test("appointmentInputSchema validates optional WhatsApp phone and BRL priceCent
   assert.equal(
     appointmentInputSchema.safeParse({
       name: "Paciente Zero",
-      dateFormatted: "05/Dezembro/2026",
+      dateFormatted: "05/12/26",
       hour: 15,
       priceCents: 0,
       phone: null,
@@ -317,7 +318,7 @@ test("appointmentInputSchema validates optional WhatsApp phone and BRL priceCent
   assert.equal(
     appointmentInputSchema.safeParse({
       name: "Paciente Max",
-      dateFormatted: "05/Dezembro/2026",
+      dateFormatted: "05/12/26",
       hour: 15,
       priceCents: MAX_APPOINTMENT_PRICE_CENTS,
     }).success,
@@ -327,7 +328,7 @@ test("appointmentInputSchema validates optional WhatsApp phone and BRL priceCent
   // Invalid phone attaches error to phone path; >30 chars fails
   const badPhone = appointmentInputSchema.safeParse({
     name: "Paciente",
-    dateFormatted: "05/Dezembro/2026",
+    dateFormatted: "05/12/26",
     hour: 15,
     phone: "123",
   });
@@ -339,7 +340,7 @@ test("appointmentInputSchema validates optional WhatsApp phone and BRL priceCent
   assert.equal(
     appointmentInputSchema.safeParse({
       name: "Paciente",
-      dateFormatted: "05/Dezembro/2026",
+      dateFormatted: "05/12/26",
       hour: 15,
       phone: "1".repeat(31),
     }).success,
@@ -351,7 +352,7 @@ test("appointmentInputSchema validates optional WhatsApp phone and BRL priceCent
     assert.equal(
       appointmentInputSchema.safeParse({
         name: "Paciente",
-        dateFormatted: "05/Dezembro/2026",
+        dateFormatted: "05/12/26",
         hour: 15,
         priceCents: badPrice,
       }).success,
@@ -364,7 +365,7 @@ test("appointmentInputSchema validates optional WhatsApp phone and BRL priceCent
 test("flexibleAppointmentInputSchema validates custom hours (06h-22h), minutes, durations, patientId, and recurrence", () => {
   const valid = flexibleAppointmentInputSchema.safeParse({
     name: "  Paciente Flex  ",
-    dateFormatted: "07/marco/2026",
+    dateFormatted: "07/03/26",
     hour: 6,
     minute: 30,
     durationMinutes: 50,
@@ -375,7 +376,7 @@ test("flexibleAppointmentInputSchema validates custom hours (06h-22h), minutes, 
   assert.equal(valid.success, true);
   if (valid.success) {
     assert.equal(valid.data.name, "Paciente Flex");
-    assert.equal(valid.data.dateFormatted, "07/Março/2026");
+    assert.equal(valid.data.dateFormatted, "07/03/26");
     assert.equal(valid.data.hour, 6);
     assert.equal(valid.data.minute, 30);
     assert.equal(valid.data.durationMinutes, 50);
@@ -386,7 +387,7 @@ test("flexibleAppointmentInputSchema validates custom hours (06h-22h), minutes, 
 
   const validMonthly = flexibleAppointmentInputSchema.safeParse({
     name: "Paciente Mensal",
-    dateFormatted: "15/Dezembro/2026",
+    dateFormatted: "15/12/26",
     hour: 15,
     recurrence: { frequency: "MONTHLY", occurrences: 6 },
   });
@@ -397,20 +398,20 @@ test("flexibleAppointmentInputSchema validates custom hours (06h-22h), minutes, 
 
   // Rejects hour <6 or >22, invalid minute, unsupported duration, bad UUID, and out-of-range recurrence
   for (const badPayload of [
-    { name: "P", dateFormatted: "07/Março/2026", hour: 5 },
-    { name: "P", dateFormatted: "07/Março/2026", hour: 23 },
-    { name: "P", dateFormatted: "07/Março/2026", hour: 10, minute: 60 },
-    { name: "P", dateFormatted: "07/Março/2026", hour: 10, durationMinutes: 25 },
-    { name: "P", dateFormatted: "07/Março/2026", hour: 10, patientId: "not-a-uuid" },
+    { name: "P", dateFormatted: "07/03/26", hour: 5 },
+    { name: "P", dateFormatted: "07/03/26", hour: 23 },
+    { name: "P", dateFormatted: "07/03/26", hour: 10, minute: 60 },
+    { name: "P", dateFormatted: "07/03/26", hour: 10, durationMinutes: 25 },
+    { name: "P", dateFormatted: "07/03/26", hour: 10, patientId: "not-a-uuid" },
     {
       name: "P",
-      dateFormatted: "07/Março/2026",
+      dateFormatted: "07/03/26",
       hour: 10,
       recurrence: { frequency: "WEEKLY", occurrences: 1 },
     },
     {
       name: "P",
-      dateFormatted: "07/Março/2026",
+      dateFormatted: "07/03/26",
       hour: 10,
       recurrence: { frequency: "WEEKLY", occurrences: MAX_RECURRENCE_OCCURRENCES + 1 },
     },

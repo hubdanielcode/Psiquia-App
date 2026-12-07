@@ -1,6 +1,6 @@
 import {
   addDaysUTC3,
-  formatDateDDMMMMYYYY,
+  formatDateDDMMYY,
   formatDateISOKeyUTC3,
   getUTC3Parts,
 } from "./date-utils";
@@ -166,7 +166,7 @@ export function computePublicAvailableSlots(
     if (openSlots.length > 0) {
       results.push({
         isoKey,
-        dateFormatted: formatDateDDMMMMYYYY(dayDate),
+        dateFormatted: formatDateDDMMYY(dayDate),
         weekdayShort: WEEKDAY_SHORT[parts.dayOfWeek],
         weekdayFull: WEEKDAY_FULL[parts.dayOfWeek],
         dayNumber: String(parts.day).padStart(2, "0"),

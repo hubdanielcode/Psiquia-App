@@ -1,0 +1,191 @@
+import { formatBRL } from "./assistant-utils";
+import { formatCPF } from "./clinic-utils";
+import { formatDateDDMMYY, formatHourUTC3 } from "./date-utils";
+
+export interface ExportPatientRecord {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  cpf: string | null;
+  defaultPriceCents: number | null;
+  packageCredits: number;
+  packageTotal: number;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface ExportAppointmentRecord {
+  id: string;
+  patientId: string | null;
+  name: string;
+  date: string;
+  dateUTC3: string;
+  hourUTC3: string;
+  durationMinutes: number;
+  isPaid: boolean;
+  priceCents: number | null;
+  priceBRL: string | null;
+  confirmationStatus: string;
+  phone: string | null;
+  meetLink: string | null;
+  notes: string | null;
+}
+
+export interface ExportClinicalNoteRecord {
+  id: string;
+  patientId: string;
+  patientName: string;
+  appointmentId: string | null;
+  sessionDate: string;
+  sessionDateUTC3: string;
+  title: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface FullAccountExportPayload {
+  schemaVersion: "1.0";
+  exportedAt: string;
+  timezone: "America/Sao_Paulo (UTC-3)";
+  account: {
+    name: string | null;
+    email: string;
+    clinicName: string | null;
+    professionalTitle: string | null;
+    professionalRegistry: string | null;
+    professionalCpf: string | null;
+    bookingSlug: string | null;
+    pixKey: string | null;
+    whatsappNeutralCopy: boolean;
+  };
+  totals: {
+    patients: number;
+    appointments: number;
+    clinicalNotes: number;
+    blockedSlots: number;
+  };
+  patients: ExportPatientRecord[];
+  appointments: ExportAppointmentRecord[];
+  clinicalNotes: ExportClinicalNoteRecord[];
+  blockedSlots: Array<{
+    id: string;
+    title: string;
+    dayOfWeek: number | null;
+    dateIso: string | null;
+    startMinutes: number;
+    endMinutes: number;
+  }>;
+}
+
+function escapeCsvCell(value: string | number | boolean | null | undefined): string {
+  const str = value === null || value === undefined ? "" : String(value);
+  if (/[;"\r\n,]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+/**
+ * Formats a full account backup payload as pretty-printed UTF-8 JSON (anti-lock-in guarantee).
+ */
+export function buildAccountExportJson(payload: FullAccountExportPayload): string {
+  return JSON.stringify(payload, null, 2);
+}
+
+/**
+ * Formats all patients, appointments, and decrypted clinical notes into a single
+ * UTF-8 BOM semicolon-delimited CSV compatible with Excel PT-BR and Google Sheets.
+ */
+export function buildAccountExportCsv(payload: FullAccountExportPayload): string {
+  const lines: string[] = [];
+
+  lines.push(
+    [
+      "Tipo",
+      "ID",
+      "Paciente",
+      "Data (UTC-3)",
+      "Horário (UTC-3)",
+      "Duração (min)",
+      "Valor (R$)",
+      "Status Pagamento / Créditos",
+      "Confirmação",
+      "Telefone / E-mail / CPF",
+      "Título / Observações / Evolução",
+    ].join(";")
+  );
+
+  for (const p of payload.patients) {
+    const contact = [
+      p.phone ? `Tel: ${p.phone}` : null,
+      p.email ? `Email: ${p.email}` : null,
+      p.cpf ? `CPF: ${formatCPF(p.cpf)}` : null,
+    ]
+      .filter(Boolean)
+      .join(" | ");
+
+    lines.push(
+      [
+        "PACIENTE",
+        p.id,
+        p.name,
+        formatDateDDMMYY(new Date(p.createdAt)),
+        "",
+        "",
+        typeof p.defaultPriceCents === "number" ? formatBRL(p.defaultPriceCents) : "",
+        `Pacote: ${p.packageCredits}/${p.packageTotal}`,
+        "",
+        contact,
+        p.notes ?? "",
+      ]
+        .map(escapeCsvCell)
+        .join(";")
+    );
+  }
+
+  for (const a of payload.appointments) {
+    lines.push(
+      [
+        "AGENDAMENTO",
+        a.id,
+        a.name,
+        a.dateUTC3,
+        a.hourUTC3,
+        a.durationMinutes,
+        a.priceBRL ?? "",
+        a.isPaid ? "Pago" : "Pendente",
+        a.confirmationStatus,
+        a.phone ?? "",
+        [a.notes, a.meetLink ? `Meet: ${a.meetLink}` : null]
+          .filter(Boolean)
+          .join(" | "),
+      ]
+        .map(escapeCsvCell)
+        .join(";")
+    );
+  }
+
+  for (const n of payload.clinicalNotes) {
+    lines.push(
+      [
+        "PRONTUARIO",
+        n.id,
+        n.patientName,
+        n.sessionDateUTC3,
+        formatHourUTC3(new Date(n.sessionDate)),
+        "",
+        "",
+        "Criptografado em repouso (AES-256-GCM)",
+        "",
+        "",
+        `${n.title}: ${n.content}`,
+      ]
+        .map(escapeCsvCell)
+        .join(";")
+    );
+  }
+
+  // UTF-8 BOM for clean PT-BR accents in Microsoft Excel
+  return `\uFEFF${lines.join("\r\n")}\r\n`;
+}

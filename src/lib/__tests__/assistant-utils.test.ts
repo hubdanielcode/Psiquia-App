@@ -97,7 +97,7 @@ test("formatBRL, formatCentsForInput, and parseBRLInputToCents handle formatting
 });
 
 test("buildWhatsAppMessage and buildWhatsAppUrl format confirm, reschedule, payment templates and wa.me links", () => {
-  const apptDate = buildUTC3Date(2026, 11, 7, 14, 0); // 07/Dezembro/2026 14:00h UTC-3
+  const apptDate = buildUTC3Date(2026, 11, 7, 14, 0); // 07/12/26 14:00h UTC-3
 
   const confirmMsg = buildWhatsAppMessage("confirm", {
     name: "Marina",
@@ -105,7 +105,7 @@ test("buildWhatsAppMessage and buildWhatsAppUrl format confirm, reschedule, paym
     priceCents: 20000,
   });
   assert.match(confirmMsg, /Marina/);
-  assert.match(confirmMsg, /07\/Dezembro\/2026/);
+  assert.match(confirmMsg, /07\/12\/26/);
   assert.match(confirmMsg, /14:00h/);
   assert.match(confirmMsg, /confirmar/i);
 
@@ -114,7 +114,7 @@ test("buildWhatsAppMessage and buildWhatsAppUrl format confirm, reschedule, paym
     date: apptDate.toISOString(),
   });
   assert.match(rescheduleMsg, /Lucas/);
-  assert.match(rescheduleMsg, /07\/Dezembro\/2026/);
+  assert.match(rescheduleMsg, /07\/12\/26/);
   assert.match(rescheduleMsg, /14:00h/);
   assert.match(rescheduleMsg, /reagendar/i);
 
@@ -245,9 +245,9 @@ test("findFreeSlotsInRange handles boundary hours, days=0, occupied slots, and y
     2
   );
   assert.deepEqual(yearEndSlots[0].freeHours, []);
-  assert.equal(yearEndSlots[0].dateFormatted, "31/Dezembro/2026");
+  assert.equal(yearEndSlots[0].dateFormatted, "31/12/26");
   assert.equal(yearEndSlots[0].weekdayShort, "Qui");
-  assert.equal(yearEndSlots[1].dateFormatted, "01/Janeiro/2027");
+  assert.equal(yearEndSlots[1].dateFormatted, "01/01/27");
   assert.equal(yearEndSlots[1].weekdayShort, "Sex");
   assert.equal(yearEndSlots[1].freeHours[0], 9);
 

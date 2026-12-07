@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Calendar, Clock, Crown, ExternalLink, Loader2, Package, Phone, Repeat, Trash2, User, Users, Video } from "lucide-react";
+import { Calendar, Clock, Crown, ExternalLink, Loader2, MessageCircle, Package, Phone, PhoneCall, Repeat, Trash2, User, Users, Video } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { formatDateDDMMMMYYYY, formatDateISOKeyUTC3, formatHourLabel, getUTC3Parts, isoDateToDDMMMMYYYY } from "@/lib/date-utils";
+import { formatDateDDMMYY, formatDateISOKeyUTC3, formatHourLabel, getUTC3Parts, isoDateToDDMMYY } from "@/lib/date-utils";
 import { formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
 import { isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
 import { masks } from "@/lib/masks";
@@ -33,6 +33,12 @@ import {
   type RecurrenceFrequency,
   type ScheduleConfigDTO,
 } from "@/lib/clinic-utils";
+import {
+  buildWhatsAppCallInviteUrl,
+  buildWhatsAppVideoCallLaunchUrl,
+  isValidWhatsAppCallLink,
+  type WhatsAppVideoSettingsDTO,
+} from "@/lib/whatsapp-video";
 import {
   createAppointmentAction,
   createAppointmentSeriesAction,
@@ -52,6 +58,8 @@ interface AppointmentDialogProps {
   defaultMinute?: number;
   patients?: PatientDTO[];
   scheduleConfig?: ScheduleConfigDTO;
+  whatsappVideoSettings?: WhatsAppVideoSettingsDTO;
+  whatsappNeutralCopy?: boolean;
   isPro?: boolean;
   onSaved: (saved: AppointmentDTO, isNew: boolean, usedPackageForPatientId?: string | null) => void;
   onSeriesSaved?: (created: AppointmentDTO[]) => void;
@@ -68,6 +76,8 @@ export function AppointmentDialog({
   defaultMinute = 0,
   patients = [],
   scheduleConfig = DEFAULT_SCHEDULE_CONFIG,
+  whatsappVideoSettings,
+  whatsappNeutralCopy = false,
   isPro = false,
   onSaved,
   onSeriesSaved,
@@ -85,6 +95,7 @@ export function AppointmentDialog({
   const [usePackageCredit, setUsePackageCredit] = React.useState(false);
   const [priceInput, setPriceInput] = React.useState("");
   const [phone, setPhone] = React.useState("");
+  const [whatsappCallLink, setWhatsappCallLink] = React.useState("");
   const [notes, setNotes] = React.useState("");
 
   // Pro recurring series state
@@ -132,6 +143,7 @@ export function AppointmentDialog({
       setIsPaid(appointment.isPaid);
       setPriceInput(masks.sessionPrice(formatCentsForInput(appointment.priceCents)));
       setPhone(appointment.phone ? masks.phoneNumber(appointment.phone) : "");
+      setWhatsappCallLink(appointment.whatsappCallLink ?? "");
       setNotes(appointment.notes ?? "");
     } else {
       const h = defaultHour ?? Math.floor(scheduleConfig.workStartMinutes / 60);
@@ -144,9 +156,14 @@ export function AppointmentDialog({
       setIsPaid(false);
       setPriceInput("");
       setPhone("");
+      setWhatsappCallLink(
+        whatsappVideoSettings?.enabled && whatsappVideoSettings.defaultCallLink
+          ? whatsappVideoSettings.defaultCallLink
+          : ""
+      );
       setNotes("");
     }
-  }, [open, appointment, defaultDateIso, defaultHour, defaultMinute, scheduleConfig]);
+  }, [open, appointment, defaultDateIso, defaultHour, defaultMinute, scheduleConfig, whatsappVideoSettings]);
 
   const handleSelectPatient = (patientId: string) => {
     setSelectedPatientId(patientId);
@@ -166,7 +183,7 @@ export function AppointmentDialog({
   };
 
   const formattedPreview = React.useMemo(() => {
-    return isoDateToDDMMMMYYYY(dateIso) ?? "Data inválida";
+    return isoDateToDDMMYY(dateIso) ?? "Data inválida";
   }, [dateIso]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -188,10 +205,10 @@ export function AppointmentDialog({
       return;
     }
 
-    const dateFormatted = isoDateToDDMMMMYYYY(dateIso);
+    const dateFormatted = isoDateToDDMMYY(dateIso);
     if (!dateFormatted) {
       setFieldErrors({
-        dateFormatted: ["Selecione uma data válida no formato DD/MMMM/YYYY."],
+        dateFormatted: ["Selecione uma data válida no formato DD/MM/YY."],
       });
       return;
     }
@@ -200,6 +217,13 @@ export function AppointmentDialog({
     if (!parsedPrice.valid) {
       setFieldErrors({
         priceCents: ["Informe um valor válido em reais (ex: 200,00)."],
+      });
+      return;
+    }
+
+    if (whatsappCallLink.trim().length > 0 && !isValidWhatsAppCallLink(whatsappCallLink)) {
+      setFieldErrors({
+        whatsappCallLink: ["Informe um link válido do WhatsApp (ex: https://call.whatsapp.com/video/...)."],
       });
       return;
     }
@@ -224,6 +248,7 @@ export function AppointmentDialog({
           phone: phone.trim() || null,
           notes: notes.trim() || null,
           patientId,
+          whatsappCallLink: whatsappCallLink.trim() || null,
           recurrence: {
             frequency,
             occurrences: count,
@@ -254,6 +279,7 @@ export function AppointmentDialog({
         phone: phone.trim() || null,
         notes: notes.trim() || null,
         patientId,
+        whatsappCallLink: whatsappCallLink.trim() || null,
         usePackageCredit: !isEditing && usePackageCredit,
       };
 
@@ -342,6 +368,70 @@ export function AppointmentDialog({
             </Button>
           </div>
         )}
+
+        {isEditing && appointment && (() => {
+          const waVideo = buildWhatsAppVideoCallLaunchUrl({
+            whatsappCallLink: appointment.whatsappCallLink,
+            defaultWhatsappCallLink: whatsappVideoSettings?.defaultCallLink,
+            videoCallsEnabled: whatsappVideoSettings?.enabled,
+            phone: appointment.phone,
+            patientName: appointment.name,
+            neutralCopy: whatsappNeutralCopy,
+          });
+          if (!waVideo) return null;
+          return (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <PhoneCall className="h-4 w-4 shrink-0 text-emerald-700" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-emerald-800">
+                    Chamada de vídeo no WhatsApp
+                  </p>
+                  <p className="truncate text-[11px] text-[#5B566E]">
+                    {waVideo.mode === "call_link"
+                      ? waVideo.href
+                      : "Abre a conversa direta no WhatsApp para iniciar o vídeo"}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {waVideo.mode === "call_link" && (
+                  <Button
+                    asChild
+                    size="sm"
+                    variant="outline"
+                    className="h-8 gap-1 border-emerald-200 bg-white text-xs text-emerald-800 hover:bg-emerald-50"
+                  >
+                    <a
+                      href={buildWhatsAppCallInviteUrl({
+                        whatsappCallLink: waVideo.href,
+                        phone: appointment.phone,
+                        patientName: appointment.name,
+                        date: appointment.date,
+                        neutralCopy: whatsappNeutralCopy,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Enviar link
+                    </a>
+                  </Button>
+                )}
+                <Button
+                  asChild
+                  size="sm"
+                  className="h-8 gap-1.5 bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-700"
+                >
+                  <a href={waVideo.href} target="_blank" rel="noopener noreferrer">
+                    <Video className="h-3.5 w-3.5" />
+                    {waVideo.mode === "call_link" ? "Entrar" : "Chamar"}
+                  </a>
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
 
         <form
           onSubmit={handleSubmit}
@@ -563,6 +653,26 @@ export function AppointmentDialog({
             </div>
           )}
 
+          {/* Optional WhatsApp Video Call Link */}
+          <div className="space-y-1.5">
+            <Label htmlFor="appt-wa-call-link">Link de chamada de vídeo WhatsApp (opcional)</Label>
+            <div className="relative">
+              <PhoneCall className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-emerald-600" />
+              <Input
+                id="appt-wa-call-link"
+                type="url"
+                value={whatsappCallLink}
+                onChange={(e) => setWhatsappCallLink(e.target.value)}
+                placeholder="https://call.whatsapp.com/video/..."
+                maxLength={240}
+                className="pl-9 text-xs"
+              />
+            </div>
+            {fieldErrors.whatsappCallLink?.[0] && (
+              <p className="text-xs font-medium text-[#C62828]">{fieldErrors.whatsappCallLink[0]}</p>
+            )}
+          </div>
+
           {/* Pro Recurring Series Toggle */}
           {!isEditing && (
             <div className="space-y-3 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-4 py-3">
@@ -691,7 +801,7 @@ export function AppointmentDialog({
                   <AlertDialogHeader>
                     <AlertDialogTitle>Excluir agendamento?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      O agendamento de <strong>{appointment.name}</strong> em <strong>{formatDateDDMMMMYYYY(new Date(appointment.date))}</strong> será
+                      O agendamento de <strong>{appointment.name}</strong> em <strong>{formatDateDDMMYY(new Date(appointment.date))}</strong> será
                       removido permanentemente.
                     </AlertDialogDescription>
                   </AlertDialogHeader>

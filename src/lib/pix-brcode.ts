@@ -1,0 +1,224 @@
+import { z } from "zod";
+import { isValidCPF } from "./clinic-utils";
+
+export interface PixBrCodeInput {
+  pixKey: string;
+  receiverName?: string | null;
+  city?: string | null;
+  amountCents?: number | null;
+  txid?: string | null;
+  description?: string | null;
+}
+
+export interface PixSettingsDTO {
+  pixKey: string | null;
+  pixReceiverName: string | null;
+  pixCity: string | null;
+}
+
+/**
+ * Removes accents and non-ASCII printable characters for EMVCo Pix BR Code fields.
+ */
+export function sanitizePixAscii(
+  raw: string | null | undefined,
+  maxLength: number,
+  fallback: string
+): string {
+  const cleaned = (raw ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9 .\-/]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase();
+
+  const candidate = cleaned || fallback;
+  return candidate.slice(0, maxLength).trim() || fallback.slice(0, maxLength);
+}
+
+/**
+ * Formats an EMVCo TLV (Tag-Length-Value) field with 2-digit zero-padded byte length.
+ */
+function emvField(id: string, value: string): string {
+  const len = String(Buffer.byteLength(value, "utf8")).padStart(2, "0");
+  return `${id}${len}${value}`;
+}
+
+/**
+ * Computes CRC-16/CCITT-FALSE (polynomial 0x1021, initial value 0xFFFF) per Banco Central BR Code spec.
+ */
+export function computeCrc16Ccitt(payload: string): string {
+  let crc = 0xffff;
+  const bytes = Buffer.from(payload, "utf8");
+
+  for (const byte of bytes) {
+    crc ^= byte << 8;
+    for (let bit = 0; bit < 8; bit += 1) {
+      if ((crc & 0x8000) !== 0) {
+        crc = ((crc << 1) ^ 0x1021) & 0xffff;
+      } else {
+        crc = (crc << 1) & 0xffff;
+      }
+    }
+  }
+
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+
+/**
+ * Validates common Brazilian Pix key formats:
+ * - CPF (11 digits, Modulo-11 valid)
+ * - CNPJ (14 digits)
+ * - E-mail
+ * - Phone (+55 + 10/11 digits)
+ * - Random EVP key (UUID v4 format)
+ */
+export function isValidPixKey(raw: string | null | undefined): boolean {
+  const value = (raw ?? "").trim();
+  if (!value || value.length > 77) return false;
+
+  // UUID random key (EVP)
+  if (
+    /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
+      value
+    )
+  ) {
+    return true;
+  }
+
+  // E-mail
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) {
+    return true;
+  }
+
+  // International phone (+55...)
+  if (/^\+[1-9]\d{10,14}$/.test(value)) {
+    return true;
+  }
+
+  // Pure numeric: CPF (11) or CNPJ (14)
+  const digits = value.replace(/\D/g, "");
+  if (digits.length === 11 && isValidCPF(digits)) {
+    return true;
+  }
+  if (digits.length === 14 && !/^(\d)\1{13}$/.test(digits)) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Normalizes a Pix key for EMVCo payload (strips formatting from CPF/CNPJ/phone while preserving email/UUID).
+ */
+export function normalizePixKey(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.includes("@")) return trimmed.toLowerCase();
+  if (/^[0-9a-fA-F]{8}-/.test(trimmed)) return trimmed.toLowerCase();
+  if (trimmed.startsWith("+")) {
+    return `+${trimmed.replace(/\D/g, "")}`;
+  }
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length === 11 || digits.length === 14) {
+    return digits;
+  }
+  return trimmed;
+}
+
+export const pixSettingsSchema = z
+  .object({
+    pixKey: z
+      .string()
+      .trim()
+      .max(77, "A chave Pix deve ter no máximo 77 caracteres.")
+      .optional()
+      .nullable(),
+    pixReceiverName: z
+      .string()
+      .trim()
+      .max(60, "Nome do recebedor muito longo.")
+      .optional()
+      .nullable(),
+    pixCity: z
+      .string()
+      .trim()
+      .max(40, "Nome da cidade muito longo.")
+      .optional()
+      .nullable(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.pixKey && data.pixKey.length > 0 && !isValidPixKey(data.pixKey)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["pixKey"],
+        message:
+          "Informe uma chave Pix válida (CPF, CNPJ, e-mail, telefone +55... ou chave aleatória).",
+      });
+    }
+  })
+  .transform((data) => ({
+    pixKey: data.pixKey && data.pixKey.length > 0 ? normalizePixKey(data.pixKey) : null,
+    pixReceiverName:
+      data.pixReceiverName && data.pixReceiverName.length > 0
+        ? data.pixReceiverName
+        : null,
+    pixCity: data.pixCity && data.pixCity.length > 0 ? data.pixCity : null,
+  }));
+
+/**
+ * Generates a Banco Central EMVCo-compliant static Pix BR Code ("Pix Copia e Cola") string,
+ * optionally embedding an exact BRL amount (`amountCents`) and alphanumeric transaction ID (`txid`).
+ */
+export function generatePixBrCode(input: PixBrCodeInput): string | null {
+  const rawKey = input.pixKey?.trim();
+  if (!rawKey) return null;
+
+  const normalizedKey = normalizePixKey(rawKey);
+  const merchantName = sanitizePixAscii(input.receiverName, 25, "MARCAI CLINICA");
+  const merchantCity = sanitizePixAscii(input.city, 15, "SAO PAULO");
+
+  // Tag 26: Merchant Account Information (GUI + Key + optional Description)
+  let merchantAccountInfo =
+    emvField("00", "br.gov.bcb.pix") + emvField("01", normalizedKey);
+
+  if (input.description?.trim()) {
+    const cleanDesc = sanitizePixAscii(input.description, 40, "");
+    if (cleanDesc) {
+      // Ensure tag 26 total length <= 99 bytes
+      const maxDescLen = Math.max(0, 99 - merchantAccountInfo.length - 4);
+      if (maxDescLen >= 4) {
+        merchantAccountInfo += emvField("02", cleanDesc.slice(0, maxDescLen));
+      }
+    }
+  }
+
+  // Tag 54: Transaction Amount (optional, formatted with dot decimal e.g. "200.00")
+  const amountField =
+    typeof input.amountCents === "number" &&
+    Number.isFinite(input.amountCents) &&
+    input.amountCents > 0
+      ? emvField("54", (Math.round(input.amountCents) / 100).toFixed(2))
+      : "";
+
+  // Tag 62: Additional Data Field Template (Sub-tag 05: txid, max 25 alphanumeric chars or "***")
+  const cleanTxid = (input.txid ?? "")
+    .replace(/[^A-Za-z0-9]/g, "")
+    .toUpperCase()
+    .slice(0, 25);
+  const additionalData = emvField("62", emvField("05", cleanTxid || "***"));
+
+  const payloadWithoutCrc =
+    emvField("00", "01") + // Payload Format Indicator
+    emvField("26", merchantAccountInfo) +
+    emvField("52", "0000") + // Merchant Category Code
+    emvField("53", "986") + // Currency: BRL (ISO 4217)
+    amountField +
+    emvField("58", "BR") + // Country Code
+    emvField("59", merchantName) +
+    emvField("60", merchantCity) +
+    additionalData +
+    "6304"; // CRC16 tag + length prefix
+
+  const crc = computeCrc16Ccitt(payloadWithoutCrc);
+  return `${payloadWithoutCrc}${crc}`;
+}

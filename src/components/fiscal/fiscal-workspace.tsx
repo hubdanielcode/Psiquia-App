@@ -11,11 +11,14 @@ import {
   Crown,
   Download,
   ExternalLink,
+  FileJson,
   FileSpreadsheet,
   FileText,
   Globe,
   Loader2,
   Lock,
+  QrCode,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -38,7 +41,7 @@ import { formatCPF, isValidCPF } from "@/lib/clinic-utils";
 import { isValidProfessionalRegistry, isValidSpecialtyTitle } from "@/lib/masks-and-regex";
 import { masks } from "@/lib/masks";
 import { buildReceitaSaudeCsv } from "@/lib/fiscal-utils";
-import { formatDateDDMMMMYYYY, formatHourUTC3, getUTC3Parts } from "@/lib/date-utils";
+import { formatDateDDMMYY, formatHourUTC3, getUTC3Parts } from "@/lib/date-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
 interface FiscalWorkspaceProps {
@@ -61,6 +64,11 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
   const [bookingDescription, setBookingDescription] = React.useState(
     data.profile.bookingDescription ?? ""
   );
+  const [pixKey, setPixKey] = React.useState(data.profile.pixKey ?? "");
+  const [pixReceiverName, setPixReceiverName] = React.useState(
+    data.profile.pixReceiverName ?? data.profile.clinicName ?? data.userName
+  );
+  const [pixCity, setPixCity] = React.useState(data.profile.pixCity ?? "");
   const [saving, setSaving] = React.useState(false);
   const [copiedLink, setCopiedLink] = React.useState(false);
 
@@ -132,6 +140,9 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
         professionalCpf: professionalCpf.trim() || null,
         defaultBookingPriceCents: parsedPrice.cents,
         bookingDescription: bookingDescription.trim() || null,
+        pixKey: pixKey.trim() || null,
+        pixReceiverName: pixReceiverName.trim() || null,
+        pixCity: pixCity.trim() || null,
       });
 
       if (!res.success || !res.data) {
@@ -400,6 +411,48 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                     className="tabular-nums"
                   />
                 </div>
+
+                {/* Saved Pix Key for 1-Click Pix Copia e Cola */}
+                <div className="rounded-xl border border-[#99F6E4] bg-[#ECFDFB]/60 p-3.5 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <QrCode className="h-4 w-4 text-[#0F766E]" />
+                    <p className="text-xs font-extrabold text-[#0F766E]">
+                      Pix em 1 clique (Copia e Cola automático)
+                    </p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pix-key">Chave Pix (CPF, CNPJ, e-mail, +55... ou aleatória)</Label>
+                    <Input
+                      id="pix-key"
+                      value={pixKey}
+                      onChange={(e) => setPixKey(e.target.value)}
+                      placeholder="ex: dra.camila@clinica.com ou +5500900000000"
+                      maxLength={77}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="pix-receiver">Nome do recebedor (BR Code)</Label>
+                      <Input
+                        id="pix-receiver"
+                        value={pixReceiverName}
+                        onChange={(e) => setPixReceiverName(e.target.value)}
+                        placeholder="Dra. Camila Silva"
+                        maxLength={60}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="pix-city">Cidade</Label>
+                      <Input
+                        id="pix-city"
+                        value={pixCity}
+                        onChange={(e) => setPixCity(e.target.value)}
+                        placeholder="São Paulo"
+                        maxLength={40}
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <Button type="submit" disabled={saving} className="w-full rounded-xl font-bold">
@@ -409,7 +462,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                     Salvando...
                   </>
                 ) : (
-                  "Salvar Link Público e Dados Fiscais"
+                  "Salvar Link Público, Pix e Dados Fiscais"
                 )}
               </Button>
             </div>
@@ -423,7 +476,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                   Recibos PDF e Exportação Receita Saúde
                 </h2>
                 <p className="text-xs text-[#282828]/60">
-                  {filteredPaid.length} sessões pagas • Total: <strong>{formatBRL(totalFilteredCents)}</strong>
+                  {filteredPaid.length} sessões pagas • Total: <strong className="discreet-blur">{formatBRL(totalFilteredCents)}</strong>
                 </p>
               </div>
 
@@ -479,8 +532,8 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                           <TableCell className="font-mono text-xs font-bold text-[#7A00AA]">
                             #{item.receiptNumber}
                           </TableCell>
-                          <TableCell className="font-bold text-[#282828]">{item.patientName}</TableCell>
-                          <TableCell className="tabular-nums text-xs">
+                          <TableCell className="discreet-blur font-bold text-[#282828]">{item.patientName}</TableCell>
+                          <TableCell className="discreet-blur tabular-nums text-xs">
                             {item.patientCpf ? (
                               formatCPF(item.patientCpf)
                             ) : (
@@ -491,9 +544,9 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                             )}
                           </TableCell>
                           <TableCell className="tabular-nums text-xs">
-                            {formatDateDDMMMMYYYY(d)} • {formatHourUTC3(d)}
+                            {formatDateDDMMYY(d)} • {formatHourUTC3(d)}
                           </TableCell>
-                          <TableCell className="tabular-nums font-bold">
+                          <TableCell className="discreet-blur tabular-nums font-bold">
                             {hasPrice ? formatBRL(item.priceCents!) : "Sem valor"}
                           </TableCell>
                           <TableCell className="text-right">
@@ -518,6 +571,40 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
           </section>
         </>
       )}
+
+      {/* Anti-Lock-In Full Account Backup Export (available to ALL plans — LGPD Art. 18) */}
+      <section className="rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ECFDFB] text-[#0F766E]">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold text-[#282828]">
+                Exportação Completa da Conta (Sem Lock-In)
+              </h2>
+              <p className="mt-0.5 text-xs text-[#282828]/65">
+                Baixe em 1 clique todos os seus pacientes, agendamentos, bloqueios e evoluções do prontuário descriptografadas (LGPD Art. 18 — portabilidade de dados).
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl text-xs font-bold">
+              <a href="/api/export/account?format=json" download>
+                <FileJson className="h-4 w-4 text-[#7A00AA]" />
+                Backup JSON
+              </a>
+            </Button>
+            <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl text-xs font-bold">
+              <a href="/api/export/account?format=csv" download>
+                <FileSpreadsheet className="h-4 w-4 text-[#0F766E]" />
+                Planilha CSV
+              </a>
+            </Button>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

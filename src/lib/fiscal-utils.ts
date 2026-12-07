@@ -1,4 +1,4 @@
-import { formatDateDDMMMMYYYY, formatHourUTC3, getUTC3Parts } from "./date-utils";
+import { formatDateDDMMYY, formatHourUTC3, getUTC3Parts } from "./date-utils";
 import { formatBRL } from "./assistant-utils";
 import { formatCPF } from "./clinic-utils";
 
@@ -241,8 +241,8 @@ function wrapLines(text: string, maxChars: number): string[] {
 export function generateReceiptPdfBytes(data: ReceiptData): Buffer {
   const amountFormatted = formatBRL(data.priceCents);
   const amountWords = brlCentsToWordsPTBR(data.priceCents);
-  const sessionDateLabel = `${formatDateDDMMMMYYYY(data.sessionDate)} às ${formatHourUTC3(data.sessionDate)} (UTC-3)`;
-  const issuedDateLabel = formatDateDDMMMMYYYY(data.issuedAt);
+  const sessionDateLabel = `${formatDateDDMMYY(data.sessionDate)} às ${formatHourUTC3(data.sessionDate)} (UTC-3)`;
+  const issuedDateLabel = formatDateDDMMYY(data.issuedAt);
   const patientCpfLabel = data.patientCpf ? formatCPF(data.patientCpf) : "Não informado";
   const profCpfLabel = data.professionalCpf ? formatCPF(data.professionalCpf) : "Não informado";
   const profRegistryLabel = data.professionalRegistry || "Não informado";

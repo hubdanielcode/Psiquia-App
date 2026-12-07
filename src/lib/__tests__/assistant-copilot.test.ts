@@ -85,7 +85,7 @@ test("rawCopilotResponseSchema validates reply, optional whatsappDraft, and prop
     proposedAction: {
       type: "create_appointment",
       name: "Maria",
-      dateFormatted: "07/Dezembro/2026",
+      dateFormatted: "07/12/26",
       hour: 14,
       isPaid: false,
       priceCents: 20000,
@@ -156,7 +156,7 @@ test("sanitizeCopilotProposedAction validates create_appointment via UTC-3 schem
     {
       type: "create_appointment",
       patientName: "  Beatriz Nogueira  ",
-      dateFormatted: "07/marco/2026",
+      dateFormatted: "07/03/26",
       hour: 15,
       isPaid: true,
       priceCents: 18000,
@@ -168,7 +168,7 @@ test("sanitizeCopilotProposedAction validates create_appointment via UTC-3 schem
   assert.deepEqual(validCreate, {
     type: "create_appointment",
     name: "Beatriz Nogueira",
-    dateFormatted: "07/Março/2026",
+    dateFormatted: "07/03/26",
     hour: 15,
     isPaid: true,
     priceCents: 18000,
@@ -179,21 +179,21 @@ test("sanitizeCopilotProposedAction validates create_appointment via UTC-3 schem
   // Missing hour, out-of-hours, impossible calendar date, or invalid phone -> null
   assert.equal(
     sanitizeCopilotProposedAction(
-      { type: "create_appointment", name: "Beatriz", dateFormatted: "07/Dezembro/2026", hour: null },
+      { type: "create_appointment", name: "Beatriz", dateFormatted: "07/12/26", hour: null },
       OWNED_APPOINTMENTS
     ),
     null
   );
   assert.equal(
     sanitizeCopilotProposedAction(
-      { type: "create_appointment", name: "Beatriz", dateFormatted: "07/Dezembro/2026", hour: 21 },
+      { type: "create_appointment", name: "Beatriz", dateFormatted: "07/12/26", hour: 21 },
       OWNED_APPOINTMENTS
     ),
     null
   );
   assert.equal(
     sanitizeCopilotProposedAction(
-      { type: "create_appointment", name: "Beatriz", dateFormatted: "31/Fevereiro/2026", hour: 10 },
+      { type: "create_appointment", name: "Beatriz", dateFormatted: "31/02/26", hour: 10 },
       OWNED_APPOINTMENTS
     ),
     null
@@ -203,7 +203,7 @@ test("sanitizeCopilotProposedAction validates create_appointment via UTC-3 schem
       {
         type: "create_appointment",
         name: "Beatriz",
-        dateFormatted: "07/Dezembro/2026",
+        dateFormatted: "07/12/26",
         hour: 10,
         phone: "123",
       },
@@ -249,7 +249,7 @@ test("sanitizeCopilotProposedAction enforces ownership and state rules for mark_
       {
         type: "reschedule_appointment",
         appointmentId: "appt-unpaid-1",
-        dateFormatted: "08/dezembro/2026",
+        dateFormatted: "08/12/26",
         hour: 16,
       },
       OWNED_APPOINTMENTS
@@ -258,7 +258,7 @@ test("sanitizeCopilotProposedAction enforces ownership and state rules for mark_
       type: "reschedule_appointment",
       appointmentId: "appt-unpaid-1",
       patientName: "Rafael Mendes",
-      newDateFormatted: "08/Dezembro/2026",
+      newDateFormatted: "08/12/26",
       newHour: 16,
     }
   );
@@ -269,7 +269,7 @@ test("sanitizeCopilotProposedAction enforces ownership and state rules for mark_
       {
         type: "reschedule_appointment",
         appointmentId: "does-not-exist",
-        dateFormatted: "08/Dezembro/2026",
+        dateFormatted: "08/12/26",
         hour: 16,
       },
       OWNED_APPOINTMENTS
@@ -281,7 +281,7 @@ test("sanitizeCopilotProposedAction enforces ownership and state rules for mark_
       {
         type: "reschedule_appointment",
         appointmentId: "appt-unpaid-1",
-        dateFormatted: "08/Dezembro/2026",
+        dateFormatted: "08/12/26",
         hour: 7,
       },
       OWNED_APPOINTMENTS
@@ -319,12 +319,12 @@ test("sanitizeCopilotProposedActionWithReason blocks closed weekdays, out-of-hou
     ],
   };
 
-  // Closed weekday: 06/Dezembro/2026 is a Sunday (dayOfWeek = 0)
+  // Closed weekday: 06/12/26 is a Sunday (dayOfWeek = 0)
   const closedDay = sanitizeCopilotProposedActionWithReason(
     {
       type: "create_appointment",
       name: "Bruno Matias",
-      dateFormatted: "06/Dezembro/2026",
+      dateFormatted: "06/12/26",
       hour: 10,
       isPaid: true,
     },
@@ -335,12 +335,12 @@ test("sanitizeCopilotProposedActionWithReason blocks closed weekdays, out-of-hou
   assert.ok(closedDay.blockedReason?.includes("fechada"));
   assert.ok(closedDay.blockedReason?.includes("Domingo"));
 
-  // Recurring weekly block: 07/Dezembro/2026 is a Monday, 12:00h is Almoço
+  // Recurring weekly block: 07/12/26 is a Monday, 12:00h is Almoço
   const lunchReschedule = sanitizeCopilotProposedActionWithReason(
     {
       type: "reschedule_appointment",
       appointmentId: "appt-unpaid-1",
-      dateFormatted: "07/Dezembro/2026",
+      dateFormatted: "07/12/26",
       hour: 12,
     },
     OWNED_APPOINTMENTS,
@@ -349,12 +349,12 @@ test("sanitizeCopilotProposedActionWithReason blocks closed weekdays, out-of-hou
   assert.equal(lunchReschedule.action, null);
   assert.ok(lunchReschedule.blockedReason?.includes("Almoço"));
 
-  // Specific holiday date block: 25/Dezembro/2026 is Friday (working day) but blocked as Natal
+  // Specific holiday date block: 25/12/26 is Friday (working day) but blocked as Natal
   const holidayCreate = sanitizeCopilotProposedActionWithReason(
     {
       type: "create_appointment",
       name: "Bruno Matias",
-      dateFormatted: "25/Dezembro/2026",
+      dateFormatted: "25/12/26",
       hour: 10,
     },
     OWNED_APPOINTMENTS,
@@ -368,7 +368,7 @@ test("sanitizeCopilotProposedActionWithReason blocks closed weekdays, out-of-hou
     {
       type: "create_appointment",
       name: "Bruno Matias",
-      dateFormatted: "07/Dezembro/2026",
+      dateFormatted: "07/12/26",
       hour: 19,
     },
     OWNED_APPOINTMENTS,
@@ -382,7 +382,7 @@ test("sanitizeCopilotProposedActionWithReason blocks closed weekdays, out-of-hou
     {
       type: "create_appointment",
       name: "Bruno Matias",
-      dateFormatted: "07/Dezembro/2026",
+      dateFormatted: "07/12/26",
       hour: 7,
       isPaid: true,
     },
@@ -393,7 +393,7 @@ test("sanitizeCopilotProposedActionWithReason blocks closed weekdays, out-of-hou
   assert.deepEqual(validEarly.action, {
     type: "create_appointment",
     name: "Bruno Matias",
-    dateFormatted: "07/Dezembro/2026",
+    dateFormatted: "07/12/26",
     hour: 7,
     isPaid: true,
     priceCents: null,
@@ -401,7 +401,7 @@ test("sanitizeCopilotProposedActionWithReason blocks closed weekdays, out-of-hou
     notes: null,
   });
 
-  // Double-booking conflict on an open slot (04/Dezembro/2026 10:00h already booked)
+  // Double-booking conflict on an open slot (04/12/26 10:00h already booked)
   const datedOwned: OwnedAppointmentLike[] = [
     {
       ...OWNED_APPOINTMENTS[0],
@@ -419,7 +419,7 @@ test("sanitizeCopilotProposedActionWithReason blocks closed weekdays, out-of-hou
     {
       type: "create_appointment",
       name: "Outro Paciente",
-      dateFormatted: "04/Dezembro/2026",
+      dateFormatted: "04/12/26",
       hour: 10,
     },
     datedOwned,
@@ -433,7 +433,7 @@ test("sanitizeCopilotProposedActionWithReason blocks closed weekdays, out-of-hou
     {
       type: "reschedule_appointment",
       appointmentId: "appt-paid-2",
-      dateFormatted: "04/Dezembro/2026",
+      dateFormatted: "04/12/26",
       hour: 10,
     },
     datedOwned,
@@ -447,7 +447,7 @@ test("sanitizeCopilotProposedActionWithReason blocks closed weekdays, out-of-hou
     {
       type: "reschedule_appointment",
       appointmentId: "appt-paid-2",
-      dateFormatted: "04/Dezembro/2026",
+      dateFormatted: "04/12/26",
       hour: 15,
     },
     datedOwned,

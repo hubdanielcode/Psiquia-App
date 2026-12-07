@@ -1,9 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
+import {
+  checkRateLimit,
+  formatRateLimitMessage,
+  getClientIpFromHeaders,
+} from "@/lib/rate-limit";
+import { pixSettingsSchema } from "@/lib/pix-brcode";
 import {
   DEFAULT_SCHEDULE_CONFIG,
   getSlotBlockReason,
@@ -39,6 +46,9 @@ export interface BookingAndFiscalProfileDTO {
   professionalCpf: string | null;
   defaultBookingPriceCents: number | null;
   bookingDescription: string | null;
+  pixKey?: string | null;
+  pixReceiverName?: string | null;
+  pixCity?: string | null;
 }
 
 export interface PublicBookingPageDTO {
@@ -74,6 +84,9 @@ export async function getBookingAndFiscalProfileForCurrentUser(): Promise<Bookin
       professionalCpf: null,
       defaultBookingPriceCents: null,
       bookingDescription: null,
+      pixKey: null,
+      pixReceiverName: null,
+      pixCity: null,
     };
   }
 
@@ -87,6 +100,9 @@ export async function getBookingAndFiscalProfileForCurrentUser(): Promise<Bookin
     professionalCpf: row?.professionalCpf ?? null,
     defaultBookingPriceCents: row?.defaultBookingPriceCents ?? null,
     bookingDescription: row?.bookingDescription ?? null,
+    pixKey: row?.pixKey ?? null,
+    pixReceiverName: row?.pixReceiverName ?? null,
+    pixCity: row?.pixCity ?? null,
   };
 }
 
@@ -105,6 +121,20 @@ export async function updateBookingAndFiscalProfileAction(
       success: false,
       message: parsed.error.issues[0]?.message ?? "Revise os dados informados.",
       fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const parsedPix = pixSettingsSchema.safeParse({
+    pixKey: input.pixKey ?? null,
+    pixReceiverName: input.pixReceiverName ?? null,
+    pixCity: input.pixCity ?? null,
+  });
+  if (!parsedPix.success) {
+    return {
+      success: false,
+      message:
+        parsedPix.error.issues[0]?.message ?? "Revise os dados da chave Pix.",
+      fieldErrors: parsedPix.error.flatten().fieldErrors,
     };
   }
 
@@ -131,6 +161,9 @@ export async function updateBookingAndFiscalProfileAction(
         professionalCpf: parsed.data.professionalCpf,
         defaultBookingPriceCents: parsed.data.defaultBookingPriceCents,
         bookingDescription: parsed.data.bookingDescription,
+        pixKey: parsedPix.data.pixKey,
+        pixReceiverName: parsedPix.data.pixReceiverName,
+        pixCity: parsedPix.data.pixCity,
       },
       update: {
         bookingEnabled: parsed.data.bookingEnabled,
@@ -141,6 +174,11 @@ export async function updateBookingAndFiscalProfileAction(
         professionalCpf: parsed.data.professionalCpf,
         defaultBookingPriceCents: parsed.data.defaultBookingPriceCents,
         bookingDescription: parsed.data.bookingDescription,
+        ...(input.pixKey !== undefined ? { pixKey: parsedPix.data.pixKey } : {}),
+        ...(input.pixReceiverName !== undefined
+          ? { pixReceiverName: parsedPix.data.pixReceiverName }
+          : {}),
+        ...(input.pixCity !== undefined ? { pixCity: parsedPix.data.pixCity } : {}),
       },
     });
 
@@ -152,7 +190,7 @@ export async function updateBookingAndFiscalProfileAction(
 
     return {
       success: true,
-      message: "Perfil público e dados fiscais salvos com sucesso!",
+      message: "Perfil público, Pix e dados fiscais salvos com sucesso!",
       data: {
         bookingEnabled: saved.bookingEnabled,
         bookingSlug: saved.bookingSlug,
@@ -162,6 +200,9 @@ export async function updateBookingAndFiscalProfileAction(
         professionalCpf: saved.professionalCpf,
         defaultBookingPriceCents: saved.defaultBookingPriceCents,
         bookingDescription: saved.bookingDescription,
+        pixKey: saved.pixKey,
+        pixReceiverName: saved.pixReceiverName,
+        pixCity: saved.pixCity,
       },
     };
   } catch (error) {
@@ -283,6 +324,19 @@ export async function createPublicBookingAction(input: {
       success: false,
       message: parsed.error.issues[0]?.message ?? "Revise seus dados para confirmar o agendamento.",
       fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const reqHeaders = await headers();
+  const ip = getClientIpFromHeaders(reqHeaders);
+  const rate = checkRateLimit(`public-booking:${ip}:${parsed.data.slug}`, {
+    limit: 10,
+    windowMs: 15 * 60_000,
+  });
+  if (!rate.allowed) {
+    return {
+      success: false,
+      message: formatRateLimitMessage(rate.retryAfterSeconds),
     };
   }
 

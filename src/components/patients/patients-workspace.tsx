@@ -62,7 +62,7 @@ import { buildWhatsAppUrl, formatBRL, formatCentsForInput, parseBRLInputToCents 
 import { formatCPF, isValidCPF } from "@/lib/clinic-utils";
 import { isValidEmail, isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
 import { masks } from "@/lib/masks";
-import { formatDateDDMMMMYYYY, formatDateISOKeyUTC3, formatHourUTC3 } from "@/lib/date-utils";
+import { formatDateDDMMYY, formatDateISOKeyUTC3, formatHourUTC3 } from "@/lib/date-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
 interface PatientsWorkspaceProps {
@@ -388,8 +388,8 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="truncate text-base font-extrabold text-[#282828]">{p.name}</h3>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#282828]/65">
+                    <h3 className="discreet-blur truncate text-base font-extrabold text-[#282828]">{p.name}</h3>
+                    <div className="discreet-blur mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#282828]/65">
                       {p.phone && (
                         <span className="inline-flex items-center gap-1 tabular-nums">
                           <Phone className="h-3 w-3 text-[#7A00AA]" />
@@ -409,7 +409,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                   {typeof p.defaultPriceCents === "number" && p.defaultPriceCents > 0 && (
                     <Badge
                       variant="purpleSoft"
-                      className="shrink-0 tabular-nums"
+                      className="discreet-blur shrink-0 tabular-nums"
                     >
                       {formatBRL(p.defaultPriceCents)}
                     </Badge>
@@ -443,7 +443,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                   )}
                 </div>
 
-                {p.notes && <p className="line-clamp-2 text-xs text-[#282828]/65">{p.notes}</p>}
+                {p.notes && <p className="discreet-blur line-clamp-2 text-xs text-[#282828]/65">{p.notes}</p>}
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E5E5] pt-3">
@@ -766,7 +766,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                       >
                         <div>
                           <p className="text-sm font-bold text-[#282828] tabular-nums">
-                            {formatDateDDMMMMYYYY(dateObj)} • {formatHourUTC3(dateObj)}
+                            {formatDateDDMMYY(dateObj)} • {formatHourUTC3(dateObj)}
                           </p>
                           <p className="text-xs text-[#282828]/60">
                             {appt.durationMinutes} min
@@ -889,7 +889,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                           <div>
                             <p className="text-sm font-extrabold text-[#282828]">{note.title}</p>
                             <p className="text-[11px] font-semibold text-[#7A00AA] tabular-nums">
-                              {formatDateDDMMMMYYYY(new Date(note.sessionDate))} (UTC-3)
+                              {formatDateDDMMYY(new Date(note.sessionDate))} (UTC-3)
                             </p>
                           </div>
                           <Button

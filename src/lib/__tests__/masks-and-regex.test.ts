@@ -93,6 +93,7 @@ test("masks.sessionPrice formats cent-shift BRL with thousands dot (max 9.999,99
 
 test("masks text, date/time, slug, registry, and enum label formatters work cleanly", () => {
   assert.equal(masks.email("  DRA.CAMILA@Clinica..com@br "), "dra.camila@clinica.combr");
+  assert.equal(masks.dateDDMMYY("051226"), "05/12/26");
   assert.equal(masks.dateBR("05122026"), "05/12/2026");
   assert.equal(masks.time("0830"), "08:30");
   assert.equal(masks.packageCredits("12abc34"), "123");
@@ -168,11 +169,11 @@ test("centralized regex predicates and Zod schemas reject invalid names, gibberi
 
   for (const badName of ["dsadasdas1321321A   312312 @", "AAAAAAAAAAAAAAAAASSSSSSSSSSSSSs"]) {
     assert.equal(
-      appointmentInputSchema.safeParse({ name: badName, dateFormatted: "05/Dezembro/2026", hour: 10 }).success,
+      appointmentInputSchema.safeParse({ name: badName, dateFormatted: "05/12/26", hour: 10 }).success,
       false,
     );
     assert.equal(
-      flexibleAppointmentInputSchema.safeParse({ name: badName, dateFormatted: "05/Dezembro/2026", hour: 10 }).success,
+      flexibleAppointmentInputSchema.safeParse({ name: badName, dateFormatted: "05/12/26", hour: 10 }).success,
       false,
     );
     assert.equal(patientInputSchema.safeParse({ name: badName }).success, false);
@@ -181,7 +182,7 @@ test("centralized regex predicates and Zod schemas reject invalid names, gibberi
         slug: "dra-camila",
         name: badName,
         phone: "(21) 98888-7777",
-        dateFormatted: "05/Dezembro/2026",
+        dateFormatted: "05/12/26",
         hour: 10,
       }).success,
       false,
