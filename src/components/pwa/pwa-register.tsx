@@ -9,9 +9,12 @@ export function PwaRegister() {
     }
 
     const register = () => {
-      navigator.serviceWorker.register("/sw.js").catch(() => {
-        // Non-fatal in dev or restricted browsers
-      });
+      navigator.serviceWorker
+        .register("/sw.js")
+        .then((reg) => reg.update().catch(() => {}))
+        .catch(() => {
+          // Non-fatal in dev or restricted browsers
+        });
     };
 
     if (document.readyState === "complete") {

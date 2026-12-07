@@ -518,7 +518,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                       <TableHead>Nº Recibo</TableHead>
                       <TableHead>Paciente</TableHead>
                       <TableHead>CPF</TableHead>
-                      <TableHead>Sessão (UTC-3)</TableHead>
+                      <TableHead>Sessão</TableHead>
                       <TableHead>Valor</TableHead>
                       <TableHead className="text-right">Recibo PDF</TableHead>
                     </TableRow>

@@ -4,7 +4,9 @@ import {
   computeCrc16Ccitt,
   generatePixBrCode,
   isValidPixKey,
+  normalizePixKey,
   pixSettingsSchema,
+  sanitizePixAscii,
 } from "../pix-brcode";
 import { buildWhatsAppMessage } from "../assistant-utils";
 import { buildAutomatedReminderText } from "../whatsapp-cloud";
@@ -21,9 +23,14 @@ import {
   buildAccountExportJson,
   type FullAccountExportPayload,
 } from "../account-export";
-import { buildTodayOfflineSnapshot } from "../pwa-offline";
+import {
+  buildTodayOfflineSnapshot,
+  loadTodayOfflineSnapshot,
+  saveTodayOfflineSnapshot,
+} from "../pwa-offline";
 import {
   buildPasswordResetEmailContent,
+  isTransactionalEmailConfigured,
   sendPasswordResetEmail,
 } from "../email";
 import { buildUTC3Date } from "../date-utils";
@@ -66,6 +73,26 @@ test("Pix BR Code generator builds valid EMVCo Copia e Cola payloads with exact 
   const bodyBeforeCrc = brCode.slice(0, -4);
   const embeddedCrc = brCode.slice(-4);
   assert.equal(embeddedCrc, computeCrc16Ccitt(bodyBeforeCrc));
+
+  // Pix edge cases: empty key -> null, amountCents<=0 omits tag 54, default txid "***", CNPJ/description/sanitize
+  assert.equal(generatePixBrCode({ pixKey: "   " }), null);
+  assert.equal(isValidPixKey("11.222.333/0001-81"), true);
+  assert.equal(isValidPixKey("00000000000000"), false);
+  assert.equal(normalizePixKey("529.982.247-25"), "52998224725");
+  assert.equal(normalizePixKey("+55 (21) 98888-7777"), "+5521988887777");
+  assert.equal(sanitizePixAscii("São José!!!", 25, "FALLBACK"), "SAO JOSE");
+  assert.equal(sanitizePixAscii("   ", 25, "FALLBACK"), "FALLBACK");
+
+  const noAmountCode = generatePixBrCode({
+    pixKey: "dra.camila@clinica.com",
+    amountCents: 0,
+    description: "Sessão Clínica",
+  });
+  assert.ok(noAmountCode);
+  assert.equal(noAmountCode.includes("5404"), false);
+  assert.ok(noAmountCode.includes("0503***"));
+  assert.ok(noAmountCode.includes("SESSAO CLINICA"));
+  assert.equal(noAmountCode.slice(-4), computeCrc16Ccitt(noAmountCode.slice(0, -4)));
 });
 
 test("Neutral CFP reminder copy omits clinical terms and Pix payment messages embed Copia e Cola", () => {
@@ -202,6 +229,35 @@ test("computeProactiveCopilotInsights detects churn risk (>=21d absent) and prio
   assert.equal(insights.gapSuggestions[0].isAdjacentGap, true);
   assert.equal(insights.gapSuggestions[0].suggestedPatientName, "Marina Silva");
   assert.ok(insights.promptSummary.includes("Marina Silva"));
+
+  // Cancelled appointments ignored; neutral CFP copy omits "sessão"; empty agenda summarizes cleanly
+  const neutralInsights = computeProactiveCopilotInsights({
+    now,
+    neutralCopy: true,
+    appointments: [
+      {
+        id: "cancelled-only",
+        name: "Paciente Cancelado",
+        date: buildUTC3Date(2026, 9, 1, 10, 0),
+        confirmationStatus: "CANCELLED",
+      },
+      {
+        id: "churn-by-name",
+        name: "  Clara   Mendes ",
+        date: buildUTC3Date(2026, 10, 1, 10, 0),
+      },
+    ],
+  });
+  assert.equal(neutralInsights.churnRisks.length, 1);
+  assert.equal(neutralInsights.churnRisks[0].patientName, "Clara   Mendes");
+  assert.equal(
+    neutralInsights.churnRisks[0].suggestedReengagementMessage.toLowerCase().includes("sessão"),
+    false
+  );
+
+  const emptyInsights = computeProactiveCopilotInsights({ now, appointments: [] });
+  assert.equal(emptyInsights.churnRisks.length, 0);
+  assert.ok(emptyInsights.promptSummary.includes("Nenhum paciente em risco"));
 });
 
 test("Full account export formats JSON and UTF-8 BOM CSV, and offline snapshot filters today in UTC-3", () => {
@@ -282,42 +338,77 @@ test("Full account export formats JSON and UTF-8 BOM CSV, and offline snapshot f
   const now = buildUTC3Date(2026, 11, 7, 10, 0);
   const snapshot = buildTodayOfflineSnapshot(
     [
-      { id: "today-1", name: "Marina", date: buildUTC3Date(2026, 11, 7, 15, 0), durationMinutes: 50, isPaid: true },
+      { id: "today-late", name: "Marina", date: buildUTC3Date(2026, 11, 7, 22, 0), durationMinutes: 50, isPaid: true },
+      { id: "today-early", name: "Ana", date: buildUTC3Date(2026, 11, 7, 9, 0), durationMinutes: 60, isPaid: false },
       { id: "tomorrow-1", name: "Bruno", date: buildUTC3Date(2026, 11, 8, 10, 0), durationMinutes: 60, isPaid: false },
     ],
     now
   );
   assert.equal(snapshot.dateIsoKey, "2026-12-07");
-  assert.equal(snapshot.appointments.length, 1);
-  assert.equal(snapshot.appointments[0].hourLabel, "15:00h");
+  assert.equal(snapshot.appointments.length, 2);
+  assert.equal(snapshot.appointments[0].hourLabel, "09:00h");
+  assert.equal(snapshot.appointments[0].confirmationStatus, "PENDING");
+  assert.equal(snapshot.appointments[1].hourLabel, "22:00h");
+
+  // SSR-safe no-op when window is undefined
+  saveTodayOfflineSnapshot(snapshot);
+  assert.equal(loadTodayOfflineSnapshot(), null);
 });
 
 test("Password reset transactional email builds PT-BR templates and dispatches via Resend or dev fallback", async () => {
   const built = buildPasswordResetEmailContent({
     to: "doc@clinica.com",
-    recipientName: "Dra. Camila",
-    resetUrl: "https://marcai.app/recover-password?token=abc",
+    recipientName: 'Dra. <script> & "Ana"',
+    resetUrl: 'https://marcai.app/recover-password?token="abc"',
   });
   assert.ok(built.subject.includes("Marcaí"));
-  assert.ok(built.html.includes("https://marcai.app/recover-password?token=abc"));
+  assert.ok(built.html.includes("https://marcai.app/recover-password?token=&quot;abc&quot;"));
+  assert.equal(built.html.includes("<script>"), false);
   assert.ok(built.text.includes("Dra."));
 
-  // Dev fallback without API key
-  const devRes = await sendPasswordResetEmail(
-    { to: "doc@clinica.com", resetUrl: "http://localhost:3000/recover-password?token=123" },
-    { apiKey: "", nodeEnv: "development" }
-  );
-  assert.equal(devRes.provider, "dev-console");
-  assert.equal(devRes.sent, false);
+  const defaultName = buildPasswordResetEmailContent({
+    to: "doc@clinica.com",
+    recipientName: "   ",
+    resetUrl: "https://marcai.app/recover-password?token=abc",
+  });
+  assert.ok(defaultName.text.includes("Olá, Profissional!"));
 
-  // Production without API key -> unconfigured
-  const prodUnconf = await sendPasswordResetEmail(
-    { to: "doc@clinica.com", resetUrl: "https://marcai.app/recover-password?token=123" },
-    { apiKey: "", nodeEnv: "production" }
-  );
-  assert.equal(prodUnconf.provider, "unconfigured");
+  const prevResend = process.env.RESEND_API_KEY;
+  try {
+    delete process.env.RESEND_API_KEY;
+    assert.equal(isTransactionalEmailConfigured(), false);
+    process.env.RESEND_API_KEY = "re_test_flag";
+    assert.equal(isTransactionalEmailConfigured(), true);
+  } finally {
+    if (prevResend === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = prevResend;
+  }
 
-  // Mocked Resend API dispatch
+  // Dev fallback without API key (silence expected dev console output)
+  const origInfo = console.info;
+  const origWarn = console.warn;
+  console.info = () => {};
+  console.warn = () => {};
+  try {
+    const devRes = await sendPasswordResetEmail(
+      { to: "doc@clinica.com", resetUrl: "http://localhost:3000/recover-password?token=123" },
+      { apiKey: "", nodeEnv: "development" }
+    );
+    assert.equal(devRes.provider, "dev-console");
+    assert.equal(devRes.sent, false);
+
+    // Production without API key -> unconfigured
+    const prodUnconf = await sendPasswordResetEmail(
+      { to: "doc@clinica.com", resetUrl: "https://marcai.app/recover-password?token=123" },
+      { apiKey: "", nodeEnv: "production" }
+    );
+    assert.equal(prodUnconf.provider, "unconfigured");
+  } finally {
+    console.info = origInfo;
+    console.warn = origWarn;
+  }
+
+  // Mocked Resend API success, HTTP error, and network throw
   const sentRes = await sendPasswordResetEmail(
     { to: "doc@clinica.com", resetUrl: "https://marcai.app/recover-password?token=123" },
     {
@@ -330,4 +421,29 @@ test("Password reset transactional email builds PT-BR templates and dispatches v
   assert.equal(sentRes.sent, true);
   assert.equal(sentRes.provider, "resend");
   assert.equal(sentRes.messageId, "email_123");
+
+  const errRes = await sendPasswordResetEmail(
+    { to: "doc@clinica.com", resetUrl: "https://marcai.app/recover-password?token=123" },
+    {
+      apiKey: "re_test_123",
+      fetchImpl: (async () =>
+        new Response(JSON.stringify({ message: "Domain not verified" }), { status: 422 })) as typeof fetch,
+    }
+  );
+  assert.equal(errRes.sent, false);
+  assert.equal(errRes.provider, "resend");
+  assert.equal(errRes.errorMessage, "Domain not verified");
+
+  const netErr = await sendPasswordResetEmail(
+    { to: "doc@clinica.com", resetUrl: "https://marcai.app/recover-password?token=123" },
+    {
+      apiKey: "re_test_123",
+      fetchImpl: (async () => {
+        throw new Error("ECONNRESET");
+      }) as typeof fetch,
+    }
+  );
+  assert.equal(netErr.sent, false);
+  assert.equal(netErr.provider, "resend");
+  assert.equal(netErr.errorMessage, "ECONNRESET");
 });

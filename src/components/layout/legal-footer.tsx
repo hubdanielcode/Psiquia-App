@@ -10,7 +10,7 @@ export function LegalFooter() {
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
           <div className="space-y-1">
             <BrandLogo size="sm" />
-            <p className="text-xs text-[#5B566E] pt-2">Agenda e gestão clínica em horário oficial de Brasília (UTC-3).</p>
+            <p className="text-xs text-[#5B566E] pt-2">Agenda e gestão clínica no horário oficial de Brasília.</p>
           </div>
 
           <nav

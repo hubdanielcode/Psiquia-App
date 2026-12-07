@@ -334,7 +334,7 @@ export function ScheduleSettingsDialog({
                   </div>
                 ) : (
                   <div className="space-y-1">
-                    <Label htmlFor="block-date" className="text-xs">Data (UTC-3)</Label>
+                    <Label htmlFor="block-date" className="text-xs">Data</Label>
                     <Input
                       id="block-date"
                       type="date"

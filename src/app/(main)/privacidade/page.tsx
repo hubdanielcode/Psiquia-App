@@ -97,7 +97,7 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <strong>Dados inseridos por você na agenda:</strong> nome do
-            paciente, data e horário da sessão (UTC-3), telefone/WhatsApp
+            paciente, data e horário da sessão, telefone/WhatsApp
             (opcional), valor da sessão em reais (opcional), status de pagamento
             (pago/pendente) e observações livres (opcional).
           </li>

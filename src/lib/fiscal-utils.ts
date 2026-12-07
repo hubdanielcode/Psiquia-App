@@ -241,7 +241,7 @@ function wrapLines(text: string, maxChars: number): string[] {
 export function generateReceiptPdfBytes(data: ReceiptData): Buffer {
   const amountFormatted = formatBRL(data.priceCents);
   const amountWords = brlCentsToWordsPTBR(data.priceCents);
-  const sessionDateLabel = `${formatDateDDMMYY(data.sessionDate)} às ${formatHourUTC3(data.sessionDate)} (UTC-3)`;
+  const sessionDateLabel = `${formatDateDDMMYY(data.sessionDate)} às ${formatHourUTC3(data.sessionDate)}`;
   const issuedDateLabel = formatDateDDMMYY(data.issuedAt);
   const patientCpfLabel = data.patientCpf ? formatCPF(data.patientCpf) : "Não informado";
   const profCpfLabel = data.professionalCpf ? formatCPF(data.professionalCpf) : "Não informado";

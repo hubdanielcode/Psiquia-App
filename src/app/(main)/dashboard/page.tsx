@@ -26,6 +26,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     patients,
     scheduleSettings,
     clinicPrefs,
+    googleIntegration,
     resolvedSearchParams,
   ] = await Promise.all([
     getDashboardAppointmentsForCurrentUser(),
@@ -43,6 +44,10 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         whatsappVideoCallsEnabled: true,
         defaultWhatsappCallLink: true,
       },
+    }),
+    prisma.googleCalendarIntegration.findUnique({
+      where: { userId: session.user.id },
+      select: { syncEnabled: true, googleAccountEmail: true },
     }),
     searchParams,
   ]);
@@ -76,6 +81,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         enabled: Boolean(clinicPrefs?.whatsappVideoCallsEnabled),
         defaultCallLink: clinicPrefs?.defaultWhatsappCallLink ?? null,
       }}
+      googleCalendarConnected={Boolean(googleIntegration?.syncEnabled)}
+      googleCalendarEmail={googleIntegration?.googleAccountEmail ?? null}
       geminiConfigured={geminiConfigured}
       checkoutSuccess={resolvedSearchParams.billing === "success"}
       checkoutSessionId={resolvedSearchParams.session_id}

@@ -8,7 +8,10 @@ import dotenv from "dotenv";
  * (e.g., when `.env` was edited while `next dev` was already running).
  */
 export function getServerGeminiApiKey(): string | null {
-  const existing = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+  const existing =
+    process.env.GEMINI_API_KEY?.trim() ||
+    process.env.GOOGLE_API_KEY?.trim() ||
+    "";
   if (existing.length > 0) {
     return existing;
   }
@@ -17,7 +20,10 @@ export function getServerGeminiApiKey(): string | null {
     const envPath = path.join(process.cwd(), ".env");
     if (fs.existsSync(envPath)) {
       const parsed = dotenv.parse(fs.readFileSync(envPath, "utf8"));
-      const fromFile = (parsed.GEMINI_API_KEY || parsed.GOOGLE_API_KEY || "").trim();
+      const fromFile =
+        parsed.GEMINI_API_KEY?.trim() ||
+        parsed.GOOGLE_API_KEY?.trim() ||
+        "";
       if (fromFile.length > 0) {
         return fromFile;
       }

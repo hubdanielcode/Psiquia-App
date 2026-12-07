@@ -2,7 +2,22 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Calendar, Clock, Crown, ExternalLink, Loader2, MessageCircle, Package, Phone, PhoneCall, Repeat, Trash2, User, Users, Video } from "lucide-react";
+import {
+  Calendar,
+  Clock,
+  Crown,
+  ExternalLink,
+  Loader2,
+  MessageCircle,
+  Package,
+  Phone,
+  PhoneCall,
+  Repeat,
+  Trash2,
+  User,
+  Users,
+  Video,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -23,7 +38,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatDateDDMMYY, formatDateISOKeyUTC3, formatHourLabel, getUTC3Parts, isoDateToDDMMYY } from "@/lib/date-utils";
-import { formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
+import { buildWhatsAppUrl, formatCentsForInput, normalizeBrazilWhatsAppPhone, parseBRLInputToCents } from "@/lib/assistant-utils";
 import { isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
 import { masks } from "@/lib/masks";
 import {
@@ -34,20 +49,24 @@ import {
   type ScheduleConfigDTO,
 } from "@/lib/clinic-utils";
 import {
+  buildGoogleMeetHostUrl,
+  buildGoogleMeetInviteUrl,
   buildWhatsAppCallInviteUrl,
-  buildWhatsAppVideoCallLaunchUrl,
   isValidWhatsAppCallLink,
+  normalizeWhatsAppCallLink,
   type WhatsAppVideoSettingsDTO,
 } from "@/lib/whatsapp-video";
 import {
   createAppointmentAction,
   createAppointmentSeriesAction,
   deleteAppointmentAction,
+  generateAppointmentMeetLinkAction,
   updateAppointmentAction,
   type AppointmentDTO,
 } from "@/actions/appointments";
 import type { PatientDTO } from "@/actions/patients";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { cn } from "@/lib/utils";
 
 interface AppointmentDialogProps {
   open: boolean;
@@ -60,11 +79,52 @@ interface AppointmentDialogProps {
   scheduleConfig?: ScheduleConfigDTO;
   whatsappVideoSettings?: WhatsAppVideoSettingsDTO;
   whatsappNeutralCopy?: boolean;
+  googleCalendarConnected?: boolean;
+  googleCalendarEmail?: string | null;
   isPro?: boolean;
   onSaved: (saved: AppointmentDTO, isNew: boolean, usedPackageForPatientId?: string | null) => void;
   onSeriesSaved?: (created: AppointmentDTO[]) => void;
   onDeleted: (deletedId: string) => void;
   onDeletedMany?: (deletedIds: string[]) => void;
+}
+
+interface TelehealthBannerCardProps {
+  tone: "purple" | "green";
+  icon: React.ReactNode;
+  title: string;
+  subtitle: string;
+  meta?: React.ReactNode;
+  actions: React.ReactNode;
+}
+
+const TELEHEALTH_CARD_STYLES = {
+  purple: {
+    container: "border-[#7A00AA]/25 bg-[#F3E8FA]/75",
+    title: "text-[#7A00AA]",
+  },
+  green: {
+    container: "border-green-200 bg-green-50/75",
+    title: "text-green-800",
+  },
+} as const;
+
+function TelehealthBannerCard({ tone, icon, title, subtitle, meta, actions }: TelehealthBannerCardProps) {
+  const styles = TELEHEALTH_CARD_STYLES[tone];
+  return (
+    <div
+      className={cn("flex min-h-18 w-full min-w-0 flex-wrap items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5", styles.container)}
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <span className="shrink-0">{icon}</span>
+        <div className="min-w-0 flex-1">
+          <p className={cn("truncate text-xs font-semibold leading-4", styles.title)}>{title}</p>
+          <p className="mt-0.5 truncate text-[11px] leading-4 text-[#5B566E]">{subtitle}</p>
+          {meta}
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">{actions}</div>
+    </div>
+  );
 }
 
 export function AppointmentDialog({
@@ -78,6 +138,8 @@ export function AppointmentDialog({
   scheduleConfig = DEFAULT_SCHEDULE_CONFIG,
   whatsappVideoSettings,
   whatsappNeutralCopy = false,
+  googleCalendarConnected = false,
+  googleCalendarEmail = null,
   isPro = false,
   onSaved,
   onSeriesSaved,
@@ -105,6 +167,8 @@ export function AppointmentDialog({
 
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isDeleting, setIsDeleting] = React.useState(false);
+  const [isGeneratingMeet, setIsGeneratingMeet] = React.useState(false);
+  const [liveMeetLink, setLiveMeetLink] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[] | undefined>>({});
   const [formError, setFormError] = React.useState<string | null>(null);
 
@@ -121,6 +185,13 @@ export function AppointmentDialog({
     return base;
   }, [scheduleConfig, slotValue]);
 
+  const savedWhatsAppCallLink = React.useMemo(
+    () =>
+      normalizeWhatsAppCallLink(appointment?.whatsappCallLink) ??
+      (whatsappVideoSettings?.enabled ? normalizeWhatsAppCallLink(whatsappVideoSettings.defaultCallLink) : null),
+    [appointment?.whatsappCallLink, whatsappVideoSettings],
+  );
+
   const selectedPatient = React.useMemo(() => patients.find((p) => p.id === selectedPatientId) ?? null, [patients, selectedPatientId]);
 
   React.useEffect(() => {
@@ -135,6 +206,7 @@ export function AppointmentDialog({
     if (appointment) {
       const apptDate = new Date(appointment.date);
       const parts = getUTC3Parts(apptDate);
+      setLiveMeetLink(appointment.meetLink ?? null);
       setSelectedPatientId(appointment.patientId ?? "none");
       setName(appointment.name);
       setDateIso(formatDateISOKeyUTC3(apptDate));
@@ -148,6 +220,7 @@ export function AppointmentDialog({
     } else {
       const h = defaultHour ?? Math.floor(scheduleConfig.workStartMinutes / 60);
       const m = defaultMinute ?? 0;
+      setLiveMeetLink(null);
       setSelectedPatientId("none");
       setName("");
       setDateIso(defaultDateIso || formatDateISOKeyUTC3(new Date()));
@@ -156,11 +229,7 @@ export function AppointmentDialog({
       setIsPaid(false);
       setPriceInput("");
       setPhone("");
-      setWhatsappCallLink(
-        whatsappVideoSettings?.enabled && whatsappVideoSettings.defaultCallLink
-          ? whatsappVideoSettings.defaultCallLink
-          : ""
-      );
+      setWhatsappCallLink(whatsappVideoSettings?.enabled && whatsappVideoSettings.defaultCallLink ? whatsappVideoSettings.defaultCallLink : "");
       setNotes("");
     }
   }, [open, appointment, defaultDateIso, defaultHour, defaultMinute, scheduleConfig, whatsappVideoSettings]);
@@ -304,6 +373,25 @@ export function AppointmentDialog({
     }
   };
 
+  const handleGenerateMeetLink = async () => {
+    if (!appointment) return;
+    setIsGeneratingMeet(true);
+    try {
+      const res = await generateAppointmentMeetLinkAction(appointment.id);
+      if (!res.success || !res.data) {
+        toast.error(res.message);
+        return;
+      }
+      setLiveMeetLink(res.data.meetLink);
+      onSaved(res.data, false, null);
+      toast.success(res.message);
+    } catch (error) {
+      toast.error(getFriendlyErrorMessage(error, "Não foi possível gerar o link do Google Meet agora."));
+    } finally {
+      setIsGeneratingMeet(false);
+    }
+  };
+
   const handleDelete = async (scope: "single" | "future" = "single") => {
     if (!appointment) return;
     setFormError(null);
@@ -337,101 +425,182 @@ export function AppointmentDialog({
       open={open}
       onOpenChange={onOpenChange}
     >
-      <DialogContent className="sm:max-w-125 max-h-[92vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-125 max-h-[92vh] grid-cols-[minmax(0,1fr)] overflow-x-hidden overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl font-extrabold">{isEditing ? "Editar agendamento" : "Agendar novo paciente"}</DialogTitle>
           <DialogDescription>
             {isEditing
               ? `Altere a data, horário ou pagamento de ${appointment?.name}.`
-              : "Preencha os dados ou selecione um paciente cadastrado para preenchimento automático (UTC-3)."}
+              : "Preencha os dados ou selecione um paciente cadastrado para preenchimento automático."}
           </DialogDescription>
         </DialogHeader>
 
-        {isEditing && appointment?.meetLink && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#99F6E4] bg-[#ECFDFB]/75 px-3.5 py-2.5">
-            <div className="flex min-w-0 items-center gap-2">
-              <Video className="h-4 w-4 shrink-0 text-[#0F766E]" />
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#0F766E]">
-                  Sala de teleatendimento Google Meet
-                </p>
-                <p className="truncate text-[11px] text-[#5B566E]">
-                  {appointment.meetLink}
-                </p>
-              </div>
-            </div>
-            <Button asChild size="sm" variant="outline" className="h-8 shrink-0 gap-1.5 border-[#99F6E4] bg-white text-xs text-[#0F766E] hover:bg-[#ECFDFB]">
-              <a href={appointment.meetLink} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="h-3.5 w-3.5" />
-                Entrar
-              </a>
-            </Button>
-          </div>
-        )}
+        {isEditing &&
+          appointment &&
+          (() => {
+            const activeMeetLink = liveMeetLink ?? appointment.meetLink;
+            const effectiveCallLink =
+              normalizeWhatsAppCallLink(whatsappCallLink) ??
+              normalizeWhatsAppCallLink(appointment.whatsappCallLink) ??
+              (whatsappVideoSettings?.enabled ? normalizeWhatsAppCallLink(whatsappVideoSettings.defaultCallLink) : null);
+            const effectivePhoneRaw = phone.trim() || appointment.phone || "";
+            const hasValidPhone = Boolean(normalizeBrazilWhatsAppPhone(effectivePhoneRaw));
+            const patientDisplayName = name.trim() || appointment.name;
+            const firstName = patientDisplayName.split(/\s+/)[0] || appointment.name;
+            const directMessage = whatsappNeutralCopy
+              ? `Olá ${firstName}, tudo bem? Já estou disponível para nossa chamada de vídeo.`
+              : `Olá ${firstName}, tudo bem? Já estou pronto(a) para iniciarmos nossa sessão por chamada de vídeo no WhatsApp!`;
+            const whatsappLaunchHref = effectiveCallLink ?? buildWhatsAppUrl(effectivePhoneRaw || null, directMessage);
 
-        {isEditing && appointment && (() => {
-          const waVideo = buildWhatsAppVideoCallLaunchUrl({
-            whatsappCallLink: appointment.whatsappCallLink,
-            defaultWhatsappCallLink: whatsappVideoSettings?.defaultCallLink,
-            videoCallsEnabled: whatsappVideoSettings?.enabled,
-            phone: appointment.phone,
-            patientName: appointment.name,
-            neutralCopy: whatsappNeutralCopy,
-          });
-          if (!waVideo) return null;
-          return (
-            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
-              <div className="flex min-w-0 items-center gap-2">
-                <PhoneCall className="h-4 w-4 shrink-0 text-emerald-700" />
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-emerald-800">
-                    Chamada de vídeo no WhatsApp
-                  </p>
-                  <p className="truncate text-[11px] text-[#5B566E]">
-                    {waVideo.mode === "call_link"
-                      ? waVideo.href
-                      : "Abre a conversa direta no WhatsApp para iniciar o vídeo"}
-                  </p>
-                </div>
+            return (
+              <div className="space-y-2.5">
+                <TelehealthBannerCard
+                  tone="purple"
+                  icon={<Video className="h-4 w-4 text-[#7A00AA]" />}
+                  title="Sala de teleatendimento Google Meet"
+                  subtitle={
+                    activeMeetLink
+                      ? activeMeetLink
+                      : googleCalendarConnected
+                        ? "Gere a sala desta consulta no Google Meet em 1 clique"
+                        : "Abra uma sala instantânea ou conecte o Google Calendar"
+                  }
+                  meta={
+                    activeMeetLink && googleCalendarEmail ? (
+                      <p className="mt-0.5 truncate text-[10px] leading-3.5 font-semibold text-[#7A00AA]/80">
+                        Organizador: <span className="font-normal text-[#5B566E]">{googleCalendarEmail}</span>
+                      </p>
+                    ) : null
+                  }
+                  actions={
+                    activeMeetLink ? (
+                      <>
+                        <Button
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="h-8 shrink-0 gap-1 border-[#7A00AA]/25 bg-white px-2.5 text-xs text-[#7A00AA] hover:bg-[#F3E8FA]"
+                        >
+                          <a
+                            href={buildGoogleMeetInviteUrl({
+                              meetLink: activeMeetLink,
+                              phone: effectivePhoneRaw || null,
+                              patientName: patientDisplayName,
+                              date: appointment.date,
+                              neutralCopy: whatsappNeutralCopy,
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            Enviar link
+                          </a>
+                        </Button>
+                        <Button
+                          asChild
+                          size="sm"
+                          className="h-8 shrink-0 gap-1 bg-[#7A00AA] px-2.5 text-xs font-semibold text-white hover:bg-[#65008E]"
+                        >
+                          <a
+                            href={buildGoogleMeetHostUrl(activeMeetLink, googleCalendarEmail)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            Entrar
+                          </a>
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        {googleCalendarConnected && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={isGeneratingMeet}
+                            onClick={handleGenerateMeetLink}
+                            className="h-8 shrink-0 gap-1.5 bg-[#7A00AA] px-2.5 text-xs font-semibold text-white hover:bg-[#65008E]"
+                          >
+                            {isGeneratingMeet ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Video className="h-3.5 w-3.5" />}
+                            Gerar sala Meet
+                          </Button>
+                        )}
+                        <Button
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="h-8 shrink-0 gap-1 border-[#7A00AA]/25 bg-white px-2.5 text-xs text-[#7A00AA] hover:bg-[#F3E8FA]"
+                        >
+                          <a
+                            href={buildGoogleMeetHostUrl("https://meet.google.com/new", googleCalendarEmail)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            Abrir Meet
+                          </a>
+                        </Button>
+                      </>
+                    )
+                  }
+                />
+
+                <TelehealthBannerCard
+                  tone="green"
+                  icon={<PhoneCall className="h-4 w-4 text-green-600" />}
+                  title="Chamada de vídeo WhatsApp"
+                  subtitle={
+                    effectiveCallLink
+                      ? effectiveCallLink
+                      : hasValidPhone
+                        ? `WhatsApp: ${masks.phoneNumber(effectivePhoneRaw)}`
+                        : "Abre o WhatsApp para iniciar a chamada de vídeo"
+                  }
+                  actions={
+                    <>
+                      {effectiveCallLink && (
+                        <Button
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="h-8 shrink-0 gap-1 border-green-200 bg-white px-2.5 text-xs text-green-700 hover:bg-green-50"
+                        >
+                          <a
+                            href={buildWhatsAppCallInviteUrl({
+                              whatsappCallLink: effectiveCallLink,
+                              phone: effectivePhoneRaw || null,
+                              patientName: patientDisplayName,
+                              date: appointment.date,
+                              neutralCopy: whatsappNeutralCopy,
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            Enviar link
+                          </a>
+                        </Button>
+                      )}
+                      <Button
+                        asChild
+                        size="sm"
+                        className="h-8 shrink-0 gap-1 bg-green-600 px-2.5 text-xs font-semibold text-white hover:bg-green-700"
+                      >
+                        <a
+                          href={whatsappLaunchHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          {effectiveCallLink ? "Entrar" : "Iniciar"}
+                        </a>
+                      </Button>
+                    </>
+                  }
+                />
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                {waVideo.mode === "call_link" && (
-                  <Button
-                    asChild
-                    size="sm"
-                    variant="outline"
-                    className="h-8 gap-1 border-emerald-200 bg-white text-xs text-emerald-800 hover:bg-emerald-50"
-                  >
-                    <a
-                      href={buildWhatsAppCallInviteUrl({
-                        whatsappCallLink: waVideo.href,
-                        phone: appointment.phone,
-                        patientName: appointment.name,
-                        date: appointment.date,
-                        neutralCopy: whatsappNeutralCopy,
-                      })}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      Enviar link
-                    </a>
-                  </Button>
-                )}
-                <Button
-                  asChild
-                  size="sm"
-                  className="h-8 gap-1.5 bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-700"
-                >
-                  <a href={waVideo.href} target="_blank" rel="noopener noreferrer">
-                    <Video className="h-3.5 w-3.5" />
-                    {waVideo.mode === "call_link" ? "Entrar" : "Chamar"}
-                  </a>
-                </Button>
-              </div>
-            </div>
-          );
-        })()}
+            );
+          })()}
 
         <form
           onSubmit={handleSubmit}
@@ -510,7 +679,7 @@ export function AppointmentDialog({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="space-y-1.5 sm:col-span-1">
-              <Label htmlFor="appt-date">Data (UTC-3)</Label>
+              <Label htmlFor="appt-date">Data</Label>
               <div className="relative">
                 <Calendar className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
                 <Input
@@ -653,25 +822,25 @@ export function AppointmentDialog({
             </div>
           )}
 
-          {/* Optional WhatsApp Video Call Link */}
-          <div className="space-y-1.5">
-            <Label htmlFor="appt-wa-call-link">Link de chamada de vídeo WhatsApp (opcional)</Label>
-            <div className="relative">
-              <PhoneCall className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-emerald-600" />
-              <Input
-                id="appt-wa-call-link"
-                type="url"
-                value={whatsappCallLink}
-                onChange={(e) => setWhatsappCallLink(e.target.value)}
-                placeholder="https://call.whatsapp.com/video/..."
-                maxLength={240}
-                className="pl-9 text-xs"
-              />
+          {/* Optional WhatsApp Video Call Link (hidden when editing and link is already shown in the top banner) */}
+          {(!isEditing || !savedWhatsAppCallLink) && (
+            <div className="space-y-1.5">
+              <Label htmlFor="appt-wa-call-link">Link de chamada de vídeo WhatsApp (opcional)</Label>
+              <div className="relative">
+                <PhoneCall className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-green-600" />
+                <Input
+                  id="appt-wa-call-link"
+                  type="url"
+                  value={whatsappCallLink}
+                  onChange={(e) => setWhatsappCallLink(e.target.value)}
+                  placeholder="https://call.whatsapp.com/video/..."
+                  maxLength={240}
+                  className="pl-9 text-xs"
+                />
+              </div>
+              {fieldErrors.whatsappCallLink?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.whatsappCallLink[0]}</p>}
             </div>
-            {fieldErrors.whatsappCallLink?.[0] && (
-              <p className="text-xs font-medium text-[#C62828]">{fieldErrors.whatsappCallLink[0]}</p>
-            )}
-          </div>
+          )}
 
           {/* Pro Recurring Series Toggle */}
           {!isEditing && (

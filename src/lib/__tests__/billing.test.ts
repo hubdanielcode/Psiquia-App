@@ -206,4 +206,7 @@ test("formatSubscriptionStatusLabel returns PT-BR labels for every status and ca
   assert.ok(
     BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("receita saúde"))
   );
+  assert.ok(
+    BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("google calendar"))
+  );
 });

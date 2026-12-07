@@ -284,7 +284,7 @@ export function VirtualAssistantDrawer({
                   </Badge>
                 )}
               </div>
-              <SheetDescription className="text-xs">Copiloto IA, Financeiro em R$ e WhatsApp em 1 clique (UTC-3)</SheetDescription>
+              <SheetDescription className="text-xs">Copiloto IA, Financeiro em R$ e WhatsApp em 1 clique</SheetDescription>
             </div>
           </div>
 
@@ -586,7 +586,7 @@ export function VirtualAssistantDrawer({
                               <>
                                 <p className="font-bold">{msg.proposedAction.name}</p>
                                 <p className="text-[#282828]/70">
-                                  {msg.proposedAction.dateFormatted} às {formatHourLabel(msg.proposedAction.hour)} (UTC-3)
+                                  {msg.proposedAction.dateFormatted} às {formatHourLabel(msg.proposedAction.hour)}
                                   {typeof msg.proposedAction.priceCents === "number" && msg.proposedAction.priceCents > 0
                                     ? ` • ${formatBRL(msg.proposedAction.priceCents)}`
                                     : ""}
@@ -598,7 +598,7 @@ export function VirtualAssistantDrawer({
                               <>
                                 <p className="font-bold">{msg.proposedAction.patientName}</p>
                                 <p className="text-[#282828]/70">
-                                  Novo horário: {msg.proposedAction.newDateFormatted} às {formatHourLabel(msg.proposedAction.newHour)} (UTC-3)
+                                  Novo horário: {msg.proposedAction.newDateFormatted} às {formatHourLabel(msg.proposedAction.newHour)}
                                 </p>
                               </>
                             )}

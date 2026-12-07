@@ -109,10 +109,47 @@ async function getValidGoogleAccessToken(integration: {
   refreshTokenAuthTag: string;
   tokenExpiresAt: Date;
 }): Promise<string> {
-  const { accessToken, refreshToken } = decryptGoogleTokens(
-    integration.userId,
-    integration
-  );
+  let accessToken: string;
+  let refreshToken: string;
+
+  try {
+    const decrypted = decryptGoogleTokens(integration.userId, integration);
+    accessToken = decrypted.accessToken;
+    refreshToken = decrypted.refreshToken;
+  } catch (primaryErr) {
+    // Seamless migration if tokens were encrypted with AUTH_SECRET before CLINICAL_NOTES_ENCRYPTION_KEY was added
+    const legacySecret = process.env.AUTH_SECRET?.trim();
+    const dedicatedKey = process.env.CLINICAL_NOTES_ENCRYPTION_KEY?.trim();
+    if (legacySecret && dedicatedKey) {
+      const migrated = decryptGoogleTokens(
+        integration.userId,
+        integration,
+        legacySecret
+      );
+      accessToken = migrated.accessToken;
+      refreshToken = migrated.refreshToken;
+
+      const reEncrypted = encryptGoogleTokens(
+        integration.userId,
+        accessToken,
+        refreshToken
+      );
+      await prisma.googleCalendarIntegration.update({
+        where: { id: integration.id },
+        data: {
+          encryptedAccessToken: reEncrypted.encryptedAccessToken,
+          accessTokenIv: reEncrypted.accessTokenIv,
+          accessTokenAuthTag: reEncrypted.accessTokenAuthTag,
+          encryptedRefreshToken: reEncrypted.encryptedRefreshToken,
+          refreshTokenIv: reEncrypted.refreshTokenIv,
+          refreshTokenAuthTag: reEncrypted.refreshTokenAuthTag,
+          lastSyncError: null,
+        },
+      });
+    } else {
+      throw primaryErr;
+    }
+  }
 
   const fiveMinutesMs = 5 * 60_000;
   if (integration.tokenExpiresAt.getTime() > Date.now() + fiveMinutesMs) {
@@ -188,13 +225,21 @@ export async function pushAppointmentToGoogleCalendar(
     isPaid: boolean;
     notes: string | null;
     phone: string | null;
+    patientId?: string | null;
+    patientEmail?: string | null;
     googleEventId: string | null;
     meetLink: string | null;
   }
 ): Promise<{ googleEventId: string | null; meetLink: string | null }> {
-  const [integration, subscription] = await Promise.all([
+  const [integration, subscription, linkedPatient] = await Promise.all([
     prisma.googleCalendarIntegration.findUnique({ where: { userId } }),
     prisma.subscription.findUnique({ where: { userId } }),
+    !appointment.patientEmail && appointment.patientId
+      ? prisma.patient.findFirst({
+          where: { id: appointment.patientId, userId },
+          select: { email: true },
+        })
+      : Promise.resolve(null),
   ]);
 
   if (
@@ -212,17 +257,26 @@ export async function pushAppointmentToGoogleCalendar(
     const accessToken = await getValidGoogleAccessToken(integration);
     const shouldRequestMeet =
       integration.autoCreateMeetLinks && !appointment.meetLink;
-    const body = buildGoogleEventBody(appointment, {
-      autoCreateMeetLinks: shouldRequestMeet,
-    });
+    const resolvedPatientEmail =
+      appointment.patientEmail ?? linkedPatient?.email ?? null;
+    const body = buildGoogleEventBody(
+      { ...appointment, patientEmail: resolvedPatientEmail },
+      {
+        autoCreateMeetLinks: shouldRequestMeet,
+      }
+    );
 
     const calendarPath = encodeURIComponent(integration.calendarId || "primary");
-    const conferenceQuery = shouldRequestMeet ? "?conferenceDataVersion=1" : "";
+    const queryParams = new URLSearchParams({ sendUpdates: "none" });
+    if (shouldRequestMeet) {
+      queryParams.set("conferenceDataVersion", "1");
+    }
+    const queryString = `?${queryParams.toString()}`;
 
     const isUpdate = Boolean(appointment.googleEventId);
     const url = isUpdate
-      ? `${GOOGLE_CALENDAR_API_BASE}/calendars/${calendarPath}/events/${encodeURIComponent(appointment.googleEventId!)}${conferenceQuery}`
-      : `${GOOGLE_CALENDAR_API_BASE}/calendars/${calendarPath}/events${conferenceQuery}`;
+      ? `${GOOGLE_CALENDAR_API_BASE}/calendars/${calendarPath}/events/${encodeURIComponent(appointment.googleEventId!)}${queryString}`
+      : `${GOOGLE_CALENDAR_API_BASE}/calendars/${calendarPath}/events${queryString}`;
 
     const res = await fetch(url, {
       method: isUpdate ? "PATCH" : "POST",
@@ -241,7 +295,24 @@ export async function pushAppointmentToGoogleCalendar(
 
     const event = (await res.json()) as GoogleCalendarEventResource;
     const nextGoogleEventId = event.id ?? appointment.googleEventId;
-    const nextMeetLink = extractGoogleMeetLink(event) ?? appointment.meetLink;
+    let nextMeetLink = extractGoogleMeetLink(event) ?? appointment.meetLink;
+
+    // Google Calendar sometimes provisions Meet rooms asynchronously (conferenceData pending) — poll once briefly
+    if (shouldRequestMeet && !nextMeetLink && nextGoogleEventId) {
+      await new Promise((resolve) => setTimeout(resolve, 650));
+      const followUpRes = await fetch(
+        `${GOOGLE_CALENDAR_API_BASE}/calendars/${calendarPath}/events/${encodeURIComponent(nextGoogleEventId)}`,
+        {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          signal: AbortSignal.timeout(8_000),
+        }
+      ).catch(() => null);
+
+      if (followUpRes?.ok) {
+        const refreshedEvent = (await followUpRes.json()) as GoogleCalendarEventResource;
+        nextMeetLink = extractGoogleMeetLink(refreshedEvent) ?? nextMeetLink;
+      }
+    }
 
     if (
       nextGoogleEventId !== appointment.googleEventId ||

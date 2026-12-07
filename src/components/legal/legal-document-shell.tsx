@@ -40,7 +40,7 @@ export function LegalDocumentShell({ currentPath, badgeLabel, title, subtitle, t
             </Badge>
             <span className="inline-flex items-center gap-1.5 text-xs text-[#5B566E]">
               <Calendar className="h-3.5 w-3.5 text-[#5B566E]" />
-              Última atualização: {LEGAL_LAST_UPDATED} (UTC-3) · Versão {LEGAL_VERSION}
+              Última atualização: {LEGAL_LAST_UPDATED} · Versão {LEGAL_VERSION}
             </span>
           </div>
 

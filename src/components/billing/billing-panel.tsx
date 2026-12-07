@@ -236,8 +236,8 @@ export function BillingPanel({
             {formattedRenewalDate && billing.isPro && (
               <p className="pt-1 text-xs text-[#282828]/60">
                 {billing.cancelAtPeriodEnd
-                  ? `Acesso Pro ativo até ${formattedRenewalDate} (UTC-3).`
-                  : `Próxima renovação prevista em ${formattedRenewalDate} (UTC-3).`}
+                  ? `Acesso Pro ativo até ${formattedRenewalDate}.`
+                  : `Próxima renovação prevista em ${formattedRenewalDate}.`}
               </p>
             )}
             {billing.status === "PAST_DUE" && (

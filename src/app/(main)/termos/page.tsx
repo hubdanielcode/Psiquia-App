@@ -65,7 +65,7 @@ export default function TermsOfUsePage() {
         </p>
         <p>
           O Marcaí é uma aplicação web de organização de agenda profissional em
-          horário oficial de Brasília (<strong>UTC-3</strong>), projetada para
+          horário oficial de Brasília, projetada para
           agendamento semanal (08:00h às 20:00h), controle de status de pagamento
           e, no plano pago, recursos de Assistente Virtual e Copiloto IA.
         </p>
@@ -136,7 +136,7 @@ export default function TermsOfUsePage() {
                 <td className="px-4 py-3">Indeterminado</td>
                 <td className="px-4 py-3">
                   Até {FREE_APPOINTMENT_LIMIT} agendamentos, grade semanal e
-                  tabela em UTC-3, controle manual de pagamento.
+                  tabela, controle manual de pagamento.
                 </td>
               </tr>
               <tr>

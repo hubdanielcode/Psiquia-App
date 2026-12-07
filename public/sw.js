@@ -1,9 +1,13 @@
-const CACHE_NAME = "marcai-pwa-v1";
+const CACHE_NAME = "marcai-pwa-v2";
 const SHELL_ASSETS = [
   "/manifest.webmanifest",
   "/icons/icon-192.svg",
   "/icons/icon-512.svg",
 ];
+
+const IS_LOCALHOST =
+  self.location.hostname === "localhost" ||
+  self.location.hostname === "127.0.0.1";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -41,7 +45,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static Next.js assets & icons: cache-first
+  // On localhost (next dev), NEVER cache /_next/static/ chunks because dev bundles are unhashed
+  if (IS_LOCALHOST && url.pathname.startsWith("/_next/")) {
+    return;
+  }
+
+  // Static Next.js production assets & icons: cache-first
   if (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/")
@@ -67,7 +76,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok && url.pathname.startsWith("/dashboard")) {
+          if (!IS_LOCALHOST && response.ok && url.pathname.startsWith("/dashboard")) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }

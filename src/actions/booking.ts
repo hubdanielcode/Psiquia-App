@@ -35,6 +35,7 @@ import {
   publicBookingRequestSchema,
 } from "@/lib/validations";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { pushAppointmentToGoogleCalendar } from "@/lib/google-calendar-sync";
 import type { ActionResult } from "@/actions/auth";
 
 export interface BookingAndFiscalProfileDTO {
@@ -475,11 +476,17 @@ export async function createPublicBookingAction(input: {
         durationMinutes: slotDuration,
         priceCents: configRow.defaultBookingPriceCents,
         isPaid: false,
+        whatsappCallLink:
+          configRow.whatsappVideoCallsEnabled && configRow.defaultWhatsappCallLink
+            ? configRow.defaultWhatsappCallLink
+            : null,
         notes: parsed.data.notes
           ? `[Agendamento Online] ${parsed.data.notes}`
           : "[Agendamento Online]",
       },
     });
+
+    await pushAppointmentToGoogleCalendar(userId, created);
 
     revalidatePath("/dashboard");
     revalidatePath("/patients");

@@ -75,7 +75,34 @@ export function WeeklyScheduleGrid({
     return map;
   }, [appointments, slots]);
 
-  const isCompletelyEmpty = appointments.length === 0;
+  if (appointments.length === 0) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: prefersReduced ? 0 : 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25, ease: MOTION_EASE_OUT }}
+        className="flex flex-col items-center justify-center rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] px-6 py-16 text-center shadow-var(--shadow-sm)"
+      >
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#99F6E4] bg-[#ECFDFB] text-[#0F766E]">
+          <CalendarPlus className="h-6 w-6" />
+        </div>
+        <h3 className="mt-4 text-base font-semibold tracking-[-0.015em] text-[#1E1B29]">Nenhum agendamento ainda</h3>
+        <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-[#5B566E]">
+          Sua agenda está pronta. Cadastre seu primeiro paciente para visualizar sua grade semanal.
+        </p>
+        {onCreateFirst && (
+          <Button
+            type="button"
+            onClick={onCreateFirst}
+            className="mt-5"
+          >
+            <Plus className="h-4 w-4" />
+            Criar primeiro agendamento
+          </Button>
+        )}
+      </motion.div>
+    );
+  }
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] shadow-var(--shadow-sm)">
@@ -85,7 +112,7 @@ export function WeeklyScheduleGrid({
           <div className="grid grid-cols-[78px_repeat(7,minmax(0,1fr))] border-b border-[#E4E2EE] bg-[#F6F5FA]/65">
             <div className="flex flex-col items-center justify-center border-r border-[#E4E2EE] px-2 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#5B566E]">
               <Clock className="mb-1 h-3.5 w-3.5 text-[#5B566E]" />
-              UTC-3
+              Horário
             </div>
 
             {weekDays.map((day) => {
@@ -120,7 +147,7 @@ export function WeeklyScheduleGrid({
           </div>
 
           {/* Dynamic Body Rows */}
-          <div className={cn("divide-y divide-[#E4E2EE]/75 transition-opacity", isCompletelyEmpty && "opacity-55")}>
+          <div className="divide-y divide-[#E4E2EE]/75">
             {slots.map((slot) => (
               <div
                 key={slot.totalMinutes}
@@ -276,38 +303,6 @@ export function WeeklyScheduleGrid({
           </div>
         </div>
       </div>
-
-      {/* Centered Empty State Overlay when no appointments exist yet */}
-      {isCompletelyEmpty && (
-        <div className="pointer-events-none absolute inset-0 top-19 z-20 flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0, y: prefersReduced ? 0 : 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25, ease: MOTION_EASE_OUT }}
-            className="pointer-events-auto w-full max-w-sm rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF]/96 p-7 text-center shadow-var(--shadow-lg) backdrop-blur-sm"
-          >
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#99F6E4] bg-[#ECFDFB] text-[#0F766E]">
-              <CalendarPlus className="h-6 w-6" />
-            </div>
-            <h3 className="mt-4 text-base font-semibold tracking-[-0.015em] text-[#1E1B29]">Nenhum agendamento ainda</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#5B566E]">
-              Sua grade semanal em UTC-3 está pronta. Cadastre seu primeiro paciente ou clique em qualquer horário livre.
-            </p>
-            {onCreateFirst && (
-              <div className="mt-5">
-                <Button
-                  type="button"
-                  onClick={onCreateFirst}
-                  className="w-full"
-                >
-                  <Plus className="h-4 w-4" />
-                  Criar primeiro agendamento
-                </Button>
-              </div>
-            )}
-          </motion.div>
-        </div>
-      )}
     </div>
   );
 }

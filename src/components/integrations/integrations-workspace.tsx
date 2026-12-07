@@ -549,7 +549,7 @@ export function IntegrationsWorkspace({
                 </div>
                 <p className="mt-1 text-xs text-[#5B566E]">
                   {lastSyncedFormatted
-                    ? `Última sincronização em ${lastSyncedFormatted} (UTC-3).`
+                    ? `Última sincronização em ${lastSyncedFormatted}.`
                     : "Aguardando primeira sincronização."}
                 </p>
                 {overview.googleCalendar.lastSyncError && (
@@ -702,7 +702,7 @@ export function IntegrationsWorkspace({
               <thead>
                 <tr className="border-b border-[#E4E2EE] text-[11px] uppercase tracking-wider text-[#5B566E]">
                   <th className="py-2 pr-3 font-semibold">Paciente</th>
-                  <th className="py-2 pr-3 font-semibold">Sessão (UTC-3)</th>
+                  <th className="py-2 pr-3 font-semibold">Sessão</th>
                   <th className="py-2 pr-3 font-semibold">Tipo</th>
                   <th className="py-2 pr-3 font-semibold">Status</th>
                   <th className="py-2 font-semibold">Mensagem</th>

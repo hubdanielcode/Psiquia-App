@@ -32,12 +32,12 @@ export const BILLING_PLANS = {
   FREE: {
     tier: "FREE" as const,
     name: "Gratuito",
-    description: "Ideal para começar a organizar sua agenda clínica em UTC-3.",
+    description: "Ideal para começar a organizar sua agenda clínica.",
     priceLabel: "R$ 0",
     periodLabel: "/mês",
     features: [
       `Até ${FREE_APPOINTMENT_LIMIT} agendamentos na agenda`,
-      "Grade semanal das 08:00h às 20:00h (UTC-3)",
+      "Grade semanal das 08:00h às 20:00h",
       "Visualização em grade e tabela",
       "Controle manual de status de pagamento",
       "Login com Google ou e-mail e senha",

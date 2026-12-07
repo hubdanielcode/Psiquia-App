@@ -100,7 +100,7 @@ export default function DataProcessingAgreementPage() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
             <strong>Natureza e finalidade:</strong> armazenamento seguro,
-            exibição em grade semanal e tabela (UTC-3), edição/exclusão de
+            exibição em grade semanal e tabela, edição/exclusão de
             horários, controle financeiro de status de pagamento e, no plano
             Marcaí Pro, geração de lembretes e assistência administrativa por IA
             a pedido do Controlador.

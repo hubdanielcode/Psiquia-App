@@ -821,3 +821,76 @@ export async function deleteAppointmentAction(
     };
   }
 }
+
+/**
+ * Generates (or refreshes) a Google Meet telehealth room for an existing appointment
+ * via the clinician's connected Google Calendar integration.
+ */
+export async function generateAppointmentMeetLinkAction(
+  id: string
+): Promise<ActionResult<AppointmentDTO>> {
+  const userId = await requireUserId();
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  try {
+    const [existing, integration] = await Promise.all([
+      prisma.appointment.findFirst({ where: { id, userId } }),
+      prisma.googleCalendarIntegration.findUnique({ where: { userId } }),
+    ]);
+
+    if (!existing) {
+      return { success: false, message: "Agendamento não encontrado." };
+    }
+
+    if (!integration || !integration.syncEnabled) {
+      return {
+        success: false,
+        message:
+          "Conecte o Google Calendar em Integrações para gerar salas do Google Meet automaticamente.",
+      };
+    }
+
+    const synced = await pushAppointmentToGoogleCalendar(userId, existing);
+    if (!synced.meetLink) {
+      const refreshedIntegration =
+        await prisma.googleCalendarIntegration.findUnique({
+          where: { userId },
+          select: { lastSyncError: true },
+        });
+      return {
+        success: false,
+        message: refreshedIntegration?.lastSyncError
+          ? `Não foi possível gerar o link do Google Meet: ${refreshedIntegration.lastSyncError}`
+          : "Não foi possível gerar o link do Google Meet agora. Verifique sua conexão em Integrações.",
+      };
+    }
+
+    const updated = await prisma.appointment.findUnique({
+      where: { id: existing.id },
+    });
+
+    revalidatePath("/dashboard");
+    return {
+      success: true,
+      message: "Sala do Google Meet gerada com sucesso!",
+      data: serializeAppointment(
+        updated ?? {
+          ...existing,
+          googleEventId: synced.googleEventId,
+          meetLink: synced.meetLink,
+        }
+      ),
+    };
+  } catch (error) {
+    console.error("generateAppointmentMeetLinkAction error:", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(
+        error,
+        "Não foi possível gerar o link do Google Meet agora."
+      ),
+    };
+  }
+}

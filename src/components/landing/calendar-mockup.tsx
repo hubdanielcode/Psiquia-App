@@ -50,7 +50,7 @@ export function CalendarMockup() {
             <span className="h-2.5 w-2.5 rounded-full bg-[#E4E2EE]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#E4E2EE]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#E4E2EE]" />
-            <span className="ml-2 text-xs font-medium text-[#5B566E]">Agenda Semanal · UTC-3</span>
+            <span className="ml-2 text-xs font-medium text-[#5B566E]">Agenda Semanal</span>
           </div>
           <Badge
             variant="teal"

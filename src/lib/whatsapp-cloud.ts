@@ -248,7 +248,7 @@ export function buildAutomatedReminderText(params: {
   if (params.neutralCopy) {
     return [
       `Olá, ${firstName}! Lembrete do seu compromisso agendado:`,
-      `📅 Data: ${dateStr} às ${hourStr} (UTC-3).`,
+      `📅 Data: ${dateStr} às ${hourStr}.`,
       ...(callLink ? [`📹 Link da chamada: ${callLink}`] : []),
       "",
       "Responda com:",
@@ -264,7 +264,7 @@ export function buildAutomatedReminderText(params: {
 
   return [
     `Olá, ${firstName}! Lembrete automático do seu atendimento${clinicPrefix}:`,
-    `📅 Data: ${dateStr} às ${hourStr} (UTC-3).`,
+    `📅 Data: ${dateStr} às ${hourStr}.`,
     ...(callLink ? [`📹 Chamada de vídeo (WhatsApp): ${callLink}`] : []),
     "",
     "Responda com:",

@@ -68,6 +68,8 @@ interface DashboardWorkspaceProps {
   pixSettings?: PixSettingsDTO;
   whatsappNeutralCopy?: boolean;
   whatsappVideoSettings?: WhatsAppVideoSettingsDTO;
+  googleCalendarConnected?: boolean;
+  googleCalendarEmail?: string | null;
   geminiConfigured?: boolean;
   checkoutSuccess?: boolean;
   checkoutSessionId?: string;
@@ -84,6 +86,8 @@ export function DashboardWorkspace({
   pixSettings,
   whatsappNeutralCopy = false,
   whatsappVideoSettings = { enabled: false, defaultCallLink: null },
+  googleCalendarConnected = false,
+  googleCalendarEmail = null,
   geminiConfigured = false,
   checkoutSuccess = false,
   checkoutSessionId,
@@ -412,7 +416,7 @@ export function DashboardWorkspace({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-medium text-[#5B566E]">{formatDateDDMMYY(new Date())} · Horário de Brasília (UTC-3)</p>
+              <p className="text-xs font-medium text-[#5B566E]">{formatDateDDMMYY(new Date())} · Horário de Brasília</p>
               {billing.isPro ? (
                 <Link href="/billing">
                   <Badge
@@ -550,141 +554,174 @@ export function DashboardWorkspace({
 
       {/* Section 2: Week Navigator, Sliding View Switcher & Schedule */}
       <section className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="inline-flex items-center rounded-[10px] border border-[#E4E2EE] bg-[#FFFFFF] p-0.5 shadow-var(--shadow-sm)">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 rounded-[8px]"
-                onClick={() => setWeekAnchor((d) => addDaysUTC3(d, -7))}
-                aria-label="Semana anterior"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-8 rounded-[8px] px-3 text-xs font-semibold text-[#1E1B29]"
-                onClick={() => setWeekAnchor(new Date())}
-              >
-                Hoje
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 rounded-[8px]"
-                onClick={() => setWeekAnchor((d) => addDaysUTC3(d, 7))}
-                aria-label="Próxima semana"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-
-            <span className="text-sm font-semibold text-[#1E1B29] tabular-nums">{weekRangeLabel}</span>
-          </div>
-
-          {/* Sliding View Switcher */}
-          <div
-            role="tablist"
-            aria-label="Visualização da agenda"
-            className="relative inline-flex items-center rounded-[10px] border border-[#E4E2EE] bg-[#EEEDF5] p-1"
-          >
-            {(
-              [
-                { id: "grid", label: "Grade Semanal", Icon: LayoutGrid },
-                { id: "table", label: `Tabela (${appointments.length})`, Icon: List },
-              ] as const
-            ).map(({ id, label, Icon }) => {
-              const active = viewMode === id;
-              return (
-                <button
-                  key={id}
-                  role="tab"
-                  type="button"
-                  aria-selected={active}
-                  onClick={() => setViewMode(id)}
-                  className={`relative z-10 inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    active ? "text-[#7A00AA]" : "text-[#5B566E] hover:text-[#1E1B29]"
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="dashboard-view-pill"
-                      transition={{ duration: 0.2, ease: MOTION_EASE_OUT }}
-                      className="absolute inset-0 -z-10 rounded-[8px] bg-[#FFFFFF] shadow-var(--shadow-sm)"
-                    />
-                  )}
-                  <Icon className="h-3.5 w-3.5" />
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <AnimatePresence
-          mode="wait"
-          initial={false}
-        >
-          {viewMode === "grid" ? (
-            <motion.div
-              key="grid"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18, ease: MOTION_EASE_OUT }}
-            >
-              <WeeklyScheduleGrid
-                weekDays={weekDays}
-                appointments={appointments}
-                scheduleConfig={scheduleConfig}
-                blockedSlots={blockedSlots}
-                whatsappVideoSettings={whatsappVideoSettings}
-                onSelectEmptySlot={(iso, hour, minute) => openCreateModal(iso, hour, minute)}
-                onSelectAppointment={openEditModal}
-                onCreateFirst={() => openCreateModal()}
-              />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="table"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18, ease: MOTION_EASE_OUT }}
-            >
-              <AppointmentsTable
-                appointments={appointments}
-                isPro={billing.isPro}
-                whatsappVideoSettings={whatsappVideoSettings}
-                whatsappNeutralCopy={whatsappNeutralCopy}
-                onEdit={openEditModal}
-                onTogglePaid={handleTogglePaid}
-                onDelete={handleDeleteFromTable}
-                onCreateFirst={() => openCreateModal()}
-              />
-              {hasMoreHistorical && (
-                <div className="mt-4 flex justify-center">
+        {appointments.length > 0 ? (
+          <>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <div className="inline-flex items-center rounded-[10px] border border-[#E4E2EE] bg-[#FFFFFF] p-0.5 shadow-var(--shadow-sm)">
                   <Button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={loadingHistory}
-                    onClick={handleLoadFullHistory}
-                    className="gap-2 rounded-xl text-xs"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 rounded-[8px]"
+                    onClick={() => setWeekAnchor((d) => addDaysUTC3(d, -7))}
+                    aria-label="Semana anterior"
                   >
-                    {loadingHistory && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    Carregar agendamentos anteriores (fora da janela de 90 dias)
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 rounded-[8px] px-3 text-xs font-semibold text-[#1E1B29]"
+                    onClick={() => setWeekAnchor(new Date())}
+                  >
+                    Hoje
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 rounded-[8px]"
+                    onClick={() => setWeekAnchor((d) => addDaysUTC3(d, 7))}
+                    aria-label="Próxima semana"
+                  >
+                    <ChevronRight className="h-4 w-4" />
                   </Button>
                 </div>
+
+                <span className="text-sm font-semibold text-[#1E1B29] tabular-nums">{weekRangeLabel}</span>
+              </div>
+
+              {/* Sliding View Switcher */}
+              <div
+                role="tablist"
+                aria-label="Visualização da agenda"
+                className="relative inline-flex items-center rounded-[10px] border border-[#E4E2EE] bg-[#EEEDF5] p-1"
+              >
+                {(
+                  [
+                    { id: "grid", label: "Grade Semanal", Icon: LayoutGrid },
+                    { id: "table", label: `Tabela (${appointments.length})`, Icon: List },
+                  ] as const
+                ).map(({ id, label, Icon }) => {
+                  const active = viewMode === id;
+                  return (
+                    <button
+                      key={id}
+                      role="tab"
+                      type="button"
+                      aria-selected={active}
+                      onClick={() => setViewMode(id)}
+                      className={`relative z-10 inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        active ? "text-[#7A00AA]" : "text-[#5B566E] hover:text-[#1E1B29]"
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="dashboard-view-pill"
+                          transition={{ duration: 0.2, ease: MOTION_EASE_OUT }}
+                          className="absolute inset-0 -z-10 rounded-[8px] bg-[#FFFFFF] shadow-var(--shadow-sm)"
+                        />
+                      )}
+                      <Icon className="h-3.5 w-3.5" />
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <AnimatePresence
+              mode="wait"
+              initial={false}
+            >
+              {viewMode === "grid" ? (
+                <motion.div
+                  key="grid"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.18, ease: MOTION_EASE_OUT }}
+                >
+                  <WeeklyScheduleGrid
+                    weekDays={weekDays}
+                    appointments={appointments}
+                    scheduleConfig={scheduleConfig}
+                    blockedSlots={blockedSlots}
+                    whatsappVideoSettings={whatsappVideoSettings}
+                    onSelectEmptySlot={(iso, hour, minute) => openCreateModal(iso, hour, minute)}
+                    onSelectAppointment={openEditModal}
+                    onCreateFirst={() => openCreateModal()}
+                  />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="table"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.18, ease: MOTION_EASE_OUT }}
+                >
+                  <AppointmentsTable
+                    appointments={appointments}
+                    isPro={billing.isPro}
+                    whatsappVideoSettings={whatsappVideoSettings}
+                    whatsappNeutralCopy={whatsappNeutralCopy}
+                    googleCalendarEmail={googleCalendarEmail}
+                    onEdit={openEditModal}
+                    onTogglePaid={handleTogglePaid}
+                    onDelete={handleDeleteFromTable}
+                    onCreateFirst={() => openCreateModal()}
+                  />
+                  {hasMoreHistorical && (
+                    <div className="mt-4 flex justify-center">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={loadingHistory}
+                        onClick={handleLoadFullHistory}
+                        className="gap-2 rounded-xl text-xs"
+                      >
+                        {loadingHistory && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        Carregar agendamentos anteriores (fora da janela de 90 dias)
+                      </Button>
+                    </div>
+                  )}
+                </motion.div>
               )}
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </AnimatePresence>
+          </>
+        ) : (
+          <div className="space-y-4">
+            <WeeklyScheduleGrid
+              weekDays={weekDays}
+              appointments={appointments}
+              scheduleConfig={scheduleConfig}
+              blockedSlots={blockedSlots}
+              whatsappVideoSettings={whatsappVideoSettings}
+              onSelectEmptySlot={(iso, hour, minute) => openCreateModal(iso, hour, minute)}
+              onSelectAppointment={openEditModal}
+              onCreateFirst={() => openCreateModal()}
+            />
+            {hasMoreHistorical && (
+              <div className="flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={loadingHistory}
+                  onClick={handleLoadFullHistory}
+                  className="gap-2 rounded-xl text-xs"
+                >
+                  {loadingHistory && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Carregar agendamentos anteriores (fora da janela de 90 dias)
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
 
         {isOffline && (
           <div className="mt-6 rounded-2xl border border-amber-300 bg-amber-50/90 p-4">
@@ -728,6 +765,8 @@ export function DashboardWorkspace({
         scheduleConfig={scheduleConfig}
         whatsappVideoSettings={whatsappVideoSettings}
         whatsappNeutralCopy={whatsappNeutralCopy}
+        googleCalendarConnected={googleCalendarConnected}
+        googleCalendarEmail={googleCalendarEmail}
         isPro={billing.isPro}
         onSaved={handleSaved}
         onSeriesSaved={handleSeriesSaved}

@@ -23,7 +23,7 @@ export const appointmentInputSchema = z
     dateFormatted: z
       .string({ required_error: "A data é obrigatória." })
       .trim()
-      .regex(REGEX.DATE_DD_MM_YY, "A data deve estar no formato DD/MM/YY (ex: 05/12/26) em UTC-3."),
+      .regex(REGEX.DATE_DD_MM_YY, "A data deve estar no formato DD/MM/YY (ex: 05/12/26)."),
     hour: z.coerce
       .number({ invalid_type_error: "Selecione um horário válido." })
       .int("O horário deve ser em intervalos inteiros de 1 hora.")
@@ -52,7 +52,7 @@ export const appointmentInputSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["dateFormatted"],
-        message: "Data inválida. Informe uma data real no formato DD/MM/YY (UTC-3).",
+        message: "Data inválida. Informe uma data real no formato DD/MM/YY.",
       });
     }
 
@@ -148,7 +148,7 @@ export const flexibleAppointmentInputSchema = z
     dateFormatted: z
       .string({ required_error: "A data é obrigatória." })
       .trim()
-      .regex(REGEX.DATE_DD_MM_YY, "A data deve estar no formato DD/MM/YY (ex: 05/12/26) em UTC-3."),
+      .regex(REGEX.DATE_DD_MM_YY, "A data deve estar no formato DD/MM/YY (ex: 05/12/26)."),
     hour: z.coerce
       .number({ invalid_type_error: "Selecione um horário válido." })
       .int("A hora deve ser um número inteiro.")
@@ -209,7 +209,7 @@ export const flexibleAppointmentInputSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["dateFormatted"],
-        message: "Data inválida. Informe uma data real no formato DD/MM/YY (UTC-3).",
+        message: "Data inválida. Informe uma data real no formato DD/MM/YY.",
       });
     }
 

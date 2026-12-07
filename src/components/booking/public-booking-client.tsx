@@ -123,7 +123,7 @@ export function PublicBookingClient({ data }: PublicBookingClientProps) {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <Badge variant="purpleSoft" className="mb-2">
-                Agendamento Online • Horário de Brasília (UTC-3)
+                Agendamento Online • Horário de Brasília
               </Badge>
               <h1 className="text-2xl font-extrabold tracking-tight text-[#282828]">
                 {data.displayName}
@@ -184,7 +184,7 @@ export function PublicBookingClient({ data }: PublicBookingClientProps) {
               <p>
                 <span className="text-[#282828]/60">Horário:</span>{" "}
                 <strong className="text-[#7A00AA]">
-                  {confirmation.hourLabel} (UTC-3)
+                  {confirmation.hourLabel}
                 </strong>{" "}
                 • {confirmation.durationMinutes} min
               </p>
@@ -387,7 +387,7 @@ export function PublicBookingClient({ data }: PublicBookingClientProps) {
           <BrandLogo size="sm" />
           <p className="inline-flex items-center gap-1.5 text-xs text-[#282828]/55">
             <ShieldCheck className="h-3.5 w-3.5 text-[#7A00AA]" />
-            Agendamento seguro em horário oficial de Brasília (UTC-3)
+            Agendamento seguro em horário oficial de Brasília
           </p>
         </footer>
       </div>

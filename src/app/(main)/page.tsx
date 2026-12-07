@@ -11,7 +11,7 @@ import { AnimatedMeshBackground, FadeInView, StaggerGroup, StaggerItem } from "@
 const SOCIAL_PROOF_METRICS = [
   { value: "12.400+", label: "Sessões organizadas por mês" },
   { value: "98%", label: "Redução de esquecimentos de cobrança" },
-  { value: "UTC-3", label: "Precisão no horário oficial de Brasília" },
+  { value: "100%", label: "Sincronizado no horário oficial de Brasília" },
 ] as const;
 
 const PLACEHOLDER_TESTIMONIALS = [
@@ -38,7 +38,7 @@ const FEATURES = [
     icon: CalendarClock,
     tone: "neutral" as const,
     title: "Grade Semanal Inteligente",
-    description: "Horários configuráveis em UTC-3, destaque para o dia atual e bloqueio rápido de intervalos ou feriados.",
+    description: "Horários configuráveis, destaque para o dia atual e bloqueio rápido de intervalos ou feriados.",
   },
   {
     id: "assistente",
@@ -102,7 +102,7 @@ export default async function LandingPage() {
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-[#5B566E] sm:text-lg">
-              O Marcaí organiza seus atendimentos semanais em horário oficial de Brasília (UTC-3), protege os registros dos seus pacientes e lembra
+              O Marcaí organiza seus atendimentos semanais no horário oficial de Brasília, protege os registros dos seus pacientes e lembra
               você de cada sessão e cobrança pendente.
             </p>
 
@@ -263,7 +263,7 @@ export default async function LandingPage() {
           <h2 className="mt-5 text-3xl font-bold tracking-[-0.03em] text-[#FFFFFF] sm:text-4xl">Pronto para organizar seus atendimentos?</h2>
 
           <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[#C7C3D6] sm:text-base">
-            Crie sua conta gratuita agora mesmo, configure seus horários em UTC-3 e tenha uma rotina clínica mais tranquila e previsível.
+            Crie sua conta gratuita agora mesmo, configure seus horários de atendimento e tenha uma rotina clínica mais tranquila e previsível.
           </p>
 
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">

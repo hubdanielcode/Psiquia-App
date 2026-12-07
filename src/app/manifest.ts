@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Marcaí — Agenda Clínica Inteligente",
     short_name: "Marcaí",
     description:
-      "Agenda semanal em UTC-3 com Copiloto IA, Pix Copia e Cola, prontuário criptografado e acesso offline à agenda do dia.",
+      "Agenda semanal com Copiloto IA, Pix Copia e Cola, prontuário criptografado e acesso offline à agenda do dia.",
     start_url: "/dashboard",
     display: "standalone",
     background_color: "#F6F5FA",

@@ -889,7 +889,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                           <div>
                             <p className="text-sm font-extrabold text-[#282828]">{note.title}</p>
                             <p className="text-[11px] font-semibold text-[#7A00AA] tabular-nums">
-                              {formatDateDDMMYY(new Date(note.sessionDate))} (UTC-3)
+                              {formatDateDDMMYY(new Date(note.sessionDate))}
                             </p>
                           </div>
                           <Button

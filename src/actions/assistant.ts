@@ -310,7 +310,7 @@ export async function askAssistantCopilotAction(input: {
     "Você é o Copiloto IA do Marcaí Pro, assistente clínico de agenda e financeiro para profissionais brasileiros.",
     "Regras obrigatórias:",
     "- Responda sempre em Português do Brasil (PT-BR), de forma cordial, direta e útil.",
-    "- Todas as datas e horários são estritamente no fuso horário de Brasília (UTC-3).",
+    "- Todas as datas e horários são estritamente no fuso horário de Brasília (UTC-3), mas NÃO mencione a sigla 'UTC-3' nas respostas ao profissional (escreva datas e horários naturalmente).",
     `- Expediente configurado do profissional: das ${workStartLabel} até ${workEndLabel} (duração padrão: ${scheduleConfig.slotDurationMinutes} min).`,
     `- Dias de atendimento (agenda aberta): ${openWeekdays.join(", ")}.`,
     `- Dias SEM atendimento (agenda fechada): ${closedWeekdays.length > 0 ? closedWeekdays.join(", ") : "Nenhum (atendimento todos os dias)"}.`,

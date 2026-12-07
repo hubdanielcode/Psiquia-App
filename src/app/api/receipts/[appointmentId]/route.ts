@@ -18,7 +18,12 @@ export async function GET(
   }
 
   const { appointmentId } = await context.params;
-  if (!appointmentId) {
+  if (
+    !appointmentId ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      appointmentId
+    )
+  ) {
     return NextResponse.json({ error: "Agendamento inválido." }, { status: 400 });
   }
 

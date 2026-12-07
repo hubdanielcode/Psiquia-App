@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatDateDDMMYY, formatHourUTC3 } from "@/lib/date-utils";
 import { formatBRL } from "@/lib/assistant-utils";
 import { formatConfirmationStatusLabel } from "@/lib/confirmation-status";
-import { buildWhatsAppVideoCallLaunchUrl, type WhatsAppVideoSettingsDTO } from "@/lib/whatsapp-video";
+import { buildGoogleMeetHostUrl, buildWhatsAppVideoCallLaunchUrl, type WhatsAppVideoSettingsDTO } from "@/lib/whatsapp-video";
 import type { AppointmentDTO } from "@/actions/appointments";
 
 interface AppointmentsTableProps {
@@ -16,6 +16,7 @@ interface AppointmentsTableProps {
   isPro?: boolean;
   whatsappVideoSettings?: WhatsAppVideoSettingsDTO;
   whatsappNeutralCopy?: boolean;
+  googleCalendarEmail?: string | null;
   onEdit: (appointment: AppointmentDTO) => void;
   onTogglePaid: (appointment: AppointmentDTO) => void;
   onDelete: (appointment: AppointmentDTO) => void;
@@ -27,6 +28,7 @@ export function AppointmentsTable({
   isPro = false,
   whatsappVideoSettings,
   whatsappNeutralCopy = false,
+  googleCalendarEmail = null,
   onEdit,
   onTogglePaid,
   onDelete,
@@ -40,7 +42,7 @@ export function AppointmentsTable({
         </div>
         <h3 className="mt-4 text-base font-semibold tracking-[-0.015em] text-[#1E1B29]">Nenhum agendamento ainda</h3>
         <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-[#5B566E]">
-          Cadastre seu primeiro atendimento para visualizá-lo na tabela e acompanhar datas e pagamentos em UTC-3.
+          Cadastre seu primeiro atendimento para visualizá-lo na tabela e acompanhar datas e pagamentos.
         </p>
         {onCreateFirst && (
           <Button
@@ -62,7 +64,7 @@ export function AppointmentsTable({
         <TableHeader>
           <TableRow className="bg-[#F6F5FA]/60 hover:bg-[#F6F5FA]/60">
             <TableHead>Paciente</TableHead>
-            <TableHead>Data (UTC-3)</TableHead>
+            <TableHead>Data</TableHead>
             <TableHead>Horário</TableHead>
             <TableHead>Valor</TableHead>
             <TableHead>Pagamento</TableHead>
@@ -79,6 +81,7 @@ export function AppointmentsTable({
               phone: appt.phone,
               patientName: appt.name,
               neutralCopy: whatsappNeutralCopy,
+              alwaysAllowDirectChat: true,
             });
             return (
               <TableRow key={appt.id}>
@@ -146,24 +149,29 @@ export function AppointmentsTable({
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="inline-flex items-center justify-end gap-1">
-                    {appt.meetLink && (
-                      <Button
-                        asChild
-                        variant="ghost"
-                        size="icon"
-                        title="Abrir sala no Google Meet"
-                        className="h-8 w-8 text-[#0F766E] hover:bg-[#ECFDFB]"
+                    <Button
+                      asChild
+                      variant="ghost"
+                      size="icon"
+                      title={
+                        appt.meetLink
+                          ? "Abrir sala no Google Meet"
+                          : "Criar sala instantânea no Google Meet"
+                      }
+                      className="h-8 w-8 text-[#0F766E] hover:bg-[#ECFDFB]"
+                    >
+                      <a
+                        href={buildGoogleMeetHostUrl(
+                          appt.meetLink ?? "https://meet.google.com/new",
+                          googleCalendarEmail
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Abrir Google Meet de ${appt.name}`}
                       >
-                        <a
-                          href={appt.meetLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`Abrir Google Meet de ${appt.name}`}
-                        >
-                          <Video className="h-3.5 w-3.5" />
-                        </a>
-                      </Button>
-                    )}
+                        <Video className="h-3.5 w-3.5" />
+                      </a>
+                    </Button>
                     {waVideoLaunch && (
                       <Button
                         asChild

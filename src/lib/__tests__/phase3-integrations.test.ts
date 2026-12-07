@@ -14,6 +14,8 @@ import {
   whatsappSettingsSchema,
 } from "../whatsapp-cloud";
 import {
+  buildGoogleMeetHostUrl,
+  buildGoogleMeetInviteUrl,
   buildWhatsAppCallInviteUrl,
   buildWhatsAppVideoCallLaunchUrl,
   isValidWhatsAppCallLink,
@@ -273,12 +275,17 @@ test("Google Calendar event mapping builds Meet payloads, extracts video links, 
       isPaid: true,
       notes: "Retorno quinzenal",
       phone: "(00) 90000-0000",
+      patientEmail: "bruno@example.com",
     },
     { autoCreateMeetLinks: true, requestId: "req-1" }
   );
 
   assert.equal(bodyWithMeet.summary, "Consulta — Bruno Matias");
   assert.equal(bodyWithMeet.start.timeZone, "America/Sao_Paulo");
+  assert.deepEqual(bodyWithMeet.attendees, [
+    { email: "bruno@example.com", displayName: "Bruno Matias" },
+  ]);
+  assert.equal(bodyWithMeet.guestsCanSeeOtherGuests, false);
   assert.equal(bodyWithMeet.extendedProperties.private.marcaiAppointmentId, "appt-123");
   assert.equal(bodyWithMeet.conferenceData?.createRequest.requestId, "req-1");
   assert.equal(
@@ -409,6 +416,47 @@ test("WhatsApp Video Call helpers validate call.whatsapp.com URLs, build launch/
   });
   assert.ok(inviteUrl.startsWith("https://wa.me/5511999998888?text="));
   assert.ok(decodeURIComponent(inviteUrl).includes("https://call.whatsapp.com/video/AbCdEf123456"));
+
+  const meetInviteUrl = buildGoogleMeetInviteUrl({
+    meetLink: "https://meet.google.com/hou-rzsd-jhw",
+    phone: "(11) 99999-8888",
+    patientName: "Marina Silva",
+    date: apptDate,
+    neutralCopy: true,
+  });
+  assert.ok(meetInviteUrl.startsWith("https://wa.me/5511999998888?text="));
+  assert.ok(decodeURIComponent(meetInviteUrl).includes("https://meet.google.com/hou-rzsd-jhw"));
+  assert.ok(decodeURIComponent(meetInviteUrl).includes("compromisso"));
+  assert.equal(decodeURIComponent(meetInviteUrl).includes("authuser"), false);
+
+  // Host URL appends ?authuser=<organizerEmail> for Google Meet only (never foreign hosts or invalid URLs)
+  assert.equal(
+    buildGoogleMeetHostUrl("https://meet.google.com/hou-rzsd-jhw", "doc@gmail.com"),
+    "https://meet.google.com/hou-rzsd-jhw?authuser=doc%40gmail.com"
+  );
+  assert.equal(
+    buildGoogleMeetHostUrl("https://meet.google.com/hou-rzsd-jhw", null),
+    "https://meet.google.com/hou-rzsd-jhw"
+  );
+  assert.equal(
+    buildGoogleMeetHostUrl("https://evil.example.com/hou-rzsd-jhw", "doc@gmail.com"),
+    "https://evil.example.com/hou-rzsd-jhw"
+  );
+  assert.equal(
+    buildGoogleMeetHostUrl("not-a-valid-url", "doc@gmail.com"),
+    "not-a-valid-url"
+  );
+
+  // alwaysAllowDirectChat ensures every patient can still launch WhatsApp even without phone/toggle
+  const universalWa = buildWhatsAppVideoCallLaunchUrl({
+    whatsappCallLink: null,
+    videoCallsEnabled: false,
+    phone: null,
+    patientName: "Paciente Sem Telefone",
+    alwaysAllowDirectChat: true,
+  });
+  assert.equal(universalWa?.mode, "direct_chat");
+  assert.ok(universalWa?.href.startsWith("https://wa.me/?text="));
 
   // Automated reminder embeds WhatsApp video call link when present
   const reminderWithCall = buildAutomatedReminderText({

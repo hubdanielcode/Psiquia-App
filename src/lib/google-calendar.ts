@@ -213,6 +213,10 @@ export interface GoogleEventWritePayload {
   description: string;
   start: { dateTime: string; timeZone: "America/Sao_Paulo" };
   end: { dateTime: string; timeZone: "America/Sao_Paulo" };
+  attendees?: Array<{ email: string; displayName?: string }>;
+  guestsCanModify?: boolean;
+  guestsCanInviteOthers?: boolean;
+  guestsCanSeeOtherGuests?: boolean;
   extendedProperties: {
     private: {
       marcaiAppointmentId: string;
@@ -239,6 +243,7 @@ export function buildGoogleEventBody(
     isPaid: boolean;
     notes?: string | null;
     phone?: string | null;
+    patientEmail?: string | null;
   },
   options: {
     autoCreateMeetLinks: boolean;
@@ -257,6 +262,11 @@ export function buildGoogleEventBody(
   if (appt.notes) descriptionLines.push(`Observações: ${appt.notes}`);
   descriptionLines.push("Sincronizado via Marcaí.");
 
+  const cleanPatientEmail = appt.patientEmail?.trim().toLowerCase();
+  const hasValidPatientEmail = Boolean(
+    cleanPatientEmail && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanPatientEmail)
+  );
+
   const body: GoogleEventWritePayload = {
     summary: `Consulta — ${appt.name}`,
     description: descriptionLines.join("\n"),
@@ -268,6 +278,16 @@ export function buildGoogleEventBody(
       dateTime: endDate.toISOString(),
       timeZone: "America/Sao_Paulo",
     },
+    ...(hasValidPatientEmail
+      ? {
+          attendees: [
+            { email: cleanPatientEmail!, displayName: appt.name },
+          ],
+          guestsCanModify: false,
+          guestsCanInviteOthers: false,
+          guestsCanSeeOtherGuests: false,
+        }
+      : {}),
     extendedProperties: {
       private: {
         marcaiAppointmentId: appt.id,
