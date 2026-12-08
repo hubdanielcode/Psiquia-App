@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { authConfig } from "../../auth.config";
 import { config as middlewareConfig } from "../../middleware";
+import { detectInAppBrowser, getAuthErrorMessage } from "../auth-utils";
 
 function makeRequest(pathname: string) {
   return {
@@ -9,9 +10,10 @@ function makeRequest(pathname: string) {
   } as unknown as Parameters<NonNullable<NonNullable<typeof authConfig.callbacks>["authorized"]>>[0]["request"];
 }
 
-test("authConfig uses JWT session strategy and /auth sign-in page", () => {
+test("authConfig uses JWT session strategy and /auth sign-in and error pages", () => {
   assert.equal(authConfig.session?.strategy, "jwt");
   assert.equal(authConfig.pages?.signIn, "/auth");
+  assert.equal(authConfig.pages?.error, "/auth");
   assert.equal(authConfig.trustHost, true);
 });
 
@@ -180,4 +182,34 @@ test("jwt and session callbacks propagate user.id safely and handle missing IDs"
     token: { sub: "sub-1" },
   } as Parameters<typeof sessionCb>[0]);
   assert.equal(sessionWithoutTokenId.user?.id, "");
+});
+
+test("detectInAppBrowser flags WhatsApp, Instagram, Facebook, and Android WebViews but allows Safari and Chrome", () => {
+  assert.deepEqual(
+    detectInAppBrowser("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 WhatsApp/2.24.1"),
+    { isInApp: true, appName: "WhatsApp" }
+  );
+  assert.deepEqual(
+    detectInAppBrowser("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 Instagram 310.0"),
+    { isInApp: true, appName: "Instagram" }
+  );
+  assert.deepEqual(
+    detectInAppBrowser("Mozilla/5.0 (Linux; Android 14; SM-S918B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36"),
+    { isInApp: true, appName: "aplicativo" }
+  );
+  assert.deepEqual(
+    detectInAppBrowser("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"),
+    { isInApp: false, appName: null }
+  );
+  assert.deepEqual(detectInAppBrowser(null), { isInApp: false, appName: null });
+});
+
+test("getAuthErrorMessage maps Auth.js OAuth error codes to friendly PT-BR messages", () => {
+  assert.equal(getAuthErrorMessage(null), null);
+  assert.equal(getAuthErrorMessage(undefined), null);
+  assert.match(getAuthErrorMessage("OAuthCallbackError") ?? "", /WhatsApp|Chrome ou Safari/i);
+  assert.match(getAuthErrorMessage("OAuthAccountNotLinked") ?? "", /outro método de login/i);
+  assert.match(getAuthErrorMessage("AccessDenied") ?? "", /cancelado ou não autorizado/i);
+  assert.match(getAuthErrorMessage("Configuration") ?? "", /e-mail e senha/i);
+  assert.match(getAuthErrorMessage("UnknownErrorCode") ?? "", /Tente novamente/i);
 });

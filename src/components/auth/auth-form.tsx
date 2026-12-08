@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeClosed, Loader2, Lock, Mail, User } from "lucide-react";
+import { AlertTriangle, Check, Copy, Eye, EyeClosed, Loader2, Lock, Mail, User } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,20 +11,24 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { signInWithCredentialsAction, signInWithGoogleAction, signUpAction } from "@/actions/auth";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { getFriendlyErrorMessage, isNextRedirectError } from "@/lib/friendly-errors";
+import { detectInAppBrowser } from "@/lib/auth-utils";
 import { isValidEmail, isValidFullName } from "@/lib/masks-and-regex";
 import { masks } from "@/lib/masks";
 
 interface AuthFormProps {
   initialMode: "signin" | "signup";
   googleEnabled: boolean;
+  initialError?: string | null;
 }
 
-export function AuthForm({ initialMode, googleEnabled }: AuthFormProps) {
+export function AuthForm({ initialMode, googleEnabled, initialError = null }: AuthFormProps) {
   const router = useRouter();
   const [mode, setMode] = React.useState<"signin" | "signup">(initialMode);
   const [isPending, setIsPending] = React.useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = React.useState(false);
+  const [inAppBrowserName, setInAppBrowserName] = React.useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = React.useState(false);
 
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -33,7 +37,25 @@ export function AuthForm({ initialMode, googleEnabled }: AuthFormProps) {
   const [showPassword, setShowPassword] = React.useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = React.useState(false);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[] | undefined>>({});
-  const [formError, setFormError] = React.useState<string | null>(null);
+  const [formError, setFormError] = React.useState<string | null>(initialError);
+
+  React.useEffect(() => {
+    const detected = detectInAppBrowser(window.navigator.userAgent);
+    if (detected.isInApp) {
+      setInAppBrowserName(detected.appName);
+    }
+  }, []);
+
+  const handleCopyAuthLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopiedLink(true);
+      toast.success("Link copiado! Cole no Chrome ou Safari para entrar com o Google.");
+      window.setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      toast.error("Não foi possível copiar o link automaticamente.");
+    }
+  };
 
   const handleModeChange = (nextMode: string) => {
     const normalized = nextMode === "signup" ? "signup" : "signin";
@@ -106,11 +128,19 @@ export function AuthForm({ initialMode, googleEnabled }: AuthFormProps) {
     try {
       const res = await signInWithGoogleAction();
       if (!res.success) {
-        toast.info(res.message);
+        toast.error(res.message);
         setFormError(res.message);
       }
-    } catch {
-      // NextAuth redirect throws internally on successful OAuth redirect
+    } catch (error) {
+      if (isNextRedirectError(error)) {
+        return;
+      }
+      const msg = getFriendlyErrorMessage(
+        error,
+        "Não foi possível iniciar o login com o Google. Tente abrir no navegador ou entrar com e-mail e senha."
+      );
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setIsGoogleLoading(false);
     }
@@ -141,48 +171,78 @@ export function AuthForm({ initialMode, googleEnabled }: AuthFormProps) {
       </CardHeader>
 
       <CardContent className="space-y-5">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={handleGoogleSignIn}
-          disabled={isGoogleLoading || isPending}
-          className="h-11 w-full rounded-xl border-[#E5E5E5] bg-[#FFFFFF] font-semibold text-[#282828] hover:border-[#7A00AA]/40 hover:bg-[#7A00AA]/3"
-        >
-          {isGoogleLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin text-[#7A00AA]" />
-          ) : (
-            <svg
-              className="h-4 w-4"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                fill="#4285F4"
-              />
-              <path
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                fill="#34A853"
-              />
-              <path
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                fill="#FBBC05"
-              />
-              <path
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                fill="#EA4335"
-              />
-            </svg>
-          )}
-          Continuar com Google
-          {!googleEnabled && <span className="ml-1 rounded-full bg-[#E5E5E5] px-2 py-0.5 text-[10px] font-semibold text-[#282828]/70">via .env</span>}
-        </Button>
+        {googleEnabled && inAppBrowserName && (
+          <div className="rounded-xl border border-[#D97706]/30 bg-[#FFFBEB] p-3.5 text-xs leading-relaxed text-[#92400E]">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <p className="font-semibold">
+                  Você abriu pelo navegador interno do {inAppBrowserName}.
+                </p>
+                <p className="text-[#92400E]/90">
+                  O Google bloqueia login dentro do {inAppBrowserName}. Para usar o Google, toque nos 3 pontinhos e escolha{" "}
+                  <span className="font-semibold">&ldquo;Abrir no navegador&rdquo;</span> — ou entre com e-mail e senha abaixo.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleCopyAuthLink}
+                  className="h-8 rounded-lg border-[#D97706]/35 bg-white text-xs font-semibold text-[#92400E] hover:bg-[#FEF3C7]"
+                >
+                  {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedLink ? "Link copiado!" : "Copiar link para abrir no navegador"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
 
-        <div className="relative flex items-center py-0.5">
-          <div className="grow border-t border-[#E5E5E5]" />
-          <span className="mx-3 shrink-0 text-xs font-medium text-[#282828]/50">ou com e-mail e senha</span>
-          <div className="grow border-t border-[#E5E5E5]" />
-        </div>
+        {googleEnabled && (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleGoogleSignIn}
+              disabled={isGoogleLoading || isPending}
+              className="h-11 w-full rounded-xl border-[#E5E5E5] bg-[#FFFFFF] font-semibold text-[#282828] hover:border-[#7A00AA]/40 hover:bg-[#7A00AA]/3"
+            >
+              {isGoogleLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin text-[#7A00AA]" />
+              ) : (
+                <svg
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                    fill="#4285F4"
+                  />
+                  <path
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                    fill="#34A853"
+                  />
+                  <path
+                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                    fill="#FBBC05"
+                  />
+                  <path
+                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                    fill="#EA4335"
+                  />
+                </svg>
+              )}
+              Continuar com Google
+            </Button>
+
+            <div className="relative flex items-center py-0.5">
+              <div className="grow border-t border-[#E5E5E5]" />
+              <span className="mx-3 shrink-0 text-xs font-medium text-[#282828]/50">ou com e-mail e senha</span>
+              <div className="grow border-t border-[#E5E5E5]" />
+            </div>
+          </>
+        )}
 
         <form
           onSubmit={handleSubmit}

@@ -169,12 +169,24 @@ export async function signInWithGoogleAction(): Promise<ActionResult> {
     return {
       success: false,
       message:
-        "O login com Google ainda não foi configurado neste ambiente. Defina GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET no arquivo .env para ativá-lo.",
+        "O login com Google não está disponível no momento. Por favor, entre usando e-mail e senha.",
     };
   }
 
-  await signIn("google", { redirectTo: "/dashboard" });
-  return { success: true, message: "Redirecionando para o Google..." };
+  try {
+    await signIn("google", { redirectTo: "/dashboard" });
+    return { success: true, message: "Redirecionando para o Google..." };
+  } catch (error) {
+    if (isNextRedirectError(error)) {
+      throw error;
+    }
+    console.error("signInWithGoogleAction error:", error);
+    return {
+      success: false,
+      message:
+        "Não foi possível iniciar o login com Google agora. Tente abrir no Chrome/Safari ou entre com e-mail e senha.",
+    };
+  }
 }
 
 export async function signOutAction(): Promise<void> {

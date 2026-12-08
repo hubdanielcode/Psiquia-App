@@ -20,6 +20,7 @@ export const authConfig: NextAuthConfig = {
   },
   pages: {
     signIn: "/auth",
+    error: "/auth",
   },
   providers,
   callbacks: {
