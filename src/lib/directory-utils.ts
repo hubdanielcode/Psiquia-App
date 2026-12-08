@@ -1,0 +1,309 @@
+import { z } from "zod";
+
+/**
+ * Pure, browser-safe helpers for the Public Psychologists Directory (/psicologos),
+ * lead attribution, and 20% performance commission calculations.
+ */
+
+export const DEFAULT_COMMISSION_PERCENT = 20;
+
+export const DIRECTORY_SPECIALTIES = [
+  "Ansiedade",
+  "Depressão",
+  "Estresse e Burnout",
+  "Terapia de Casal",
+  "TDAH",
+  "Autoestima",
+  "Luto",
+  "Relacionamentos",
+  "Carreira e Propósito",
+  "Infância e Adolescência",
+  "Transtornos Alimentares",
+  "Fobias e Pânico",
+  "Dependência Emocional",
+  "Sexualidade",
+  "Avaliação Psicológica",
+] as const;
+
+export const DIRECTORY_APPROACHES = [
+  "Terapia Cognitivo-Comportamental (TCC)",
+  "Psicanálise",
+  "Gestalt-Terapia",
+  "Terapia Sistêmica",
+  "Humanista / Centrada na Pessoa",
+  "Análise do Comportamento (ABA / FAP / ACT)",
+  "Psicologia Analítica (Junguiana)",
+  "Fenomenológica-Existencial",
+  "EMDR / Trauma",
+] as const;
+
+export const DIRECTORY_MODALITIES = ["ONLINE", "PRESENCIAL", "AMBOS"] as const;
+export type DirectoryModality = (typeof DIRECTORY_MODALITIES)[number];
+
+export const ACQUISITION_SOURCES = [
+  "MANUAL",
+  "DIRECT_LINK",
+  "MARKETPLACE",
+  "REFERRAL",
+] as const;
+export type AcquisitionSource = (typeof ACQUISITION_SOURCES)[number];
+
+export const LEAD_STATUSES = [
+  "BOOKED",
+  "COMPLETED",
+  "INVOICED",
+  "PAID",
+  "NO_SHOW_WAIVED",
+] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+
+export const BRAZIL_UF_LIST = [
+  "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO",
+  "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI",
+  "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+] as const;
+
+export function normalizeAcquisitionSource(
+  raw: string | null | undefined,
+  fallback: AcquisitionSource = "DIRECT_LINK"
+): AcquisitionSource {
+  if (!raw) return fallback;
+  const cleaned = raw.trim().toLowerCase();
+  if (cleaned === "marketplace" || cleaned === "diretorio" || cleaned === "directory") {
+    return "MARKETPLACE";
+  }
+  if (cleaned === "referral" || cleaned === "indicacao" || cleaned === "ref") {
+    return "REFERRAL";
+  }
+  if (cleaned === "direct" || cleaned === "direct_link" || cleaned === "bio") {
+    return "DIRECT_LINK";
+  }
+  if (cleaned === "manual") {
+    return "MANUAL";
+  }
+  return fallback;
+}
+
+export function calculateLeadCommissionCents(
+  sessionPriceCents: number | null | undefined,
+  commissionPercent: number = DEFAULT_COMMISSION_PERCENT
+): number {
+  if (
+    typeof sessionPriceCents !== "number" ||
+    !Number.isFinite(sessionPriceCents) ||
+    sessionPriceCents <= 0
+  ) {
+    return 0;
+  }
+  if (
+    typeof commissionPercent !== "number" ||
+    !Number.isFinite(commissionPercent) ||
+    commissionPercent <= 0
+  ) {
+    return 0;
+  }
+  const clampedPercent = Math.min(100, Math.max(0, commissionPercent));
+  return Math.round((sessionPriceCents * clampedPercent) / 100);
+}
+
+export function formatModalityLabel(modality: string | null | undefined): string {
+  switch (modality) {
+    case "PRESENCIAL":
+      return "Presencial";
+    case "AMBOS":
+      return "Online e Presencial";
+    case "ONLINE":
+    default:
+      return "Online";
+  }
+}
+
+export function formatLocationLabel(
+  city: string | null | undefined,
+  state: string | null | undefined,
+  modality: string | null | undefined
+): string {
+  const cleanCity = city?.trim();
+  const cleanState = state?.trim().toUpperCase();
+  const cityState =
+    cleanCity && cleanState
+      ? `${cleanCity} - ${cleanState}`
+      : cleanCity || cleanState || null;
+
+  if (modality === "ONLINE") {
+    return cityState ? `Online • ${cityState}` : "Atendimento Online (Todo o Brasil)";
+  }
+  if (modality === "PRESENCIAL") {
+    return cityState ? `Presencial • ${cityState}` : "Atendimento Presencial";
+  }
+  return cityState ? `Online e Presencial • ${cityState}` : "Online e Presencial";
+}
+
+export function formatLeadStatusLabel(status: string): string {
+  switch (status) {
+    case "BOOKED":
+      return "Agendado";
+    case "COMPLETED":
+      return "Sessão realizada";
+    case "INVOICED":
+      return "Faturado";
+    case "PAID":
+      return "Comissão paga";
+    case "NO_SHOW_WAIVED":
+      return "Isento (cancelado/falta)";
+    default:
+      return "Agendado";
+  }
+}
+
+/**
+ * Determines the resulting AcquisitionLead status when its linked appointment is deleted:
+ * - BOOKED -> NO_SHOW_WAIVED (audit trail preserved, R$ 0 owed)
+ * - COMPLETED / INVOICED / PAID -> preserved unchanged so deleting a paid session never erases earned commission.
+ */
+export function resolveLeadStatusOnAppointmentDelete(
+  currentStatus: string
+): LeadStatus {
+  if (currentStatus === "BOOKED") {
+    return "NO_SHOW_WAIVED";
+  }
+  if (
+    currentStatus === "COMPLETED" ||
+    currentStatus === "INVOICED" ||
+    currentStatus === "PAID" ||
+    currentStatus === "NO_SHOW_WAIVED"
+  ) {
+    return currentStatus;
+  }
+  return "NO_SHOW_WAIVED";
+}
+
+export const directoryProfileSchema = z.object({
+  directoryListed: z.boolean(),
+  commissionOptIn: z.boolean(),
+  acceptingNewPatients: z.boolean(),
+  specialties: z
+    .array(z.string().trim().min(2).max(60))
+    .max(6, "Selecione no máximo 6 especialidades.")
+    .default([]),
+  approach: z
+    .string()
+    .trim()
+    .max(80, "Abordagem muito longa.")
+    .optional()
+    .or(z.literal("")),
+  modality: z.enum(DIRECTORY_MODALITIES).default("ONLINE"),
+  city: z
+    .string()
+    .trim()
+    .max(60, "Nome da cidade muito longo.")
+    .optional()
+    .or(z.literal("")),
+  state: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine(
+      (val) => val === "" || (BRAZIL_UF_LIST as readonly string[]).includes(val),
+      "Selecione uma UF válida."
+    )
+    .optional()
+    .or(z.literal("")),
+});
+
+export type DirectoryProfileInput = z.infer<typeof directoryProfileSchema>;
+
+export interface DirectoryProfessionalCardDTO {
+  slug: string;
+  displayName: string;
+  avatarUrl?: string | null;
+  professionalTitle: string | null;
+  professionalRegistry: string | null;
+  bookingDescription: string | null;
+  specialties: string[];
+  approach: string | null;
+  modality: DirectoryModality;
+  city: string | null;
+  state: string | null;
+  slotDurationMinutes: number;
+  defaultBookingPriceCents: number | null;
+  acceptingNewPatients: boolean;
+}
+
+export interface ProfessionalJsonLdInput {
+  displayName: string;
+  professionalTitle?: string | null;
+  professionalRegistry?: string | null;
+  description?: string | null;
+  url: string;
+  city?: string | null;
+  state?: string | null;
+  modality?: string | null;
+  priceCents?: number | null;
+  specialties?: string[];
+}
+
+/**
+ * Builds Schema.org JSON-LD for Google SEO on public psychologist booking pages.
+ */
+export function buildProfessionalJsonLd(input: ProfessionalJsonLdInput) {
+  const cleanName = input.displayName.trim();
+  const cleanCity = input.city?.trim() || "";
+  const cleanState = input.state?.trim().toUpperCase() || "";
+  const cleanSpecialties = (input.specialties ?? [])
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const priceBrl =
+    typeof input.priceCents === "number" &&
+    Number.isFinite(input.priceCents) &&
+    input.priceCents > 0
+      ? (input.priceCents / 100).toFixed(2)
+      : undefined;
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "MedicalBusiness",
+    name: cleanName,
+    description:
+      input.description?.trim() ||
+      `Agende sua sessão de psicologia com ${cleanName}${
+        input.professionalRegistry?.trim()
+          ? ` (${input.professionalRegistry.trim()})`
+          : ""
+      }.`,
+    url: input.url,
+    medicalSpecialty: "Psychiatric",
+    ...(cleanSpecialties.length > 0 ? { knowsAbout: cleanSpecialties } : {}),
+    ...(cleanCity || cleanState
+      ? {
+          address: {
+            "@type": "PostalAddress",
+            ...(cleanCity ? { addressLocality: cleanCity } : {}),
+            ...(cleanState ? { addressRegion: cleanState } : {}),
+            addressCountry: "BR",
+          },
+        }
+      : {}),
+    ...(priceBrl
+      ? {
+          priceRange: `R$ ${priceBrl}`,
+        }
+      : {}),
+    ...(input.modality === "ONLINE" || input.modality === "AMBOS"
+      ? { areaServed: "BR" }
+      : {}),
+  };
+}
+
+/**
+ * Safely serializes JSON-LD for embedding inside a `<script type="application/ld+json">` tag,
+ * escaping characters that could prematurely terminate the script tag or break JS parsers.
+ */
+export function serializeJsonLd(payload: unknown): string {
+  return JSON.stringify(payload)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}

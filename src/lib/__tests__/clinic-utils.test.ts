@@ -57,12 +57,36 @@ test("generateScheduleSlots produces default 08:00-20:00 hourly slots and custom
     ["07:00h", "07:30h", "08:00h", "08:30h", "09:00h"]
   );
 
+  // 45-min and 50-min slots (non-divisible ranges)
+  const slots45 = generateScheduleSlots({
+    workStartMinutes: 480, // 08:00
+    workEndMinutes: 600, // 10:00
+    slotDurationMinutes: 45,
+    workingDays: [1, 2, 3, 4, 5],
+  });
+  assert.deepEqual(
+    slots45.map((s) => s.label),
+    ["08:00h", "08:45h", "09:30h"]
+  );
+
+  const slots50 = generateScheduleSlots({
+    workStartMinutes: 480, // 08:00
+    workEndMinutes: 600, // 10:00
+    slotDurationMinutes: 50,
+    workingDays: [1, 2, 3, 4, 5],
+  });
+  assert.deepEqual(
+    slots50.map((s) => s.label),
+    ["08:00h", "08:50h", "09:40h"]
+  );
+
   assert.equal(formatMinutesToTimeLabel(510), "08:30h");
   assert.equal(formatMinutesToHHMM(510), "08:30");
   assert.equal(parseHHMMToMinutes("08:30"), 510);
   assert.equal(parseHHMMToMinutes("25:00"), null);
 
-  assert.equal(resolveGridRowMinutes(500, halfHourSlots), 510);
+  assert.equal(resolveGridRowMinutes(510, halfHourSlots), 510); // exact match
+  assert.equal(resolveGridRowMinutes(500, halfHourSlots), 510); // nearest slot
   assert.equal(resolveGridRowMinutes(540, []), null);
 
   // Invalid step falls back to 60 and clamps bounds to 06:00..22:00

@@ -2,11 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { getFriendlyErrorMessage, isNextRedirectError } from "../friendly-errors";
 
-test("isNextRedirectError detects Next.js redirect errors only", () => {
+test("isNextRedirectError detects Next.js redirect errors by digest or message only", () => {
   assert.equal(
     isNextRedirectError({ digest: "NEXT_REDIRECT;replace;/dashboard;307;" }),
     true
   );
+  assert.equal(isNextRedirectError(new Error("NEXT_REDIRECT")), true);
+  assert.equal(isNextRedirectError({ message: "NEXT_REDIRECT" }), true);
+  assert.equal(isNextRedirectError({ message: "NEXT_REDIRECT extra" }), false);
   assert.equal(isNextRedirectError({ digest: "OTHER_ERROR" }), false);
   assert.equal(isNextRedirectError({ digest: 123 }), false);
   assert.equal(isNextRedirectError(new Error("Normal failure")), false);

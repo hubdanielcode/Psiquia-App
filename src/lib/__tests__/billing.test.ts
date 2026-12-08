@@ -86,7 +86,7 @@ test("isProSubscription enforces active/trialing statuses and respects period en
     true
   );
 
-  // 1 second beyond 24h grace window -> false
+  // 1 second beyond 24h grace window -> false (both ACTIVE and TRIALING)
   assert.equal(
     isProSubscription(
       { status: "ACTIVE", currentPeriodEnd: new Date("2026-12-04T14:59:59.000Z") },
@@ -94,6 +94,15 @@ test("isProSubscription enforces active/trialing statuses and respects period en
     ),
     false
   );
+  assert.equal(
+    isProSubscription(
+      { status: "TRIALING", currentPeriodEnd: new Date("2026-12-04T14:59:59.000Z") },
+      now
+    ),
+    false
+  );
+  // ACTIVE with null currentPeriodEnd -> still entitled
+  assert.equal(isProSubscription({ status: "ACTIVE", currentPeriodEnd: null }, now), true);
 
   // Non-entitled statuses -> false
   for (const status of ["INACTIVE", "PAST_DUE", "CANCELED", "UNPAID", "INCOMPLETE", ""]) {
@@ -143,6 +152,19 @@ test("resolveIntervalFromPriceId identifies monthly, yearly, partial env, and un
 
   assert.equal(resolveIntervalFromPriceId("price_monthly_123", env), "monthly");
   assert.equal(resolveIntervalFromPriceId("price_yearly_456", env), "yearly");
+  // Partial env configurations
+  assert.equal(
+    resolveIntervalFromPriceId("price_monthly_123", { monthlyPriceId: "price_monthly_123" }),
+    "monthly"
+  );
+  assert.equal(
+    resolveIntervalFromPriceId("price_yearly_456", { yearlyPriceId: "price_yearly_456" }),
+    "yearly"
+  );
+  assert.equal(
+    resolveIntervalFromPriceId("price_yearly_456", { monthlyPriceId: "price_monthly_123" }),
+    null
+  );
   assert.equal(resolveIntervalFromPriceId("price_other", env), null);
   assert.equal(resolveIntervalFromPriceId("", env), null);
   assert.equal(resolveIntervalFromPriceId(null, env), null);

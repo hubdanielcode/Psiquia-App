@@ -4,11 +4,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { flexibleAppointmentInputSchema } from "@/lib/validations";
-import {
-  FREE_APPOINTMENT_LIMIT,
-  canCreateAppointment,
-  isProSubscription,
-} from "@/lib/billing";
+import { FREE_APPOINTMENT_LIMIT, canCreateAppointment, isProSubscription } from "@/lib/billing";
 import {
   DEFAULT_SCHEDULE_CONFIG,
   checkScheduleAvailabilityForDate,
@@ -20,15 +16,10 @@ import {
   type ScheduleConfigDTO,
 } from "@/lib/clinic-utils";
 import { addDaysUTC3, formatDateDDMMYY } from "@/lib/date-utils";
-import {
-  deleteAppointmentFromGoogleCalendar,
-  pushAppointmentToGoogleCalendar,
-} from "@/lib/google-calendar-sync";
-import {
-  normalizeConfirmationStatus,
-  type ConfirmationStatus,
-} from "@/lib/whatsapp-cloud";
+import { deleteAppointmentFromGoogleCalendar, pushAppointmentToGoogleCalendar } from "@/lib/google-calendar-sync";
+import { normalizeConfirmationStatus, type ConfirmationStatus } from "@/lib/whatsapp-cloud";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { calculateLeadCommissionCents } from "@/lib/directory-utils";
 import type { ActionResult } from "@/actions/auth";
 
 const CONFLICT_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -98,6 +89,50 @@ async function requireUserId(): Promise<string | null> {
   return session?.user?.id ?? null;
 }
 
+async function syncAcquisitionLeadPaymentStatus(userId: string, appointmentId: string, isPaid: boolean, priceCents: number | null): Promise<void> {
+  const lead = await prisma.acquisitionLead.findFirst({
+    where: { userId, appointmentId },
+  });
+  if (!lead) return;
+
+  if (isPaid && lead.status === "BOOKED") {
+    const effectivePrice = typeof priceCents === "number" && priceCents > 0 ? priceCents : lead.sessionPriceCents;
+    await prisma.acquisitionLead.update({
+      where: { id: lead.id },
+      data: {
+        status: "COMPLETED",
+        sessionPriceCents: effectivePrice,
+        commissionCents: calculateLeadCommissionCents(effectivePrice, lead.commissionPercent),
+      },
+    });
+  } else if (!isPaid && lead.status === "COMPLETED") {
+    await prisma.acquisitionLead.update({
+      where: { id: lead.id },
+      data: { status: "BOOKED" },
+    });
+  }
+}
+
+async function handleAcquisitionLeadsOnAppointmentDelete(
+  userId: string,
+  appointmentIds: string[]
+): Promise<void> {
+  if (appointmentIds.length === 0) return;
+
+  // Only BOOKED (unpaid) leads transition to NO_SHOW_WAIVED for the audit trail.
+  // COMPLETED, INVOICED, and PAID leads remain intact (appointmentId becomes null via onDelete: SetNull).
+  await prisma.acquisitionLead.updateMany({
+    where: {
+      userId,
+      appointmentId: { in: appointmentIds },
+      status: "BOOKED",
+    },
+    data: {
+      status: "NO_SHOW_WAIVED",
+    },
+  });
+}
+
 async function loadUserScheduleGuard(userId: string): Promise<{
   config: ScheduleConfigDTO;
   blockedSlots: BlockedSlotDTO[];
@@ -113,10 +148,7 @@ async function loadUserScheduleGuard(userId: string): Promise<{
         workStartMinutes: scheduleRow.workStartMinutes,
         workEndMinutes: scheduleRow.workEndMinutes,
         slotDurationMinutes: scheduleRow.slotDurationMinutes,
-        workingDays:
-          scheduleRow.workingDays.length > 0
-            ? scheduleRow.workingDays
-            : DEFAULT_SCHEDULE_CONFIG.workingDays,
+        workingDays: scheduleRow.workingDays.length > 0 ? scheduleRow.workingDays : DEFAULT_SCHEDULE_CONFIG.workingDays,
       }
     : DEFAULT_SCHEDULE_CONFIG;
 
@@ -130,9 +162,7 @@ async function loadUserScheduleGuard(userId: string): Promise<{
   }));
 
   const defaultWhatsappCallLink =
-    scheduleRow?.whatsappVideoCallsEnabled && scheduleRow.defaultWhatsappCallLink
-      ? scheduleRow.defaultWhatsappCallLink
-      : null;
+    scheduleRow?.whatsappVideoCallsEnabled && scheduleRow.defaultWhatsappCallLink ? scheduleRow.defaultWhatsappCallLink : null;
 
   return { config, blockedSlots, defaultWhatsappCallLink };
 }
@@ -168,10 +198,7 @@ export async function getDashboardAppointmentsForCurrentUser(): Promise<Dashboar
     prisma.appointment.findMany({
       where: {
         userId,
-        OR: [
-          { date: { gte: windowStart, lte: windowEnd } },
-          { isPaid: false },
-        ],
+        OR: [{ date: { gte: windowStart, lte: windowEnd } }, { isPaid: false }],
       },
       orderBy: { date: "asc" },
       take: 500,
@@ -282,14 +309,8 @@ export async function createAppointmentAction(input: {
       };
     }
 
-    const effectiveDuration =
-      input.durationMinutes ?? scheduleGuard.config.slotDurationMinutes;
-    const availabilityError = checkScheduleAvailabilityForDate(
-      parsed.data.date,
-      effectiveDuration,
-      scheduleGuard.config,
-      scheduleGuard.blockedSlots
-    );
+    const effectiveDuration = input.durationMinutes ?? scheduleGuard.config.slotDurationMinutes;
+    const availabilityError = checkScheduleAvailabilityForDate(parsed.data.date, effectiveDuration, scheduleGuard.config, scheduleGuard.blockedSlots);
     if (availabilityError) {
       return {
         success: false,
@@ -308,11 +329,7 @@ export async function createAppointmentAction(input: {
       select: { id: true, name: true, date: true, durationMinutes: true },
     });
 
-    const conflict = findOverlappingAppointment(
-      parsed.data.date,
-      effectiveDuration,
-      nearbyAppointments
-    );
+    const conflict = findOverlappingAppointment(parsed.data.date, effectiveDuration, nearbyAppointments);
     if (conflict) {
       return {
         success: false,
@@ -352,9 +369,7 @@ export async function createAppointmentAction(input: {
           priceCents: parsed.data.priceCents,
           phone: parsed.data.phone,
           notes: parsed.data.notes,
-          whatsappCallLink:
-            parsed.data.whatsappCallLink ??
-            scheduleGuard.defaultWhatsappCallLink,
+          whatsappCallLink: parsed.data.whatsappCallLink ?? scheduleGuard.defaultWhatsappCallLink,
           userId,
           patientId: validPatientId,
         },
@@ -381,10 +396,7 @@ export async function createAppointmentAction(input: {
     console.error("createAppointmentAction error:", error);
     return {
       success: false,
-      message: getFriendlyErrorMessage(
-        error,
-        "Não foi possível salvar o agendamento agora. Tente novamente em instantes."
-      ),
+      message: getFriendlyErrorMessage(error, "Não foi possível salvar o agendamento agora. Tente novamente em instantes."),
     };
   }
 }
@@ -421,15 +433,11 @@ export async function createAppointmentSeriesAction(input: {
   }
 
   try {
-    const [subscription, scheduleGuard] = await Promise.all([
-      prisma.subscription.findUnique({ where: { userId } }),
-      loadUserScheduleGuard(userId),
-    ]);
+    const [subscription, scheduleGuard] = await Promise.all([prisma.subscription.findUnique({ where: { userId } }), loadUserScheduleGuard(userId)]);
     if (!isProSubscription(subscription)) {
       return {
         success: false,
-        message:
-          "Séries recorrentes (semanais e quinzenais) são exclusivas do Marcaí Pro.",
+        message: "Séries recorrentes (semanais e quinzenais) são exclusivas do Marcaí Pro.",
       };
     }
 
@@ -441,8 +449,7 @@ export async function createAppointmentSeriesAction(input: {
       if (patient) validPatientId = patient.id;
     }
 
-    const effectiveDuration =
-      input.durationMinutes ?? scheduleGuard.config.slotDurationMinutes;
+    const effectiveDuration = input.durationMinutes ?? scheduleGuard.config.slotDurationMinutes;
     const { frequency, occurrences } = parsed.data.recurrence;
     const dates = generateRecurrenceDates(parsed.data.date, frequency, occurrences);
 
@@ -458,12 +465,7 @@ export async function createAppointmentSeriesAction(input: {
     });
 
     for (const occurrenceDate of dates) {
-      const availabilityError = checkScheduleAvailabilityForDate(
-        occurrenceDate,
-        effectiveDuration,
-        scheduleGuard.config,
-        scheduleGuard.blockedSlots
-      );
+      const availabilityError = checkScheduleAvailabilityForDate(occurrenceDate, effectiveDuration, scheduleGuard.config, scheduleGuard.blockedSlots);
       if (availabilityError) {
         return {
           success: false,
@@ -471,11 +473,7 @@ export async function createAppointmentSeriesAction(input: {
         };
       }
 
-      const conflict = findOverlappingAppointment(
-        occurrenceDate,
-        effectiveDuration,
-        existingInRange
-      );
+      const conflict = findOverlappingAppointment(occurrenceDate, effectiveDuration, existingInRange);
       if (conflict) {
         return {
           success: false,
@@ -506,9 +504,7 @@ export async function createAppointmentSeriesAction(input: {
             priceCents: parsed.data.priceCents,
             phone: parsed.data.phone,
             notes: parsed.data.notes,
-            whatsappCallLink:
-              parsed.data.whatsappCallLink ??
-              scheduleGuard.defaultWhatsappCallLink,
+            whatsappCallLink: parsed.data.whatsappCallLink ?? scheduleGuard.defaultWhatsappCallLink,
             userId,
             patientId: validPatientId,
             seriesId: series.id,
@@ -527,19 +523,14 @@ export async function createAppointmentSeriesAction(input: {
           googleEventId: synced.googleEventId,
           meetLink: synced.meetLink,
         };
-      })
+      }),
     );
 
     revalidatePath("/dashboard");
     revalidatePath("/billing");
     revalidatePath("/patients");
 
-    const freqLabel =
-      frequency === "MONTHLY"
-        ? "mensais"
-        : frequency === "BIWEEKLY"
-          ? "quinzenais"
-          : "semanais";
+    const freqLabel = frequency === "MONTHLY" ? "mensais" : frequency === "BIWEEKLY" ? "quinzenais" : "semanais";
     return {
       success: true,
       message: `Série criada: ${syncedRows.length} sessões ${freqLabel} para ${parsed.data.name}!`,
@@ -549,10 +540,7 @@ export async function createAppointmentSeriesAction(input: {
     console.error("createAppointmentSeriesAction error:", error);
     return {
       success: false,
-      message: getFriendlyErrorMessage(
-        error,
-        "Não foi possível criar a série recorrente agora."
-      ),
+      message: getFriendlyErrorMessage(error, "Não foi possível criar a série recorrente agora."),
     };
   }
 }
@@ -571,7 +559,7 @@ export async function updateAppointmentAction(
     notes?: string | null;
     patientId?: string | null;
     whatsappCallLink?: string | null;
-  }
+  },
 ): Promise<ActionResult<AppointmentDTO>> {
   const userId = await requireUserId();
   if (!userId) {
@@ -596,11 +584,8 @@ export async function updateAppointmentAction(
       return { success: false, message: "Agendamento não encontrado." };
     }
 
-    const effectiveDuration =
-      input.durationMinutes ?? existing.durationMinutes;
-    const slotChanged =
-      parsed.data.date.getTime() !== existing.date.getTime() ||
-      effectiveDuration !== existing.durationMinutes;
+    const effectiveDuration = input.durationMinutes ?? existing.durationMinutes;
+    const slotChanged = parsed.data.date.getTime() !== existing.date.getTime() || effectiveDuration !== existing.durationMinutes;
 
     if (slotChanged) {
       const [scheduleGuard, nearbyAppointments] = await Promise.all([
@@ -621,7 +606,7 @@ export async function updateAppointmentAction(
         parsed.data.date,
         effectiveDuration,
         scheduleGuard.config,
-        scheduleGuard.blockedSlots
+        scheduleGuard.blockedSlots,
       );
       if (availabilityError) {
         return {
@@ -630,12 +615,7 @@ export async function updateAppointmentAction(
         };
       }
 
-      const conflict = findOverlappingAppointment(
-        parsed.data.date,
-        effectiveDuration,
-        nearbyAppointments,
-        existing.id
-      );
+      const conflict = findOverlappingAppointment(parsed.data.date, effectiveDuration, nearbyAppointments, existing.id);
       if (conflict) {
         return {
           success: false,
@@ -666,17 +646,18 @@ export async function updateAppointmentAction(
         priceCents: parsed.data.priceCents,
         phone: parsed.data.phone,
         notes: parsed.data.notes,
-        ...(input.whatsappCallLink !== undefined
-          ? { whatsappCallLink: parsed.data.whatsappCallLink }
-          : {}),
+        ...(input.whatsappCallLink !== undefined ? { whatsappCallLink: parsed.data.whatsappCallLink } : {}),
         patientId: validPatientId,
       },
     });
+
+    await syncAcquisitionLeadPaymentStatus(userId, updated.id, updated.isPaid, updated.priceCents);
 
     const synced = await pushAppointmentToGoogleCalendar(userId, updated);
 
     revalidatePath("/dashboard");
     revalidatePath("/patients");
+    revalidatePath("/marketing");
     return {
       success: true,
       message: `Agendamento atualizado para ${parsed.data.dateFormatted}.`,
@@ -690,18 +671,12 @@ export async function updateAppointmentAction(
     console.error("updateAppointmentAction error:", error);
     return {
       success: false,
-      message: getFriendlyErrorMessage(
-        error,
-        "Não foi possível atualizar o agendamento agora. Tente novamente em instantes."
-      ),
+      message: getFriendlyErrorMessage(error, "Não foi possível atualizar o agendamento agora. Tente novamente em instantes."),
     };
   }
 }
 
-export async function toggleAppointmentPaidAction(
-  id: string,
-  isPaid: boolean
-): Promise<ActionResult<AppointmentDTO>> {
+export async function toggleAppointmentPaidAction(id: string, isPaid: boolean): Promise<ActionResult<AppointmentDTO>> {
   const userId = await requireUserId();
   if (!userId) {
     return { success: false, message: "Sessão expirada. Faça login novamente." };
@@ -721,31 +696,26 @@ export async function toggleAppointmentPaidAction(
       data: { isPaid },
     });
 
+    await syncAcquisitionLeadPaymentStatus(userId, updated.id, updated.isPaid, updated.priceCents);
+
     revalidatePath("/dashboard");
     revalidatePath("/patients");
+    revalidatePath("/marketing");
     return {
       success: true,
-      message: isPaid
-        ? `Pagamento de ${updated.name} marcado como recebido.`
-        : `Pagamento de ${updated.name} marcado como pendente.`,
+      message: isPaid ? `Pagamento de ${updated.name} marcado como recebido.` : `Pagamento de ${updated.name} marcado como pendente.`,
       data: serializeAppointment(updated),
     };
   } catch (error) {
     console.error("toggleAppointmentPaidAction error:", error);
     return {
       success: false,
-      message: getFriendlyErrorMessage(
-        error,
-        "Não foi possível atualizar o pagamento agora. Tente novamente em instantes."
-      ),
+      message: getFriendlyErrorMessage(error, "Não foi possível atualizar o pagamento agora. Tente novamente em instantes."),
     };
   }
 }
 
-export async function deleteAppointmentAction(
-  id: string,
-  scope: "single" | "future" = "single"
-): Promise<ActionResult<{ deletedIds: string[] }>> {
+export async function deleteAppointmentAction(id: string, scope: "single" | "future" = "single"): Promise<ActionResult<{ deletedIds: string[] }>> {
   const userId = await requireUserId();
   if (!userId) {
     return { success: false, message: "Sessão expirada. Faça login novamente." };
@@ -771,6 +741,8 @@ export async function deleteAppointmentAction(
       });
       const deletedIds = targets.map((t) => t.id);
 
+      await handleAcquisitionLeadsOnAppointmentDelete(userId, deletedIds);
+
       await prisma.appointment.deleteMany({
         where: {
           userId,
@@ -778,21 +750,20 @@ export async function deleteAppointmentAction(
         },
       });
 
-      await Promise.all(
-        targets
-          .filter((t) => Boolean(t.googleEventId))
-          .map((t) => deleteAppointmentFromGoogleCalendar(userId, t.googleEventId))
-      );
+      await Promise.all(targets.filter((t) => Boolean(t.googleEventId)).map((t) => deleteAppointmentFromGoogleCalendar(userId, t.googleEventId)));
 
       revalidatePath("/dashboard");
       revalidatePath("/billing");
       revalidatePath("/patients");
+      revalidatePath("/marketing");
       return {
         success: true,
         message: `${deletedIds.length} sessões da série de ${existing.name} excluídas.`,
         data: { deletedIds },
       };
     }
+
+    await handleAcquisitionLeadsOnAppointmentDelete(userId, [existing.id]);
 
     await prisma.appointment.delete({
       where: { id: existing.id },
@@ -805,6 +776,7 @@ export async function deleteAppointmentAction(
     revalidatePath("/dashboard");
     revalidatePath("/billing");
     revalidatePath("/patients");
+    revalidatePath("/marketing");
     return {
       success: true,
       message: `Agendamento de ${existing.name} excluído.`,
@@ -814,10 +786,7 @@ export async function deleteAppointmentAction(
     console.error("deleteAppointmentAction error:", error);
     return {
       success: false,
-      message: getFriendlyErrorMessage(
-        error,
-        "Não foi possível excluir o agendamento agora. Tente novamente em instantes."
-      ),
+      message: getFriendlyErrorMessage(error, "Não foi possível excluir o agendamento agora. Tente novamente em instantes."),
     };
   }
 }
@@ -826,9 +795,7 @@ export async function deleteAppointmentAction(
  * Generates (or refreshes) a Google Meet telehealth room for an existing appointment
  * via the clinician's connected Google Calendar integration.
  */
-export async function generateAppointmentMeetLinkAction(
-  id: string
-): Promise<ActionResult<AppointmentDTO>> {
+export async function generateAppointmentMeetLinkAction(id: string): Promise<ActionResult<AppointmentDTO>> {
   const userId = await requireUserId();
   if (!userId) {
     return { success: false, message: "Sessão expirada. Faça login novamente." };
@@ -847,18 +814,16 @@ export async function generateAppointmentMeetLinkAction(
     if (!integration || !integration.syncEnabled) {
       return {
         success: false,
-        message:
-          "Conecte o Google Calendar em Integrações para gerar salas do Google Meet automaticamente.",
+        message: "Conecte o Google Calendar em Integrações para gerar salas do Google Meet automaticamente.",
       };
     }
 
     const synced = await pushAppointmentToGoogleCalendar(userId, existing);
     if (!synced.meetLink) {
-      const refreshedIntegration =
-        await prisma.googleCalendarIntegration.findUnique({
-          where: { userId },
-          select: { lastSyncError: true },
-        });
+      const refreshedIntegration = await prisma.googleCalendarIntegration.findUnique({
+        where: { userId },
+        select: { lastSyncError: true },
+      });
       return {
         success: false,
         message: refreshedIntegration?.lastSyncError
@@ -880,17 +845,14 @@ export async function generateAppointmentMeetLinkAction(
           ...existing,
           googleEventId: synced.googleEventId,
           meetLink: synced.meetLink,
-        }
+        },
       ),
     };
   } catch (error) {
     console.error("generateAppointmentMeetLinkAction error:", error);
     return {
       success: false,
-      message: getFriendlyErrorMessage(
-        error,
-        "Não foi possível gerar o link do Google Meet agora."
-      ),
+      message: getFriendlyErrorMessage(error, "Não foi possível gerar o link do Google Meet agora."),
     };
   }
 }

@@ -125,24 +125,38 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
   const handleGoogleSignIn = async () => {
     setFormError(null);
     setIsGoogleLoading(true);
+    let redirecting = false;
     try {
       const res = await signInWithGoogleAction();
+      if (!res) {
+        redirecting = true;
+        return;
+      }
       if (!res.success) {
         toast.error(res.message);
         setFormError(res.message);
+        return;
+      }
+      if (res.data?.url) {
+        redirecting = true;
+        window.location.assign(res.data.url);
+        return;
       }
     } catch (error) {
       if (isNextRedirectError(error)) {
+        redirecting = true;
         return;
       }
       const msg = getFriendlyErrorMessage(
         error,
-        "Não foi possível iniciar o login com o Google. Tente abrir no navegador ou entrar com e-mail e senha."
+        "Não foi possível iniciar o login com o Google. Tente abrir no navegador ou entrar com e-mail e senha.",
       );
       setFormError(msg);
       toast.error(msg);
     } finally {
-      setIsGoogleLoading(false);
+      if (!redirecting) {
+        setIsGoogleLoading(false);
+      }
     }
   };
 
@@ -176,9 +190,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
               <div className="min-w-0 flex-1 space-y-2">
-                <p className="font-semibold">
-                  Você abriu pelo navegador interno do {inAppBrowserName}.
-                </p>
+                <p className="font-semibold">Você abriu pelo navegador interno do {inAppBrowserName}.</p>
                 <p className="text-[#92400E]/90">
                   O Google bloqueia login dentro do {inAppBrowserName}. Para usar o Google, toque nos 3 pontinhos e escolha{" "}
                   <span className="font-semibold">&ldquo;Abrir no navegador&rdquo;</span> — ou entre com e-mail e senha abaixo.
@@ -360,7 +372,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
                   aria-pressed={showConfirmPassword}
                   className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#5B566E] transition-colors hover:bg-[#EEEDF5]/70 hover:text-[#1E1B29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A00AA]/35 cursor-pointer"
                 >
-                  {showConfirmPassword ? <Eye className="h-4 w-4" /> : <EyeClosed className="h-4 w-4" />}
+                  {showConfirmPassword ? <EyeClosed className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
               {fieldErrors.confirmPassword?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.confirmPassword[0]}</p>}

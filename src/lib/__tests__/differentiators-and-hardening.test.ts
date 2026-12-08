@@ -24,6 +24,7 @@ import {
   type FullAccountExportPayload,
 } from "../account-export";
 import {
+  OFFLINE_TODAY_CACHE_KEY,
   buildTodayOfflineSnapshot,
   loadTodayOfflineSnapshot,
   saveTodayOfflineSnapshot,
@@ -353,18 +354,57 @@ test("Full account export formats JSON and UTF-8 BOM CSV, and offline snapshot f
   // SSR-safe no-op when window is undefined
   saveTodayOfflineSnapshot(snapshot);
   assert.equal(loadTodayOfflineSnapshot(), null);
+
+  // Browser localStorage round-trip, corrupted JSON, malformed payload, and QuotaExceededError
+  const store = new Map<string, string>();
+  const mockWindow = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+    },
+  };
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = mockWindow;
+  try {
+    saveTodayOfflineSnapshot(snapshot);
+    const loaded = loadTodayOfflineSnapshot();
+    assert.deepEqual(loaded, snapshot);
+
+    // Corrupted JSON returns null safely
+    store.set(OFFLINE_TODAY_CACHE_KEY, "{bad-json");
+    assert.equal(loadTodayOfflineSnapshot(), null);
+
+    // Malformed shape (appointments not array) returns null safely
+    store.set(
+      OFFLINE_TODAY_CACHE_KEY,
+      JSON.stringify({ savedAt: now.toISOString(), dateIsoKey: "2026-12-07", appointments: "nope" })
+    );
+    assert.equal(loadTodayOfflineSnapshot(), null);
+
+    // QuotaExceededError on setItem is swallowed silently
+    mockWindow.localStorage.setItem = () => {
+      throw new Error("QuotaExceededError");
+    };
+    assert.doesNotThrow(() => saveTodayOfflineSnapshot(snapshot));
+  } finally {
+    if (prevWindow === undefined) delete (globalThis as { window?: unknown }).window;
+    else (globalThis as { window?: unknown }).window = prevWindow;
+  }
 });
 
-test("Password reset transactional email builds PT-BR templates and dispatches via Resend or dev fallback", async () => {
+test("Password reset transactional email escapes XSS in firstName, validates Resend request, and handles fallbacks", async () => {
+  // No space before <script> so firstName actually carries the hostile characters into HTML escaping
   const built = buildPasswordResetEmailContent({
     to: "doc@clinica.com",
-    recipientName: 'Dra. <script> & "Ana"',
+    recipientName: "<script>Ana&co</script> Silva",
     resetUrl: 'https://marcai.app/recover-password?token="abc"',
   });
   assert.ok(built.subject.includes("Marcaí"));
+  assert.ok(built.html.includes("&lt;script&gt;Ana&amp;co&lt;/script&gt;"));
   assert.ok(built.html.includes("https://marcai.app/recover-password?token=&quot;abc&quot;"));
   assert.equal(built.html.includes("<script>"), false);
-  assert.ok(built.text.includes("Dra."));
 
   const defaultName = buildPasswordResetEmailContent({
     to: "doc@clinica.com",
@@ -408,19 +448,42 @@ test("Password reset transactional email builds PT-BR templates and dispatches v
     console.warn = origWarn;
   }
 
-  // Mocked Resend API success, HTTP error, and network throw
+  // Mocked Resend API success — assert actual URL, Authorization header, and payload
+  let capturedUrl = "";
+  let capturedAuth = "";
+  let capturedBody: Record<string, unknown> = {};
   const sentRes = await sendPasswordResetEmail(
     { to: "doc@clinica.com", resetUrl: "https://marcai.app/recover-password?token=123" },
     {
       apiKey: "re_test_123",
       from: "Marcaí <noreply@marcai.app>",
-      fetchImpl: (async () =>
-        new Response(JSON.stringify({ id: "email_123" }), { status: 200 })) as typeof fetch,
+      fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
+        capturedUrl = String(url);
+        capturedAuth = String((init?.headers as Record<string, string>)?.Authorization ?? "");
+        capturedBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        return new Response(JSON.stringify({ id: "email_123" }), { status: 200 });
+      }) as typeof fetch,
     }
   );
   assert.equal(sentRes.sent, true);
   assert.equal(sentRes.provider, "resend");
   assert.equal(sentRes.messageId, "email_123");
+  assert.equal(capturedUrl, "https://api.resend.com/emails");
+  assert.equal(capturedAuth, "Bearer re_test_123");
+  assert.deepEqual(capturedBody.to, ["doc@clinica.com"]);
+  assert.equal(capturedBody.from, "Marcaí <noreply@marcai.app>");
+
+  // Non-JSON 502 error response falls back cleanly to status message
+  const badGatewayRes = await sendPasswordResetEmail(
+    { to: "doc@clinica.com", resetUrl: "https://marcai.app/recover-password?token=123" },
+    {
+      apiKey: "re_test_123",
+      fetchImpl: (async () => new Response("<html>Bad Gateway</html>", { status: 502 })) as typeof fetch,
+    }
+  );
+  assert.equal(badGatewayRes.sent, false);
+  assert.equal(badGatewayRes.provider, "resend");
+  assert.ok(badGatewayRes.errorMessage?.includes("502"));
 
   const errRes = await sendPasswordResetEmail(
     { to: "doc@clinica.com", resetUrl: "https://marcai.app/recover-password?token=123" },

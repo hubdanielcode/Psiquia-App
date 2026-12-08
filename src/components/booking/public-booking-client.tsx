@@ -19,11 +19,17 @@ import {
 } from "@/actions/booking";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
+import type { AcquisitionSource } from "@/lib/directory-utils";
+
 interface PublicBookingClientProps {
   data: PublicBookingPageDTO;
+  acquisitionSource?: AcquisitionSource;
 }
 
-export function PublicBookingClient({ data }: PublicBookingClientProps) {
+export function PublicBookingClient({
+  data,
+  acquisitionSource = "DIRECT_LINK",
+}: PublicBookingClientProps) {
   const [selectedDayIso, setSelectedDayIso] = React.useState<string>(
     data.availableDays[0]?.isoKey ?? ""
   );
@@ -92,6 +98,7 @@ export function PublicBookingClient({ data }: PublicBookingClientProps) {
         hour: selectedSlot.hour,
         minute: selectedSlot.minute,
         notes: notes.trim() || null,
+        source: acquisitionSource,
       });
 
       if (!res.success || !res.data) {
@@ -121,20 +128,32 @@ export function PublicBookingClient({ data }: PublicBookingClientProps) {
         {/* Professional Header */}
         <div className="rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-6 shadow-xs">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <Badge variant="purpleSoft" className="mb-2">
-                Agendamento Online • Horário de Brasília
-              </Badge>
-              <h1 className="text-2xl font-extrabold tracking-tight text-[#282828]">
-                {data.displayName}
-              </h1>
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#282828]/65">
-                {data.professionalTitle && <span>{data.professionalTitle}</span>}
-                {data.professionalRegistry && (
-                  <span className="font-semibold text-[#7A00AA]">
-                    {data.professionalRegistry}
-                  </span>
-                )}
+            <div className="flex items-start gap-4">
+              {data.avatarUrl && (
+                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-[#E4E2EE] bg-[#F3E8FA] shadow-xs">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={data.avatarUrl}
+                    alt={`Foto de ${data.displayName}`}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              )}
+              <div>
+                <Badge variant="purpleSoft" className="mb-2">
+                  Agendamento Online • Horário de Brasília
+                </Badge>
+                <h1 className="text-2xl font-extrabold tracking-tight text-[#282828]">
+                  {data.displayName}
+                </h1>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#282828]/65">
+                  {data.professionalTitle && <span>{data.professionalTitle}</span>}
+                  {data.professionalRegistry && (
+                    <span className="font-semibold text-[#7A00AA]">
+                      {data.professionalRegistry}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 

@@ -7,7 +7,11 @@
 export function isNextRedirectError(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
   const digest = (error as { digest?: unknown }).digest;
-  return typeof digest === "string" && digest.startsWith("NEXT_REDIRECT");
+  if (typeof digest === "string" && digest.startsWith("NEXT_REDIRECT")) {
+    return true;
+  }
+  const message = (error as { message?: unknown }).message;
+  return message === "NEXT_REDIRECT";
 }
 
 function getErrorCode(error: unknown): string | null {

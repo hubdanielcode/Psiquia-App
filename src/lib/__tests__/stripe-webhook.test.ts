@@ -117,6 +117,26 @@ test("stripe webhook returns 400 when signature verification fails or payload is
         assert.equal(res.status, 400);
         const body = (await res.json()) as { error?: string };
         assert.ok(body.error?.includes("Assinatura"));
+
+        // Signed with the RIGHT secret, then body tampered in transit -> must also reject with 400
+        const validSignedReq = createSignedWebhookRequest(
+          { id: "evt_orig", type: "customer.created", data: { object: { amount: 100 } } },
+          TEST_WEBHOOK_SECRET
+        );
+        const tamperedReq = new Request("http://localhost:3000/api/stripe/webhook", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "stripe-signature": validSignedReq.headers.get("stripe-signature")!,
+          },
+          body: JSON.stringify({
+            id: "evt_orig",
+            type: "customer.created",
+            data: { object: { amount: 999999 } },
+          }),
+        });
+        const tamperedRes = await POST(tamperedReq);
+        assert.equal(tamperedRes.status, 400);
       }
     )
   );

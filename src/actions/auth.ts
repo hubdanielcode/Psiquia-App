@@ -22,6 +22,7 @@ import {
   getClientIpFromHeaders,
 } from "@/lib/rate-limit";
 import { sendPasswordResetEmail } from "@/lib/email";
+import { getAppBaseUrl } from "@/lib/stripe";
 
 export interface ActionResult<T = undefined> {
   success: boolean;
@@ -164,7 +165,9 @@ export async function signUpAction(input: {
   }
 }
 
-export async function signInWithGoogleAction(): Promise<ActionResult> {
+export async function signInWithGoogleAction(): Promise<
+  ActionResult<{ url: string }>
+> {
   if (!isGoogleAuthConfigured()) {
     return {
       success: false,
@@ -174,8 +177,24 @@ export async function signInWithGoogleAction(): Promise<ActionResult> {
   }
 
   try {
-    await signIn("google", { redirectTo: "/dashboard" });
-    return { success: true, message: "Redirecionando para o Google..." };
+    const redirectUrl = await signIn("google", {
+      redirectTo: "/dashboard",
+      redirect: false,
+    });
+
+    if (typeof redirectUrl !== "string" || !redirectUrl.trim()) {
+      return {
+        success: false,
+        message:
+          "Não foi possível iniciar o login com Google agora. Tente novamente ou entre com e-mail e senha.",
+      };
+    }
+
+    return {
+      success: true,
+      message: "Redirecionando para o Google...",
+      data: { url: redirectUrl },
+    };
   } catch (error) {
     if (isNextRedirectError(error)) {
       throw error;
@@ -246,8 +265,8 @@ export async function requestPasswordResetAction(input: {
       },
     });
 
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-    const resetUrl = `${baseUrl.replace(/\/+$/, "")}/recover-password?token=${rawToken}`;
+    const baseUrl = getAppBaseUrl();
+    const resetUrl = `${baseUrl}/recover-password?token=${rawToken}`;
 
     const emailResult = await sendPasswordResetEmail({
       to: email,

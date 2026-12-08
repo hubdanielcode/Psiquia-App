@@ -13,6 +13,8 @@ const ENV_KEYS = [
   "STRIPE_PRICE_ID_PRO_YEARLY",
   "NEXT_PUBLIC_APP_URL",
   "AUTH_URL",
+  "VERCEL_PROJECT_PRODUCTION_URL",
+  "VERCEL_URL",
 ] as const;
 
 function withEnv(
@@ -141,6 +143,44 @@ test("getAppBaseUrl prioritizes NEXT_PUBLIC_APP_URL, falls back to AUTH_URL and 
     {
       NEXT_PUBLIC_APP_URL: undefined,
       AUTH_URL: undefined,
+      VERCEL_PROJECT_PRODUCTION_URL: "marcai-app-nvt7.vercel.app",
+      VERCEL_URL: "marcai-preview-123.vercel.app",
+    },
+    () => {
+      assert.equal(getAppBaseUrl(), "https://marcai-app-nvt7.vercel.app");
+    }
+  );
+
+  withEnv(
+    {
+      NEXT_PUBLIC_APP_URL: undefined,
+      AUTH_URL: undefined,
+      VERCEL_PROJECT_PRODUCTION_URL: "   ",
+      VERCEL_URL: "https://marcai-preview-123.vercel.app/",
+    },
+    () => {
+      assert.equal(getAppBaseUrl(), "https://marcai-preview-123.vercel.app");
+    }
+  );
+
+  withEnv(
+    {
+      NEXT_PUBLIC_APP_URL: undefined,
+      AUTH_URL: undefined,
+      VERCEL_PROJECT_PRODUCTION_URL: undefined,
+      VERCEL_URL: "marcai-preview-123.vercel.app",
+    },
+    () => {
+      assert.equal(getAppBaseUrl(), "https://marcai-preview-123.vercel.app");
+    }
+  );
+
+  withEnv(
+    {
+      NEXT_PUBLIC_APP_URL: undefined,
+      AUTH_URL: undefined,
+      VERCEL_PROJECT_PRODUCTION_URL: undefined,
+      VERCEL_URL: undefined,
     },
     () => {
       assert.equal(getAppBaseUrl(), "http://localhost:3000");

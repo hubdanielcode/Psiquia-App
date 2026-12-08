@@ -74,6 +74,9 @@ const COPILOT_STARTERS = [
   "Quais pacientes sumiram e como preencher meus horários vazios?",
   "Faça um resumo financeiro deste mês",
   "Escreva uma cobrança gentil no WhatsApp para o próximo pagamento pendente",
+  "Crie uma bio ética (CFP) para meu Instagram com meu link de agendamento",
+  "Escreva um roteiro educativo (CFP) de carrossel sobre ansiedade no dia a dia",
+  "Escreva uma mensagem ética para divulgar meus horários livres desta semana no WhatsApp",
 ] as const;
 
 export function VirtualAssistantDrawer({

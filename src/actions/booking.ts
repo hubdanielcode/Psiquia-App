@@ -5,37 +5,16 @@ import { headers } from "next/headers";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
-import {
-  checkRateLimit,
-  formatRateLimitMessage,
-  getClientIpFromHeaders,
-} from "@/lib/rate-limit";
+import { checkRateLimit, formatRateLimitMessage, getClientIpFromHeaders } from "@/lib/rate-limit";
 import { pixSettingsSchema } from "@/lib/pix-brcode";
-import {
-  DEFAULT_SCHEDULE_CONFIG,
-  getSlotBlockReason,
-  type BlockedSlotDTO,
-  type ScheduleConfigDTO,
-} from "@/lib/clinic-utils";
-import {
-  computePublicAvailableSlots,
-  doesSlotOverlapBooked,
-  normalizeBookingSlug,
-  type PublicAvailableDay,
-} from "@/lib/booking-utils";
-import {
-  addDaysUTC3,
-  formatDateISOKeyUTC3,
-  formatHourLabel,
-  getUTC3Parts,
-} from "@/lib/date-utils";
+import { DEFAULT_SCHEDULE_CONFIG, getSlotBlockReason, type BlockedSlotDTO, type ScheduleConfigDTO } from "@/lib/clinic-utils";
+import { computePublicAvailableSlots, doesSlotOverlapBooked, normalizeBookingSlug, type PublicAvailableDay } from "@/lib/booking-utils";
+import { addDaysUTC3, formatDateISOKeyUTC3, formatHourLabel, getUTC3Parts } from "@/lib/date-utils";
 import { normalizeBrazilWhatsAppPhone } from "@/lib/assistant-utils";
-import {
-  bookingAndFiscalProfileSchema,
-  publicBookingRequestSchema,
-} from "@/lib/validations";
+import { bookingAndFiscalProfileSchema, publicBookingRequestSchema } from "@/lib/validations";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { pushAppointmentToGoogleCalendar } from "@/lib/google-calendar-sync";
+import { DEFAULT_COMMISSION_PERCENT, calculateLeadCommissionCents, normalizeAcquisitionSource } from "@/lib/directory-utils";
 import type { ActionResult } from "@/actions/auth";
 
 export interface BookingAndFiscalProfileDTO {
@@ -55,9 +34,15 @@ export interface BookingAndFiscalProfileDTO {
 export interface PublicBookingPageDTO {
   slug: string;
   displayName: string;
+  avatarUrl?: string | null;
   professionalTitle: string | null;
   professionalRegistry: string | null;
   bookingDescription: string | null;
+  specialties: string[];
+  approach: string | null;
+  modality: string;
+  city: string | null;
+  state: string | null;
   slotDurationMinutes: number;
   defaultBookingPriceCents: number | null;
   availableDays: PublicAvailableDay[];
@@ -107,9 +92,7 @@ export async function getBookingAndFiscalProfileForCurrentUser(): Promise<Bookin
   };
 }
 
-export async function updateBookingAndFiscalProfileAction(
-  input: BookingAndFiscalProfileDTO
-): Promise<ActionResult<BookingAndFiscalProfileDTO>> {
+export async function updateBookingAndFiscalProfileAction(input: BookingAndFiscalProfileDTO): Promise<ActionResult<BookingAndFiscalProfileDTO>> {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) {
@@ -133,8 +116,7 @@ export async function updateBookingAndFiscalProfileAction(
   if (!parsedPix.success) {
     return {
       success: false,
-      message:
-        parsedPix.error.issues[0]?.message ?? "Revise os dados da chave Pix.",
+      message: parsedPix.error.issues[0]?.message ?? "Revise os dados da chave Pix.",
       fieldErrors: parsedPix.error.flatten().fieldErrors,
     };
   }
@@ -176,9 +158,7 @@ export async function updateBookingAndFiscalProfileAction(
         defaultBookingPriceCents: parsed.data.defaultBookingPriceCents,
         bookingDescription: parsed.data.bookingDescription,
         ...(input.pixKey !== undefined ? { pixKey: parsedPix.data.pixKey } : {}),
-        ...(input.pixReceiverName !== undefined
-          ? { pixReceiverName: parsedPix.data.pixReceiverName }
-          : {}),
+        ...(input.pixReceiverName !== undefined ? { pixReceiverName: parsedPix.data.pixReceiverName } : {}),
         ...(input.pixCity !== undefined ? { pixCity: parsedPix.data.pixCity } : {}),
       },
     });
@@ -207,10 +187,7 @@ export async function updateBookingAndFiscalProfileAction(
       },
     };
   } catch (error) {
-    const code =
-      typeof error === "object" && error !== null && "code" in error
-        ? String((error as { code?: unknown }).code)
-        : null;
+    const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code) : null;
     if (code === "P2002") {
       return {
         success: false,
@@ -222,17 +199,12 @@ export async function updateBookingAndFiscalProfileAction(
     console.error("updateBookingAndFiscalProfileAction error:", error);
     return {
       success: false,
-      message: getFriendlyErrorMessage(
-        error,
-        "Não foi possível salvar suas configurações agora."
-      ),
+      message: getFriendlyErrorMessage(error, "Não foi possível salvar suas configurações agora."),
     };
   }
 }
 
-export async function getPublicBookingPageData(
-  rawSlug: string
-): Promise<PublicBookingPageDTO | null> {
+export async function getPublicBookingPageData(rawSlug: string): Promise<PublicBookingPageDTO | null> {
   const slug = normalizeBookingSlug(rawSlug);
   if (!slug) return null;
 
@@ -243,6 +215,7 @@ export async function getPublicBookingPageData(
         select: {
           id: true,
           name: true,
+          image: true,
           subscription: true,
           blockedSlots: true,
         },
@@ -274,10 +247,7 @@ export async function getPublicBookingPageData(
     workStartMinutes: configRow.workStartMinutes,
     workEndMinutes: configRow.workEndMinutes,
     slotDurationMinutes: configRow.slotDurationMinutes,
-    workingDays:
-      configRow.workingDays.length > 0
-        ? configRow.workingDays
-        : DEFAULT_SCHEDULE_CONFIG.workingDays,
+    workingDays: configRow.workingDays.length > 0 ? configRow.workingDays : DEFAULT_SCHEDULE_CONFIG.workingDays,
   };
 
   const blockedSlots: BlockedSlotDTO[] = configRow.user.blockedSlots.map((b) => ({
@@ -289,24 +259,37 @@ export async function getPublicBookingPageData(
     endMinutes: b.endMinutes,
   }));
 
-  const availableDays = computePublicAvailableSlots(
-    scheduleConfig,
-    blockedSlots,
-    booked,
-    now,
-    14
-  );
+  const availableDays = computePublicAvailableSlots(scheduleConfig, blockedSlots, booked, now, 14);
 
   return {
     slug,
     displayName: configRow.clinicName || configRow.user.name || "Profissional Marcaí",
+    avatarUrl: configRow.user.image ?? null,
     professionalTitle: configRow.professionalTitle,
     professionalRegistry: configRow.professionalRegistry,
     bookingDescription: configRow.bookingDescription,
+    specialties: configRow.specialties ?? [],
+    approach: configRow.approach ?? null,
+    modality: configRow.modality || "ONLINE",
+    city: configRow.city ?? null,
+    state: configRow.state ?? null,
     slotDurationMinutes: configRow.slotDurationMinutes,
     defaultBookingPriceCents: configRow.defaultBookingPriceCents,
     availableDays,
   };
+}
+
+export async function recordPublicProfileView(slug: string): Promise<void> {
+  const normalized = normalizeBookingSlug(slug);
+  if (!normalized) return;
+  try {
+    await prisma.clinicScheduleConfig.updateMany({
+      where: { bookingSlug: normalized, bookingEnabled: true },
+      data: { profileViews: { increment: 1 } },
+    });
+  } catch {
+    // Non-critical analytics counter; never block page render
+  }
 }
 
 export async function createPublicBookingAction(input: {
@@ -318,6 +301,7 @@ export async function createPublicBookingAction(input: {
   hour: number;
   minute?: number;
   notes?: string | null;
+  source?: string | null;
 }): Promise<ActionResult<PublicBookingConfirmationDTO>> {
   const parsed = publicBookingRequestSchema.safeParse(input);
   if (!parsed.success) {
@@ -381,10 +365,7 @@ export async function createPublicBookingAction(input: {
       workStartMinutes: configRow.workStartMinutes,
       workEndMinutes: configRow.workEndMinutes,
       slotDurationMinutes: slotDuration,
-      workingDays:
-        configRow.workingDays.length > 0
-          ? configRow.workingDays
-          : DEFAULT_SCHEDULE_CONFIG.workingDays,
+      workingDays: configRow.workingDays.length > 0 ? configRow.workingDays : DEFAULT_SCHEDULE_CONFIG.workingDays,
     };
 
     const blockedSlots: BlockedSlotDTO[] = configRow.user.blockedSlots.map((b) => ({
@@ -396,14 +377,7 @@ export async function createPublicBookingAction(input: {
       endMinutes: b.endMinutes,
     }));
 
-    const blockReason = getSlotBlockReason(
-      targetIsoKey,
-      targetParts.dayOfWeek,
-      startMinutes,
-      slotDuration,
-      scheduleConfig,
-      blockedSlots
-    );
+    const blockReason = getSlotBlockReason(targetIsoKey, targetParts.dayOfWeek, startMinutes, slotDuration, scheduleConfig, blockedSlots);
 
     if (blockReason) {
       return {
@@ -438,6 +412,8 @@ export async function createPublicBookingAction(input: {
       };
     }
 
+    const acquisitionSource = normalizeAcquisitionSource(input.source, "DIRECT_LINK");
+
     // Match or create normalized Patient profile automatically
     const normalizedPhone = normalizeBrazilWhatsAppPhone(parsed.data.phone);
     const existingPatients = await prisma.patient.findMany({
@@ -447,11 +423,9 @@ export async function createPublicBookingAction(input: {
 
     let matchedPatient = existingPatients.find(
       (p) =>
-        (parsed.data.cpf && p.cpf === parsed.data.cpf) ||
-        (normalizedPhone &&
-          p.phone &&
-          normalizeBrazilWhatsAppPhone(p.phone) === normalizedPhone)
+        (parsed.data.cpf && p.cpf === parsed.data.cpf) || (normalizedPhone && p.phone && normalizeBrazilWhatsAppPhone(p.phone) === normalizedPhone),
     );
+    const isBrandNewPatient = !matchedPatient;
 
     if (!matchedPatient) {
       matchedPatient = await prisma.patient.create({
@@ -461,6 +435,7 @@ export async function createPublicBookingAction(input: {
           phone: parsed.data.phone,
           cpf: parsed.data.cpf,
           defaultPriceCents: configRow.defaultBookingPriceCents,
+          acquisitionSource,
         },
         select: { id: true, cpf: true, phone: true },
       });
@@ -476,20 +451,35 @@ export async function createPublicBookingAction(input: {
         durationMinutes: slotDuration,
         priceCents: configRow.defaultBookingPriceCents,
         isPaid: false,
-        whatsappCallLink:
-          configRow.whatsappVideoCallsEnabled && configRow.defaultWhatsappCallLink
-            ? configRow.defaultWhatsappCallLink
-            : null,
-        notes: parsed.data.notes
-          ? `[Agendamento Online] ${parsed.data.notes}`
-          : "[Agendamento Online]",
+        acquisitionSource,
+        whatsappCallLink: configRow.whatsappVideoCallsEnabled && configRow.defaultWhatsappCallLink ? configRow.defaultWhatsappCallLink : null,
+        notes: parsed.data.notes ? `[Agendamento Online] ${parsed.data.notes}` : "[Agendamento Online]",
       },
     });
+
+    // Zero-risk 20% commission tracking: ONLY for brand-new patients acquired via /psicologos
+    // when the professional explicitly opted into performance commission.
+    const sessionPriceCents = configRow.defaultBookingPriceCents ?? 0;
+    if (acquisitionSource === "MARKETPLACE" && isBrandNewPatient && configRow.commissionOptIn && sessionPriceCents > 0) {
+      await prisma.acquisitionLead.create({
+        data: {
+          userId,
+          patientId: matchedPatient.id,
+          appointmentId: created.id,
+          source: "MARKETPLACE",
+          sessionPriceCents,
+          commissionPercent: DEFAULT_COMMISSION_PERCENT,
+          commissionCents: calculateLeadCommissionCents(sessionPriceCents, DEFAULT_COMMISSION_PERCENT),
+          status: "BOOKED",
+        },
+      });
+    }
 
     await pushAppointmentToGoogleCalendar(userId, created);
 
     revalidatePath("/dashboard");
     revalidatePath("/patients");
+    revalidatePath("/marketing");
     revalidatePath(`/agendar/${parsed.data.slug}`);
 
     return {
@@ -508,10 +498,7 @@ export async function createPublicBookingAction(input: {
     console.error("createPublicBookingAction error:", error);
     return {
       success: false,
-      message: getFriendlyErrorMessage(
-        error,
-        "Não foi possível concluir o agendamento agora. Tente novamente em instantes."
-      ),
+      message: getFriendlyErrorMessage(error, "Não foi possível concluir o agendamento agora. Tente novamente em instantes."),
     };
   }
 }

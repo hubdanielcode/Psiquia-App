@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { authConfig } from "../../auth.config";
+import { authConfig, getGoogleOAuthCredentials } from "../../auth.config";
 import { config as middlewareConfig } from "../../middleware";
 import { detectInAppBrowser, getAuthErrorMessage } from "../auth-utils";
 
@@ -25,6 +25,8 @@ test("middleware matcher covers all protected and auth routes while excluding pu
     "/patients/:path*",
     "/fiscal/:path*",
     "/integrations/:path*",
+    "/marketing/:path*",
+    "/profile/:path*",
     "/auth",
     "/sign-in",
     "/sign-up",
@@ -41,6 +43,7 @@ test("middleware matcher covers all protected and auth routes while excluding pu
     "/api/cron/whatsapp-reminders",
     "/api/cron/google-sync",
     "/agendar/dra-camila",
+    "/psicologos",
     "/termos",
     "/privacidade",
     "/dpa",
@@ -64,6 +67,9 @@ test("authorized callback blocks unauthenticated access to /dashboard, /billing,
     "/fiscal",
     "/fiscal/export",
     "/integrations",
+    "/marketing",
+    "/profile",
+    "/profile/settings",
   ]) {
     assert.equal(
       await authorized({ auth: null, request: makeRequest(protectedPath) }),
@@ -80,6 +86,7 @@ test("authorized callback blocks unauthenticated access to /dashboard, /billing,
     "/sign-up",
     "/recover-password",
     "/agendar/dra-camila-silva",
+    "/psicologos",
     "/api/stripe/webhook",
     "/api/webhooks/whatsapp",
     "/termos",
@@ -111,7 +118,10 @@ test("authorized callback allows protected routes and redirects auth routes when
     "/patients",
     "/fiscal",
     "/integrations",
+    "/marketing",
+    "/profile",
     "/agendar/dra-camila-silva",
+    "/psicologos",
     "/",
     "/recover-password",
     "/api/stripe/webhook",
@@ -164,6 +174,38 @@ test("jwt and session callbacks propagate user.id safely and handle missing IDs"
   } as Parameters<typeof jwt>[0]);
   assert.equal(tokenMissingUserId?.id, "uuid-user-42");
 
+  // JWT callback strips base64 data URLs from token.picture (4KB cookie limit)
+  // while preserving standard HTTPS Google profile photos
+  const tokenWithDataPicture = await jwt({
+    token: {
+      sub: "sub-1",
+      id: "uuid-user-42",
+      picture: "data:image/webp;base64,UklGRh4AAABXRUJQ",
+    },
+    account: null,
+  } as unknown as Parameters<typeof jwt>[0]);
+  assert.equal(tokenWithDataPicture?.picture, undefined);
+
+  const tokenWithUppercaseDataPicture = await jwt({
+    token: {
+      sub: "sub-1",
+      id: "uuid-user-42",
+      picture: "  DATA:image/jpeg;base64,/9j/4AAQ",
+    },
+    account: null,
+  } as unknown as Parameters<typeof jwt>[0]);
+  assert.equal(tokenWithUppercaseDataPicture?.picture, undefined);
+
+  const tokenWithHttpsPicture = await jwt({
+    token: {
+      sub: "sub-1",
+      id: "uuid-user-42",
+      picture: "https://lh3.googleusercontent.com/a/photo",
+    },
+    account: null,
+  } as unknown as Parameters<typeof jwt>[0]);
+  assert.equal(tokenWithHttpsPicture?.picture, "https://lh3.googleusercontent.com/a/photo");
+
   const hydratedSession = await sessionCb({
     session: {
       user: { id: "", email: "doc@clinica.com", name: "Dra. Ana" },
@@ -212,4 +254,37 @@ test("getAuthErrorMessage maps Auth.js OAuth error codes to friendly PT-BR messa
   assert.match(getAuthErrorMessage("AccessDenied") ?? "", /cancelado ou não autorizado/i);
   assert.match(getAuthErrorMessage("Configuration") ?? "", /e-mail e senha/i);
   assert.match(getAuthErrorMessage("UnknownErrorCode") ?? "", /Tente novamente/i);
+});
+
+test("getGoogleOAuthCredentials trims whitespace, supports AUTH_GOOGLE_* fallback, and rejects incomplete pairs", () => {
+  assert.deepEqual(
+    getGoogleOAuthCredentials({
+      GOOGLE_CLIENT_ID: "  client-123.apps.googleusercontent.com \n",
+      GOOGLE_CLIENT_SECRET: "\t secret-abc  ",
+    }),
+    {
+      clientId: "client-123.apps.googleusercontent.com",
+      clientSecret: "secret-abc",
+    }
+  );
+
+  assert.deepEqual(
+    getGoogleOAuthCredentials({
+      AUTH_GOOGLE_ID: "authjs-id",
+      AUTH_GOOGLE_SECRET: "authjs-secret",
+    }),
+    {
+      clientId: "authjs-id",
+      clientSecret: "authjs-secret",
+    }
+  );
+
+  assert.equal(
+    getGoogleOAuthCredentials({
+      GOOGLE_CLIENT_ID: "   ",
+      GOOGLE_CLIENT_SECRET: "secret-abc",
+    }),
+    null
+  );
+  assert.equal(getGoogleOAuthCredentials({}), null);
 });

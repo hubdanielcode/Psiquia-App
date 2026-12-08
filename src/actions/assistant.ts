@@ -36,6 +36,8 @@ import {
 } from "@/lib/assistant-copilot";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { getServerGeminiApiKey } from "@/lib/gemini-env";
+import { getAppBaseUrl } from "@/lib/stripe";
+import { formatLocationLabel } from "@/lib/directory-utils";
 import type { ActionResult } from "@/actions/auth";
 
 export type {
@@ -306,8 +308,27 @@ export async function askAssistantCopilotAction(input: {
     interval: `${formatMinutesToTimeLabel(b.startMinutes)}–${formatMinutesToTimeLabel(b.endMinutes)}`,
   }));
 
+  const publicBookingUrl =
+    scheduleRow?.bookingEnabled && scheduleRow.bookingSlug
+      ? `${getAppBaseUrl()}/agendar/${scheduleRow.bookingSlug}?src=direct`
+      : null;
+
+  const professionalProfileSummary = [
+    scheduleRow?.clinicName ? `Nome/Clínica: ${scheduleRow.clinicName}` : null,
+    scheduleRow?.professionalTitle ? `Título: ${scheduleRow.professionalTitle}` : null,
+    scheduleRow?.professionalRegistry ? `Registro (CRP/CRM): ${scheduleRow.professionalRegistry}` : null,
+    scheduleRow?.approach ? `Abordagem: ${scheduleRow.approach}` : null,
+    scheduleRow?.specialties && scheduleRow.specialties.length > 0
+      ? `Especialidades: ${scheduleRow.specialties.join(", ")}`
+      : null,
+    `Atendimento: ${formatLocationLabel(scheduleRow?.city, scheduleRow?.state, scheduleRow?.modality)}`,
+    publicBookingUrl ? `Link público de agendamento: ${publicBookingUrl}` : null,
+  ]
+    .filter(Boolean)
+    .join(" | ");
+
   const systemInstruction = [
-    "Você é o Copiloto IA do Marcaí Pro, assistente clínico de agenda e financeiro para profissionais brasileiros.",
+    "Você é o Copiloto IA do Marcaí Pro, assistente clínico de agenda, financeiro e divulgação ética para profissionais brasileiros.",
     "Regras obrigatórias:",
     "- Responda sempre em Português do Brasil (PT-BR), de forma cordial, direta e útil.",
     "- Todas as datas e horários são estritamente no fuso horário de Brasília (UTC-3), mas NÃO mencione a sigla 'UTC-3' nas respostas ao profissional (escreva datas e horários naturalmente).",
@@ -321,10 +342,12 @@ export async function askAssistantCopilotAction(input: {
     `- Se o profissional pedir para agendar ou remarcar em um dia ABERTO sem informar o horário (dentro do expediente ${workStartLabel}–${workEndLabel}), NÃO chute o horário: pergunte qual horário ele prefere (sugerindo horários livres disponíveis na data) e deixe proposedAction como null até ele informar.`,
     "- Para ações que alteram a agenda (create_appointment, mark_paid, reschedule_appointment) quando todos os dados obrigatórios (paciente, data aberta e hora disponível) estiverem claros, preencha proposedAction (incluindo isPaid=true se o paciente já pagou) e explique no campo reply o que será feito ao clicar em Confirmar.",
     "- Se o profissional pedir para redigir uma mensagem de cobrança, confirmação ou reagendamento, preencha whatsappDraft com a mensagem pronta e informe o telefone do paciente caso esteja cadastrado.",
+    "- DIVULGAÇÃO ÉTICA (CFP): Quando o profissional pedir bio do Instagram, roteiro de post/carrossel educativo ou texto de divulgação de horários abertos, siga estritamente o Código de Ética Profissional do Psicólogo (CFP): use tom informativo e psicoeducativo, inclua o registro (CRP) e o link público de agendamento quando disponíveis no perfil abaixo, e NUNCA faça promessa de cura, resultados garantidos, sensacionalismo, urgência comercial ou descontos/promoções de preço.",
     neutralCopyEnabled
       ? "- MODO NEUTRO CFP ATIVO: Ao redigir qualquer mensagem em whatsappDraft, use linguagem estritamente neutra ('compromisso' ou 'horário agendado'), nunca mencione 'sessão', 'terapia', 'consulta clínica' ou nome de especialidade."
       : "- Mantenha mensagens de WhatsApp cordiais, respeitosas e objetivas.",
     "",
+    `Perfil público do profissional: ${professionalProfileSummary}`,
     `Agora (UTC-3): ${WEEKDAY_NAMES_PT_BR[nowParts.dayOfWeek]}, ${formatDateDDMMYY(now)}, ${String(nowParts.hour).padStart(2, "0")}:${String(nowParts.minute).padStart(2, "0")}h.`,
     `Resumo financeiro do mês atual: recebido=${formatBRL(finance.monthReceivedCents)} (${finance.monthPaidCount} pagas), pendente no mês=${formatBRL(finance.monthPendingCents)} (${finance.monthUnpaidCount} pendentes), total pendente geral=${formatBRL(finance.totalPendingCents)} (${finance.totalUnpaidCount} pendentes).`,
     `Insights proativos da agenda (risco de abandono e lacunas): ${proactiveInsights.promptSummary}`,

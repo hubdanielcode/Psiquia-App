@@ -10,6 +10,8 @@ export const config = {
     "/patients/:path*",
     "/fiscal/:path*",
     "/integrations/:path*",
+    "/marketing/:path*",
+    "/profile/:path*",
     "/auth",
     "/sign-in",
     "/sign-up",

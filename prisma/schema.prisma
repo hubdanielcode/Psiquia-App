@@ -26,6 +26,7 @@ model User {
   subscription       Subscription?
   whatsappLogs       WhatsAppReminderLog[]
   googleCalendar     GoogleCalendarIntegration?
+  acquisitionLeads   AcquisitionLead[]
 
   @@map("users")
 }
@@ -78,17 +79,19 @@ model Appointment {
   googleEventId      String?
   meetLink           String?
   whatsappCallLink   String?
+  acquisitionSource  String             @default("MANUAL")
   userId             String             @db.Uuid
   patientId          String?            @db.Uuid
   seriesId           String?            @db.Uuid
   created_at         DateTime           @default(now()) @db.Timestamptz(6)
   updated_at         DateTime           @updatedAt @db.Timestamptz(6)
 
-  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  patient       Patient?              @relation(fields: [patientId], references: [id], onDelete: SetNull)
-  series        AppointmentSeries?    @relation(fields: [seriesId], references: [id], onDelete: SetNull)
-  clinicalNotes ClinicalNote[]
-  whatsappLogs  WhatsAppReminderLog[]
+  user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patient         Patient?              @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  series          AppointmentSeries?    @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  clinicalNotes   ClinicalNote[]
+  whatsappLogs    WhatsAppReminderLog[]
+  acquisitionLead AcquisitionLead?
 
   @@index([userId, date])
   @@index([userId, googleEventId])
@@ -108,13 +111,15 @@ model Patient {
   packageCredits    Int                 @default(0)
   packageTotal      Int                 @default(0)
   notes             String?
+  acquisitionSource String              @default("MANUAL")
   created_at        DateTime            @default(now()) @db.Timestamptz(6)
   updated_at        DateTime            @updatedAt @db.Timestamptz(6)
 
-  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  appointments  Appointment[]
-  series        AppointmentSeries[]
-  clinicalNotes ClinicalNote[]
+  user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointments     Appointment[]
+  series           AppointmentSeries[]
+  clinicalNotes    ClinicalNote[]
+  acquisitionLeads AcquisitionLead[]
 
   @@index([userId, name])
   @@map("patients")
@@ -144,11 +149,21 @@ model ClinicScheduleConfig {
   pixKey                   String?
   pixReceiverName          String?
   pixCity                  String?
+  directoryListed          Boolean  @default(false)
+  commissionOptIn          Boolean  @default(false)
+  specialties              String[] @default([])
+  approach                 String?
+  modality                 String   @default("ONLINE")
+  city                     String?
+  state                    String?
+  acceptingNewPatients     Boolean  @default(true)
+  profileViews             Int      @default(0)
   created_at               DateTime @default(now()) @db.Timestamptz(6)
   updated_at               DateTime @updatedAt @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([directoryListed, bookingEnabled])
   @@map("clinic_schedule_configs")
 }
 
@@ -274,4 +289,26 @@ model GoogleCalendarIntegration {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("google_calendar_integrations")
+}
+
+model AcquisitionLead {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @db.Uuid
+  patientId         String?  @db.Uuid
+  appointmentId     String?  @unique @db.Uuid
+  source            String   @default("MARKETPLACE")
+  sessionPriceCents Int
+  commissionPercent Int      @default(20)
+  commissionCents   Int
+  status            String   @default("BOOKED")
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime @updatedAt @db.Timestamptz(6)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patient     Patient?     @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([userId, created_at])
+  @@map("acquisition_leads")
 }

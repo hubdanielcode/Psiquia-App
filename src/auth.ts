@@ -3,7 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { authConfig } from "@/auth.config";
+import { authConfig, getGoogleOAuthCredentials } from "@/auth.config";
 import { signInSchema } from "@/lib/validations";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -41,7 +41,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           id: user.id,
           name: user.name,
           email: user.email,
-          image: user.image,
+          image: user.image?.startsWith("data:") ? null : user.image,
         };
       },
     }),
@@ -49,7 +49,5 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 });
 
 export function isGoogleAuthConfigured(): boolean {
-  return Boolean(
-    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
-  );
+  return getGoogleOAuthCredentials() !== null;
 }

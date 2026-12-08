@@ -161,6 +161,23 @@ CREATE TABLE IF NOT EXISTS public.subscriptions (
 
 CREATE INDEX IF NOT EXISTS subscriptions_status_idx ON public.subscriptions (status);
 
+CREATE TABLE IF NOT EXISTS public.acquisition_leads (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "userId" uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  "patientId" uuid REFERENCES public.patients(id) ON DELETE SET NULL,
+  "appointmentId" uuid UNIQUE REFERENCES public.appointments(id) ON DELETE SET NULL,
+  source text NOT NULL DEFAULT 'MARKETPLACE',
+  "sessionPriceCents" integer NOT NULL,
+  "commissionPercent" integer NOT NULL DEFAULT 20,
+  "commissionCents" integer NOT NULL,
+  status text NOT NULL DEFAULT 'BOOKED',
+  created_at timestamptz(6) NOT NULL DEFAULT now(),
+  updated_at timestamptz(6) NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS acquisition_leads_userId_status_idx ON public.acquisition_leads ("userId", status);
+CREATE INDEX IF NOT EXISTS acquisition_leads_userId_created_at_idx ON public.acquisition_leads ("userId", created_at);
+
 -- Lock down all tables against direct Supabase Data API (anon / authenticated) access
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.accounts ENABLE ROW LEVEL SECURITY;
@@ -172,6 +189,7 @@ ALTER TABLE public.clinic_schedule_configs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.blocked_slots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.appointment_series ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.clinical_notes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.acquisition_leads ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.users FROM anon, authenticated;
 REVOKE ALL ON TABLE public.accounts FROM anon, authenticated;
@@ -183,3 +201,4 @@ REVOKE ALL ON TABLE public.clinic_schedule_configs FROM anon, authenticated;
 REVOKE ALL ON TABLE public.blocked_slots FROM anon, authenticated;
 REVOKE ALL ON TABLE public.appointment_series FROM anon, authenticated;
 REVOKE ALL ON TABLE public.clinical_notes FROM anon, authenticated;
+REVOKE ALL ON TABLE public.acquisition_leads FROM anon, authenticated;

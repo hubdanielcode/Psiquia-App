@@ -235,10 +235,11 @@ test("computePublicAvailableSlots excludes lead time, blocks, holidays, days off
     },
   ];
 
-  const days = computePublicAvailableSlots(config, blocked, booked, now, 3, 120);
+  const days = computePublicAvailableSlots(config, blocked, booked, now, 5, 120);
   // Day 0 (Mon): 08/09/10 excluded by 2h lead time (<11:00), 11 booked, 12 blocked -> 13:00, 14:00 open
   // Day 1 (Tue): all 08:00..14:00 open
   // Day 2 (Wed): fully blocked by holiday -> omitted from result
+  // Day 3 (Thu) & Day 4 (Fri): non-working weekdays (workingDays=[1,2,3]) -> omitted from result
   assert.equal(days.length, 2);
   assert.deepEqual(
     days[0].slots.map((s) => s.label),

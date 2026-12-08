@@ -6,13 +6,13 @@ Baseado no feedback real da conversa no WhatsApp com **Cassiano Sacramento** e *
 
 ## Resumo dos Insights da Conversa
 
-| Origem na conversa | Dor / Sugestão | Oportunidade no App |
-| :--- | :--- | :--- |
-| **Maiana:** *"Meu celular não quis fazer login"* | Bloqueio no login mobile (muito provável WebView interno do WhatsApp bloqueando Google OAuth `403: disallowed_useragent`, ou ajuste de sessão/UI mobile). | **P0:** Detectar WebView na `/auth` com aviso para abrir no navegador + fallback destacado para E-mail/Senha e revisão do fluxo mobile. |
-| **Você:** *"O nome já está em uso... até eu trocar tudo, não pode sair pro mercado"* | Risco jurídico de marca impedindo divulgação e monetização. | **P1:** Centralizar identidade da marca em `src/lib/brand.ts` para permitir rebrand completo em minutos. |
-| **Cassiano & Maiana:** *"A gente merece o plus vitalício"* / *"Garotos propaganda"* | Ativação manual de plano pago para beta testers e embaixadores sem depender do Stripe. | **P1:** Suporte nativo a `LIFETIME_GRANT` / códigos de convite Pro no modelo `Subscription`. |
-| **Cassiano & Maiana:** *"Você assumir a parte do marketing... pegaria uma %"*, *"Perdi 3 mil em agência sem retorno"*, *"Só pego paciente no boca a boca"*, *"Já pega bastante formados"* | **Maior dor validada:** psicólogos (especialmente recém-formados) não querem pagar mensalidade cara de agência sem garantia; **pagariam uma `%` por paciente novo vinculado pela plataforma**. | **P2 (Core Growth):** Diretório Público de Psicólogos (`/psicologos`) + Atribuição de Leads com Comissão por Resultado + Ferramentas de Divulgação/IA (dentro das regras do CFP). |
-| **Você:** *"Criar um APK... download pra mobile e windows/mac"* | Distribuição como aplicativo instalável. | **P3:** Aproveitar a base PWA já pronta para instalação nativa (Windows/Mac/iOS/Android) + empacotamento Android APK/AAB via **TWA (Bubblewrap)**. |
+| Origem na conversa                                                                                                                                                                        | Dor / Sugestão                                                                                                                                                                                 | Oportunidade no App                                                                                                                                                               |
+| :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Maiana:** _"Meu celular não quis fazer login"_                                                                                                                                          | Bloqueio no login mobile (muito provável WebView interno do WhatsApp bloqueando Google OAuth `403: disallowed_useragent`, ou ajuste de sessão/UI mobile).                                      | **P0:** Detectar WebView na `/auth` com aviso para abrir no navegador + fallback destacado para E-mail/Senha e revisão do fluxo mobile.                                           |
+| **Você:** _"O nome já está em uso... até eu trocar tudo, não pode sair pro mercado"_                                                                                                      | Risco jurídico de marca impedindo divulgação e monetização.                                                                                                                                    | **P1:** Centralizar identidade da marca em `src/lib/brand.ts` para permitir rebrand completo em minutos.                                                                          |
+| **Cassiano & Maiana:** _"A gente merece o plus vitalício"_ / _"Garotos propaganda"_                                                                                                       | Ativação manual de plano pago para beta testers e embaixadores sem depender do Stripe.                                                                                                         | **P1:** Suporte nativo a `LIFETIME_GRANT` / códigos de convite Pro no modelo `Subscription`.                                                                                      |
+| **Cassiano & Maiana:** _"Você assumir a parte do marketing... pegaria uma %"_, _"Perdi 3 mil em agência sem retorno"_, _"Só pego paciente no boca a boca"_, _"Já pega bastante formados"_ | **Maior dor validada:** psicólogos (especialmente recém-formados) não querem pagar mensalidade cara de agência sem garantia; **pagariam uma `%` por paciente novo vinculado pela plataforma**. | **P2 (Core Growth):** Diretório Público de Psicólogos (`/psicologos`) + Atribuição de Leads com Comissão por Resultado + Ferramentas de Divulgação/IA (dentro das regras do CFP). |
+| **Você:** _"Criar um APK... download pra mobile e windows/mac"_                                                                                                                           | Distribuição como aplicativo instalável.                                                                                                                                                       | **P3:** Aproveitar a base PWA já pronta para instalação nativa (Windows/Mac/iOS/Android) + empacotamento Android APK/AAB via **TWA (Bubblewrap)**.                                |
 
 ---
 
@@ -21,9 +21,10 @@ Baseado no feedback real da conversa no WhatsApp com **Cassiano Sacramento** e *
 Antes de mandar o link para mais psicólogos (como sua psicóloga ou amigos do grupo), precisamos garantir que ninguém trave ao abrir o link pelo WhatsApp.
 
 ### O que implementar
+
 1. **Detecção de navegador interno (WebView) em `/auth`:**
    - Criar helper client-side (`isInAppBrowser()`) que detecta User-Agents do WhatsApp, Instagram, Facebook e TikTok.
-   - Quando detectado, exibir um banner claro no topo de `/auth`: *"Você abriu pelo WhatsApp. Para entrar com o Google, toque nos 3 pontinhos e escolha 'Abrir no navegador' — ou entre com e-mail e senha abaixo."* + botão de **Copiar link**.
+   - Quando detectado, exibir um banner claro no topo de `/auth`: _"Você abriu pelo WhatsApp. Para entrar com o Google, toque nos 3 pontinhos e escolha 'Abrir no navegador' — ou entre com e-mail e senha abaixo."_ + botão de **Copiar link**.
 2. **Auditoria de OAuth e Cookies no Mobile:**
    - Validar em `src/auth.config.ts` e nas variáveis de produção da Vercel (`AUTH_URL`, `AUTH_SECRET`, `AUTH_TRUST_HOST=true` e URI de callback no Google Cloud Console).
    - Garantir que erros do Auth.js (`?error=OAuthAccountNotLinked`, `AccessDenied`, `Configuration`) exibam mensagens amigáveis em PT-BR no formulário de login em vez de falhas silenciosas.
@@ -35,11 +36,13 @@ Antes de mandar o link para mais psicólogos (como sua psicóloga ou amigos do g
 Desbloqueia o lançamento comercial (rebrand rápido) e a entrega do **Pro Vitalício** para Maiana, Cassiano e próximos testadores.
 
 ### 1.1 Centralização de Marca (`src/lib/brand.ts`)
+
 - Criar `src/lib/brand.ts` contendo `APP_NAME`, `APP_PRO_NAME`, `APP_DOMAIN`, `SUPPORT_EMAIL`, `LEGAL_ENTITY`, `DEFAULT_DESCRIPTION`.
 - Substituir strings fixas de `"Marcaí"` nos componentes de UI, metadados SEO, recibos PDF, e-mails do Resend, `manifest.webmanifest` e páginas legais (`/termos`, `/privacidade`, `/reembolso`, `/dpa`).
 - **Resultado:** quando você definir o novo nome disponível no INPI, a troca inteira leva poucos minutos sem risco de esquecer o nome antigo em algum recibo ou e-mail.
 
 ### 1.2 Plano Pro Vitalício & Códigos de Convite (`Subscription`)
+
 - Estender `Subscription` em `prisma/schema.prisma` (ou usar `interval: "lifetime"` + campo `grantSource: "STRIPE" | "LIFETIME_BETA" | "INVITE_CODE"`).
 - Atualizar `src/lib/billing.ts` para reconhecer `LIFETIME_BETA` como `isPro: true` sem exibir botão de cancelamento do Stripe e mostrando selo **"Pro Vitalício (Embaixador)"** em `/billing`.
 - Adicionar um script CLI simples (ou tabela `PromoCode` resgatável em `/billing`) para você ativar o Pro Vitalício pelo e-mail do usuário em 1 comando.
@@ -63,6 +66,7 @@ flowchart LR
 ```
 
 ### Etapa 2A — Diretório Público de Psicólogos (`/psicologos`)
+
 Permite que o aplicativo **vincule novos pacientes aos profissionais** usando a própria agenda que você já construiu.
 
 - **Schema (`prisma/schema.prisma`):** adicionar campos opcionais em `ClinicScheduleConfig`:
@@ -76,12 +80,13 @@ Permite que o aplicativo **vincule novos pacientes aos profissionais** usando a 
   - `acceptingNewPatients: Boolean @default(true)`
 - **Nova página pública `/psicologos`:**
   - Busca e filtros por **Especialidade**, **Abordagem**, **Modalidade (Online/Presencial)**, **Cidade/UF** e **Faixa de valor**.
-  - Exibe nome, foto, **CRP validado**, especialidades, valor da sessão e próximo horário livre — clicando em *"Agendar sessão"*, vai direto para `/agendar/[slug]?src=marketplace`.
+  - Exibe nome, foto, **CRP validado**, especialidades, valor da sessão e próximo horário livre — clicando em _"Agendar sessão"_, vai direto para `/agendar/[slug]?src=marketplace`.
 - **SEO Local Automático:**
-  - `generateMetadata` dinâmico + JSON-LD (`Person` / `MedicalBusiness`) em cada perfil público para ranquear no Google (ex.: *"psicólogo online ansiedade"*, *"psicólogo em Ipirá"*).
+  - `generateMetadata` dinâmico + JSON-LD (`Person` / `MedicalBusiness`) em cada perfil público para ranquear no Google (ex.: _"psicólogo online ansiedade"_, _"psicólogo em Ipirá"_).
 
 ### Etapa 2B — Atribuição de Leads & Modelo de Comissão (`%` só se der resultado)
-Resolve diretamente o trauma do Cassiano (*"perdi 3 mil em agência e não voltou nada"*): o psicólogo **não paga nada adiantado** — paga apenas uma `%` sobre a **primeira sessão confirmada/paga** de um paciente novo trazido pela plataforma (ou taxa por lead qualificado).
+
+Resolve diretamente o trauma do Cassiano (_"perdi 3 mil em agência e não voltou nada"_): o psicólogo **não paga nada adiantado** — paga apenas uma `%` sobre a **primeira sessão confirmada/paga** de um paciente novo trazido pela plataforma (ou taxa por lead qualificado).
 
 - **Schema (`prisma/schema.prisma`):**
   - Adicionar `acquisitionSource: String @default("MANUAL")` (`MANUAL` | `DIRECT_LINK` | `MARKETPLACE` | `REFERRAL`) em `Patient` e `Appointment`.
@@ -100,6 +105,7 @@ Resolve diretamente o trauma do Cassiano (*"perdi 3 mil em agência e não volto
   - **V2 (Escala automática):** **Stripe Connect Express** no `/agendar/[slug]` — o paciente paga a 1ª sessão online no ato da reserva e o Stripe já divide automaticamente (`application_fee_amount`) entre você e o psicólogo.
 
 ### Etapa 2C — Ferramentas de "Marketing na Própria Agenda" (Turbo no Boca a Boca)
+
 Mesmo antes de ter tráfego alto no diretório, o app ajuda o psicólogo a converter melhor quem vem do Instagram, rádio (caso do Cassiano!) e indicações:
 
 1. **Cartão Digital / Link da Bio (`/agendar/[slug]` turbinado):**
@@ -107,9 +113,9 @@ Mesmo antes de ter tráfego alto no diretório, o app ajuda o psicólogo a conve
    - **QR Code para impressão/redes** gerado direto no dashboard (ótimo para divulgar em entrevistas de rádio, cartões e stories).
 2. **Modo "Divulgação CFP-Safe" no Assistente Virtual (Gemini):**
    - Reaproveitar `src/lib/assistant-copilot.ts` adicionando atalhos prontos:
-     - *"Criar bio do Instagram com meu link de agendamento"*
-     - *"Escrever texto ético (CFP) sobre [tema] para post/carrossel"*
-     - *"Mensagem de WhatsApp para divulgar horários abertos da semana"*
+     - _"Criar bio do Instagram com meu link de agendamento"_
+     - _"Escrever texto ético (CFP) sobre [tema] para post/carrossel"_
+     - _"Mensagem de WhatsApp para divulgar horários abertos da semana"_
 3. **Link de Indicação ("Boca a Boca Digital"):**
    - Botão no cadastro do paciente / dashboard para copiar um link curto rastreável (`?src=referral`) fácil de encaminhar para amigos/familiares.
 
@@ -130,14 +136,14 @@ Você mencionou gerar APK para mobile e instalador para Windows/Mac. Como o app 
 
 ## Ordem Recomendada de Execução
 
-| Ordem | Entrega | Esforço estimado | Impacto imediato |
-| :---: | :--- | :---: | :--- |
-| **1** | **Fase 0:** Fix de login mobile / WebView do WhatsApp | Pequeno | Destrava Maiana e novos testadores hoje |
-| **2** | **Fase 1.2:** Pro Vitalício para beta testers | Pequeno | Cumpre a promessa com Maiana & Cassiano |
-| **3** | **Fase 1.1:** Centralização de marca (`brand.ts`) | Pequeno | Deixa o app pronto para o novo nome legal |
-| **4** | **Fase 2A + 2C:** Diretório `/psicologos` + Cartão/QR + Presets IA | Médio | Entrega o "vincular paciente ao profissional" |
-| **5** | **Fase 2B:** Atribuição de leads e painel de comissão (`%`) | Médio | Valida a monetização por performance |
-| **6** | **Fase 3:** Prompt PWA + Empacotamento APK (Bubblewrap) | Pequeno | Entrega o download mobile e desktop |
+| Ordem | Entrega                                                            | Esforço estimado | Impacto imediato                              |
+| :---: | :----------------------------------------------------------------- | :--------------: | :-------------------------------------------- |
+| **1** | **Fase 0:** Fix de login mobile / WebView do WhatsApp              |     Pequeno      | Destrava Maiana e novos testadores hoje       |
+| **2** | **Fase 1.2:** Pro Vitalício para beta testers                      |     Pequeno      | Cumpre a promessa com Maiana & Cassiano       |
+| **3** | **Fase 1.1:** Centralização de marca (`brand.ts`)                  |     Pequeno      | Deixa o app pronto para o novo nome legal     |
+| **4** | **Fase 2A + 2C:** Diretório `/psicologos` + Cartão/QR + Presets IA |      Médio       | Entrega o "vincular paciente ao profissional" |
+| **5** | **Fase 2B:** Atribuição de leads e painel de comissão (`%`)        |      Médio       | Valida a monetização por performance          |
+| **6** | **Fase 3:** Prompt PWA + Empacotamento APK (Bubblewrap)            |     Pequeno      | Entrega o download mobile e desktop           |
 
 ---
 
