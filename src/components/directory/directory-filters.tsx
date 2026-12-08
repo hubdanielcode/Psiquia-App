@@ -15,29 +15,51 @@ interface DirectoryFiltersProps {
   initialState: string;
 }
 
+function normalizeSpecialty(value: string): string {
+  return (DIRECTORY_SPECIALTIES as readonly string[]).includes(value) ? value : "ALL";
+}
+
+function normalizeModality(value: string): string {
+  const upper = value.trim().toUpperCase();
+  return upper === "ONLINE" || upper === "PRESENCIAL" ? upper : "ALL";
+}
+
+function normalizeState(value: string): string {
+  const upper = value.trim().toUpperCase();
+  return (BRAZIL_UF_LIST as readonly string[]).includes(upper) ? upper : "ALL";
+}
+
 export function DirectoryFilters({ initialQ, initialSpecialty, initialModality, initialState }: DirectoryFiltersProps) {
   const router = useRouter();
   const [q, setQ] = React.useState(initialQ);
-  const [specialty, setSpecialty] = React.useState(initialSpecialty || "ALL");
-  const [modality, setModality] = React.useState(
-    initialModality === "ONLINE" || initialModality === "PRESENCIAL" ? initialModality : "ALL",
-  );
-  const [state, setState] = React.useState(initialState || "ALL");
+  const [specialty, setSpecialty] = React.useState(() => normalizeSpecialty(initialSpecialty));
+  const [modality, setModality] = React.useState(() => normalizeModality(initialModality));
+  const [state, setState] = React.useState(() => normalizeState(initialState));
+  const lastAppliedQRef = React.useRef(initialQ.trim());
 
   React.useEffect(() => {
-    setQ(initialQ);
-    setSpecialty(initialSpecialty || "ALL");
-    setModality(initialModality || "ALL");
-    setState(initialState || "ALL");
+    const trimmedInitialQ = initialQ.trim();
+    if (trimmedInitialQ !== lastAppliedQRef.current) {
+      lastAppliedQRef.current = trimmedInitialQ;
+      setQ(initialQ);
+    }
+    setSpecialty(normalizeSpecialty(initialSpecialty));
+    setModality(normalizeModality(initialModality));
+    setState(normalizeState(initialState));
   }, [initialQ, initialSpecialty, initialModality, initialState]);
 
   const applyFilters = React.useCallback(
-    (next: { q?: string; specialty?: string; modality?: string; state?: string }) => {
+    (
+      next: { q?: string; specialty?: string; modality?: string; state?: string },
+      options?: { replace?: boolean },
+    ) => {
       const params = new URLSearchParams();
       const nextQ = (next.q ?? q).trim();
       const nextSpecialty = next.specialty ?? specialty;
       const nextModality = next.modality ?? modality;
       const nextState = next.state ?? state;
+
+      lastAppliedQRef.current = nextQ;
 
       if (nextQ) params.set("q", nextQ);
       if (nextSpecialty && nextSpecialty !== "ALL") params.set("specialty", nextSpecialty);
@@ -45,19 +67,39 @@ export function DirectoryFilters({ initialQ, initialSpecialty, initialModality, 
       if (nextState && nextState !== "ALL") params.set("state", nextState);
 
       const qs = params.toString();
-      router.push(qs ? `/psicologos?${qs}` : "/psicologos");
+      const target = qs ? `/psicologos?${qs}` : "/psicologos";
+      if (options?.replace) {
+        router.replace(target, { scroll: false });
+      } else {
+        router.push(target, { scroll: false });
+      }
     },
     [q, specialty, modality, state, router],
   );
 
+  // Live-filter while typing (debounced) using router.replace to avoid polluting history
+  React.useEffect(() => {
+    const trimmedQ = q.trim();
+    if (trimmedQ === lastAppliedQRef.current) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      applyFilters({ q: trimmedQ }, { replace: true });
+    }, 250);
+
+    return () => window.clearTimeout(timer);
+  }, [q, applyFilters]);
+
   const hasActiveFilters = Boolean(q.trim()) || specialty !== "ALL" || modality !== "ALL" || state !== "ALL";
 
   const handleReset = () => {
+    lastAppliedQRef.current = "";
     setQ("");
     setSpecialty("ALL");
     setModality("ALL");
     setState("ALL");
-    router.push("/psicologos");
+    router.push("/psicologos", { scroll: false });
   };
 
   const handleSubmit = (e: React.FormEvent) => {

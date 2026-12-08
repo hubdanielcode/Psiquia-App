@@ -82,9 +82,10 @@ export async function getPublicDirectoryProfessionals(
   }
 
   const cleanQ = filters.q?.trim();
-  if (cleanQ && cleanQ.length >= 2) {
+  if (cleanQ && cleanQ.length >= 1) {
     where.OR = [
       { clinicName: { contains: cleanQ, mode: "insensitive" } },
+      { professionalTitle: { contains: cleanQ, mode: "insensitive" } },
       { bookingDescription: { contains: cleanQ, mode: "insensitive" } },
       { city: { contains: cleanQ, mode: "insensitive" } },
       { approach: { contains: cleanQ, mode: "insensitive" } },

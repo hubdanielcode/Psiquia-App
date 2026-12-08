@@ -138,7 +138,7 @@ export function Header({ user }: HeaderProps) {
                         <img
                           src={user.image}
                           alt={user.name || "Foto de perfil"}
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-cover rounded-full"
                         />
                       ) : (
                         initials

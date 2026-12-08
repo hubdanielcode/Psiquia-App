@@ -230,6 +230,88 @@ export interface DirectoryProfessionalCardDTO {
   acceptingNewPatients: boolean;
 }
 
+export interface ClientDirectoryFilterState {
+  q?: string;
+  specialty?: string;
+  modality?: string;
+  state?: string;
+}
+
+function normalizeSearchText(value: string | null | undefined): string {
+  if (!value) return "";
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Pure, instant client-side filter for the public `/psicologos` directory.
+ * Accent-insensitive and case-insensitive across name, title, CRP, city, state,
+ * approach, specialties, and bio. Supports multi-term queries (e.g. "ansiedade salvador").
+ */
+export function filterDirectoryProfessionals(
+  professionals: readonly DirectoryProfessionalCardDTO[],
+  filters: ClientDirectoryFilterState
+): DirectoryProfessionalCardDTO[] {
+  const cleanQ = normalizeSearchText(filters.q);
+  const queryTokens = cleanQ ? cleanQ.split(" ").filter(Boolean) : [];
+  const cleanSpecialty = normalizeSearchText(filters.specialty);
+  const cleanModality = filters.modality?.trim().toUpperCase() ?? "";
+  const cleanState = filters.state?.trim().toUpperCase() ?? "";
+
+  return professionals.filter((pro) => {
+    if (cleanSpecialty && cleanSpecialty !== "all") {
+      const hasSpecialty = pro.specialties.some(
+        (spec) => normalizeSearchText(spec) === cleanSpecialty
+      );
+      if (!hasSpecialty) {
+        return false;
+      }
+    }
+
+    if (cleanModality === "ONLINE") {
+      if (pro.modality !== "ONLINE" && pro.modality !== "AMBOS") {
+        return false;
+      }
+    } else if (cleanModality === "PRESENCIAL") {
+      if (pro.modality !== "PRESENCIAL" && pro.modality !== "AMBOS") {
+        return false;
+      }
+    }
+
+    if (cleanState && cleanState !== "ALL") {
+      if ((pro.state ?? "").trim().toUpperCase() !== cleanState) {
+        return false;
+      }
+    }
+
+    if (queryTokens.length > 0) {
+      const haystack = [
+        pro.displayName,
+        pro.professionalTitle,
+        pro.professionalRegistry,
+        pro.bookingDescription,
+        pro.city,
+        pro.state,
+        pro.approach,
+        ...pro.specialties,
+      ]
+        .map(normalizeSearchText)
+        .filter(Boolean)
+        .join(" ");
+
+      if (!queryTokens.every((token) => haystack.includes(token))) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+}
+
 export interface ProfessionalJsonLdInput {
   displayName: string;
   professionalTitle?: string | null;

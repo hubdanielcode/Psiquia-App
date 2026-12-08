@@ -12,11 +12,7 @@ import { formatBRL } from "@/lib/assistant-utils";
 import { isValidCPF } from "@/lib/clinic-utils";
 import { isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
 import { masks } from "@/lib/masks";
-import {
-  createPublicBookingAction,
-  type PublicBookingConfirmationDTO,
-  type PublicBookingPageDTO,
-} from "@/actions/booking";
+import { createPublicBookingAction, type PublicBookingConfirmationDTO, type PublicBookingPageDTO } from "@/actions/booking";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
 import type { AcquisitionSource } from "@/lib/directory-utils";
@@ -26,16 +22,9 @@ interface PublicBookingClientProps {
   acquisitionSource?: AcquisitionSource;
 }
 
-export function PublicBookingClient({
-  data,
-  acquisitionSource = "DIRECT_LINK",
-}: PublicBookingClientProps) {
-  const [selectedDayIso, setSelectedDayIso] = React.useState<string>(
-    data.availableDays[0]?.isoKey ?? ""
-  );
-  const [selectedSlotMin, setSelectedSlotMin] = React.useState<number | null>(
-    data.availableDays[0]?.slots[0]?.totalMinutes ?? null
-  );
+export function PublicBookingClient({ data, acquisitionSource = "DIRECT_LINK" }: PublicBookingClientProps) {
+  const [selectedDayIso, setSelectedDayIso] = React.useState<string>(data.availableDays[0]?.isoKey ?? "");
+  const [selectedSlotMin, setSelectedSlotMin] = React.useState<number | null>(data.availableDays[0]?.slots[0]?.totalMinutes ?? null);
   const [name, setName] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [cpf, setCpf] = React.useState("");
@@ -43,18 +32,13 @@ export function PublicBookingClient({
   const [submitting, setSubmitting] = React.useState(false);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[] | undefined>>({});
   const [formError, setFormError] = React.useState<string | null>(null);
-  const [confirmation, setConfirmation] =
-    React.useState<PublicBookingConfirmationDTO | null>(null);
+  const [confirmation, setConfirmation] = React.useState<PublicBookingConfirmationDTO | null>(null);
 
-  const selectedDay = React.useMemo(
-    () => data.availableDays.find((d) => d.isoKey === selectedDayIso) ?? null,
-    [data.availableDays, selectedDayIso]
-  );
+  const selectedDay = React.useMemo(() => data.availableDays.find((d) => d.isoKey === selectedDayIso) ?? null, [data.availableDays, selectedDayIso]);
 
   const selectedSlot = React.useMemo(
-    () =>
-      selectedDay?.slots.find((s) => s.totalMinutes === selectedSlotMin) ?? null,
-    [selectedDay, selectedSlotMin]
+    () => selectedDay?.slots.find((s) => s.totalMinutes === selectedSlotMin) ?? null,
+    [selectedDay, selectedSlotMin],
   );
 
   const handleSelectDay = (isoKey: string) => {
@@ -111,10 +95,7 @@ export function PublicBookingClient({
       toast.success(res.message);
       setConfirmation(res.data);
     } catch (error) {
-      const msg = getFriendlyErrorMessage(
-        error,
-        "Não foi possível concluir seu agendamento agora."
-      );
+      const msg = getFriendlyErrorMessage(error, "Não foi possível concluir seu agendamento agora.");
       setFormError(msg);
       toast.error(msg);
     } finally {
@@ -135,46 +116,41 @@ export function PublicBookingClient({
                   <img
                     src={data.avatarUrl}
                     alt={`Foto de ${data.displayName}`}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover rounded-full"
                   />
                 </div>
               )}
               <div>
-                <Badge variant="purpleSoft" className="mb-2">
+                <Badge
+                  variant="purpleSoft"
+                  className="mb-2"
+                >
                   Agendamento Online • Horário de Brasília
                 </Badge>
-                <h1 className="text-2xl font-extrabold tracking-tight text-[#282828]">
-                  {data.displayName}
-                </h1>
+                <h1 className="text-2xl font-extrabold tracking-tight text-[#282828]">{data.displayName}</h1>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#282828]/65">
                   {data.professionalTitle && <span>{data.professionalTitle}</span>}
-                  {data.professionalRegistry && (
-                    <span className="font-semibold text-[#7A00AA]">
-                      {data.professionalRegistry}
-                    </span>
-                  )}
+                  {data.professionalRegistry && <span className="font-semibold text-[#7A00AA]">{data.professionalRegistry}</span>}
                 </div>
               </div>
             </div>
 
             <div className="flex flex-col items-end gap-1">
-              <Badge variant="secondary" className="gap-1">
+              <Badge
+                variant="secondary"
+                className="gap-1"
+              >
                 <Clock className="h-3.5 w-3.5 text-[#7A00AA]" />
                 {data.slotDurationMinutes} min
               </Badge>
-              {typeof data.defaultBookingPriceCents === "number" &&
-                data.defaultBookingPriceCents > 0 && (
-                  <span className="text-sm font-extrabold text-[#282828] tabular-nums">
-                    {formatBRL(data.defaultBookingPriceCents)}
-                  </span>
-                )}
+              {typeof data.defaultBookingPriceCents === "number" && data.defaultBookingPriceCents > 0 && (
+                <span className="text-sm font-extrabold text-[#282828] tabular-nums">{formatBRL(data.defaultBookingPriceCents)}</span>
+              )}
             </div>
           </div>
 
           {data.bookingDescription && (
-            <p className="mt-4 border-t border-[#E5E5E5] pt-4 text-sm leading-relaxed text-[#282828]/75">
-              {data.bookingDescription}
-            </p>
+            <p className="mt-4 border-t border-[#E5E5E5] pt-4 text-sm leading-relaxed text-[#282828]/75">{data.bookingDescription}</p>
           )}
         </div>
 
@@ -184,28 +160,21 @@ export function PublicBookingClient({
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#7A00AA] text-[#FFFFFF]">
               <CheckCircle2 className="h-7 w-7" />
             </div>
-            <h2 className="mt-4 text-2xl font-extrabold text-[#282828]">
-              Horário confirmado!
-            </h2>
+            <h2 className="mt-4 text-2xl font-extrabold text-[#282828]">Horário confirmado!</h2>
             <p className="mt-2 text-sm text-[#282828]/75">
               Seu atendimento com <strong>{confirmation.professionalName}</strong> foi reservado com sucesso.
             </p>
 
             <div className="mx-auto mt-6 max-w-sm rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] p-4 text-left text-sm space-y-1.5">
               <p>
-                <span className="text-[#282828]/60">Paciente:</span>{" "}
-                <strong>{confirmation.patientName}</strong>
+                <span className="text-[#282828]/60">Paciente:</span> <strong>{confirmation.patientName}</strong>
               </p>
               <p>
-                <span className="text-[#282828]/60">Data:</span>{" "}
-                <strong>{confirmation.dateFormatted}</strong>
+                <span className="text-[#282828]/60">Data:</span> <strong>{confirmation.dateFormatted}</strong>
               </p>
               <p>
-                <span className="text-[#282828]/60">Horário:</span>{" "}
-                <strong className="text-[#7A00AA]">
-                  {confirmation.hourLabel}
-                </strong>{" "}
-                • {confirmation.durationMinutes} min
+                <span className="text-[#282828]/60">Horário:</span> <strong className="text-[#7A00AA]">{confirmation.hourLabel}</strong> •{" "}
+                {confirmation.durationMinutes} min
               </p>
             </div>
 
@@ -221,21 +190,18 @@ export function PublicBookingClient({
         ) : data.availableDays.length === 0 ? (
           <div className="mt-6 rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-10 text-center">
             <Calendar className="mx-auto h-10 w-10 text-[#7A00AA]/50" />
-            <h2 className="mt-3 text-base font-bold text-[#282828]">
-              Sem horários disponíveis nos próximos 14 dias
-            </h2>
-            <p className="mt-1 text-sm text-[#282828]/60">
-              Entre em contato diretamente com {data.displayName} para consultar encaixes.
-            </p>
+            <h2 className="mt-3 text-base font-bold text-[#282828]">Sem horários disponíveis nos próximos 14 dias</h2>
+            <p className="mt-1 text-sm text-[#282828]/60">Entre em contato diretamente com {data.displayName} para consultar encaixes.</p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-6 space-y-6">
+          <form
+            onSubmit={handleSubmit}
+            className="mt-6 space-y-6"
+          >
             {/* Step 1: Date & Time */}
             <div className="rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-6 space-y-5">
               <div>
-                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#7A00AA]">
-                  1. Escolha o dia
-                </h2>
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#7A00AA]">1. Escolha o dia</h2>
                 <div className="mt-3 flex gap-2 overflow-x-auto pb-2">
                   {data.availableDays.map((day) => {
                     const active = day.isoKey === selectedDayIso;
@@ -250,12 +216,8 @@ export function PublicBookingClient({
                             : "border-[#E5E5E5] bg-[#FFFFFF] text-[#282828] hover:border-[#7A00AA]/40"
                         }`}
                       >
-                        <span className="text-[11px] font-bold uppercase opacity-80">
-                          {day.weekdayShort}
-                        </span>
-                        <span className="mt-0.5 text-lg font-extrabold tabular-nums">
-                          {day.dayNumber}
-                        </span>
+                        <span className="text-[11px] font-bold uppercase opacity-80">{day.weekdayShort}</span>
+                        <span className="mt-0.5 text-lg font-extrabold tabular-nums">{day.dayNumber}</span>
                       </button>
                     );
                   })}
@@ -292,9 +254,7 @@ export function PublicBookingClient({
 
             {/* Step 2: Patient Info */}
             <div className="rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-6 space-y-4">
-              <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#7A00AA]">
-                3. Seus dados
-              </h2>
+              <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#7A00AA]">3. Seus dados</h2>
 
               <div className="space-y-1.5">
                 <Label htmlFor="pb-name">Nome completo</Label>
@@ -375,7 +335,10 @@ export function PublicBookingClient({
               </div>
 
               {formError && (
-                <div role="alert" className="rounded-xl border border-[#C62828]/25 bg-[#C62828]/6 px-3.5 py-2.5 text-xs font-medium text-[#C62828]">
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[#C62828]/25 bg-[#C62828]/6 px-3.5 py-2.5 text-xs font-medium text-[#C62828]"
+                >
                   {formError}
                 </div>
               )}
