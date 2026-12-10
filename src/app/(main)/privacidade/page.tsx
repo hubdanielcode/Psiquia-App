@@ -1,21 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  LegalDocumentShell,
-  LegalSection,
-  type LegalTocItem,
-} from "@/components/legal/legal-document-shell";
+import { LegalDocumentShell, LegalSection, type LegalTocItem } from "@/components/legal/legal-document-shell";
 import { CookieSettingsButton } from "@/components/legal/cookie-consent-provider";
-import {
-  LEGAL_COOKIES,
-  LEGAL_OPERATOR,
-  LEGAL_SUBPROCESSORS,
-} from "@/lib/legal";
+import { LEGAL_COOKIES, LEGAL_OPERATOR, LEGAL_SUBPROCESSORS } from "@/lib/legal";
 
 export const metadata: Metadata = {
-  title: "Política de Privacidade e Cookies — Marcaí",
+  title: "Política de Privacidade e Cookies — psiquia",
   description:
-    "Saiba como o Marcaí coleta, usa e protege seus dados pessoais conforme a LGPD, nossa lista de subprocessadores e nosso aviso de cookies.",
+    "Saiba como o psiquia coleta, usa e protege seus dados pessoais conforme a LGPD, nossa lista de subprocessadores e nosso aviso de cookies.",
 };
 
 const TOC: readonly LegalTocItem[] = [
@@ -36,7 +28,7 @@ export default function PrivacyPolicyPage() {
       currentPath="/privacidade"
       badgeLabel="Privacidade & LGPD"
       title="Política de Privacidade e Aviso de Cookies"
-      subtitle="Explicamos de forma clara e transparente quais dados tratamos no Marcaí, com quais subprocessadores compartilhamos informações para operar a plataforma, seus direitos sob a LGPD e como utilizamos cookies."
+      subtitle="Explicamos de forma clara e transparente quais dados tratamos no psiquia, com quais subprocessadores compartilhamos informações para operar a plataforma, seus direitos sob a LGPD e como utilizamos cookies."
       toc={TOC}
     >
       <LegalSection
@@ -45,24 +37,19 @@ export default function PrivacyPolicyPage() {
         title="Visão Geral e Papéis sob a LGPD"
       >
         <p>
-          O <strong>{LEGAL_OPERATOR.brandName}</strong>, operado por{" "}
-          <strong>{LEGAL_OPERATOR.companyName}</strong>, leva a proteção de dados
-          pessoais a sério e atua em conformidade com a Lei Geral de Proteção de
-          Dados Pessoais (<strong>LGPD — Lei nº 13.709/2018</strong>) e o Marco
-          Civil da Internet (Lei nº 12.965/2014).
+          O <strong>{LEGAL_OPERATOR.brandName}</strong>, operado por <strong>{LEGAL_OPERATOR.companyName}</strong>, leva a proteção de dados pessoais
+          a sério e atua em conformidade com a Lei Geral de Proteção de Dados Pessoais (<strong>LGPD — Lei nº 13.709/2018</strong>) e o Marco Civil da
+          Internet (Lei nº 12.965/2014).
         </p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            <strong>Dados da sua conta de usuário (Controlador):</strong> para
-            os dados de cadastro, login e assinatura do profissional que utiliza
-            o Marcaí, atuamos como <strong>Controlador</strong>.
+            <strong>Dados da sua conta de usuário (Controlador):</strong> para os dados de cadastro, login e assinatura do profissional que utiliza o
+            psiquia, atuamos como <strong>Controlador</strong>.
           </li>
           <li>
-            <strong>Dados dos seus pacientes inseridos na agenda (Operador):</strong>{" "}
-            para os dados de pacientes que você cadastra em seus agendamentos,{" "}
-            <strong>você (profissional ou clínica) é o Controlador</strong> e o
-            Marcaí atua exclusivamente como <strong>Operador</strong>, regido
-            pelo nosso{" "}
+            <strong>Dados dos seus pacientes inseridos na agenda (Operador):</strong> para os dados de pacientes que você cadastra em seus
+            agendamentos, <strong>você (profissional ou clínica) é o Controlador</strong> e o psiquia atua exclusivamente como{" "}
+            <strong>Operador</strong>, regido pelo nosso{" "}
             <Link
               href="/dpa"
               className="font-semibold text-[#7A00AA] hover:underline"
@@ -82,30 +69,22 @@ export default function PrivacyPolicyPage() {
         <p>Coletamos apenas os dados necessários para entregar o serviço:</p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <strong>Dados de cadastro e autenticação:</strong> nome, endereço de
-            e-mail, senha armazenada exclusivamente em formato criptografado
-            (hash <code>bcrypt</code>) ou identificadores básicos de perfil caso
-            você opte por entrar com o <strong>Google</strong> (nome, e-mail e
+            <strong>Dados de cadastro e autenticação:</strong> nome, endereço de e-mail, senha armazenada exclusivamente em formato criptografado
+            (hash <code>bcrypt</code>) ou identificadores básicos de perfil caso você opte por entrar com o <strong>Google</strong> (nome, e-mail e
             foto de perfil).
           </li>
           <li>
-            <strong>Dados de assinatura e faturamento:</strong> plano ativo
-            (Gratuito ou Marcaí Pro), periodicidade (mensal ou anual), status da
-            assinatura, data de renovação e identificadores técnicos gerados pelo{" "}
-            <strong>Stripe</strong>. Não temos acesso nem armazenamos o número
+            <strong>Dados de assinatura e faturamento:</strong> plano ativo (Gratuito ou psiquia Pro), periodicidade (mensal ou anual), status da
+            assinatura, data de renovação e identificadores técnicos gerados pelo <strong>Stripe</strong>. Não temos acesso nem armazenamos o número
             completo do seu cartão de crédito ou CVV.
           </li>
           <li>
-            <strong>Dados inseridos por você na agenda:</strong> nome do
-            paciente, data e horário da sessão, telefone/WhatsApp
-            (opcional), valor da sessão em reais (opcional), status de pagamento
-            (pago/pendente) e observações livres (opcional).
+            <strong>Dados inseridos por você na agenda:</strong> nome do paciente, data e horário da sessão, telefone/WhatsApp (opcional), valor da
+            sessão em reais (opcional), status de pagamento (pago/pendente) e observações livres (opcional).
           </li>
           <li>
-            <strong>Registros técnicos mínimos:</strong> logs técnicos de
-            requisição, endereço IP e informações básicas do navegador gerados
-            pelo servidor de hospedagem para proteção contra abusos, diagnóstico
-            de falhas e cumprimento do Marco Civil da Internet.
+            <strong>Registros técnicos mínimos:</strong> logs técnicos de requisição, endereço IP e informações básicas do navegador gerados pelo
+            servidor de hospedagem para proteção contra abusos, diagnóstico de falhas e cumprimento do Marco Civil da Internet.
           </li>
         </ul>
       </LegalSection>
@@ -115,36 +94,27 @@ export default function PrivacyPolicyPage() {
         number="03"
         title="Finalidades e Bases Legais (LGPD)"
       >
-        <p>
-          Tratamos seus dados pessoais somente mediante bases legais previstas no
-          Art. 7º da LGPD:
-        </p>
+        <p>Tratamos seus dados pessoais somente mediante bases legais previstas no Art. 7º da LGPD:</p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            <strong>Execução de contrato (Art. 7º, V):</strong> criar e autenticar
-            sua conta, exibir e salvar sua agenda semanal, operar o Assistente
-            Virtual (no plano Marcaí Pro) e processar assinaturas/cancelamentos.
+            <strong>Execução de contrato (Art. 7º, V):</strong> criar e autenticar sua conta, exibir e salvar sua agenda semanal, operar o Assistente
+            Virtual (no plano psiquia Pro) e processar assinaturas/cancelamentos.
           </li>
           <li>
-            <strong>Cumprimento de obrigação legal ou regulatória (Art. 7º, II):</strong>{" "}
-            atendimento a exigências fiscais, contábeis, do Código de Defesa do
-            Consumidor e guarda de registros de acesso prevista no Marco Civil da
-            Internet.
+            <strong>Cumprimento de obrigação legal ou regulatória (Art. 7º, II):</strong> atendimento a exigências fiscais, contábeis, do Código de
+            Defesa do Consumidor e guarda de registros de acesso prevista no Marco Civil da Internet.
           </li>
           <li>
-            <strong>Legítimo interesse (Art. 7º, IX):</strong> prevenção a
-            fraudes, proteção da segurança da infraestrutura e correção de erros
+            <strong>Legítimo interesse (Art. 7º, IX):</strong> prevenção a fraudes, proteção da segurança da infraestrutura e correção de erros
             técnicos, sempre respeitando suas expectativas e direitos.
           </li>
           <li>
-            <strong>Consentimento (Art. 7º, I):</strong> quando você opta por
-            vincular sua conta Google ou ativa recursos opcionais que dependam de
+            <strong>Consentimento (Art. 7º, I):</strong> quando você opta por vincular sua conta Google ou ativa recursos opcionais que dependam de
             autorização explícita.
           </li>
         </ul>
         <p>
-          <strong>Não vendemos dados pessoais</strong> nem exibimos anúncios de
-          terceiros baseados em dados da sua agenda ou dos seus pacientes.
+          <strong>Não vendemos dados pessoais</strong> nem exibimos anúncios de terceiros baseados em dados da sua agenda ou dos seus pacientes.
         </p>
       </LegalSection>
 
@@ -153,10 +123,7 @@ export default function PrivacyPolicyPage() {
         number="04"
         title="Subprocessadores e Provedores de Infraestrutura"
       >
-        <p>
-          Para oferecer o Marcaí com segurança, escalabilidade e alta
-          disponibilidade, contamos com os seguintes subprocessadores essenciais:
-        </p>
+        <p>Para oferecer o psiquia com segurança, escalabilidade e alta disponibilidade, contamos com os seguintes subprocessadores essenciais:</p>
 
         <div className="overflow-x-auto rounded-xl border border-[#E5E5E5]">
           <table className="w-full text-left text-xs">
@@ -170,7 +137,10 @@ export default function PrivacyPolicyPage() {
             </thead>
             <tbody className="divide-y divide-[#E5E5E5]">
               {LEGAL_SUBPROCESSORS.map((sub) => (
-                <tr key={sub.name} className="align-top">
+                <tr
+                  key={sub.name}
+                  className="align-top"
+                >
                   <td className="px-4 py-3 font-bold text-[#282828]">
                     <div>{sub.name}</div>
                     <a
@@ -183,12 +153,8 @@ export default function PrivacyPolicyPage() {
                     </a>
                   </td>
                   <td className="px-4 py-3 text-[#282828]/85">{sub.role}</td>
-                  <td className="px-4 py-3 text-[#282828]/75">
-                    {sub.dataProcessed}
-                  </td>
-                  <td className="px-4 py-3 text-[#282828]/75">
-                    {sub.location}
-                  </td>
+                  <td className="px-4 py-3 text-[#282828]/75">{sub.dataProcessed}</td>
+                  <td className="px-4 py-3 text-[#282828]/75">{sub.location}</td>
                 </tr>
               ))}
             </tbody>
@@ -196,10 +162,8 @@ export default function PrivacyPolicyPage() {
         </div>
 
         <p className="text-xs text-[#282828]/65">
-          Nota sobre o <strong>Google Gemini API</strong>: no plano Marcaí Pro,
-          somente o contexto estritamente necessário da agenda é enviado à API
-          quando o usuário interage com o Copiloto IA. Os dados são utilizados
-          exclusivamente para gerar a resposta solicitada no momento.
+          Nota sobre o <strong>Google Gemini API</strong>: no plano psiquia Pro, somente o contexto estritamente necessário da agenda é enviado à API
+          quando o usuário interage com o Copiloto IA. Os dados são utilizados exclusivamente para gerar a resposta solicitada no momento.
         </p>
       </LegalSection>
 
@@ -209,22 +173,16 @@ export default function PrivacyPolicyPage() {
         title="Transferência Internacional e Retenção de Dados"
       >
         <p>
-          Como nossos subprocessadores (Supabase, Stripe, Google e provedor de
-          hospedagem em nuvem) operam infraestrutura global, parte dos dados pode
-          ser armazenada ou processada fora do Brasil (em especial nos Estados
-          Unidos). Essas transferências seguem o Art. 33 da LGPD, apoiadas em
-          cláusulas contratuais padrão de proteção de dados e controles rigorosos
-          de segurança.
+          Como nossos subprocessadores (Supabase, Stripe, Google e provedor de hospedagem em nuvem) operam infraestrutura global, parte dos dados pode
+          ser armazenada ou processada fora do Brasil (em especial nos Estados Unidos). Essas transferências seguem o Art. 33 da LGPD, apoiadas em
+          cláusulas contratuais padrão de proteção de dados e controles rigorosos de segurança.
         </p>
         <p>
-          <strong>Retenção e exclusão:</strong> mantemos seus dados enquanto sua
-          conta permanecer ativa. Caso você exclua um agendamento, ele é removido
-          do banco de dados principal imediatamente. Caso solicite o encerramento
-          da sua conta, eliminaremos seus dados pessoais e agendamentos em até{" "}
-          <strong>30 (trinta) dias</strong>, ressalvadas as informações que
-          precisem ser preservadas por obrigação legal, fiscal ou para defesa em
-          processos (como registros de transações financeiras no Stripe e logs de
-          acesso do Marco Civil da Internet pelo prazo legal de 6 meses).
+          <strong>Retenção e exclusão:</strong> mantemos seus dados enquanto sua conta permanecer ativa. Caso você exclua um agendamento, ele é
+          removido do banco de dados principal imediatamente. Caso solicite o encerramento da sua conta, eliminaremos seus dados pessoais e
+          agendamentos em até <strong>30 (trinta) dias</strong>, ressalvadas as informações que precisem ser preservadas por obrigação legal, fiscal
+          ou para defesa em processos (como registros de transações financeiras no Stripe e logs de acesso do Marco Civil da Internet pelo prazo legal
+          de 6 meses).
         </p>
       </LegalSection>
 
@@ -235,26 +193,20 @@ export default function PrivacyPolicyPage() {
       >
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            <strong>Criptografia em trânsito (HTTPS/TLS):</strong> toda
-            comunicação entre seu navegador, a aplicação e o banco de dados é
+            <strong>Criptografia em trânsito (HTTPS/TLS):</strong> toda comunicação entre seu navegador, a aplicação e o banco de dados é
             criptografada.
           </li>
           <li>
-            <strong>Senhas protegidas:</strong> senhas cadastradas com e-mail são
-            armazenadas com hash unidirecional <code>bcrypt</code> (custo 12) e
-            tokens de redefinição são armazenados em SHA-256 com expiração de 1
-            hora.
+            <strong>Senhas protegidas:</strong> senhas cadastradas com e-mail são armazenadas com hash unidirecional <code>bcrypt</code> (custo 12) e
+            tokens de redefinição são armazenados em SHA-256 com expiração de 1 hora.
           </li>
           <li>
-            <strong>Isolamento e Row-Level Security (RLS):</strong> todas as
-            tabelas no PostgreSQL (Supabase) possuem RLS habilitado e acesso
-            direto público (<code>anon</code> / <code>authenticated</code>)
-            revogado; todas as operações no servidor verificam a propriedade do
-            registro por <code>userId</code>.
+            <strong>Isolamento e Row-Level Security (RLS):</strong> todas as tabelas no PostgreSQL (Supabase) possuem RLS habilitado e acesso direto
+            público (<code>anon</code> / <code>authenticated</code>) revogado; todas as operações no servidor verificam a propriedade do registro por{" "}
+            <code>userId</code>.
           </li>
           <li>
-            <strong>Sessões seguras:</strong> cookies de sessão JWT com proteção
-            HttpOnly e proteção anti-CSRF nativa.
+            <strong>Sessões seguras:</strong> cookies de sessão JWT com proteção HttpOnly e proteção anti-CSRF nativa.
           </li>
         </ul>
       </LegalSection>
@@ -268,22 +220,10 @@ export default function PrivacyPolicyPage() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>Confirmação da existência de tratamento e acesso aos seus dados;</li>
           <li>Correção de dados incompletos, inexatos ou desatualizados;</li>
-          <li>
-            Anonimização, bloqueio ou eliminação de dados desnecessários ou
-            tratados em desconformidade com a LGPD;
-          </li>
-          <li>
-            Portabilidade dos dados a outro fornecedor, mediante requisição
-            expressa;
-          </li>
-          <li>
-            Eliminação dos dados tratados com base no consentimento e revogação
-            desse consentimento;
-          </li>
-          <li>
-            Informação sobre as entidades públicas e privadas com as quais
-            realizamos uso compartilhado de dados.
-          </li>
+          <li>Anonimização, bloqueio ou eliminação de dados desnecessários ou tratados em desconformidade com a LGPD;</li>
+          <li>Portabilidade dos dados a outro fornecedor, mediante requisição expressa;</li>
+          <li>Eliminação dos dados tratados com base no consentimento e revogação desse consentimento;</li>
+          <li>Informação sobre as entidades públicas e privadas com as quais realizamos uso compartilhado de dados.</li>
         </ul>
         <p>
           Para exercer qualquer direito, envie um e-mail para{" "}
@@ -293,24 +233,24 @@ export default function PrivacyPolicyPage() {
           >
             {LEGAL_OPERATOR.privacyEmail}
           </a>
-          . Responderemos em até <strong>15 (quinze) dias</strong>, conforme a
-          LGPD. Você também pode peticionar à Autoridade Nacional de Proteção de
+          . Responderemos em até <strong>15 (quinze) dias</strong>, conforme a LGPD. Você também pode peticionar à Autoridade Nacional de Proteção de
           Dados (ANPD).
         </p>
       </LegalSection>
 
       {/* Dedicated Cookie Notice section as requested */}
-      <LegalSection id="cookies" number="08" title="Aviso de Cookies">
+      <LegalSection
+        id="cookies"
+        number="08"
+        title="Aviso de Cookies"
+      >
         <p>
-          Cookies são pequenos arquivos de texto armazenados pelo navegador para
-          garantir o funcionamento seguro da aplicação. O Marcaí adota uma
-          política minimalista: utilizamos{" "}
-          <strong>apenas cookies estritamente necessários</strong> para
-          autenticação, segurança e processamento de pagamento.
+          Cookies são pequenos arquivos de texto armazenados pelo navegador para garantir o funcionamento seguro da aplicação. O psiquia adota uma
+          política minimalista: utilizamos <strong>apenas cookies estritamente necessários</strong> para autenticação, segurança e processamento de
+          pagamento.
         </p>
         <p>
-          <strong>Não utilizamos cookies de publicidade, pixels de redes sociais
-          ou rastreadores comportamentais de terceiros.</strong>
+          <strong>Não utilizamos cookies de publicidade, pixels de redes sociais ou rastreadores comportamentais de terceiros.</strong>
         </p>
 
         <div className="overflow-x-auto rounded-xl border border-[#E5E5E5]">
@@ -325,21 +265,16 @@ export default function PrivacyPolicyPage() {
             </thead>
             <tbody className="divide-y divide-[#E5E5E5]">
               {LEGAL_COOKIES.map((cookie) => (
-                <tr key={cookie.name} className="align-top">
-                  <td className="px-4 py-3 font-mono text-[11px] font-semibold text-[#7A00AA]">
-                    {cookie.name}
-                  </td>
-                  <td className="px-4 py-3 font-semibold text-[#282828]">
-                    {cookie.provider}
-                  </td>
-                  <td className="px-4 py-3 text-[#282828]/80">
-                    {cookie.category}
-                  </td>
+                <tr
+                  key={cookie.name}
+                  className="align-top"
+                >
+                  <td className="px-4 py-3 font-mono text-[11px] font-semibold text-[#7A00AA]">{cookie.name}</td>
+                  <td className="px-4 py-3 font-semibold text-[#282828]">{cookie.provider}</td>
+                  <td className="px-4 py-3 text-[#282828]/80">{cookie.category}</td>
                   <td className="px-4 py-3 text-[#282828]/75">
                     <p>{cookie.purpose}</p>
-                    <p className="mt-1 text-[11px] font-medium text-[#282828]/55">
-                      Retenção: {cookie.duration}
-                    </p>
+                    <p className="mt-1 text-[11px] font-medium text-[#282828]/55">Retenção: {cookie.duration}</p>
                   </td>
                 </tr>
               ))}
@@ -348,11 +283,9 @@ export default function PrivacyPolicyPage() {
         </div>
 
         <p>
-          <strong>Como gerenciar cookies:</strong> você pode bloquear ou apagar
-          cookies a qualquer momento nas configurações do seu navegador (Chrome,
-          Edge, Firefox ou Safari). Note, porém, que desativar os cookies
-          estritamente necessários impedirá que você permaneça conectado à sua
-          agenda ou conclua o checkout no Stripe.
+          <strong>Como gerenciar cookies:</strong> você pode bloquear ou apagar cookies a qualquer momento nas configurações do seu navegador (Chrome,
+          Edge, Firefox ou Safari). Note, porém, que desativar os cookies estritamente necessários impedirá que você permaneça conectado à sua agenda
+          ou conclua o checkout no Stripe.
         </p>
 
         <div className="pt-1">
@@ -369,8 +302,7 @@ export default function PrivacyPolicyPage() {
         title="Contato e Encarregado pelo Tratamento de Dados (DPO)"
       >
         <p>
-          Para dúvidas sobre esta Política, sobre o Aviso de Cookies ou sobre
-          solicitações da LGPD, entre em contato com o nosso Encarregado pelo
+          Para dúvidas sobre esta Política, sobre o Aviso de Cookies ou sobre solicitações da LGPD, entre em contato com o nosso Encarregado pelo
           Tratamento de Dados Pessoais:
         </p>
         <ul className="list-disc space-y-1 pl-5">

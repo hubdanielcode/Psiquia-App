@@ -808,7 +808,7 @@ export function AppointmentDialog({
                 <Package className="mt-0.5 h-4 w-4 shrink-0 text-[#7A00AA]" />
                 <div>
                   <p className="text-sm font-semibold text-[#282828]">Usar 1 crédito do pacote ({selectedPatient.packageCredits} disponíveis)</p>
-                  <p className="text-xs text-[#282828]/60">Desconta 1 sessão do pacote e marca automaticamente como paga.</p>
+                  <p className="text-xs text-[#282828]/60">Desconta 1 sessão do pacote e agenda automaticamente como paga.</p>
                 </div>
               </div>
               <Switch

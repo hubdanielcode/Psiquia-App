@@ -1,12 +1,12 @@
 ---
 name: add-crud-feature
 description: >-
-  Adds a user-scoped CRUD feature to the Marcaí Next.js app: Prisma model, Zod schema, server actions, dashboard
+  Adds a user-scoped CRUD feature to the psiquia Next.js app: Prisma model, Zod schema, server actions, dashboard
   UI and tests. Use when asked to add or extend an entity (e.g. patients, payments, notes) or to add a new
   create/update/delete operation to an existing entity.
 ---
 
-# Add a CRUD feature (Marcaí)
+# Add a CRUD feature (psiquia)
 
 The canonical example is `Appointment`: `prisma/schema.prisma`, `src/lib/validations.ts`,
 `src/actions/appointments.ts`, `src/components/dashboard/appointment-dialog.tsx`.

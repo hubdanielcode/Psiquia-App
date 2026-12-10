@@ -129,7 +129,7 @@ export function PricingSection({
                 disabled
                 className="w-full"
               >
-                {isPro ? "Incluído no Marcaí Pro" : "Seu plano atual"}
+                {isPro ? "Incluído no psiquia Pro" : "Seu plano atual"}
               </Button>
             )}
             <p className="text-center text-[11px] text-[#5B566E]">Evolua para o Pro quando sua agenda crescer.</p>
@@ -198,7 +198,7 @@ export function PricingSection({
                   className="w-full"
                 >
                   <Link href={isAuthenticated ? "/billing" : "/auth?mode=signup"}>
-                    Assinar Marcaí Pro
+                    Assinar psiquia Pro
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>

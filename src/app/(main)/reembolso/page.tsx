@@ -6,9 +6,9 @@ import { BILLING_PLANS, FREE_APPOINTMENT_LIMIT } from "@/lib/billing";
 import { CDC_WITHDRAWAL_DAYS, LEGAL_OPERATOR } from "@/lib/legal";
 
 export const metadata: Metadata = {
-  title: "Política de Reembolso e Cancelamento — Marcaí",
+  title: "Política de Reembolso e Cancelamento — psiquia",
   description:
-    "Regras de cancelamento da assinatura Marcaí Pro e garantia do direito de arrependimento em 7 dias conforme o Código de Defesa do Consumidor (CDC).",
+    "Regras de cancelamento da assinatura psiquia Pro e garantia do direito de arrependimento em 7 dias conforme o Código de Defesa do Consumidor (CDC).",
 };
 
 const TOC: readonly LegalTocItem[] = [
@@ -26,7 +26,7 @@ export default function RefundPolicyPage() {
       currentPath="/reembolso"
       badgeLabel="Reembolso & Cancelamento • CDC"
       title="Política de Reembolso e Cancelamento"
-      subtitle="Transparência total para sua assinatura do Marcaí Pro: cancele quando quiser pelo Portal do Cliente Stripe e conte com a garantia integral de arrependimento em 7 dias prevista no Código de Defesa do Consumidor."
+      subtitle="Transparência total para sua assinatura do psiquia Pro: cancele quando quiser pelo Portal do Cliente Stripe e conte com a garantia integral de arrependimento em 7 dias prevista no Código de Defesa do Consumidor."
       toc={TOC}
     >
       {/* Highlighted CDC 7-Day Guarantee Callout (Teal Positive Accent) */}
@@ -41,7 +41,7 @@ export default function RefundPolicyPage() {
               Direito de arrependimento em até {CDC_WITHDRAWAL_DAYS} dias corridos com reembolso de 100%
             </h2>
             <p className="text-sm leading-relaxed text-[#1E1B29]/80">
-              Na contratação online do plano <strong>Marcaí Pro</strong> (Mensal {BILLING_PLANS.PRO.monthly.priceLabel} ou Anual{" "}
+              Na contratação online do plano <strong>psiquia Pro</strong> (Mensal {BILLING_PLANS.PRO.monthly.priceLabel} ou Anual{" "}
               {BILLING_PLANS.PRO.yearly.priceLabel}), você pode desistir em até <strong>{CDC_WITHDRAWAL_DAYS} (sete) dias corridos</strong> contados
               da data da contratação e receber a devolução integral do valor pago, sem multas ou burocracia.
             </p>
@@ -56,7 +56,7 @@ export default function RefundPolicyPage() {
       >
         <p>
           Em estrito cumprimento ao <strong>Art. 49 do Código de Defesa do Consumidor (Lei nº 8.078/1990)</strong>, todo assinante que contratar o
-          plano <strong>Marcaí Pro</strong> pela internet pode exercer o direito de arrependimento no prazo de{" "}
+          plano <strong>psiquia Pro</strong> pela internet pode exercer o direito de arrependimento no prazo de{" "}
           <strong>{CDC_WITHDRAWAL_DAYS} (sete) dias corridos</strong> a partir da confirmação do pagamento inicial.
         </p>
         <ul className="list-disc space-y-1.5 pl-5">
@@ -85,15 +85,15 @@ export default function RefundPolicyPage() {
           <li>
             Envie um e-mail para{" "}
             <a
-              href={`mailto:${LEGAL_OPERATOR.supportEmail}?subject=Solicita%C3%A7%C3%A3o%20de%20Reembolso%20-%20Marca%C3%AD`}
+              href={`mailto:${LEGAL_OPERATOR.supportEmail}?subject=Solicita%C3%A7%C3%A3o%20de%20Reembolso%20-%20agenda%C3%AD`}
               className="font-semibold text-[#7A00AA] hover:underline"
             >
               {LEGAL_OPERATOR.supportEmail}
             </a>{" "}
-            com o assunto <em>&quot;Solicitação de Reembolso — Marcaí&quot;</em>;
+            com o assunto <em>&quot;Solicitação de Reembolso — psiquia&quot;</em>;
           </li>
           <li>
-            Informe o <strong>e-mail cadastrado na sua conta Marcaí</strong> para localizarmos sua assinatura no Stripe com rapidez.
+            Informe o <strong>e-mail cadastrado na sua conta psiquia</strong> para localizarmos sua assinatura no Stripe com rapidez.
           </li>
         </ol>
         <p>
@@ -132,7 +132,7 @@ export default function RefundPolicyPage() {
         </ol>
         <p>
           Ao cancelar por esse fluxo, <strong>nenhuma nova cobrança será efetuada</strong> e você continuará utilizando todos os recursos do{" "}
-          <strong>Marcaí Pro</strong> até o último dia do ciclo já pago (mensal ou anual). Após o prazo legal de {CDC_WITHDRAWAL_DAYS} dias do CDC,
+          <strong>psiquia Pro</strong> até o último dia do ciclo já pago (mensal ou anual). Após o prazo legal de {CDC_WITHDRAWAL_DAYS} dias do CDC,
           não realizamos reembolsos proporcionais por frações não utilizadas do ciclo já iniciado, salvo nas hipóteses previstas na seção seguinte.
         </p>
       </LegalSection>
@@ -148,7 +148,7 @@ export default function RefundPolicyPage() {
             devidamente confirmado será estornada integralmente (100%) assim que identificada ou comunicada ao suporte.
           </li>
           <li>
-            <strong>Indisponibilidade grave comprovada:</strong> caso ocorra falha técnica prolongada atribuível exclusivamente ao Marcaí que
+            <strong>Indisponibilidade grave comprovada:</strong> caso ocorra falha técnica prolongada atribuível exclusivamente ao psiquia que
             inviabilize o uso da plataforma, analisaremos crédito proporcional ou reembolso mediante contato com o suporte.
           </li>
           <li>
@@ -170,8 +170,8 @@ export default function RefundPolicyPage() {
         title="O que Acontece com sua Agenda ao Cancelar"
       >
         <p>
-          <strong>Você não perde seus dados ao cancelar o Marcaí Pro.</strong> Quando o período pago se encerra (ou após reembolso de arrependimento),
-          sua conta retorna automaticamente ao <strong>Plano Gratuito</strong>:
+          <strong>Você não perde seus dados ao cancelar o psiquia Pro.</strong> Quando o período pago se encerra (ou após reembolso de
+          arrependimento), sua conta retorna automaticamente ao <strong>Plano Gratuito</strong>:
         </p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
@@ -179,7 +179,7 @@ export default function RefundPolicyPage() {
           </li>
           <li>
             Caso o total de agendamentos salvos esteja acima do limite gratuito de <strong>{FREE_APPOINTMENT_LIMIT} agendamentos</strong>, basta
-            excluir registros antigos ou reativar o Marcaí Pro para voltar a criar novos agendamentos;
+            excluir registros antigos ou reativar o psiquia Pro para voltar a criar novos agendamentos;
           </li>
           <li>Os recursos exclusivos do Pro (como o Assistente Virtual com Copiloto IA) ficam pausados até uma eventual reativação.</li>
         </ul>

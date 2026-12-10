@@ -1,6 +1,6 @@
 import { formatDateISOKeyUTC3, formatHourUTC3 } from "./date-utils";
 
-export const OFFLINE_TODAY_CACHE_KEY = "marcai_offline_today_schedule_v1";
+export const OFFLINE_TODAY_CACHE_KEY = "psiquia_offline_today_schedule_v1";
 
 export interface OfflineTodayAppointment {
   id: string;
@@ -29,7 +29,7 @@ export function buildTodayOfflineSnapshot(
     isPaid: boolean;
     confirmationStatus?: string;
   }>,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): OfflineTodaySnapshot {
   const todayKey = formatDateISOKeyUTC3(now);
   const todayList = appointments

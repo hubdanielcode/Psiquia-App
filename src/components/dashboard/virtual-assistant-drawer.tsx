@@ -145,7 +145,7 @@ export function VirtualAssistantDrawer({
         now,
         neutralCopy: whatsappNeutralCopy,
       }),
-    [appointments, scheduleConfig, blockedSlots, now, whatsappNeutralCopy]
+    [appointments, scheduleConfig, blockedSlots, now, whatsappNeutralCopy],
   );
 
   const waOptionsFor = React.useCallback(
@@ -155,13 +155,9 @@ export function VirtualAssistantDrawer({
       pixReceiverName: pixSettings?.pixReceiverName ?? null,
       pixCity: pixSettings?.pixCity ?? null,
       appointmentId: appt.id,
-      whatsappCallLink:
-        appt.whatsappCallLink ??
-        (whatsappVideoSettings?.enabled
-          ? whatsappVideoSettings.defaultCallLink
-          : null),
+      whatsappCallLink: appt.whatsappCallLink ?? (whatsappVideoSettings?.enabled ? whatsappVideoSettings.defaultCallLink : null),
     }),
-    [whatsappNeutralCopy, pixSettings, whatsappVideoSettings]
+    [whatsappNeutralCopy, pixSettings, whatsappVideoSettings],
   );
 
   const handleCopyText = async (key: string, text: string, successLabel = "Mensagem copiada!") => {
@@ -276,7 +272,7 @@ export function VirtualAssistantDrawer({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <SheetTitle className="text-base font-extrabold">Assistente Marcaí Pro</SheetTitle>
+                <SheetTitle className="text-base font-extrabold">Assistente psiquia Pro</SheetTitle>
                 {isPro && (
                   <Badge
                     variant="purpleSoft"
@@ -336,19 +332,19 @@ export function VirtualAssistantDrawer({
                 className="mt-4 gap-1"
               >
                 <Crown className="h-3.5 w-3.5" />
-                Exclusivo Marcaí Pro
+                Exclusivo psiquia Pro
               </Badge>
 
               <h3 className="mt-3 text-lg font-extrabold text-[#282828]">Desbloqueie seu Assistente Inteligente</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#282828]/70">
-                No plano <strong>Marcaí Pro</strong>, você agenda por conversa com IA, acompanha seu faturamento em R$ e envia lembretes no WhatsApp
+                No plano <strong>psiquia Pro</strong>, você agenda por conversa com IA, acompanha seu faturamento em R$ e envia lembretes no WhatsApp
                 em 1 clique.
               </p>
 
               <ul className="mt-5 w-full space-y-2.5 text-left text-xs font-medium text-[#282828]">
                 <li className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2.5">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7A00AA]" />
-                  <span>Copiloto IA (Gemini) para consultar horários, agendar e remarcar</span>
+                  <span>Copiloto IA (Gemini) para consultar horários, agendar e reagendar</span>
                 </li>
                 <li className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2.5">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7A00AA]" />
@@ -433,7 +429,7 @@ export function VirtualAssistantDrawer({
                   <div className="rounded-2xl border border-[#7A00AA]/20 bg-[#7A00AA]/4 p-4">
                     <p className="text-xs font-bold uppercase tracking-wider text-[#7A00AA]">Copiloto IA • Gemini</p>
                     <p className="mt-1.5 text-sm leading-relaxed text-[#282828]">
-                      Pergunte sobre seus horários livres, faturamento do mês ou peça para <strong>agendar</strong>, <strong>remarcar</strong> ou{" "}
+                      Pergunte sobre seus horários livres, faturamento do mês ou peça para <strong>agendar</strong>, <strong>reagendar</strong> ou{" "}
                       <strong>redigir cobranças no WhatsApp</strong>. Toda alteração na agenda pede sua confirmação antes de salvar.
                     </p>
                   </div>
@@ -446,7 +442,10 @@ export function VirtualAssistantDrawer({
                           <Sparkles className="h-3.5 w-3.5" />
                           Insights Proativos da Agenda
                         </span>
-                        <Badge variant="teal" className="text-[10px]">
+                        <Badge
+                          variant="teal"
+                          className="text-[10px]"
+                        >
                           {proactiveInsights.churnRisks.length} retorno(s)
                         </Badge>
                       </div>
@@ -463,9 +462,7 @@ export function VirtualAssistantDrawer({
                               className="flex items-center justify-between gap-2 rounded-xl border border-[#E4E2EE] bg-white px-3 py-2 text-xs"
                             >
                               <div className="min-w-0">
-                                <p className="discreet-blur truncate font-bold text-[#1E1B29]">
-                                  {risk.patientName}
-                                </p>
+                                <p className="discreet-blur truncate font-bold text-[#1E1B29]">{risk.patientName}</p>
                                 <p className="text-[11px] text-[#5B566E]">
                                   Há {risk.daysSinceLastSession} dias (última: {risk.lastSessionDateFormatted})
                                 </p>
@@ -492,9 +489,7 @@ export function VirtualAssistantDrawer({
 
                       {proactiveInsights.gapSuggestions.length > 0 && (
                         <div className="space-y-1.5">
-                          <p className="text-[11px] font-bold text-[#1E1B29]">
-                            Lacunas livres para preencher:
-                          </p>
+                          <p className="text-[11px] font-bold text-[#1E1B29]">Lacunas livres para preencher:</p>
                           <div className="flex flex-wrap gap-1.5">
                             {proactiveInsights.gapSuggestions.slice(0, 3).map((gap) => (
                               <button
@@ -505,7 +500,7 @@ export function VirtualAssistantDrawer({
                                   handleSendChat(
                                     gap.suggestedPatientName
                                       ? `Redija uma mensagem de WhatsApp convidando ${gap.suggestedPatientName} para a vaga de ${gap.weekdayShort} (${gap.dateFormatted}) às ${gap.slotLabel}.`
-                                      : `Como posso preencher o horário livre de ${gap.weekdayShort} (${gap.dateFormatted}) às ${gap.slotLabel}?`
+                                      : `Como posso preencher o horário livre de ${gap.weekdayShort} (${gap.dateFormatted}) às ${gap.slotLabel}?`,
                                   )
                                 }
                                 className="rounded-lg border border-[#99F6E4] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F766E] transition-colors hover:bg-[#ECFDFB] cursor-pointer"
@@ -607,7 +602,7 @@ export function VirtualAssistantDrawer({
                             )}
                             {msg.proposedAction.type === "mark_paid" && (
                               <p>
-                                Marcar sessão de <strong>{msg.proposedAction.patientName}</strong> como paga.
+                                agendar sessão de <strong>{msg.proposedAction.patientName}</strong> como paga.
                               </p>
                             )}
                           </div>
@@ -814,7 +809,7 @@ export function VirtualAssistantDrawer({
                           receiverName: pixSettings.pixReceiverName,
                           city: pixSettings.pixCity,
                           amountCents: appt.priceCents,
-                          txid: `MARCAI${appt.id.replace(/[^A-Za-z0-9]/g, "").slice(0, 12)}`,
+                          txid: `psiquia${appt.id.replace(/[^A-Za-z0-9]/g, "").slice(0, 12)}`,
                         })
                       : null;
                     return (
@@ -1004,7 +999,7 @@ export function VirtualAssistantDrawer({
                           receiverName: pixSettings.pixReceiverName,
                           city: pixSettings.pixCity,
                           amountCents: appt.priceCents,
-                          txid: `MARCAI${appt.id.replace(/[^A-Za-z0-9]/g, "").slice(0, 12)}`,
+                          txid: `psiquia${appt.id.replace(/[^A-Za-z0-9]/g, "").slice(0, 12)}`,
                         })
                       : null;
 

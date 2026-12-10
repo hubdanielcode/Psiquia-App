@@ -3,11 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { Header } from "@/components/layout/header";
 import { AssistantDrawerProvider } from "@/components/layout/assistant-context";
 
-export default async function MainLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function MainLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
   let headerUser = session?.user ?? null;
 

@@ -27,7 +27,7 @@ test("exposes all four required legal navigation routes with complete metadata",
 test("exposes valid operator identification, version, and UTC-3 DD/MM/YY last-updated date", () => {
   assert.ok(parseDDMMYYToUTC3Date(LEGAL_LAST_UPDATED, 12) instanceof Date);
   assert.ok(LEGAL_VERSION.trim().length > 0);
-  assert.equal(LEGAL_OPERATOR.brandName, "Marcaí");
+  assert.equal(LEGAL_OPERATOR.brandName, "psiquia");
   assert.ok(LEGAL_OPERATOR.companyName.trim().length > 0);
   assert.ok(LEGAL_OPERATOR.cnpj.trim().length > 0);
   assert.ok(LEGAL_OPERATOR.address.trim().length > 0);
@@ -49,10 +49,7 @@ test("lists all required subprocessors with HTTPS privacy links including Gemini
     assert.ok(sub.role.trim().length > 0);
     assert.ok(sub.dataProcessed.trim().length > 0);
     assert.ok(sub.location.trim().length > 0);
-    assert.ok(
-      sub.privacyUrl.startsWith("https://"),
-      `Expected HTTPS privacyUrl for ${sub.name}`
-    );
+    assert.ok(sub.privacyUrl.startsWith("https://"), `Expected HTTPS privacyUrl for ${sub.name}`);
   }
 });
 
@@ -64,10 +61,7 @@ test("enforces 7-day CDC withdrawal period and documents Auth.js and Stripe cook
   assert.ok(LEGAL_COOKIES.some((c) => c.name.includes("authjs.pkce")));
   assert.ok(LEGAL_COOKIES.some((c) => c.provider === "Stripe"));
 
-  const validCategories = new Set([
-    "Estritamente necessário",
-    "Pagamento e segurança",
-  ]);
+  const validCategories = new Set(["Estritamente necessário", "Pagamento e segurança"]);
   for (const cookie of LEGAL_COOKIES) {
     assert.ok(validCategories.has(cookie.category));
     assert.ok(cookie.purpose.trim().length > 0);

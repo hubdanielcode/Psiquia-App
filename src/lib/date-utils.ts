@@ -1,5 +1,5 @@
 /**
- * Fixed UTC-3 (Brasília) date utilities for Marcaí.
+ * Fixed UTC-3 (Brasília) date utilities for psiquia.
  * Guarantees deterministic DD/MM/YY formatting and 08:00h–20:00h weekly grid placement
  * regardless of the host server or browser timezone.
  */
@@ -8,9 +8,7 @@ import { REGEX } from "./masks-and-regex";
 
 export const UTC_MINUS_3_OFFSET_MS = -3 * 60 * 60 * 1000;
 
-export const WORKING_HOURS = [
-  8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
-] as const;
+export const WORKING_HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const;
 
 export const PT_BR_MONTHS = [
   "Janeiro",
@@ -64,15 +62,8 @@ export function getUTC3Parts(date: Date): UTC3DateParts {
 /**
  * Builds a UTC Date representing YYYY-MM-DD HH:MM:00 in UTC-3.
  */
-export function buildUTC3Date(
-  year: number,
-  monthIndex: number,
-  day: number,
-  hour = 8,
-  minute = 0
-): Date {
-  const utcMs =
-    Date.UTC(year, monthIndex, day, hour, minute, 0, 0) - UTC_MINUS_3_OFFSET_MS;
+export function buildUTC3Date(year: number, monthIndex: number, day: number, hour = 8, minute = 0): Date {
+  const utcMs = Date.UTC(year, monthIndex, day, hour, minute, 0, 0) - UTC_MINUS_3_OFFSET_MS;
   return new Date(utcMs);
 }
 
@@ -107,11 +98,7 @@ export function isoDateToDDMMYY(isoDate: string): string | null {
   if (monthIndex < 0 || monthIndex > 11) return null;
   const candidate = buildUTC3Date(year, monthIndex, day, 12);
   const parts = getUTC3Parts(candidate);
-  if (
-    parts.year !== year ||
-    parts.monthIndex !== monthIndex ||
-    parts.day !== day
-  ) {
+  if (parts.year !== year || parts.monthIndex !== monthIndex || parts.day !== day) {
     return null;
   }
   return formatDateDDMMYY(candidate);
@@ -121,11 +108,7 @@ export function isoDateToDDMMYY(isoDate: string): string | null {
  * Parses a DD/MM/YY string (2000–2099) + hour into a real UTC Date object anchored to UTC-3.
  * Returns null if the string format or calendar day is invalid (e.g. 31/02/26 or 29/02/26).
  */
-export function parseDDMMYYToUTC3Date(
-  formattedDate: string,
-  hour: number,
-  minute = 0
-): Date | null {
+export function parseDDMMYYToUTC3Date(formattedDate: string, hour: number, minute = 0): Date | null {
   const match = REGEX.DATE_DD_MM_YY.exec(formattedDate.trim());
   if (!match) return null;
 
@@ -149,13 +132,7 @@ export function parseDDMMYYToUTC3Date(
   const candidate = buildUTC3Date(year, monthIndex, day, hour, minute);
   const parts = getUTC3Parts(candidate);
 
-  if (
-    parts.year !== year ||
-    parts.monthIndex !== monthIndex ||
-    parts.day !== day ||
-    parts.hour !== hour ||
-    parts.minute !== minute
-  ) {
+  if (parts.year !== year || parts.monthIndex !== monthIndex || parts.day !== day || parts.hour !== hour || parts.minute !== minute) {
     return null;
   }
 
@@ -195,21 +172,11 @@ export function getWeekDaysUTC3(anchorDate: Date): Array<{
 
   // Monday = 0 offset, Sunday = 6 offset
   const diffToMonday = anchorParts.dayOfWeek === 0 ? -6 : 1 - anchorParts.dayOfWeek;
-  const monday = buildUTC3Date(
-    anchorParts.year,
-    anchorParts.monthIndex,
-    anchorParts.day + diffToMonday,
-    12
-  );
+  const monday = buildUTC3Date(anchorParts.year, anchorParts.monthIndex, anchorParts.day + diffToMonday, 12);
 
   return PT_BR_WEEKDAYS.map((weekday, idx) => {
     const mondayParts = getUTC3Parts(monday);
-    const dayDate = buildUTC3Date(
-      mondayParts.year,
-      mondayParts.monthIndex,
-      mondayParts.day + idx,
-      12
-    );
+    const dayDate = buildUTC3Date(mondayParts.year, mondayParts.monthIndex, mondayParts.day + idx, 12);
     const p = getUTC3Parts(dayDate);
     const isoKey = formatDateISOKeyUTC3(dayDate);
 
@@ -244,26 +211,15 @@ export function addMonthsUTC3(date: Date, months: number): Date {
   const totalMonths = p.year * 12 + p.monthIndex + months;
   const targetYear = Math.floor(totalMonths / 12);
   const targetMonthIndex = ((totalMonths % 12) + 12) % 12;
-  const daysInTargetMonth = new Date(
-    Date.UTC(targetYear, targetMonthIndex + 1, 0)
-  ).getUTCDate();
+  const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonthIndex + 1, 0)).getUTCDate();
   const clampedDay = Math.min(p.day, daysInTargetMonth);
-  return buildUTC3Date(
-    targetYear,
-    targetMonthIndex,
-    clampedDay,
-    p.hour,
-    p.minute
-  );
+  return buildUTC3Date(targetYear, targetMonthIndex, clampedDay, p.hour, p.minute);
 }
 
 /**
  * Returns a human-friendly Portuguese relative description for an appointment time in UTC-3.
  */
-export function describeRelativeTimeUTC3(
-  appointmentDate: Date,
-  now: Date = new Date()
-): string {
+export function describeRelativeTimeUTC3(appointmentDate: Date, now: Date = new Date()): string {
   const diffMs = appointmentDate.getTime() - now.getTime();
   const diffMin = Math.round(diffMs / 60000);
   const apptKey = formatDateISOKeyUTC3(appointmentDate);

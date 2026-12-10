@@ -14,13 +14,7 @@ import {
   type PlanTier,
   type SubscriptionStatus,
 } from "@/lib/billing";
-import {
-  getAppBaseUrl,
-  getStripe,
-  getStripePriceId,
-  isStripeConfigured,
-  syncSubscriptionFromStripe,
-} from "@/lib/stripe";
+import { getAppBaseUrl, getStripe, getStripePriceId, isStripeConfigured, syncSubscriptionFromStripe } from "@/lib/stripe";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import type { ActionResult } from "@/actions/auth";
 
@@ -45,9 +39,7 @@ function parseStoredStatus(value: string | null | undefined): SubscriptionStatus
   }
 }
 
-export async function getBillingSummaryForUserId(
-  userId: string
-): Promise<BillingSummaryDTO> {
+export async function getBillingSummaryForUserId(userId: string): Promise<BillingSummaryDTO> {
   const [subscription, appointmentCount] = await Promise.all([
     prisma.subscription.findUnique({ where: { userId } }),
     prisma.appointment.count({ where: { userId } }),
@@ -63,9 +55,7 @@ export async function getBillingSummaryForUserId(
     interval: parseStoredInterval(subscription?.interval),
     isPro,
     cancelAtPeriodEnd: Boolean(subscription?.cancelAtPeriodEnd),
-    currentPeriodEnd: subscription?.currentPeriodEnd
-      ? subscription.currentPeriodEnd.toISOString()
-      : null,
+    currentPeriodEnd: subscription?.currentPeriodEnd ? subscription.currentPeriodEnd.toISOString() : null,
     appointmentCount,
     appointmentLimit: isPro ? null : FREE_APPOINTMENT_LIMIT,
     canCreateAppointment: canCreateAppointment(isPro, appointmentCount),
@@ -83,9 +73,7 @@ export async function getBillingSummaryForCurrentUser(): Promise<BillingSummaryD
   return getBillingSummaryForUserId(userId);
 }
 
-export async function createCheckoutSessionAction(input: {
-  interval: BillingInterval;
-}): Promise<ActionResult<{ url: string }>> {
+export async function createCheckoutSessionAction(input: { interval: BillingInterval }): Promise<ActionResult<{ url: string }>> {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) {
@@ -104,17 +92,13 @@ export async function createCheckoutSessionAction(input: {
   if (!process.env.STRIPE_SECRET_KEY?.trim()) {
     return {
       success: false,
-      message:
-        "O pagamento via Stripe ainda não foi configurado neste ambiente. Defina STRIPE_SECRET_KEY e os IDs de preço no .env.",
+      message: "O pagamento via Stripe ainda não foi configurado neste ambiente. Defina STRIPE_SECRET_KEY e os IDs de preço no .env.",
     };
   }
 
   const priceId = getStripePriceId(parsed.data.interval);
   if (!priceId) {
-    const missingEnv =
-      parsed.data.interval === "yearly"
-        ? "STRIPE_PRICE_ID_PRO_YEARLY"
-        : "STRIPE_PRICE_ID_PRO_MONTHLY";
+    const missingEnv = parsed.data.interval === "yearly" ? "STRIPE_PRICE_ID_PRO_YEARLY" : "STRIPE_PRICE_ID_PRO_MONTHLY";
     return {
       success: false,
       message: `O plano selecionado ainda não tem um preço configurado no Stripe (${missingEnv}).`,
@@ -215,17 +199,12 @@ export async function createCheckoutSessionAction(input: {
     console.error("createCheckoutSessionAction error:", error);
     return {
       success: false,
-      message: getFriendlyErrorMessage(
-        error,
-        "Não foi possível iniciar o pagamento com o Stripe agora. Tente novamente em instantes."
-      ),
+      message: getFriendlyErrorMessage(error, "Não foi possível iniciar o pagamento com o Stripe agora. Tente novamente em instantes."),
     };
   }
 }
 
-export async function createBillingPortalSessionAction(): Promise<
-  ActionResult<{ url: string }>
-> {
+export async function createBillingPortalSessionAction(): Promise<ActionResult<{ url: string }>> {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) {
@@ -268,17 +247,12 @@ export async function createBillingPortalSessionAction(): Promise<
     console.error("createBillingPortalSessionAction error:", error);
     return {
       success: false,
-      message: getFriendlyErrorMessage(
-        error,
-        "Não foi possível abrir o portal do Stripe agora. Tente novamente em instantes."
-      ),
+      message: getFriendlyErrorMessage(error, "Não foi possível abrir o portal do Stripe agora. Tente novamente em instantes."),
     };
   }
 }
 
-export async function syncCheckoutSessionAction(
-  sessionId: string
-): Promise<ActionResult<BillingSummaryDTO>> {
+export async function syncCheckoutSessionAction(sessionId: string): Promise<ActionResult<BillingSummaryDTO>> {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) {
@@ -300,16 +274,12 @@ export async function syncCheckoutSessionAction(
       select: { stripeCustomerId: true },
     });
 
-    const sessionCustomerId =
-      typeof checkoutSession.customer === "string"
-        ? checkoutSession.customer
-        : checkoutSession.customer?.id ?? null;
+    const sessionCustomerId = typeof checkoutSession.customer === "string" ? checkoutSession.customer : (checkoutSession.customer?.id ?? null);
 
     const belongsToUser =
       checkoutSession.client_reference_id === userId ||
       checkoutSession.metadata?.userId === userId ||
-      (existingSub?.stripeCustomerId &&
-        sessionCustomerId === existingSub.stripeCustomerId);
+      (existingSub?.stripeCustomerId && sessionCustomerId === existingSub.stripeCustomerId);
 
     if (!belongsToUser) {
       return {
@@ -332,9 +302,7 @@ export async function syncCheckoutSessionAction(
     const updated = await getBillingSummaryForUserId(userId);
     return {
       success: true,
-      message: updated.isPro
-        ? "Assinatura Marcaí Pro ativada com sucesso!"
-        : "Status da assinatura atualizado.",
+      message: updated.isPro ? "Assinatura psiquia Pro ativada com sucesso!" : "Status da assinatura atualizado.",
       data: updated,
     };
   } catch (error) {
@@ -343,7 +311,7 @@ export async function syncCheckoutSessionAction(
       success: false,
       message: getFriendlyErrorMessage(
         error,
-        "Não conseguimos confirmar o status do pagamento agora. Aguarde alguns segundos e recarregue a página."
+        "Não conseguimos confirmar o status do pagamento agora. Aguarde alguns segundos e recarregue a página.",
       ),
     };
   }

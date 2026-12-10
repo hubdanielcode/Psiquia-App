@@ -1,10 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import {
-  extractMetaWebhookEvents,
-  parsePatientConfirmationReply,
-  verifyMetaWebhookSignature,
-} from "@/lib/whatsapp-cloud";
+import { extractMetaWebhookEvents, parsePatientConfirmationReply, verifyMetaWebhookSignature } from "@/lib/whatsapp-cloud";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,10 +16,7 @@ export async function GET(request: Request) {
   const expectedToken = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim();
 
   if (!expectedToken) {
-    return NextResponse.json(
-      { error: "WHATSAPP_WEBHOOK_VERIFY_TOKEN não configurado." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "WHATSAPP_WEBHOOK_VERIFY_TOKEN não configurado." }, { status: 500 });
   }
 
   if (mode === "subscribe" && token === expectedToken && challenge) {
@@ -39,25 +32,19 @@ export async function GET(request: Request) {
 /**
  * Meta WhatsApp Cloud API webhook event receiver (`POST`).
  * Verifies `X-Hub-Signature-256`, updates outbound delivery statuses, and applies
- * inbound patient replies (Confirmar / Cancelar / Remarcar) directly to appointments.
+ * inbound patient replies (Confirmar / Cancelar / Reagendar) directly to appointments.
  */
 export async function POST(request: Request) {
   const appSecret = process.env.WHATSAPP_APP_SECRET?.trim();
   if (!appSecret) {
-    return NextResponse.json(
-      { error: "WHATSAPP_APP_SECRET não configurado." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "WHATSAPP_APP_SECRET não configurado." }, { status: 500 });
   }
 
   const rawBody = await request.text();
   const signature = request.headers.get("x-hub-signature-256");
 
   if (!verifyMetaWebhookSignature(rawBody, signature, appSecret)) {
-    return NextResponse.json(
-      { error: "Assinatura X-Hub-Signature-256 inválida." },
-      { status: 401 }
-    );
+    return NextResponse.json({ error: "Assinatura X-Hub-Signature-256 inválida." }, { status: 401 });
   }
 
   let parsedPayload: unknown;
@@ -67,8 +54,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "JSON inválido." }, { status: 400 });
   }
 
-  const { inboundMessages, statusUpdates } =
-    extractMetaWebhookEvents(parsedPayload);
+  const { inboundMessages, statusUpdates } = extractMetaWebhookEvents(parsedPayload);
 
   let updatedStatuses = 0;
   let processedReplies = 0;

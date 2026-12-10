@@ -3,16 +3,8 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { decryptClinicalText } from "@/lib/clinical-crypto";
 import { formatBRL } from "@/lib/assistant-utils";
-import {
-  formatDateDDMMYY,
-  formatDateISOKeyUTC3,
-  formatHourUTC3,
-} from "@/lib/date-utils";
-import {
-  buildAccountExportCsv,
-  buildAccountExportJson,
-  type FullAccountExportPayload,
-} from "@/lib/account-export";
+import { formatDateDDMMYY, formatDateISOKeyUTC3, formatHourUTC3 } from "@/lib/date-utils";
+import { buildAccountExportCsv, buildAccountExportJson, type FullAccountExportPayload } from "@/lib/account-export";
 import { checkRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -22,10 +14,7 @@ export async function GET(request: Request) {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) {
-    return NextResponse.json(
-      { error: "Sessão expirada. Faça login novamente." },
-      { status: 401 }
-    );
+    return NextResponse.json({ error: "Sessão expirada. Faça login novamente." }, { status: 401 });
   }
 
   const rate = checkRateLimit(`export:${userId}`, {
@@ -33,50 +22,43 @@ export async function GET(request: Request) {
     windowMs: 15 * 60_000,
   });
   if (!rate.allowed) {
-    return NextResponse.json(
-      { error: formatRateLimitMessage(rate.retryAfterSeconds) },
-      { status: 429 }
-    );
+    return NextResponse.json({ error: formatRateLimitMessage(rate.retryAfterSeconds) }, { status: 429 });
   }
 
   const { searchParams } = new URL(request.url);
   const format = searchParams.get("format") === "csv" ? "csv" : "json";
 
-  const [user, config, patients, appointments, clinicalNotes, blockedSlots] =
-    await Promise.all([
-      prisma.user.findUnique({
-        where: { id: userId },
-        select: { name: true, email: true },
-      }),
-      prisma.clinicScheduleConfig.findUnique({
-        where: { userId },
-      }),
-      prisma.patient.findMany({
-        where: { userId },
-        orderBy: { name: "asc" },
-      }),
-      prisma.appointment.findMany({
-        where: { userId },
-        orderBy: { date: "desc" },
-      }),
-      prisma.clinicalNote.findMany({
-        where: { userId },
-        include: {
-          patient: { select: { name: true } },
-        },
-        orderBy: { sessionDate: "desc" },
-      }),
-      prisma.blockedSlot.findMany({
-        where: { userId },
-        orderBy: { created_at: "asc" },
-      }),
-    ]);
+  const [user, config, patients, appointments, clinicalNotes, blockedSlots] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { name: true, email: true },
+    }),
+    prisma.clinicScheduleConfig.findUnique({
+      where: { userId },
+    }),
+    prisma.patient.findMany({
+      where: { userId },
+      orderBy: { name: "asc" },
+    }),
+    prisma.appointment.findMany({
+      where: { userId },
+      orderBy: { date: "desc" },
+    }),
+    prisma.clinicalNote.findMany({
+      where: { userId },
+      include: {
+        patient: { select: { name: true } },
+      },
+      orderBy: { sessionDate: "desc" },
+    }),
+    prisma.blockedSlot.findMany({
+      where: { userId },
+      orderBy: { created_at: "asc" },
+    }),
+  ]);
 
   if (!user) {
-    return NextResponse.json(
-      { error: "Usuário não encontrado." },
-      { status: 404 }
-    );
+    return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
   }
 
   const decryptedNotes = clinicalNotes.map((note) => {
@@ -88,7 +70,7 @@ export async function GET(request: Request) {
           iv: note.iv,
           authTag: note.authTag,
         },
-        `${userId}:${note.patientId}`
+        `${userId}:${note.patientId}`,
       );
     } catch {
       content = "[Não foi possível descriptografar esta evolução com a chave atual]";
@@ -176,7 +158,7 @@ export async function GET(request: Request) {
       status: 200,
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="marcai-backup-${dateTag}.csv"`,
+        "Content-Disposition": `attachment; filename="psiquia-backup-${dateTag}.csv"`,
         "Cache-Control": "no-store",
       },
     });
@@ -187,7 +169,7 @@ export async function GET(request: Request) {
     status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": `attachment; filename="marcai-backup-${dateTag}.json"`,
+      "Content-Disposition": `attachment; filename="psiquia-backup-${dateTag}.json"`,
       "Cache-Control": "no-store",
     },
   });

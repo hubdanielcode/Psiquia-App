@@ -50,12 +50,7 @@ import { BILLING_PLANS, FREE_APPOINTMENT_LIMIT, canCreateAppointment, type Billi
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import type { PixSettingsDTO } from "@/lib/pix-brcode";
 import type { WhatsAppVideoSettingsDTO } from "@/lib/whatsapp-video";
-import {
-  buildTodayOfflineSnapshot,
-  loadTodayOfflineSnapshot,
-  saveTodayOfflineSnapshot,
-  type OfflineTodaySnapshot,
-} from "@/lib/pwa-offline";
+import { buildTodayOfflineSnapshot, loadTodayOfflineSnapshot, saveTodayOfflineSnapshot, type OfflineTodaySnapshot } from "@/lib/pwa-offline";
 
 interface DashboardWorkspaceProps {
   userName: string;
@@ -155,9 +150,7 @@ export function DashboardWorkspace({
         const map = new Map<string, AppointmentDTO>();
         for (const a of prev) map.set(a.id, a);
         for (const a of res.data!) map.set(a.id, a);
-        return Array.from(map.values()).sort(
-          (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-        );
+        return Array.from(map.values()).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
       });
       setHasMoreHistorical(false);
       toast.success("Histórico de agendamentos carregado.");
@@ -195,7 +188,7 @@ export function DashboardWorkspace({
         })
         .finally(cleanUrl);
     } else {
-      toast.success("Assinatura Marcaí Pro confirmada!");
+      toast.success("Assinatura psiquia Pro confirmada!");
       cleanUrl();
     }
   }, [checkoutSuccess, checkoutSessionId]);
@@ -424,7 +417,7 @@ export function DashboardWorkspace({
                     className="gap-1 hover:bg-[#7A00AA]/15"
                   >
                     <Crown className="h-3 w-3" />
-                    Marcaí Pro
+                    psiquia Pro
                   </Badge>
                 </Link>
               ) : (
@@ -742,9 +735,7 @@ export function DashboardWorkspace({
                     <span className="discreet-blur font-semibold text-[#1E1B29]">
                       {a.hourLabel} — {a.name} ({a.durationMinutes} min)
                     </span>
-                    <Badge variant={a.isPaid ? "teal" : "warning"}>
-                      {a.isPaid ? "Pago" : "Pendente"}
-                    </Badge>
+                    <Badge variant={a.isPaid ? "teal" : "warning"}>{a.isPaid ? "Pago" : "Pendente"}</Badge>
                   </li>
                 ))}
               </ul>
@@ -815,7 +806,7 @@ export function DashboardWorkspace({
             </div>
             <DialogTitle className="text-xl font-extrabold">Limite de {FREE_APPOINTMENT_LIMIT} agendamentos atingido</DialogTitle>
             <DialogDescription>
-              O plano Gratuito inclui até {FREE_APPOINTMENT_LIMIT} agendamentos na sua agenda. Faça upgrade para o <strong>Marcaí Pro</strong> para
+              O plano Gratuito inclui até {FREE_APPOINTMENT_LIMIT} agendamentos na sua agenda. Faça upgrade para o <strong>psiquia Pro</strong> para
               liberar agendamentos ilimitados e o Assistente Virtual de cobranças.
             </DialogDescription>
           </DialogHeader>

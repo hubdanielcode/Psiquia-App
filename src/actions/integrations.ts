@@ -162,7 +162,7 @@ export async function updateWhatsAppAutomationSettingsAction(input: {
     if (!isProSubscription(subscription) && parsed.data.whatsappRemindersEnabled) {
       return {
         success: false,
-        message: "Lembretes automáticos no WhatsApp são exclusivos do Marcaí Pro.",
+        message: "Lembretes automáticos no WhatsApp são exclusivos do psiquia Pro.",
       };
     }
 
@@ -230,7 +230,7 @@ export async function runWhatsAppRemindersNowAction(): Promise<ActionResult<Remi
     if (!isProSubscription(subscription)) {
       return {
         success: false,
-        message: "Disparo automático de lembretes é exclusivo do Marcaí Pro.",
+        message: "Disparo automático de lembretes é exclusivo do psiquia Pro.",
       };
     }
 

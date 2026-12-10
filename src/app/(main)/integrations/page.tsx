@@ -4,25 +4,17 @@ import { getIntegrationsOverview } from "@/actions/integrations";
 import { IntegrationsWorkspace } from "@/components/integrations/integrations-workspace";
 
 export const metadata = {
-  title: "Integrações — WhatsApp & Google Meet | Marcaí",
-  description:
-    "Configure lembretes automáticos via WhatsApp Cloud API e sincronização bidirecional com Google Calendar e Google Meet.",
+  title: "Integrações — WhatsApp & Google Meet | psiquia",
+  description: "Configure lembretes automáticos via WhatsApp Cloud API e sincronização bidirecional com Google Calendar e Google Meet.",
 };
 
-export default async function IntegrationsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ google?: string }>;
-}) {
+export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const session = await auth();
   if (!session?.user?.id) {
     redirect("/auth?mode=signin");
   }
 
-  const [overview, params] = await Promise.all([
-    getIntegrationsOverview(),
-    searchParams,
-  ]);
+  const [overview, params] = await Promise.all([getIntegrationsOverview(), searchParams]);
 
   if (!overview) {
     redirect("/auth?mode=signin");

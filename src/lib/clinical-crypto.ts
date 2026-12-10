@@ -15,26 +15,17 @@ const IV_LENGTH = 12; // 96-bit GCM nonce
  * Fails closed in production if CLINICAL_NOTES_ENCRYPTION_KEY is missing so rotating
  * AUTH_SECRET can never break decryption of persisted notes or OAuth tokens.
  */
-export function resolveClinicalEncryptionKey(
-  rawOverride?: string,
-  nodeEnv: string = process.env.NODE_ENV ?? "development"
-): Buffer {
-  const dedicated = (
-    rawOverride ?? process.env.CLINICAL_NOTES_ENCRYPTION_KEY ?? ""
-  ).trim();
+export function resolveClinicalEncryptionKey(rawOverride?: string, nodeEnv: string = process.env.NODE_ENV ?? "development"): Buffer {
+  const dedicated = (rawOverride ?? process.env.CLINICAL_NOTES_ENCRYPTION_KEY ?? "").trim();
 
   if (nodeEnv === "production" && !dedicated) {
-    throw new Error(
-      "CLINICAL_NOTES_ENCRYPTION_KEY is required in production (AUTH_SECRET fallback is disabled to protect encrypted clinical data)."
-    );
+    throw new Error("CLINICAL_NOTES_ENCRYPTION_KEY is required in production (AUTH_SECRET fallback is disabled to protect encrypted clinical data).");
   }
 
   const raw = dedicated || (process.env.AUTH_SECRET ?? "").trim();
 
   if (!raw) {
-    throw new Error(
-      "CLINICAL_NOTES_ENCRYPTION_KEY is required to encrypt or decrypt clinical notes."
-    );
+    throw new Error("CLINICAL_NOTES_ENCRYPTION_KEY is required to encrypt or decrypt clinical notes.");
   }
 
   if (/^[0-9a-fA-F]{64}$/.test(raw)) {
@@ -46,7 +37,7 @@ export function resolveClinicalEncryptionKey(
     return base64Candidate;
   }
 
-  return crypto.createHash("sha256").update(`marcai-clinical-v1:${raw}`, "utf8").digest();
+  return crypto.createHash("sha256").update(`psiquia-clinical-v1:${raw}`, "utf8").digest();
 }
 
 export function isDedicatedClinicalKeyConfigured(): boolean {
@@ -58,20 +49,13 @@ export function isDedicatedClinicalKeyConfigured(): boolean {
  * Binds Additional Authenticated Data (AAD) to `userId:patientId` so ciphertext
  * cannot be transplanted across patients or tenants.
  */
-export function encryptClinicalText(
-  plaintext: string,
-  aadContext: string,
-  rawKeyOverride?: string
-): EncryptedClinicalPayload {
+export function encryptClinicalText(plaintext: string, aadContext: string, rawKeyOverride?: string): EncryptedClinicalPayload {
   const key = resolveClinicalEncryptionKey(rawKeyOverride);
   const iv = crypto.randomBytes(IV_LENGTH);
   const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
   cipher.setAAD(Buffer.from(aadContext, "utf8"));
 
-  const encrypted = Buffer.concat([
-    cipher.update(plaintext, "utf8"),
-    cipher.final(),
-  ]);
+  const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
   const authTag = cipher.getAuthTag();
 
   return {
@@ -85,11 +69,7 @@ export function encryptClinicalText(
  * Decrypts and authenticates an AES-256-GCM clinical note payload.
  * Throws if tampered, wrong key, or mismatched AAD context.
  */
-export function decryptClinicalText(
-  payload: EncryptedClinicalPayload,
-  aadContext: string,
-  rawKeyOverride?: string
-): string {
+export function decryptClinicalText(payload: EncryptedClinicalPayload, aadContext: string, rawKeyOverride?: string): string {
   const key = resolveClinicalEncryptionKey(rawKeyOverride);
   const iv = Buffer.from(payload.iv, "base64");
   const authTag = Buffer.from(payload.authTag, "base64");
@@ -99,10 +79,7 @@ export function decryptClinicalText(
   decipher.setAAD(Buffer.from(aadContext, "utf8"));
   decipher.setAuthTag(authTag);
 
-  const decrypted = Buffer.concat([
-    decipher.update(encrypted),
-    decipher.final(),
-  ]);
+  const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
 
   return decrypted.toString("utf8");
 }

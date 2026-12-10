@@ -1,20 +1,9 @@
 import crypto from "node:crypto";
 import { z } from "zod";
-import {
-  formatDateDDMMYY,
-  formatHourUTC3,
-} from "./date-utils";
+import { formatDateDDMMYY, formatHourUTC3 } from "./date-utils";
 import { normalizeBrazilWhatsAppPhone } from "./assistant-utils";
-import {
-  CONFIRMATION_STATUSES,
-  type ConfirmationStatus,
-  normalizeConfirmationStatus,
-  formatConfirmationStatusLabel,
-} from "./confirmation-status";
-import {
-  isValidWhatsAppCallLink,
-  normalizeWhatsAppCallLink,
-} from "./whatsapp-video";
+import { CONFIRMATION_STATUSES, type ConfirmationStatus, normalizeConfirmationStatus, formatConfirmationStatusLabel } from "./confirmation-status";
+import { isValidWhatsAppCallLink, normalizeWhatsAppCallLink } from "./whatsapp-video";
 
 export {
   CONFIRMATION_STATUSES,
@@ -34,50 +23,33 @@ export const whatsappSettingsSchema = z
     whatsappLeadHours: z.coerce
       .number()
       .int()
-      .refine(
-        (val): val is WhatsAppLeadHours =>
-          ALLOWED_WHATSAPP_LEAD_HOURS.includes(val as WhatsAppLeadHours),
-        { message: "Escolha uma antecedência válida: 12h, 24h ou 48h." }
-      ),
+      .refine((val): val is WhatsAppLeadHours => ALLOWED_WHATSAPP_LEAD_HOURS.includes(val as WhatsAppLeadHours), {
+        message: "Escolha uma antecedência válida: 12h, 24h ou 48h.",
+      }),
     whatsappTemplateName: z
       .string()
       .trim()
       .max(100, "O nome do template deve ter no máximo 100 caracteres.")
-      .regex(
-        /^[a-z0-9_]*$/,
-        "Use apenas letras minúsculas, números e underline (ex: lembrete_consulta_24h)."
-      )
+      .regex(/^[a-z0-9_]*$/, "Use apenas letras minúsculas, números e underline (ex: lembrete_consulta_24h).")
       .optional()
       .nullable()
       .transform((v) => (v && v.length > 0 ? v : null)),
     whatsappNeutralCopy: z.boolean().optional().default(false),
     whatsappVideoCallsEnabled: z.boolean().optional().default(false),
-    defaultWhatsappCallLink: z
-      .string()
-      .trim()
-      .max(240, "O link de chamada do WhatsApp é muito longo.")
-      .optional()
-      .nullable(),
+    defaultWhatsappCallLink: z.string().trim().max(240, "O link de chamada do WhatsApp é muito longo.").optional().nullable(),
   })
   .superRefine((data, ctx) => {
-    if (
-      data.defaultWhatsappCallLink &&
-      data.defaultWhatsappCallLink.length > 0 &&
-      !isValidWhatsAppCallLink(data.defaultWhatsappCallLink)
-    ) {
+    if (data.defaultWhatsappCallLink && data.defaultWhatsappCallLink.length > 0 && !isValidWhatsAppCallLink(data.defaultWhatsappCallLink)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["defaultWhatsappCallLink"],
-        message:
-          "Informe um link válido do WhatsApp (ex: https://call.whatsapp.com/video/...).",
+        message: "Informe um link válido do WhatsApp (ex: https://call.whatsapp.com/video/...).",
       });
     }
   })
   .transform((data) => ({
     ...data,
-    defaultWhatsappCallLink: normalizeWhatsAppCallLink(
-      data.defaultWhatsappCallLink
-    ),
+    defaultWhatsappCallLink: normalizeWhatsAppCallLink(data.defaultWhatsappCallLink),
   }));
 
 export type WhatsAppSettingsInput = z.infer<typeof whatsappSettingsSchema>;
@@ -85,17 +57,11 @@ export type WhatsAppSettingsInput = z.infer<typeof whatsappSettingsSchema>;
 export const confirmationStatusSchema = z.enum(CONFIRMATION_STATUSES);
 
 export function isWhatsAppCloudConfigured(): boolean {
-  return Boolean(
-    process.env.WHATSAPP_CLOUD_ACCESS_TOKEN?.trim() &&
-      process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID?.trim()
-  );
+  return Boolean(process.env.WHATSAPP_CLOUD_ACCESS_TOKEN?.trim() && process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID?.trim());
 }
 
 export function isWhatsAppWebhookConfigured(): boolean {
-  return Boolean(
-    process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim() &&
-      process.env.WHATSAPP_APP_SECRET?.trim()
-  );
+  return Boolean(process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim() && process.env.WHATSAPP_APP_SECRET?.trim());
 }
 
 /**
@@ -104,7 +70,7 @@ export function isWhatsAppWebhookConfigured(): boolean {
 export function verifyMetaWebhookSignature(
   rawBody: string,
   signatureHeader: string | null | undefined,
-  appSecret: string | null | undefined
+  appSecret: string | null | undefined,
 ): boolean {
   if (!signatureHeader || !appSecret?.trim()) return false;
   const trimmedSig = signatureHeader.trim();
@@ -113,10 +79,7 @@ export function verifyMetaWebhookSignature(
   const providedHex = trimmedSig.slice("sha256=".length);
   if (!/^[0-9a-fA-F]{64}$/.test(providedHex)) return false;
 
-  const expectedHex = crypto
-    .createHmac("sha256", appSecret.trim())
-    .update(rawBody, "utf8")
-    .digest("hex");
+  const expectedHex = crypto.createHmac("sha256", appSecret.trim()).update(rawBody, "utf8").digest("hex");
 
   const providedBuf = Buffer.from(providedHex, "hex");
   const expectedBuf = Buffer.from(expectedHex, "hex");
@@ -128,10 +91,7 @@ export function verifyMetaWebhookSignature(
 /**
  * Constant-time verification of `Authorization: Bearer <CRON_SECRET>` headers.
  */
-export function verifyCronSecret(
-  authHeader: string | null | undefined,
-  expectedSecret: string | null | undefined
-): boolean {
+export function verifyCronSecret(authHeader: string | null | undefined, expectedSecret: string | null | undefined): boolean {
   if (!authHeader || !expectedSecret?.trim()) return false;
   const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
   if (!match) return false;
@@ -154,7 +114,7 @@ export function isAppointmentDueForReminder(
   appointmentDate: Date,
   now: Date,
   leadHours = 24,
-  alreadySentAt: Date | null | undefined = null
+  alreadySentAt: Date | null | undefined = null,
 ): boolean {
   if (alreadySentAt) return false;
   const diffMs = appointmentDate.getTime() - now.getTime();
@@ -167,11 +127,8 @@ export function isAppointmentDueForReminder(
  * Parses a patient's inbound WhatsApp reply into a confirmation status transition.
  */
 export function parsePatientConfirmationReply(
-  rawText: string | null | undefined
-): Extract<
-  ConfirmationStatus,
-  "CONFIRMED" | "CANCELLED" | "RESCHEDULE_REQUESTED"
-> | null {
+  rawText: string | null | undefined,
+): Extract<ConfirmationStatus, "CONFIRMED" | "CANCELLED" | "RESCHEDULE_REQUESTED"> | null {
   if (!rawText) return null;
 
   const normalized = rawText
@@ -185,10 +142,10 @@ export function parsePatientConfirmationReply(
 
   if (!normalized) return null;
 
-  // Check reschedule before cancel/confirm so "quero remarcar" matches clearly
+  // Check reschedule before cancel/confirm so "quero reagendar" matches clearly
   if (
     normalized === "3" ||
-    normalized.includes("remarcar") ||
+    normalized.includes("reagendar") ||
     normalized.includes("reagendar") ||
     normalized.includes("mudar horario") ||
     normalized.includes("trocar horario") ||
@@ -203,7 +160,7 @@ export function parsePatientConfirmationReply(
     normalized.startsWith("nao ") ||
     normalized.includes("cancelar") ||
     normalized.includes("cancelo") ||
-    normalized.includes("desmarcar") ||
+    normalized.includes("desagendar") ||
     normalized.includes("nao vou") ||
     normalized.includes("nao poderei")
   ) {
@@ -258,9 +215,7 @@ export function buildAutomatedReminderText(params: {
     ].join("\n");
   }
 
-  const clinicPrefix = params.clinicName?.trim()
-    ? ` (${params.clinicName.trim()})`
-    : "";
+  const clinicPrefix = params.clinicName?.trim() ? ` (${params.clinicName.trim()})` : "";
 
   return [
     `Olá, ${firstName}! Lembrete automático do seu atendimento${clinicPrefix}:`,
@@ -270,7 +225,7 @@ export function buildAutomatedReminderText(params: {
     "Responda com:",
     "1 - Confirmar presença",
     "2 - Cancelar",
-    "3 - Solicitar remarcação",
+    "3 - Solicitar reagendação",
   ].join("\n");
 }
 
@@ -315,8 +270,7 @@ export function buildMetaWhatsAppPayload(params: {
   });
 
   if (params.templateName?.trim()) {
-    const firstName =
-      params.patientName.trim().split(/\s+/)[0] || params.patientName;
+    const firstName = params.patientName.trim().split(/\s+/)[0] || params.patientName;
     return {
       bodyPreview,
       payload: {
@@ -422,18 +376,15 @@ export function extractMetaWebhookEvents(payload: unknown): {
             (typeof m.text?.body === "string" && m.text.body) ||
             (typeof m.button?.text === "string" && m.button.text) ||
             (typeof m.button?.payload === "string" && m.button.payload) ||
-            (typeof m.interactive?.button_reply?.title === "string" &&
-              m.interactive.button_reply.title) ||
-            (typeof m.interactive?.list_reply?.title === "string" &&
-              m.interactive.list_reply.title) ||
+            (typeof m.interactive?.button_reply?.title === "string" && m.interactive.button_reply.title) ||
+            (typeof m.interactive?.list_reply?.title === "string" && m.interactive.list_reply.title) ||
             "";
 
           if (normalizedPhone && textCandidate.trim().length > 0) {
             inboundMessages.push({
               fromPhoneE164: normalizedPhone,
               providerMessageId: typeof m.id === "string" ? m.id : null,
-              contextMessageId:
-                typeof m.context?.id === "string" ? m.context.id : null,
+              contextMessageId: typeof m.context?.id === "string" ? m.context.id : null,
               text: textCandidate.trim(),
             });
           }
@@ -452,19 +403,10 @@ export function extractMetaWebhookEvents(payload: unknown): {
 
           if (typeof s.id !== "string" || typeof s.status !== "string") continue;
           const upper = s.status.trim().toUpperCase();
-          if (
-            upper === "SENT" ||
-            upper === "DELIVERED" ||
-            upper === "READ" ||
-            upper === "FAILED"
-          ) {
+          if (upper === "SENT" || upper === "DELIVERED" || upper === "READ" || upper === "FAILED") {
             const firstErr = Array.isArray(s.errors) ? s.errors[0] : undefined;
             const errorMessage =
-              typeof firstErr?.message === "string"
-                ? firstErr.message
-                : typeof firstErr?.title === "string"
-                  ? firstErr.title
-                  : null;
+              typeof firstErr?.message === "string" ? firstErr.message : typeof firstErr?.title === "string" ? firstErr.title : null;
             statusUpdates.push({
               providerMessageId: s.id,
               status: upper,
@@ -494,40 +436,30 @@ export async function sendMetaWhatsAppMessage(
     accessToken?: string;
     phoneNumberId?: string;
     apiVersion?: string;
-  }
+  },
 ): Promise<SendMetaWhatsAppResult> {
-  const accessToken =
-    configOverride?.accessToken ?? process.env.WHATSAPP_CLOUD_ACCESS_TOKEN?.trim();
-  const phoneNumberId =
-    configOverride?.phoneNumberId ??
-    process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID?.trim();
-  const apiVersion =
-    configOverride?.apiVersion ??
-    process.env.WHATSAPP_CLOUD_API_VERSION?.trim() ??
-    "v22.0";
+  const accessToken = configOverride?.accessToken ?? process.env.WHATSAPP_CLOUD_ACCESS_TOKEN?.trim();
+  const phoneNumberId = configOverride?.phoneNumberId ?? process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID?.trim();
+  const apiVersion = configOverride?.apiVersion ?? process.env.WHATSAPP_CLOUD_API_VERSION?.trim() ?? "v22.0";
 
   if (!accessToken || !phoneNumberId) {
     return {
       ok: false,
       providerMessageId: null,
-      errorMessage:
-        "WhatsApp Cloud API não configurada (WHATSAPP_CLOUD_ACCESS_TOKEN / WHATSAPP_CLOUD_PHONE_NUMBER_ID).",
+      errorMessage: "WhatsApp Cloud API não configurada (WHATSAPP_CLOUD_ACCESS_TOKEN / WHATSAPP_CLOUD_PHONE_NUMBER_ID).",
     };
   }
 
   try {
-    const res = await fetch(
-      `https://graph.facebook.com/${apiVersion}/${encodeURIComponent(phoneNumberId)}/messages`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(12_000),
-      }
-    );
+    const res = await fetch(`https://graph.facebook.com/${apiVersion}/${encodeURIComponent(phoneNumberId)}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(12_000),
+    });
 
     const json = (await res.json().catch(() => null)) as {
       messages?: Array<{ id?: string }>;
@@ -538,8 +470,7 @@ export async function sendMetaWhatsAppMessage(
       return {
         ok: false,
         providerMessageId: null,
-        errorMessage:
-          json?.error?.message ?? `Erro Meta API (HTTP ${res.status}).`,
+        errorMessage: json?.error?.message ?? `Erro Meta API (HTTP ${res.status}).`,
       };
     }
 
@@ -552,8 +483,7 @@ export async function sendMetaWhatsAppMessage(
     return {
       ok: false,
       providerMessageId: null,
-      errorMessage:
-        error instanceof Error ? error.message : "Falha ao contatar Meta API.",
+      errorMessage: error instanceof Error ? error.message : "Falha ao contatar Meta API.",
     };
   }
 }

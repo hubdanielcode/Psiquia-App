@@ -102,7 +102,7 @@
 }
 
 /* Marketing-only subtle slow mesh drift (never used inside /dashboard) */
-@keyframes marcai-mesh-drift-a {
+@keyframes psiquia-mesh-drift-a {
   0%,
   100% {
     transform: translate3d(0, 0, 0) scale(1);
@@ -112,7 +112,7 @@
   }
 }
 
-@keyframes marcai-mesh-drift-b {
+@keyframes psiquia-mesh-drift-b {
   0%,
   100% {
     transform: translate3d(0, 0, 0) scale(1);
@@ -123,11 +123,11 @@
 }
 
 .animate-mesh-a {
-  animation: marcai-mesh-drift-a 26s ease-in-out infinite;
+  animation: psiquia-mesh-drift-a 26s ease-in-out infinite;
 }
 
 .animate-mesh-b {
-  animation: marcai-mesh-drift-b 30s ease-in-out infinite;
+  animation: psiquia-mesh-drift-b 30s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -11,14 +11,14 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Marcaí — Agenda Inteligente com Assistente Virtual",
-  description:
-    "Organize seus atendimentos semanais, receba lembretes de sessões e nunca esqueça de cobrar seus pacientes com o Marcaí.",
+  title: "Psiquia — Agenda Inteligente com Assistente Virtual",
+  description: "Organize seus atendimentos semanais, receba lembretes de sessões e nunca esqueça de cobrar seus pacientes com o psiquia.",
   manifest: "/manifest.webmanifest",
+  icons: ["agenda-logo.png"],
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Marcaí",
+    title: "Psiquia",
   },
 };
 
@@ -28,9 +28,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" data-scroll-behavior="smooth">
+    <html
+      lang="pt-BR"
+      data-scroll-behavior="smooth"
+    >
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.googleapis.com"
+        />
         <link
           rel="preconnect"
           href="https://fonts.gstatic.com"
@@ -56,8 +62,7 @@ export default function RootLayout({
                 background: "#FFFFFF",
                 color: "#1E1B29",
                 border: "1px solid #E4E2EE",
-                boxShadow:
-                  "0 6px 18px -4px rgba(20, 16, 31, 0.08), 0 2px 6px -2px rgba(20, 16, 31, 0.04)",
+                boxShadow: "0 6px 18px -4px rgba(20, 16, 31, 0.08), 0 2px 6px -2px rgba(20, 16, 31, 0.04)",
               },
             }}
           />

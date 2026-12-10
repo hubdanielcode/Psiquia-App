@@ -1,11 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  getAppBaseUrl,
-  getStripe,
-  getStripePriceId,
-  isStripeConfigured,
-} from "../stripe";
+import { getAppBaseUrl, getStripe, getStripePriceId, isStripeConfigured } from "../stripe";
 
 const ENV_KEYS = [
   "STRIPE_SECRET_KEY",
@@ -17,10 +12,7 @@ const ENV_KEYS = [
   "VERCEL_URL",
 ] as const;
 
-function withEnv(
-  overrides: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>>,
-  fn: () => void
-) {
+function withEnv(overrides: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>>, fn: () => void) {
   const snapshot: Record<string, string | undefined> = {};
   for (const key of ENV_KEYS) {
     snapshot[key] = process.env[key];
@@ -55,7 +47,7 @@ test("getStripePriceId reads and trims monthly/yearly price IDs and returns null
     () => {
       assert.equal(getStripePriceId("monthly"), "price_monthly_abc");
       assert.equal(getStripePriceId("yearly"), "price_yearly_xyz");
-    }
+    },
   );
 
   withEnv(
@@ -66,7 +58,7 @@ test("getStripePriceId reads and trims monthly/yearly price IDs and returns null
     () => {
       assert.equal(getStripePriceId("monthly"), null);
       assert.equal(getStripePriceId("yearly"), null);
-    }
+    },
   );
 });
 
@@ -79,7 +71,7 @@ test("isStripeConfigured requires secret key plus at least one configured price 
     },
     () => {
       assert.equal(isStripeConfigured(), true);
-    }
+    },
   );
 
   withEnv(
@@ -90,7 +82,7 @@ test("isStripeConfigured requires secret key plus at least one configured price 
     },
     () => {
       assert.equal(isStripeConfigured(), true);
-    }
+    },
   );
 
   // Missing or whitespace-only secret key -> false
@@ -102,7 +94,7 @@ test("isStripeConfigured requires secret key plus at least one configured price 
     },
     () => {
       assert.equal(isStripeConfigured(), false);
-    }
+    },
   );
 
   // Secret key set but neither price ID set -> false
@@ -114,41 +106,41 @@ test("isStripeConfigured requires secret key plus at least one configured price 
     },
     () => {
       assert.equal(isStripeConfigured(), false);
-    }
+    },
   );
 });
 
 test("getAppBaseUrl prioritizes NEXT_PUBLIC_APP_URL, falls back to AUTH_URL and localhost, and strips trailing slashes", () => {
   withEnv(
     {
-      NEXT_PUBLIC_APP_URL: "  https://marcai.app/// ",
-      AUTH_URL: "https://auth.marcai.app",
+      NEXT_PUBLIC_APP_URL: "  https://psiquia.app/// ",
+      AUTH_URL: "https://auth.psiquia.app",
     },
     () => {
-      assert.equal(getAppBaseUrl(), "https://marcai.app");
-    }
+      assert.equal(getAppBaseUrl(), "https://psiquia.app");
+    },
   );
 
   withEnv(
     {
       NEXT_PUBLIC_APP_URL: "   ",
-      AUTH_URL: "https://staging.marcai.app/",
+      AUTH_URL: "https://staging.psiquia.app/",
     },
     () => {
-      assert.equal(getAppBaseUrl(), "https://staging.marcai.app");
-    }
+      assert.equal(getAppBaseUrl(), "https://staging.psiquia.app");
+    },
   );
 
   withEnv(
     {
       NEXT_PUBLIC_APP_URL: undefined,
       AUTH_URL: undefined,
-      VERCEL_PROJECT_PRODUCTION_URL: "marcai-app-nvt7.vercel.app",
-      VERCEL_URL: "marcai-preview-123.vercel.app",
+      VERCEL_PROJECT_PRODUCTION_URL: "psiquia-app-nvt7.vercel.app",
+      VERCEL_URL: "psiquia-preview-123.vercel.app",
     },
     () => {
-      assert.equal(getAppBaseUrl(), "https://marcai-app-nvt7.vercel.app");
-    }
+      assert.equal(getAppBaseUrl(), "https://psiquia-app-nvt7.vercel.app");
+    },
   );
 
   withEnv(
@@ -156,11 +148,11 @@ test("getAppBaseUrl prioritizes NEXT_PUBLIC_APP_URL, falls back to AUTH_URL and 
       NEXT_PUBLIC_APP_URL: undefined,
       AUTH_URL: undefined,
       VERCEL_PROJECT_PRODUCTION_URL: "   ",
-      VERCEL_URL: "https://marcai-preview-123.vercel.app/",
+      VERCEL_URL: "https://psiquia-preview-123.vercel.app/",
     },
     () => {
-      assert.equal(getAppBaseUrl(), "https://marcai-preview-123.vercel.app");
-    }
+      assert.equal(getAppBaseUrl(), "https://psiquia-preview-123.vercel.app");
+    },
   );
 
   withEnv(
@@ -168,11 +160,11 @@ test("getAppBaseUrl prioritizes NEXT_PUBLIC_APP_URL, falls back to AUTH_URL and 
       NEXT_PUBLIC_APP_URL: undefined,
       AUTH_URL: undefined,
       VERCEL_PROJECT_PRODUCTION_URL: undefined,
-      VERCEL_URL: "marcai-preview-123.vercel.app",
+      VERCEL_URL: "psiquia-preview-123.vercel.app",
     },
     () => {
-      assert.equal(getAppBaseUrl(), "https://marcai-preview-123.vercel.app");
-    }
+      assert.equal(getAppBaseUrl(), "https://psiquia-preview-123.vercel.app");
+    },
   );
 
   withEnv(
@@ -184,7 +176,7 @@ test("getAppBaseUrl prioritizes NEXT_PUBLIC_APP_URL, falls back to AUTH_URL and 
     },
     () => {
       assert.equal(getAppBaseUrl(), "http://localhost:3000");
-    }
+    },
   );
 });
 

@@ -113,10 +113,7 @@ async function syncAcquisitionLeadPaymentStatus(userId: string, appointmentId: s
   }
 }
 
-async function handleAcquisitionLeadsOnAppointmentDelete(
-  userId: string,
-  appointmentIds: string[]
-): Promise<void> {
+async function handleAcquisitionLeadsOnAppointmentDelete(userId: string, appointmentIds: string[]): Promise<void> {
   if (appointmentIds.length === 0) return;
 
   // Only BOOKED (unpaid) leads transition to NO_SHOW_WAIVED for the audit trail.
@@ -305,7 +302,7 @@ export async function createAppointmentAction(input: {
     if (!canCreateAppointment(isPro, currentCount)) {
       return {
         success: false,
-        message: `Você atingiu o limite de ${FREE_APPOINTMENT_LIMIT} agendamentos do plano Gratuito. Faça upgrade para o Marcaí Pro para criar agendamentos ilimitados.`,
+        message: `Você atingiu o limite de ${FREE_APPOINTMENT_LIMIT} agendamentos do plano Gratuito. Faça upgrade para o psiquia Pro para criar agendamentos ilimitados.`,
       };
     }
 
@@ -437,7 +434,7 @@ export async function createAppointmentSeriesAction(input: {
     if (!isProSubscription(subscription)) {
       return {
         success: false,
-        message: "Séries recorrentes (semanais e quinzenais) são exclusivas do Marcaí Pro.",
+        message: "Séries recorrentes (semanais e quinzenais) são exclusivas do psiquia Pro.",
       };
     }
 
@@ -703,7 +700,7 @@ export async function toggleAppointmentPaidAction(id: string, isPaid: boolean): 
     revalidatePath("/marketing");
     return {
       success: true,
-      message: isPaid ? `Pagamento de ${updated.name} marcado como recebido.` : `Pagamento de ${updated.name} marcado como pendente.`,
+      message: isPaid ? `Pagamento de ${updated.name} agendado como recebido.` : `Pagamento de ${updated.name} agendado como pendente.`,
       data: serializeAppointment(updated),
     };
   } catch (error) {

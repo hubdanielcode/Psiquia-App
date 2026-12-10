@@ -2,31 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  CalendarDays,
-  CreditCard,
-  Crown,
-  ExternalLink,
-  Loader2,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { AlertTriangle, ArrowLeft, CalendarDays, CreditCard, Crown, ExternalLink, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PricingSection } from "@/components/billing/pricing-section";
-import {
-  createBillingPortalSessionAction,
-  createCheckoutSessionAction,
-} from "@/actions/billing";
-import {
-  FREE_APPOINTMENT_LIMIT,
-  formatSubscriptionStatusLabel,
-  type BillingInterval,
-  type BillingSummaryDTO,
-} from "@/lib/billing";
+import { createBillingPortalSessionAction, createCheckoutSessionAction } from "@/actions/billing";
+import { FREE_APPOINTMENT_LIMIT, formatSubscriptionStatusLabel, type BillingInterval, type BillingSummaryDTO } from "@/lib/billing";
 import { formatDateDDMMYY } from "@/lib/date-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
@@ -35,13 +17,8 @@ interface BillingPanelProps {
   canceledCheckout?: boolean;
 }
 
-export function BillingPanel({
-  billing,
-  canceledCheckout = false,
-}: BillingPanelProps) {
-  const [busyInterval, setBusyInterval] = React.useState<BillingInterval | null>(
-    null
-  );
+export function BillingPanel({ billing, canceledCheckout = false }: BillingPanelProps) {
+  const [busyInterval, setBusyInterval] = React.useState<BillingInterval | null>(null);
   const [portalBusy, setPortalBusy] = React.useState(false);
 
   React.useEffect(() => {
@@ -65,12 +42,7 @@ export function BillingPanel({
       }
       window.location.assign(res.data.url);
     } catch (error) {
-      toast.error(
-        getFriendlyErrorMessage(
-          error,
-          "Não foi possível iniciar o checkout do Stripe agora."
-        )
-      );
+      toast.error(getFriendlyErrorMessage(error, "Não foi possível iniciar o checkout do Stripe agora."));
     } finally {
       setBusyInterval(null);
     }
@@ -86,32 +58,17 @@ export function BillingPanel({
       }
       window.location.assign(res.data.url);
     } catch (error) {
-      toast.error(
-        getFriendlyErrorMessage(
-          error,
-          "Não foi possível abrir o portal do Stripe agora."
-        )
-      );
+      toast.error(getFriendlyErrorMessage(error, "Não foi possível abrir o portal do Stripe agora."));
     } finally {
       setPortalBusy(false);
     }
   };
 
-  const usagePercent = billing.isPro
-    ? 100
-    : Math.min(
-        100,
-        Math.round((billing.appointmentCount / FREE_APPOINTMENT_LIMIT) * 100)
-      );
+  const usagePercent = billing.isPro ? 100 : Math.min(100, Math.round((billing.appointmentCount / FREE_APPOINTMENT_LIMIT) * 100));
 
-  const statusLabel = formatSubscriptionStatusLabel(
-    billing.status,
-    billing.cancelAtPeriodEnd
-  );
+  const statusLabel = formatSubscriptionStatusLabel(billing.status, billing.cancelAtPeriodEnd);
 
-  const formattedRenewalDate = billing.currentPeriodEnd
-    ? formatDateDDMMYY(new Date(billing.currentPeriodEnd))
-    : null;
+  const formattedRenewalDate = billing.currentPeriodEnd ? formatDateDDMMYY(new Date(billing.currentPeriodEnd)) : null;
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
@@ -125,12 +82,8 @@ export function BillingPanel({
             <ArrowLeft className="h-3.5 w-3.5" />
             Voltar para a Agenda
           </Link>
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-[#282828] sm:text-3xl">
-            Plano e Cobrança
-          </h1>
-          <p className="mt-1 text-sm text-[#282828]/65">
-            Gerencie sua assinatura do Marcaí com pagamentos seguros via Stripe.
-          </p>
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-[#282828] sm:text-3xl">Plano e Cobrança</h1>
+          <p className="mt-1 text-sm text-[#282828]/65">Gerencie sua assinatura do psiquia com pagamentos seguros via Stripe.</p>
         </div>
 
         {billing.hasStripeCustomer && (
@@ -184,32 +137,20 @@ export function BillingPanel({
             <div className="flex items-center gap-2.5">
               <div
                 className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                  billing.isPro
-                    ? "bg-[#7A00AA] text-[#FFFFFF]"
-                    : "bg-[#282828]/8 text-[#282828]"
+                  billing.isPro ? "bg-[#7A00AA] text-[#FFFFFF]" : "bg-[#282828]/8 text-[#282828]"
                 }`}
               >
-                {billing.isPro ? (
-                  <Crown className="h-5 w-5" />
-                ) : (
-                  <CalendarDays className="h-5 w-5" />
-                )}
+                {billing.isPro ? <Crown className="h-5 w-5" /> : <CalendarDays className="h-5 w-5" />}
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#282828]/55">
-                  Seu plano atual
-                </p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#282828]/55">Seu plano atual</p>
                 <h2 className="text-lg font-extrabold text-[#282828]">
-                  {billing.isPro
-                    ? `Marcaí Pro (${billing.interval === "yearly" ? "Anual" : "Mensal"})`
-                    : "Plano Gratuito"}
+                  {billing.isPro ? `psiquia Pro (${billing.interval === "yearly" ? "Anual" : "Mensal"})` : "Plano Gratuito"}
                 </h2>
               </div>
             </div>
 
-            <Badge variant={billing.isPro ? "purpleSoft" : "secondary"}>
-              {statusLabel}
-            </Badge>
+            <Badge variant={billing.isPro ? "purpleSoft" : "secondary"}>{statusLabel}</Badge>
           </div>
 
           <div className="mt-5 space-y-2">
@@ -224,11 +165,7 @@ export function BillingPanel({
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#E5E5E5]/70">
               <div
                 className={`h-full rounded-full transition-all ${
-                  billing.isPro
-                    ? "bg-[#7A00AA]"
-                    : usagePercent >= 100
-                      ? "bg-[#C62828]"
-                      : "bg-[#7A00AA]"
+                  billing.isPro ? "bg-[#7A00AA]" : usagePercent >= 100 ? "bg-[#C62828]" : "bg-[#7A00AA]"
                 }`}
                 style={{ width: `${usagePercent}%` }}
               />
@@ -253,13 +190,11 @@ export function BillingPanel({
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#7A00AA]/10 text-[#7A00AA]">
               <Sparkles className="h-5 w-5" />
             </div>
-            <h3 className="mt-3 text-sm font-extrabold text-[#282828]">
-              Assistente Virtual
-            </h3>
+            <h3 className="mt-3 text-sm font-extrabold text-[#282828]">Assistente Virtual</h3>
             <p className="mt-1 text-xs leading-relaxed text-[#282828]/65">
               {billing.canUseAssistant
                 ? "Desbloqueado na sua conta! Acesse lembretes de sessões e cobranças direto na agenda."
-                : "Exclusivo do plano Marcaí Pro. Receba lembretes de sessões e cobre pacientes com 1 clique."}
+                : "Exclusivo do plano psiquia Pro. Receba lembretes de sessões e cobre pacientes com 1 clique."}
             </p>
           </div>
           <div className="mt-4">
@@ -273,12 +208,8 @@ export function BillingPanel({
       {/* Plans Comparison & Upgrade */}
       <section className="space-y-4 pt-2">
         <div className="text-center">
-          <h2 className="text-xl font-extrabold text-[#282828] sm:text-2xl">
-            Escolha o plano ideal para o seu consultório
-          </h2>
-          <p className="mt-1 text-sm text-[#282828]/65">
-            Troque entre mensal e anual ou cancele quando quiser pelo portal Stripe.
-          </p>
+          <h2 className="text-xl font-extrabold text-[#282828] sm:text-2xl">Escolha o plano ideal para o seu consultório</h2>
+          <p className="mt-1 text-sm text-[#282828]/65">Troque entre mensal e anual ou cancele quando quiser pelo portal Stripe.</p>
         </div>
 
         <PricingSection
@@ -297,24 +228,34 @@ export function BillingPanel({
       <div className="space-y-2.5 border-t border-[#E5E5E5] pt-6 text-center">
         <div className="flex items-center justify-center gap-2 text-xs text-[#282828]/55">
           <ShieldCheck className="h-4 w-4 text-[#7A00AA]" />
-          <span>
-            Seus dados de pagamento são processados exclusivamente pelo Stripe com criptografia de ponta a ponta.
-          </span>
+          <span>Seus dados de pagamento são processados exclusivamente pelo Stripe com criptografia de ponta a ponta.</span>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[#282828]/60">
-          <Link href="/termos" className="hover:text-[#7A00AA] hover:underline">
+          <Link
+            href="/termos"
+            className="hover:text-[#7A00AA] hover:underline"
+          >
             Termos de Uso
           </Link>
           <span>•</span>
-          <Link href="/reembolso" className="hover:text-[#7A00AA] hover:underline">
+          <Link
+            href="/reembolso"
+            className="hover:text-[#7A00AA] hover:underline"
+          >
             Reembolso e Cancelamento (CDC 7 dias)
           </Link>
           <span>•</span>
-          <Link href="/privacidade" className="hover:text-[#7A00AA] hover:underline">
+          <Link
+            href="/privacidade"
+            className="hover:text-[#7A00AA] hover:underline"
+          >
             Privacidade e Cookies
           </Link>
           <span>•</span>
-          <Link href="/dpa" className="hover:text-[#7A00AA] hover:underline">
+          <Link
+            href="/dpa"
+            className="hover:text-[#7A00AA] hover:underline"
+          >
             DPA (LGPD)
           </Link>
         </div>

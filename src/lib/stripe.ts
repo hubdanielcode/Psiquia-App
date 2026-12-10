@@ -1,11 +1,6 @@
 import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
-import {
-  isProSubscription,
-  normalizeStripeStatus,
-  resolveIntervalFromPriceId,
-  type BillingInterval,
-} from "@/lib/billing";
+import { isProSubscription, normalizeStripeStatus, resolveIntervalFromPriceId, type BillingInterval } from "@/lib/billing";
 
 let stripeSingleton: Stripe | null = null;
 
@@ -18,7 +13,7 @@ export function getStripe(): Stripe {
   if (!stripeSingleton) {
     stripeSingleton = new Stripe(secretKey, {
       appInfo: {
-        name: "Marcai SaaS",
+        name: "psiquia SaaS",
         version: "1.0.0",
       },
     });
@@ -28,19 +23,13 @@ export function getStripe(): Stripe {
 }
 
 export function getStripePriceId(interval: BillingInterval): string | null {
-  const raw =
-    interval === "yearly"
-      ? process.env.STRIPE_PRICE_ID_PRO_YEARLY
-      : process.env.STRIPE_PRICE_ID_PRO_MONTHLY;
+  const raw = interval === "yearly" ? process.env.STRIPE_PRICE_ID_PRO_YEARLY : process.env.STRIPE_PRICE_ID_PRO_MONTHLY;
   const trimmed = raw?.trim();
   return trimmed && trimmed.length > 0 ? trimmed : null;
 }
 
 export function isStripeConfigured(): boolean {
-  return Boolean(
-    process.env.STRIPE_SECRET_KEY?.trim() &&
-      (getStripePriceId("monthly") || getStripePriceId("yearly"))
-  );
+  return Boolean(process.env.STRIPE_SECRET_KEY?.trim() && (getStripePriceId("monthly") || getStripePriceId("yearly")));
 }
 
 function normalizeVercelHost(rawHost: string | undefined): string | null {
@@ -60,16 +49,12 @@ export function getAppBaseUrl(): string {
   return raw.replace(/\/+$/, "");
 }
 
-function extractCustomerId(
-  customer: string | Stripe.Customer | Stripe.DeletedCustomer
-): string {
+function extractCustomerId(customer: string | Stripe.Customer | Stripe.DeletedCustomer): string {
   return typeof customer === "string" ? customer : customer.id;
 }
 
 function extractPeriodEndUnix(stripeSub: Stripe.Subscription): number | null {
-  const firstItem = stripeSub.items?.data?.[0] as
-    | (Stripe.SubscriptionItem & { current_period_end?: number })
-    | undefined;
+  const firstItem = stripeSub.items?.data?.[0] as (Stripe.SubscriptionItem & { current_period_end?: number }) | undefined;
   if (typeof firstItem?.current_period_end === "number") {
     return firstItem.current_period_end;
   }
@@ -84,10 +69,7 @@ function extractPeriodEndUnix(stripeSub: Stripe.Subscription): number | null {
   return null;
 }
 
-function inferIntervalFromStripeSubscription(
-  stripeSub: Stripe.Subscription,
-  priceId: string | null
-): BillingInterval | null {
+function inferIntervalFromStripeSubscription(stripeSub: Stripe.Subscription, priceId: string | null): BillingInterval | null {
   const fromEnv = resolveIntervalFromPriceId(priceId, {
     monthlyPriceId: getStripePriceId("monthly"),
     yearlyPriceId: getStripePriceId("yearly"),
@@ -100,10 +82,7 @@ function inferIntervalFromStripeSubscription(
   return null;
 }
 
-export async function syncSubscriptionFromStripe(
-  stripeSub: Stripe.Subscription,
-  fallbackUserId?: string
-): Promise<void> {
+export async function syncSubscriptionFromStripe(stripeSub: Stripe.Subscription, fallbackUserId?: string): Promise<void> {
   const stripeCustomerId = extractCustomerId(stripeSub.customer);
   const priceId = stripeSub.items?.data?.[0]?.price?.id ?? null;
   const status = normalizeStripeStatus(stripeSub.status);
@@ -124,9 +103,7 @@ export async function syncSubscriptionFromStripe(
   }
 
   if (!userId) {
-    console.warn(
-      `[stripe] Skipping subscription sync for ${stripeSub.id}: unable to resolve userId for customer ${stripeCustomerId}`
-    );
+    console.warn(`[stripe] Skipping subscription sync for ${stripeSub.id}: unable to resolve userId for customer ${stripeCustomerId}`);
     return;
   }
 

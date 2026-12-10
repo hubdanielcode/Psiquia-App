@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, CalendarDays, Eye, EyeOff, LogOut, Sparkles, User, Users } from "lucide-react";
+import { Bell, CalendarDays, Eye, EyeOff, LogOut, Menu, Sparkles, User, Users } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { useAssistantDrawer } from "@/components/layout/assistant-context";
 import { usePrivacyMode } from "@/components/layout/privacy-mode-context";
@@ -16,6 +16,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { signOutAction } from "@/actions/auth";
+
+const NAV_LINKS = [
+  { href: "/psicologos", label: "Psicólogos" },
+  { href: "/#recursos", label: "Recursos" },
+  { href: "/#assistente", label: "Assistente" },
+  { href: "/#planos", label: "Planos" },
+  { href: "/#como-funciona", label: "Começar" },
+];
 
 interface HeaderProps {
   user?: {
@@ -40,41 +48,66 @@ export function Header({ user }: HeaderProps) {
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[#E4E2EE] bg-[#FFFFFF]/90 backdrop-blur-xl">
       <div className="mx-auto flex h-15 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-2 landscape:gap-4 md:gap-8 md:landscape:gap-8">
+          {/* Hambúrguer: só em telas pequenas na vertical */}
+          {!isDashboard && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Abrir menu de navegação"
+                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-[#E4E2EE] bg-[#FFFFFF] text-[#1E1B29] hover:bg-[#F6F5FA] focus:outline-none focus:ring-2 focus:ring-[#7A00AA]/30 landscape:hidden md:hidden"
+                >
+                  <Menu className="h-4 w-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="w-56 landscape:hidden md:hidden"
+              >
+                {NAV_LINKS.map((link) => (
+                  <DropdownMenuItem
+                    key={link.href}
+                    asChild
+                  >
+                    <Link
+                      href={link.href}
+                      className="w-full py-2.5"
+                    >
+                      {link.label}
+                    </Link>
+                  </DropdownMenuItem>
+                ))}
+                {!user && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link
+                        href="/auth?mode=signin"
+                        className="w-full py-2.5"
+                      >
+                        Entrar
+                      </Link>
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+
           <BrandLogo href="/" />
 
           {!isDashboard && (
-            <nav className="hidden items-center gap-6 md:flex">
-              <Link
-                href="/psicologos"
-                className="text-sm font-medium text-[#5B566E] transition-colors hover:text-[#7A00AA]"
-              >
-                Psicólogos
-              </Link>
-              <Link
-                href="/#recursos"
-                className="text-sm font-medium text-[#5B566E] transition-colors hover:text-[#7A00AA]"
-              >
-                Recursos
-              </Link>
-              <Link
-                href="/#assistente"
-                className="text-sm font-medium text-[#5B566E] transition-colors hover:text-[#7A00AA]"
-              >
-                Assistente
-              </Link>
-              <Link
-                href="/#planos"
-                className="text-sm font-medium text-[#5B566E] transition-colors hover:text-[#7A00AA]"
-              >
-                Planos
-              </Link>
-              <Link
-                href="/#como-funciona"
-                className="text-sm font-medium text-[#5B566E] transition-colors hover:text-[#7A00AA]"
-              >
-                Começar
-              </Link>
+            <nav className="hidden items-center gap-3 landscape:flex md:flex md:gap-6">
+              {NAV_LINKS.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="text-xs font-medium text-[#5B566E] transition-colors hover:text-[#7A00AA] md:text-sm"
+                >
+                  {link.label}
+                </Link>
+              ))}
             </nav>
           )}
         </div>
@@ -113,10 +146,11 @@ export function Header({ user }: HeaderProps) {
                   )}
                 </Button>
               ) : (
+                // No mobile vertical, "Minha Agenda" já está no menu do usuário
                 <Button
                   asChild
                   size="sm"
-                  className="h-9 px-4"
+                  className="hidden h-9 px-4 landscape:inline-flex md:inline-flex"
                 >
                   <Link href="/dashboard">
                     <CalendarDays className="h-3.5 w-3.5" />
@@ -130,7 +164,7 @@ export function Header({ user }: HeaderProps) {
                   <button
                     type="button"
                     aria-label="Menu do usuário"
-                    className="flex h-9 items-center gap-2 rounded-[10px] border border-[#E4E2EE] bg-[#FFFFFF] pl-1.5 pr-3 transition-colors hover:border-[#CFCBDD] hover:bg-[#F6F5FA] focus:outline-none focus:ring-2 focus:ring-[#7A00AA]/30 cursor-pointer"
+                    className="flex h-9 items-center gap-2 rounded-[10px] border border-[#E4E2EE] bg-[#FFFFFF] pl-1.5 pr-1.5 sm:pr-3 transition-colors hover:border-[#CFCBDD] hover:bg-[#F6F5FA] focus:outline-none focus:ring-2 focus:ring-[#7A00AA]/30 cursor-pointer"
                   >
                     <span className="flex h-6.5 w-6.5 shrink-0 items-center justify-center overflow-hidden rounded-[7px] bg-[#14101F] text-[11px] font-semibold text-[#FFFFFF]">
                       {user.image ? (
@@ -144,7 +178,7 @@ export function Header({ user }: HeaderProps) {
                         initials
                       )}
                     </span>
-                    <span className="hidden max-w-34 truncate text-xs font-medium text-[#1E1B29] sm:inline">{user.name || user.email}</span>
+                    <span className="hidden max-w-34 truncate text-xs font-medium text-[#1E1B29] md:inline">{user.name || user.email}</span>
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
@@ -202,7 +236,7 @@ export function Header({ user }: HeaderProps) {
                 asChild
                 variant="ghost"
                 size="sm"
-                className="h-9 px-3.5"
+                className={`h-9 px-3.5 ${isDashboard ? "" : "hidden landscape:inline-flex md:inline-flex"}`}
               >
                 <Link href="/auth?mode=signin">Entrar</Link>
               </Button>

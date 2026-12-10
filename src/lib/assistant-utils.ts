@@ -1,11 +1,4 @@
-import {
-  WORKING_HOURS,
-  addDaysUTC3,
-  formatDateDDMMYY,
-  formatDateISOKeyUTC3,
-  formatHourUTC3,
-  getUTC3Parts,
-} from "./date-utils";
+import { WORKING_HOURS, addDaysUTC3, formatDateDDMMYY, formatDateISOKeyUTC3, formatHourUTC3, getUTC3Parts } from "./date-utils";
 import { generatePixBrCode } from "./pix-brcode";
 
 export const MAX_APPOINTMENT_PRICE_CENTS = 10_000_000; // R$ 100.000,00
@@ -43,9 +36,7 @@ const WEEKDAY_SHORT_PT_BR = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] a
  * Normalizes a Brazilian phone/WhatsApp string to international digits (e.g. 5511999998888)
  * suitable for `https://wa.me/<digits>`. Returns null if invalid.
  */
-export function normalizeBrazilWhatsAppPhone(
-  raw: string | null | undefined
-): string | null {
+export function normalizeBrazilWhatsAppPhone(raw: string | null | undefined): string | null {
   if (!raw) return null;
   let digits = raw.replace(/\D/g, "");
   if (digits.startsWith("00")) {
@@ -100,9 +91,7 @@ export function formatCentsForInput(cents: number | null | undefined): string {
  * Parses a user-typed BRL value ("200", "200,50", "R$ 1.250,90", "150.00") into integer centavos.
  * Empty input returns `{ valid: true, cents: null }`.
  */
-export function parseBRLInputToCents(
-  raw: string | null | undefined
-): { valid: true; cents: number | null } | { valid: false } {
+export function parseBRLInputToCents(raw: string | null | undefined): { valid: true; cents: number | null } | { valid: false } {
   if (raw === null || raw === undefined) {
     return { valid: true, cents: null };
   }
@@ -178,21 +167,16 @@ export interface WhatsAppMessageOptions {
 export function buildWhatsAppMessage(
   template: WhatsAppTemplateKey,
   appt: { name: string; date: Date | string; priceCents?: number | null },
-  options?: WhatsAppMessageOptions
+  options?: WhatsAppMessageOptions,
 ): string {
   const dateObj = appt.date instanceof Date ? appt.date : new Date(appt.date);
   const formattedDate = formatDateDDMMYY(dateObj);
   const formattedHour = formatHourUTC3(dateObj);
   const neutral = Boolean(options?.neutralCopy);
-  const priceSegment =
-    typeof appt.priceCents === "number" && appt.priceCents > 0
-      ? ` no valor de ${formatBRL(appt.priceCents)}`
-      : "";
+  const priceSegment = typeof appt.priceCents === "number" && appt.priceCents > 0 ? ` no valor de ${formatBRL(appt.priceCents)}` : "";
 
   if (template === "confirm") {
-    const callSuffix = options?.whatsappCallLink?.trim()
-      ? `\n\nLink da chamada de vídeo: ${options.whatsappCallLink.trim()}`
-      : "";
+    const callSuffix = options?.whatsappCallLink?.trim() ? `\n\nLink da chamada de vídeo: ${options.whatsappCallLink.trim()}` : "";
     if (neutral) {
       return `Olá ${appt.name}, tudo bem? Passando para confirmar seu compromisso no dia ${formattedDate} às ${formattedHour}. Posso contar com a sua presença?${callSuffix}`;
     }
@@ -214,9 +198,7 @@ export function buildWhatsAppMessage(
       receiverName: options?.pixReceiverName,
       city: options?.pixCity,
       amountCents: appt.priceCents,
-      txid: options?.appointmentId
-        ? `MARCAI${options.appointmentId.replace(/[^A-Za-z0-9]/g, "").slice(0, 12)}`
-        : undefined,
+      txid: options?.appointmentId ? `psiquia${options.appointmentId.replace(/[^A-Za-z0-9]/g, "").slice(0, 12)}` : undefined,
     });
 
     if (brCode) {
@@ -238,10 +220,7 @@ export function buildWhatsAppMessage(
  * Builds a zero-cost `wa.me` deep link. When a valid Brazilian phone is provided,
  * opens the direct chat; otherwise opens WhatsApp's contact picker with the message prefilled.
  */
-export function buildWhatsAppUrl(
-  phone: string | null | undefined,
-  message: string
-): string {
+export function buildWhatsAppUrl(phone: string | null | undefined, message: string): string {
   const normalized = normalizeBrazilWhatsAppPhone(phone);
   const encoded = encodeURIComponent(message);
   if (normalized) {
@@ -254,10 +233,7 @@ export function buildWhatsAppUrl(
  * Computes monthly received/pending revenue and total overdue balance in BRL centavos,
  * strictly partitioned by the current UTC-3 calendar month.
  */
-export function computeFinancialSummary(
-  appointments: FinancialAppointmentLike[],
-  now: Date = new Date()
-): FinancialSummary {
+export function computeFinancialSummary(appointments: FinancialAppointmentLike[], now: Date = new Date()): FinancialSummary {
   const nowParts = getUTC3Parts(now);
 
   let monthReceivedCents = 0;
@@ -272,8 +248,7 @@ export function computeFinancialSummary(
     const dateObj = appt.date instanceof Date ? appt.date : new Date(appt.date);
     const parts = getUTC3Parts(dateObj);
     const cents = typeof appt.priceCents === "number" && appt.priceCents > 0 ? appt.priceCents : 0;
-    const isSameMonth =
-      parts.year === nowParts.year && parts.monthIndex === nowParts.monthIndex;
+    const isSameMonth = parts.year === nowParts.year && parts.monthIndex === nowParts.monthIndex;
 
     if (!appt.isPaid) {
       totalUnpaidCount += 1;
@@ -308,11 +283,7 @@ export function computeFinancialSummary(
 /**
  * Finds open 1-hour slots (08:00h–20:00h UTC-3) across the next `days` calendar days.
  */
-export function findFreeSlotsInRange(
-  appointments: Array<{ date: string | Date }>,
-  startDate: Date = new Date(),
-  days = 5
-): DayFreeSlots[] {
+export function findFreeSlotsInRange(appointments: Array<{ date: string | Date }>, startDate: Date = new Date(), days = 5): DayFreeSlots[] {
   const occupiedByDay = new Map<string, Set<number>>();
   for (const appt of appointments) {
     const d = appt.date instanceof Date ? appt.date : new Date(appt.date);

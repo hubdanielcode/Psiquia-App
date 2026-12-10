@@ -120,7 +120,7 @@ test("masks text, date/time, slug, registry, and enum label formatters work clea
   assert.equal(masks.paymentStatus("paid"), "Pago");
   assert.equal(masks.paymentStatus("pending"), "Cobrar");
   assert.equal(masks.whatsappTemplate("confirm"), "Confirmação");
-  assert.equal(masks.planTier("PRO"), "Marcaí Pro");
+  assert.equal(masks.planTier("PRO"), "psiquia Pro");
   assert.equal(masks.billingInterval("yearly"), "Anual");
   assert.equal(masks.subscriptionStatus("ACTIVE"), "Ativo");
   assert.equal(masks.subscriptionStatus("PAST_DUE"), "Pagamento pendente");
@@ -168,14 +168,8 @@ test("centralized regex predicates and Zod schemas reject invalid names, gibberi
   assert.equal(REGEX.UUID.test("550e8400-e29b-41d4-a716-446655440000"), true);
 
   for (const badName of ["dsadasdas1321321A   312312 @", "AAAAAAAAAAAAAAAAASSSSSSSSSSSSSs"]) {
-    assert.equal(
-      appointmentInputSchema.safeParse({ name: badName, dateFormatted: "05/12/26", hour: 10 }).success,
-      false,
-    );
-    assert.equal(
-      flexibleAppointmentInputSchema.safeParse({ name: badName, dateFormatted: "05/12/26", hour: 10 }).success,
-      false,
-    );
+    assert.equal(appointmentInputSchema.safeParse({ name: badName, dateFormatted: "05/12/26", hour: 10 }).success, false);
+    assert.equal(flexibleAppointmentInputSchema.safeParse({ name: badName, dateFormatted: "05/12/26", hour: 10 }).success, false);
     assert.equal(patientInputSchema.safeParse({ name: badName }).success, false);
     assert.equal(
       publicBookingRequestSchema.safeParse({

@@ -45,7 +45,7 @@ const FEATURES = [
     icon: Sparkles,
     tone: "purple" as const,
     title: "Assistente Virtual com IA (Pro)",
-    description: "Lembretes de sessões, cobranças no WhatsApp em 1 clique e copiloto Gemini para agendar ou remarcar.",
+    description: "Lembretes de sessões, cobranças no WhatsApp em 1 clique e copiloto Gemini para agendar ou reagendar.",
   },
   {
     id: "financeiro",
@@ -102,8 +102,8 @@ export default async function LandingPage() {
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-[#5B566E] sm:text-lg">
-              O Marcaí organiza seus atendimentos semanais no horário oficial de Brasília, protege os registros dos seus pacientes e lembra
-              você de cada sessão e cobrança pendente.
+              O psiquia organiza seus atendimentos semanais no horário oficial de Brasília, protege os registros dos seus pacientes e lembra você de
+              cada sessão e cobrança pendente.
             </p>
 
             <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
@@ -236,7 +236,7 @@ export default async function LandingPage() {
             <p className="text-xs font-semibold uppercase tracking-wider text-[#5B566E]">Planos transparentes via Stripe</p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#1E1B29]">Comece grátis, evolua quando precisar</h2>
             <p className="mt-3 text-sm leading-relaxed text-[#5B566E] sm:text-base">
-              Use gratuitamente com até 25 agendamentos ou libere agenda ilimitada e Assistente Virtual com o Marcaí Pro.
+              Use gratuitamente com até 25 agendamentos ou libere agenda ilimitada e Assistente Virtual com o psiquia Pro.
             </p>
           </FadeInView>
 

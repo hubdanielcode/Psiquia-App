@@ -258,10 +258,10 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
     {
       href: "/billing",
       title: "Plano e Cobrança",
-      description: "Acompanhe seu plano atual, limite de agendamentos, faturas e assinatura Marcaí Pro.",
+      description: "Acompanhe seu plano atual, limite de agendamentos, faturas e assinatura psiquia Pro.",
       icon: CreditCard,
       iconBg: "bg-[#EEEDF5] text-[#1E1B29]",
-      status: initialData.isPro ? "Marcaí Pro" : "Plano Gratuito",
+      status: initialData.isPro ? "psiquia Pro" : "Plano Gratuito",
       statusPositive: initialData.isPro,
     },
   ];
@@ -618,7 +618,7 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <Label className="text-xs font-semibold text-[#1E1B29]">Temas e especialidades que você atende ({specialties.length}/6)</Label>
-                <span className="text-xs text-[#5B566E]">Toque para marcar</span>
+                <span className="text-xs text-[#5B566E]">Toque para agendar</span>
               </div>
               <div className="flex flex-wrap gap-2">
                 {DIRECTORY_SPECIALTIES.map((spec) => {

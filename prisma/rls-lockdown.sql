@@ -1,4 +1,4 @@
--- Marcaí Supabase PostgreSQL Schema + Row-Level Security Lockdown
+-- psiquia Supabase PostgreSQL Schema + Row-Level Security Lockdown
 -- Supabase is used strictly as the PostgreSQL database (accessed server-side via Prisma).
 -- Enabling RLS and revoking anon/authenticated privileges guarantees zero accidental exposure via PostgREST.
 

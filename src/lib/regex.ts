@@ -1,5 +1,5 @@
 /**
- * Project-wide Regular Expressions for Marcaí, grouped by domain.
+ * Project-wide Regular Expressions for psiquia, grouped by domain.
  */
 
 const regex = {
@@ -36,8 +36,7 @@ const regex = {
 
   bookingSlug: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
   professionalTitle: /^(?!.*(\p{L})\1{2,})[\p{L}\p{M}]+(?:(?:[-/&,.]\s?|\s)[\p{L}\p{M}]+)*\.?$/iu,
-  professionalRegistry:
-    /^[A-Za-zÀ-ÿ]{2,10}(?:[-/\s][A-Za-z0-9]{1,3})?[\s-]?(?:\d{1,3}[/-]\d{3,8}|\d{4,8})(?:-[A-Za-z]{1,2})?$/,
+  professionalRegistry: /^[A-Za-zÀ-ÿ]{2,10}(?:[-/\s][A-Za-z0-9]{1,3})?[\s-]?(?:\d{1,3}[/-]\d{3,8}|\d{4,8})(?:-[A-Za-z]{1,2})?$/,
 
   /* - Utilitários - */
 

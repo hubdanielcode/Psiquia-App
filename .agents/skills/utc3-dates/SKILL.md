@@ -7,11 +7,11 @@ description: >-
   display feature, or whenever dates shift across timezones.
 ---
 
-# UTC-3 Dates (Marcaí)
+# UTC-3 Dates (psiquia)
 
 ## Why it matters
 
-JavaScript `Date` methods like `.getHours()`, `.getDate()`, and `.toLocaleDateString()` depend on the host server or browser timezone. A server running in UTC shifts appointments scheduled at `21:00` UTC-3 into the next calendar day. All date math in Marcaí must go through `src/lib/date-utils.ts` so behavior is identical in every environment.
+JavaScript `Date` methods like `.getHours()`, `.getDate()`, and `.toLocaleDateString()` depend on the host server or browser timezone. A server running in UTC shifts appointments scheduled at `21:00` UTC-3 into the next calendar day. All date math in psiquia must go through `src/lib/date-utils.ts` so behavior is identical in every environment.
 
 ## Steps
 

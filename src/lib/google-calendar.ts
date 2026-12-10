@@ -1,30 +1,19 @@
 import crypto from "node:crypto";
 import { z } from "zod";
-import {
-  decryptClinicalText,
-  encryptClinicalText,
-} from "./clinical-crypto";
+import { decryptClinicalText, encryptClinicalText } from "./clinical-crypto";
 import { getAppBaseUrl } from "./stripe";
 
-export const GOOGLE_CALENDAR_SCOPES = [
-  "https://www.googleapis.com/auth/calendar.events",
-  "https://www.googleapis.com/auth/userinfo.email",
-] as const;
+export const GOOGLE_CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/userinfo.email"] as const;
 
 export const googleCalendarSettingsSchema = z.object({
   syncEnabled: z.boolean(),
   autoCreateMeetLinks: z.boolean(),
 });
 
-export type GoogleCalendarSettingsInput = z.infer<
-  typeof googleCalendarSettingsSchema
->;
+export type GoogleCalendarSettingsInput = z.infer<typeof googleCalendarSettingsSchema>;
 
 export function isGoogleCalendarOAuthConfigured(): boolean {
-  return Boolean(
-    process.env.GOOGLE_CLIENT_ID?.trim() &&
-      process.env.GOOGLE_CLIENT_SECRET?.trim()
-  );
+  return Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
 }
 
 export function getGoogleCalendarRedirectUri(): string {
@@ -32,12 +21,7 @@ export function getGoogleCalendarRedirectUri(): string {
 }
 
 function getOAuthStateSecret(secretOverride?: string): string {
-  const secret = (
-    secretOverride ??
-    process.env.AUTH_SECRET ??
-    process.env.GOOGLE_CLIENT_SECRET ??
-    ""
-  ).trim();
+  const secret = (secretOverride ?? process.env.AUTH_SECRET ?? process.env.GOOGLE_CLIENT_SECRET ?? "").trim();
   if (!secret) {
     throw new Error("AUTH_SECRET is required to sign Google Calendar OAuth state.");
   }
@@ -47,20 +31,10 @@ function getOAuthStateSecret(secretOverride?: string): string {
 /**
  * Generates an HMAC-SHA256 signed OAuth `state` token bound to userId with a 10-minute TTL.
  */
-export function createSignedOAuthState(
-  userId: string,
-  nowMs: number = Date.now(),
-  secretOverride?: string
-): string {
-  const payload = Buffer.from(
-    JSON.stringify({ uid: userId, iat: nowMs }),
-    "utf8"
-  ).toString("base64url");
+export function createSignedOAuthState(userId: string, nowMs: number = Date.now(), secretOverride?: string): string {
+  const payload = Buffer.from(JSON.stringify({ uid: userId, iat: nowMs }), "utf8").toString("base64url");
 
-  const sig = crypto
-    .createHmac("sha256", getOAuthStateSecret(secretOverride))
-    .update(payload, "utf8")
-    .digest("base64url");
+  const sig = crypto.createHmac("sha256", getOAuthStateSecret(secretOverride)).update(payload, "utf8").digest("base64url");
 
   return `${payload}.${sig}`;
 }
@@ -72,7 +46,7 @@ export function verifySignedOAuthState(
   state: string | null | undefined,
   nowMs: number = Date.now(),
   ttlMs = 10 * 60_000,
-  secretOverride?: string
+  secretOverride?: string,
 ): string | null {
   if (!state || !state.includes(".")) return null;
   const parts = state.split(".");
@@ -82,23 +56,15 @@ export function verifySignedOAuthState(
   if (!payload || !providedSig) return null;
 
   try {
-    const expectedSig = crypto
-      .createHmac("sha256", getOAuthStateSecret(secretOverride))
-      .update(payload, "utf8")
-      .digest("base64url");
+    const expectedSig = crypto.createHmac("sha256", getOAuthStateSecret(secretOverride)).update(payload, "utf8").digest("base64url");
 
     const providedBuf = Buffer.from(providedSig, "utf8");
     const expectedBuf = Buffer.from(expectedSig, "utf8");
-    if (
-      providedBuf.length !== expectedBuf.length ||
-      !crypto.timingSafeEqual(providedBuf, expectedBuf)
-    ) {
+    if (providedBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(providedBuf, expectedBuf)) {
       return null;
     }
 
-    const decoded = JSON.parse(
-      Buffer.from(payload, "base64url").toString("utf8")
-    ) as { uid?: unknown; iat?: unknown };
+    const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { uid?: unknown; iat?: unknown };
 
     if (typeof decoded.uid !== "string" || typeof decoded.iat !== "number") {
       return null;
@@ -114,11 +80,7 @@ export function verifySignedOAuthState(
   }
 }
 
-export function buildGoogleCalendarAuthUrl(
-  state: string,
-  clientIdOverride?: string,
-  redirectUriOverride?: string
-): string {
+export function buildGoogleCalendarAuthUrl(state: string, clientIdOverride?: string, redirectUriOverride?: string): string {
   const clientId = clientIdOverride ?? process.env.GOOGLE_CLIENT_ID?.trim() ?? "";
   const redirectUri = redirectUriOverride ?? getGoogleCalendarRedirectUri();
 
@@ -146,12 +108,7 @@ export interface EncryptedGoogleTokenPair {
 /**
  * Encrypts Google OAuth access & refresh tokens with AES-256-GCM bound to userId.
  */
-export function encryptGoogleTokens(
-  userId: string,
-  accessToken: string,
-  refreshToken: string,
-  keyOverride?: string
-): EncryptedGoogleTokenPair {
+export function encryptGoogleTokens(userId: string, accessToken: string, refreshToken: string, keyOverride?: string): EncryptedGoogleTokenPair {
   const aad = `google-calendar-oauth:${userId}`;
   const encAccess = encryptClinicalText(accessToken, `${aad}:access`, keyOverride);
   const encRefresh = encryptClinicalText(refreshToken, `${aad}:refresh`, keyOverride);
@@ -168,7 +125,7 @@ export function encryptGoogleTokens(
 export function decryptGoogleTokens(
   userId: string,
   row: EncryptedGoogleTokenPair,
-  keyOverride?: string
+  keyOverride?: string,
 ): { accessToken: string; refreshToken: string } {
   const aad = `google-calendar-oauth:${userId}`;
   const accessToken = decryptClinicalText(
@@ -178,7 +135,7 @@ export function decryptGoogleTokens(
       authTag: row.accessTokenAuthTag,
     },
     `${aad}:access`,
-    keyOverride
+    keyOverride,
   );
   const refreshToken = decryptClinicalText(
     {
@@ -187,7 +144,7 @@ export function decryptGoogleTokens(
       authTag: row.refreshTokenAuthTag,
     },
     `${aad}:refresh`,
-    keyOverride
+    keyOverride,
   );
   return { accessToken, refreshToken };
 }
@@ -219,7 +176,7 @@ export interface GoogleEventWritePayload {
   guestsCanSeeOtherGuests?: boolean;
   extendedProperties: {
     private: {
-      marcaiAppointmentId: string;
+      psiquiaAppointmentId: string;
     };
   };
   conferenceData?: {
@@ -248,24 +205,19 @@ export function buildGoogleEventBody(
   options: {
     autoCreateMeetLinks: boolean;
     requestId?: string;
-  }
+  },
 ): GoogleEventWritePayload {
   const startDate = appt.date;
   const durationMs = Math.max(15, appt.durationMinutes) * 60_000;
   const endDate = new Date(startDate.getTime() + durationMs);
 
-  const descriptionLines = [
-    `Paciente: ${appt.name}`,
-    `Pagamento: ${appt.isPaid ? "Pago" : "Pendente"}`,
-  ];
+  const descriptionLines = [`Paciente: ${appt.name}`, `Pagamento: ${appt.isPaid ? "Pago" : "Pendente"}`];
   if (appt.phone) descriptionLines.push(`WhatsApp: ${appt.phone}`);
   if (appt.notes) descriptionLines.push(`Observações: ${appt.notes}`);
-  descriptionLines.push("Sincronizado via Marcaí.");
+  descriptionLines.push("Sincronizado via psiquia.");
 
   const cleanPatientEmail = appt.patientEmail?.trim().toLowerCase();
-  const hasValidPatientEmail = Boolean(
-    cleanPatientEmail && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanPatientEmail)
-  );
+  const hasValidPatientEmail = Boolean(cleanPatientEmail && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanPatientEmail));
 
   const body: GoogleEventWritePayload = {
     summary: `Consulta — ${appt.name}`,
@@ -280,9 +232,7 @@ export function buildGoogleEventBody(
     },
     ...(hasValidPatientEmail
       ? {
-          attendees: [
-            { email: cleanPatientEmail!, displayName: appt.name },
-          ],
+          attendees: [{ email: cleanPatientEmail!, displayName: appt.name }],
           guestsCanModify: false,
           guestsCanInviteOthers: false,
           guestsCanSeeOtherGuests: false,
@@ -290,7 +240,7 @@ export function buildGoogleEventBody(
       : {}),
     extendedProperties: {
       private: {
-        marcaiAppointmentId: appt.id,
+        psiquiaAppointmentId: appt.id,
       },
     },
   };
@@ -298,7 +248,7 @@ export function buildGoogleEventBody(
   if (options.autoCreateMeetLinks) {
     body.conferenceData = {
       createRequest: {
-        requestId: options.requestId ?? `marcai-${appt.id}-${Date.now()}`,
+        requestId: options.requestId ?? `psiquia-${appt.id}-${Date.now()}`,
         conferenceSolutionKey: { type: "hangoutsMeet" },
       },
     };
@@ -310,21 +260,14 @@ export function buildGoogleEventBody(
 /**
  * Extracts the Google Meet video link from a Google Calendar v3 Event resource.
  */
-export function extractGoogleMeetLink(
-  event: GoogleCalendarEventResource | null | undefined
-): string | null {
+export function extractGoogleMeetLink(event: GoogleCalendarEventResource | null | undefined): string | null {
   if (!event) return null;
   if (typeof event.hangoutLink === "string" && event.hangoutLink.trim()) {
     return event.hangoutLink.trim();
   }
   const entryPoints = event.conferenceData?.entryPoints;
   if (Array.isArray(entryPoints)) {
-    const video = entryPoints.find(
-      (ep) =>
-        ep.entryPointType === "video" &&
-        typeof ep.uri === "string" &&
-        ep.uri.trim().length > 0
-    );
+    const video = entryPoints.find((ep) => ep.entryPointType === "video" && typeof ep.uri === "string" && ep.uri.trim().length > 0);
     if (video?.uri) return video.uri.trim();
   }
   return null;
@@ -333,7 +276,7 @@ export function extractGoogleMeetLink(
 export interface MappedGoogleEvent {
   googleEventId: string;
   cancelled: boolean;
-  marcaiAppointmentId: string | null;
+  psiquiaAppointmentId: string | null;
   name: string;
   date: Date | null;
   durationMinutes: number;
@@ -342,22 +285,19 @@ export interface MappedGoogleEvent {
 }
 
 /**
- * Normalizes a Google Calendar v3 event into Marcaí appointment fields.
+ * Normalizes a Google Calendar v3 event into psiquia appointment fields.
  * Returns null for events without an ID or non-cancelled all-day events lacking `start.dateTime`.
  */
-export function mapGoogleEventToMarcaiFields(
-  event: GoogleCalendarEventResource
-): MappedGoogleEvent | null {
+export function mapGoogleEventTopsiquiaFields(event: GoogleCalendarEventResource): MappedGoogleEvent | null {
   if (!event.id) return null;
 
-  const marcaiAppointmentId =
-    event.extendedProperties?.private?.marcaiAppointmentId ?? null;
+  const psiquiaAppointmentId = event.extendedProperties?.private?.psiquiaAppointmentId ?? null;
 
   if (event.status === "cancelled") {
     return {
       googleEventId: event.id,
       cancelled: true,
-      marcaiAppointmentId,
+      psiquiaAppointmentId,
       name: "",
       date: null,
       durationMinutes: 60,
@@ -378,9 +318,7 @@ export function mapGoogleEventToMarcaiFields(
   if (event.end?.dateTime) {
     const endDate = new Date(event.end.dateTime);
     if (!Number.isNaN(endDate.getTime())) {
-      const rawMinutes = Math.round(
-        (endDate.getTime() - startDate.getTime()) / 60_000
-      );
+      const rawMinutes = Math.round((endDate.getTime() - startDate.getTime()) / 60_000);
       if (rawMinutes >= 15) {
         durationMinutes = Math.min(240, rawMinutes);
       }
@@ -388,13 +326,8 @@ export function mapGoogleEventToMarcaiFields(
   }
 
   const rawSummary = (event.summary ?? "").trim();
-  const strippedName = rawSummary
-    .replace(/^consulta\s*[—–-]\s*/i, "")
-    .trim();
-  const name = (strippedName || rawSummary || "Evento Google Calendar").slice(
-    0,
-    120
-  );
+  const strippedName = rawSummary.replace(/^consulta\s*[—–-]\s*/i, "").trim();
+  const name = (strippedName || rawSummary || "Evento Google Calendar").slice(0, 120);
 
   const rawNotes = (event.description ?? "").trim();
   const notes = rawNotes.length > 0 ? rawNotes.slice(0, 500) : null;
@@ -402,7 +335,7 @@ export function mapGoogleEventToMarcaiFields(
   return {
     googleEventId: event.id,
     cancelled: false,
-    marcaiAppointmentId,
+    psiquiaAppointmentId,
     name,
     date: startDate,
     durationMinutes,

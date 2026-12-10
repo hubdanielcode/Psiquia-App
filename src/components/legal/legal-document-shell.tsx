@@ -49,7 +49,7 @@ export function LegalDocumentShell({ currentPath, badgeLabel, title, subtitle, t
 
           {/* Legal Navigation Pills */}
           <nav
-            aria-label="Central Legal do Marcaí"
+            aria-label="Central Legal do psiquia"
             className="mt-7 flex flex-wrap gap-2"
           >
             {LEGAL_NAV_ITEMS.map((item) => {

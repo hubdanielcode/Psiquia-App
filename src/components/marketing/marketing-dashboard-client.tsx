@@ -32,13 +32,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { formatBRL } from "@/lib/assistant-utils";
-import {
-  BRAZIL_UF_LIST,
-  DIRECTORY_APPROACHES,
-  DIRECTORY_SPECIALTIES,
-  formatLeadStatusLabel,
-  type DirectoryModality,
-} from "@/lib/directory-utils";
+import { BRAZIL_UF_LIST, DIRECTORY_APPROACHES, DIRECTORY_SPECIALTIES, formatLeadStatusLabel, type DirectoryModality } from "@/lib/directory-utils";
 
 interface MarketingDashboardClientProps {
   initialData: MarketingDashboardDTO;
@@ -57,12 +51,8 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
   const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
 
   const canPublish = initialData.bookingEnabled && Boolean(initialData.bookingSlug);
-  const bioLink = initialData.bookingSlug
-    ? `${initialData.appBaseUrl}/agendar/${initialData.bookingSlug}?src=direct`
-    : null;
-  const referralLink = initialData.bookingSlug
-    ? `${initialData.appBaseUrl}/agendar/${initialData.bookingSlug}?src=referral`
-    : null;
+  const bioLink = initialData.bookingSlug ? `${initialData.appBaseUrl}/agendar/${initialData.bookingSlug}?src=direct` : null;
+  const referralLink = initialData.bookingSlug ? `${initialData.appBaseUrl}/agendar/${initialData.bookingSlug}?src=referral` : null;
 
   const toggleSpecialty = (item: string) => {
     setSpecialties((prev) => {
@@ -140,19 +130,16 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
               Dentro das normas do CFP
             </Badge>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#1E1B29] sm:text-3xl">
-            Divulgar meu consultório
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[#1E1B29] sm:text-3xl">Divulgar meu consultório</h1>
           <p className="text-sm leading-relaxed text-[#5B566E]">
             Apareça para pessoas buscando psicoterapia na{" "}
             <Link
               href="/psicologos"
               className="font-semibold text-[#7A00AA] hover:underline"
             >
-              Vitrine de Psicólogos do Marcaí
+              Vitrine de Psicólogos do psiquia
             </Link>
-            . Sem custo fixo: você só contribui com{" "}
-            <strong className="text-[#1E1B29]">{initialData.commissionPercent}% na 1ª consulta paga</strong>{" "}
+            . Sem custo fixo: você só contribui com <strong className="text-[#1E1B29]">{initialData.commissionPercent}% na 1ª consulta paga</strong>{" "}
             de novos pacientes que encontrarem você por lá.
           </p>
         </div>
@@ -177,12 +164,10 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
       {!canPublish && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#7A00AA]/20 bg-[#F3E8FA]/60 p-5">
           <div className="max-w-2xl space-y-1">
-            <p className="text-sm font-bold text-[#1E1B29]">
-              Falta só um passo para aparecer na busca de psicólogos
-            </p>
+            <p className="text-sm font-bold text-[#1E1B29]">Falta só um passo para aparecer na busca de psicólogos</p>
             <p className="text-xs leading-relaxed text-[#5B566E]">
-              Ative sua página de agendamento online e informe seu CRP e o valor da sua consulta. Assim os
-              novos pacientes conseguem ver seus horários livres e marcar diretamente com você.
+              Ative sua página de agendamento online e informe seu CRP e o valor da sua consulta. Assim os novos pacientes conseguem ver seus horários
+              livres e agendar diretamente com você.
             </p>
           </div>
           <Button
@@ -208,9 +193,7 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
                 <Eye className="h-4 w-4" />
               </span>
             </div>
-            <p className="mt-2.5 text-2xl font-bold tracking-tight text-[#1E1B29]">
-              {initialData.profileViews}
-            </p>
+            <p className="mt-2.5 text-2xl font-bold tracking-tight text-[#1E1B29]">{initialData.profileViews}</p>
             <p className="mt-1 text-xs text-[#5B566E]">Pessoas que abriram seu link</p>
           </CardContent>
         </Card>
@@ -223,9 +206,7 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
                 <Users className="h-4 w-4" />
               </span>
             </div>
-            <p className="mt-2.5 text-2xl font-bold tracking-tight text-[#1E1B29]">
-              {initialData.summary.totalLeads}
-            </p>
+            <p className="mt-2.5 text-2xl font-bold tracking-tight text-[#1E1B29]">{initialData.summary.totalLeads}</p>
             <p className="mt-1 text-xs text-[#5B566E]">
               {initialData.summary.completedCount} realizadas • {initialData.summary.bookedCount} agendadas
             </p>
@@ -240,9 +221,7 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
                 <TrendingUp className="h-4 w-4" />
               </span>
             </div>
-            <p className="mt-2.5 text-2xl font-bold tracking-tight text-[#0D9488]">
-              {formatBRL(initialData.summary.totalRevenueCents)}
-            </p>
+            <p className="mt-2.5 text-2xl font-bold tracking-tight text-[#0D9488]">{formatBRL(initialData.summary.totalRevenueCents)}</p>
             <p className="mt-1 text-xs text-[#5B566E]">1ªs consultas confirmadas e pagas</p>
           </CardContent>
         </Card>
@@ -250,16 +229,12 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
         <Card className="rounded-2xl border-[#E4E2EE] shadow-xs">
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#5B566E]">
-                Taxa em aberto ({initialData.commissionPercent}%)
-              </span>
+              <span className="text-xs font-medium text-[#5B566E]">Taxa em aberto ({initialData.commissionPercent}%)</span>
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EEEDF5] text-[#5B566E]">
                 <Percent className="h-4 w-4" />
               </span>
             </div>
-            <p className="mt-2.5 text-2xl font-bold tracking-tight text-[#1E1B29]">
-              {formatBRL(initialData.summary.pendingCommissionCents)}
-            </p>
+            <p className="mt-2.5 text-2xl font-bold tracking-tight text-[#1E1B29]">{formatBRL(initialData.summary.pendingCommissionCents)}</p>
             <p className="mt-1 text-xs text-[#5B566E]">Sem cobrança se faltar ou cancelar</p>
           </CardContent>
         </Card>
@@ -269,11 +244,9 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
         {/* Public Profile Settings */}
         <Card className="rounded-2xl border-[#E4E2EE] shadow-xs lg:col-span-7">
           <CardHeader className="pb-4">
-            <CardTitle className="text-lg font-bold text-[#1E1B29]">
-              Seu perfil na busca de psicólogos
-            </CardTitle>
+            <CardTitle className="text-lg font-bold text-[#1E1B29]">Seu perfil na busca de psicólogos</CardTitle>
             <CardDescription className="text-[#5B566E]">
-              Defina como os pacientes encontram você quando procuram atendimento no Marcaí ou no Google.
+              Defina como os pacientes encontram você quando procuram atendimento no psiquia ou no Google.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -292,8 +265,7 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
                       Mostrar meu perfil na Vitrine de Psicólogos
                     </Label>
                     <p className="text-xs leading-relaxed text-[#5B566E]">
-                      Exibe seu nome, CRP, especialidades e um botão para agendar direto nos seus horários
-                      livres.
+                      Exibe seu nome, CRP, especialidades e um botão para agendar direto nos seus horários livres.
                     </p>
                   </div>
                   <Switch
@@ -329,13 +301,12 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
                       htmlFor="commissionOptIn"
                       className="text-sm font-semibold text-[#1E1B29]"
                     >
-                      Participar da indicação do Marcaí ({initialData.commissionPercent}% só na 1ª consulta)
+                      Participar da indicação do psiquia ({initialData.commissionPercent}% só na 1ª consulta)
                     </Label>
                     <p className="text-xs leading-relaxed text-[#5B566E]">
-                      Pacientes seus ou vindos das suas redes sociais têm{" "}
-                      <strong className="text-[#0F766E]">taxa zero</strong>. A contribuição de{" "}
-                      {initialData.commissionPercent}% vale apenas para quem encontrar você pela busca do
-                      Marcaí e concluir o pagamento da 1ª consulta.
+                      Pacientes seus ou vindos das suas redes sociais têm <strong className="text-[#0F766E]">taxa zero</strong>. A contribuição de{" "}
+                      {initialData.commissionPercent}% vale apenas para quem encontrar você pela busca do psiquia e concluir o pagamento da 1ª
+                      consulta.
                     </p>
                   </div>
                   <Switch
@@ -441,10 +412,8 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
               {/* Specialties */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-[#1E1B29]">
-                    Temas e demandas que você atende ({specialties.length}/6)
-                  </Label>
-                  <span className="text-xs text-[#5B566E]">Toque para marcar</span>
+                  <Label className="text-xs font-semibold text-[#1E1B29]">Temas e demandas que você atende ({specialties.length}/6)</Label>
+                  <span className="text-xs text-[#5B566E]">Toque para agendar</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {DIRECTORY_SPECIALTIES.map((spec) => {
@@ -490,9 +459,7 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
         {/* Shareable Links (Always Free) */}
         <Card className="rounded-2xl border-[#E4E2EE] shadow-xs lg:col-span-5">
           <CardHeader className="pb-4">
-            <CardTitle className="text-lg font-bold text-[#1E1B29]">
-              Compartilhe sua agenda
-            </CardTitle>
+            <CardTitle className="text-lg font-bold text-[#1E1B29]">Compartilhe sua agenda</CardTitle>
             <CardDescription className="text-[#5B566E]">
               Envie seu link direto no Instagram ou WhatsApp. Pacientes que agendarem por aqui têm{" "}
               <strong className="text-[#0F766E]">0% de taxa</strong>.
@@ -509,12 +476,8 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
                         <Instagram className="h-4 w-4" />
                       </span>
                       <div>
-                        <p className="text-sm font-semibold text-[#1E1B29]">
-                          Para Instagram e redes sociais
-                        </p>
-                        <p className="text-xs text-[#5B566E]">
-                          Ideal para colocar na bio ou no cartão de visitas
-                        </p>
+                        <p className="text-sm font-semibold text-[#1E1B29]">Para Instagram e redes sociais</p>
+                        <p className="text-xs text-[#5B566E]">Ideal para colocar na bio ou no cartão de visitas</p>
                       </div>
                     </div>
                     <Badge
@@ -533,11 +496,7 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
                       onClick={() => handleCopy("bio", bioLink, "Link para redes sociais")}
                       className="h-9 flex-1 gap-1.5 rounded-xl bg-white text-xs font-semibold"
                     >
-                      {copiedKey === "bio" ? (
-                        <Check className="h-3.5 w-3.5 text-[#0D9488]" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5 text-[#7A00AA]" />
-                      )}
+                      {copiedKey === "bio" ? <Check className="h-3.5 w-3.5 text-[#0D9488]" /> : <Copy className="h-3.5 w-3.5 text-[#7A00AA]" />}
                       {copiedKey === "bio" ? "Link copiado" : "Copiar link"}
                     </Button>
                     <Button
@@ -566,12 +525,8 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
                         <HeartHandshake className="h-4 w-4" />
                       </span>
                       <div>
-                        <p className="text-sm font-semibold text-[#1E1B29]">
-                          Para indicações de pacientes
-                        </p>
-                        <p className="text-xs text-[#5B566E]">
-                          Mensagem pronta para enviar no WhatsApp
-                        </p>
+                        <p className="text-sm font-semibold text-[#1E1B29]">Para indicações de pacientes</p>
+                        <p className="text-xs text-[#5B566E]">Mensagem pronta para enviar no WhatsApp</p>
                       </div>
                     </div>
                     <Badge
@@ -607,11 +562,7 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
                       onClick={() => handleCopy("ref", referralLink, "Link de indicação")}
                       className="h-9 gap-1.5 rounded-xl bg-white text-xs font-semibold"
                     >
-                      {copiedKey === "ref" ? (
-                        <Check className="h-3.5 w-3.5 text-[#0D9488]" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5 text-[#7A00AA]" />
-                      )}
+                      {copiedKey === "ref" ? <Check className="h-3.5 w-3.5 text-[#0D9488]" /> : <Copy className="h-3.5 w-3.5 text-[#7A00AA]" />}
                       {copiedKey === "ref" ? "Copiado" : "Copiar"}
                     </Button>
                   </div>
@@ -619,9 +570,7 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
               </>
             ) : (
               <div className="space-y-3 rounded-2xl border border-dashed border-[#D6D3E3] bg-[#F6F5FA]/50 p-6 text-center">
-                <p className="text-sm font-semibold text-[#1E1B29]">
-                  Sua agenda online ainda não está ativa
-                </p>
+                <p className="text-sm font-semibold text-[#1E1B29]">Sua agenda online ainda não está ativa</p>
                 <p className="text-xs leading-relaxed text-[#5B566E]">
                   Ative seu link de agendamento para compartilhar seus horários no Instagram e no WhatsApp.
                 </p>
@@ -642,12 +591,9 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
       {/* Transparent New Patients Ledger */}
       <Card className="rounded-2xl border-[#E4E2EE] shadow-xs">
         <CardHeader className="pb-4">
-          <CardTitle className="text-lg font-bold text-[#1E1B29]">
-            Novos pacientes vindos da Vitrine
-          </CardTitle>
+          <CardTitle className="text-lg font-bold text-[#1E1B29]">Novos pacientes vindos da Vitrine</CardTitle>
           <CardDescription className="text-[#5B566E]">
-            Acompanhe com transparência: a taxa de {initialData.commissionPercent}% só entra na conta depois
-            que você marcar a 1ª consulta como paga.
+            Acompanhe com transparência: a taxa de {initialData.commissionPercent}% só entra na conta depois que você agendar a 1ª consulta como paga.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -656,12 +602,9 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
               <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F3E8FA] text-[#7A00AA]">
                 <Users className="h-5 w-5" />
               </div>
-              <p className="text-sm font-semibold text-[#1E1B29]">
-                Nenhum paciente novo por aqui ainda
-              </p>
+              <p className="text-sm font-semibold text-[#1E1B29]">Nenhum paciente novo por aqui ainda</p>
               <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[#5B566E]">
-                Assim que seu perfil estiver ativo na Vitrine de Psicólogos, os novos agendamentos aparecerão
-                aqui automaticamente.
+                Assim que seu perfil estiver ativo na Vitrine de Psicólogos, os novos agendamentos aparecerão aqui automaticamente.
               </p>
             </div>
           ) : (
@@ -681,12 +624,8 @@ export function MarketingDashboardClient({ initialData }: MarketingDashboardClie
                     <tr key={lead.id}>
                       <td className="py-3 pr-4 font-medium text-[#1E1B29]">{lead.patientName}</td>
                       <td className="py-3 pr-4 text-[#5B566E]">{lead.appointmentDateFormatted}</td>
-                      <td className="py-3 pr-4 font-medium text-[#1E1B29]">
-                        {formatBRL(lead.sessionPriceCents)}
-                      </td>
-                      <td className="py-3 pr-4 font-semibold text-[#7A00AA]">
-                        {formatBRL(lead.commissionCents)}
-                      </td>
+                      <td className="py-3 pr-4 font-medium text-[#1E1B29]">{formatBRL(lead.sessionPriceCents)}</td>
+                      <td className="py-3 pr-4 font-semibold text-[#7A00AA]">{formatBRL(lead.commissionCents)}</td>
                       <td className="py-3">
                         <Badge
                           variant={lead.status === "COMPLETED" || lead.status === "PAID" ? "default" : "secondary"}

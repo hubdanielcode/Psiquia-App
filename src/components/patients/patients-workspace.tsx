@@ -43,12 +43,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  createClinicalNoteAction,
-  deleteClinicalNoteAction,
-  getClinicalNotesForPatientAction,
-  type ClinicalNoteDTO,
-} from "@/actions/clinical-notes";
+import { createClinicalNoteAction, deleteClinicalNoteAction, getClinicalNotesForPatientAction, type ClinicalNoteDTO } from "@/actions/clinical-notes";
 import {
   addPatientPackageAction,
   createPatientAction,
@@ -239,10 +234,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
     }
   };
 
-  const handleOpenHistory = async (
-    patient: PatientDTO,
-    initialTab: "sessions" | "notes" = "sessions"
-  ) => {
+  const handleOpenHistory = async (patient: PatientDTO, initialTab: "sessions" | "notes" = "sessions") => {
     setSheetTab(initialTab);
     setHistoryOpen(true);
     setHistoryLoading(true);
@@ -329,7 +321,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
           </Link>
           <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-[#282828] sm:text-3xl">Cadastro de Pacientes</h1>
           <p className="mt-1 text-sm text-[#282828]/65">
-            Salve WhatsApp, valor padrão, CPF e pacotes uma única vez — o Marcaí preenche automaticamente ao agendar.
+            Salve WhatsApp, valor padrão, CPF e pacotes uma única vez — o psiquia preenche automaticamente ao agendar.
           </p>
         </div>
 
@@ -722,9 +714,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
         <SheetContent className="p-0 sm:max-w-lg">
           <SheetHeader className="bg-[#FFFFFF] pb-3">
             <SheetTitle>{historyData?.patient.name ?? "Prontuário do Paciente"}</SheetTitle>
-            <SheetDescription>
-              Histórico de sessões e evoluções clínicas criptografadas (LGPD / CFP)
-            </SheetDescription>
+            <SheetDescription>Histórico de sessões e evoluções clínicas criptografadas (LGPD / CFP)</SheetDescription>
 
             <Tabs
               value={sheetTab}
@@ -732,11 +722,17 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
               className="mt-3 w-full"
             >
               <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="sessions" className="gap-1.5 text-xs">
+                <TabsTrigger
+                  value="sessions"
+                  className="gap-1.5 text-xs"
+                >
                   <History className="h-3.5 w-3.5" />
                   Sessões ({historyData?.appointments.length ?? 0})
                 </TabsTrigger>
-                <TabsTrigger value="notes" className="gap-1.5 text-xs">
+                <TabsTrigger
+                  value="notes"
+                  className="gap-1.5 text-xs"
+                >
                   <FileLock2 className="h-3.5 w-3.5" />
                   Prontuário (PRO)
                 </TabsTrigger>
@@ -770,9 +766,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                           </p>
                           <p className="text-xs text-[#282828]/60">
                             {appt.durationMinutes} min
-                            {typeof appt.priceCents === "number" && appt.priceCents > 0
-                              ? ` • ${formatBRL(appt.priceCents)}`
-                              : ""}
+                            {typeof appt.priceCents === "number" && appt.priceCents > 0 ? ` • ${formatBRL(appt.priceCents)}` : ""}
                           </p>
                         </div>
                         <Badge
@@ -792,19 +786,27 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                 <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#7A00AA] text-[#FFFFFF]">
                   <Lock className="h-5 w-5" />
                 </div>
-                <Badge variant="purpleSoft" className="mt-3 gap-1">
+                <Badge
+                  variant="purpleSoft"
+                  className="mt-3 gap-1"
+                >
                   <Crown className="h-3 w-3" />
-                  Exclusivo Marcaí Pro
+                  Exclusivo psiquia Pro
                 </Badge>
-                <h3 className="mt-2 text-base font-extrabold text-[#282828]">
-                  Prontuário Simplificado Criptografado
-                </h3>
+                <h3 className="mt-2 text-base font-extrabold text-[#282828]">Prontuário Simplificado Criptografado</h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-[#282828]/70">
                   Registre a evolução cronológica de cada sessão com criptografia <strong>AES-256-GCM</strong> vinculada ao paciente (LGPD / CFP).
                 </p>
-                <Button asChild size="sm" className="mt-4 rounded-xl font-bold">
-                  <Link href="/billing" onClick={() => setHistoryOpen(false)}>
-                    Liberar com Marcaí Pro
+                <Button
+                  asChild
+                  size="sm"
+                  className="mt-4 rounded-xl font-bold"
+                >
+                  <Link
+                    href="/billing"
+                    onClick={() => setHistoryOpen(false)}
+                  >
+                    Liberar com psiquia Pro
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </Button>
@@ -820,12 +822,15 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                   onSubmit={handleSaveClinicalNote}
                   className="space-y-3 rounded-2xl border border-[#E5E5E5] bg-[#E5E5E5]/20 p-4"
                 >
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#7A00AA]">
-                    Nova evolução clínica
-                  </p>
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#7A00AA]">Nova evolução clínica</p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
-                      <Label htmlFor="cn-title" className="text-xs">Título</Label>
+                      <Label
+                        htmlFor="cn-title"
+                        className="text-xs"
+                      >
+                        Título
+                      </Label>
                       <Input
                         id="cn-title"
                         value={noteTitle}
@@ -836,7 +841,12 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="cn-date" className="text-xs">Data da sessão</Label>
+                      <Label
+                        htmlFor="cn-date"
+                        className="text-xs"
+                      >
+                        Data da sessão
+                      </Label>
                       <Input
                         id="cn-date"
                         type="date"
@@ -847,7 +857,12 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="cn-body" className="text-xs">Registro clínico</Label>
+                    <Label
+                      htmlFor="cn-body"
+                      className="text-xs"
+                    >
+                      Registro clínico
+                    </Label>
                     <textarea
                       id="cn-body"
                       rows={4}
@@ -859,7 +874,12 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                       className="flex w-full rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2 text-sm text-[#282828] placeholder:text-[#282828]/40 focus:outline-none focus:ring-2 focus:ring-[#7A00AA]"
                     />
                   </div>
-                  <Button type="submit" size="sm" disabled={savingNote} className="w-full rounded-xl font-bold">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={savingNote}
+                    className="w-full rounded-xl font-bold"
+                  >
                     {savingNote ? (
                       <>
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -888,9 +908,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <p className="text-sm font-extrabold text-[#282828]">{note.title}</p>
-                            <p className="text-[11px] font-semibold text-[#7A00AA] tabular-nums">
-                              {formatDateDDMMYY(new Date(note.sessionDate))}
-                            </p>
+                            <p className="text-[11px] font-semibold text-[#7A00AA] tabular-nums">{formatDateDDMMYY(new Date(note.sessionDate))}</p>
                           </div>
                           <Button
                             type="button"
@@ -903,9 +921,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
-                        <p className="whitespace-pre-wrap text-xs leading-relaxed text-[#282828]/85">
-                          {note.content}
-                        </p>
+                        <p className="whitespace-pre-wrap text-xs leading-relaxed text-[#282828]/85">{note.content}</p>
                       </div>
                     ))}
                   </div>

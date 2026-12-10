@@ -15,15 +15,15 @@ interface BucketEntry {
 }
 
 const globalForRateLimit = globalThis as unknown as {
-  __marcaiRateLimitStore?: Map<string, BucketEntry>;
-  __marcaiRateLimitPruneCounter?: number;
+  __psiquiaRateLimitStore?: Map<string, BucketEntry>;
+  __psiquiaRateLimitPruneCounter?: number;
 };
 
 function getStore(): Map<string, BucketEntry> {
-  if (!globalForRateLimit.__marcaiRateLimitStore) {
-    globalForRateLimit.__marcaiRateLimitStore = new Map<string, BucketEntry>();
+  if (!globalForRateLimit.__psiquiaRateLimitStore) {
+    globalForRateLimit.__psiquiaRateLimitStore = new Map<string, BucketEntry>();
   }
-  return globalForRateLimit.__marcaiRateLimitStore;
+  return globalForRateLimit.__psiquiaRateLimitStore;
 }
 
 function pruneExpiredBuckets(nowMs: number): void {
@@ -43,23 +43,16 @@ function pruneExpiredBuckets(nowMs: number): void {
  * Sliding-window in-memory rate limiter for Server Actions and Route Handlers.
  * Automatically prunes expired keys to keep memory bounded.
  */
-export function checkRateLimit(
-  key: string,
-  config: RateLimitConfig,
-  nowMs: number = Date.now()
-): RateLimitResult {
+export function checkRateLimit(key: string, config: RateLimitConfig, nowMs: number = Date.now()): RateLimitResult {
   const store = getStore();
-  globalForRateLimit.__marcaiRateLimitPruneCounter =
-    (globalForRateLimit.__marcaiRateLimitPruneCounter ?? 0) + 1;
-  if (globalForRateLimit.__marcaiRateLimitPruneCounter % 100 === 0) {
+  globalForRateLimit.__psiquiaRateLimitPruneCounter = (globalForRateLimit.__psiquiaRateLimitPruneCounter ?? 0) + 1;
+  if (globalForRateLimit.__psiquiaRateLimitPruneCounter % 100 === 0) {
     pruneExpiredBuckets(nowMs);
   }
 
   const cutoff = nowMs - config.windowMs;
   const existing = store.get(key);
-  const recent = existing
-    ? existing.timestamps.filter((ts) => ts > cutoff)
-    : [];
+  const recent = existing ? existing.timestamps.filter((ts) => ts > cutoff) : [];
 
   if (recent.length >= config.limit) {
     const oldestInWindow = recent[0] ?? nowMs;
@@ -92,9 +85,7 @@ export function resetRateLimitStore(): void {
 /**
  * Extracts a normalized client IP address from standard proxy headers (`x-forwarded-for`, `x-real-ip`).
  */
-export function getClientIpFromHeaders(
-  headerReader: { get(name: string): string | null } | null | undefined
-): string {
+export function getClientIpFromHeaders(headerReader: { get(name: string): string | null } | null | undefined): string {
   if (!headerReader) return "unknown";
   const forwarded = headerReader.get("x-forwarded-for");
   if (forwarded) {

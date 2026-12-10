@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-const STORAGE_KEY = "marcai_discreet_mode_v1";
+const STORAGE_KEY = "psiquia_discreet_mode_v1";
 
 interface PrivacyModeContextValue {
   isDiscreet: boolean;
@@ -16,11 +16,7 @@ const PrivacyModeContext = React.createContext<PrivacyModeContextValue>({
   setDiscreet: () => {},
 });
 
-export function PrivacyModeProvider({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export function PrivacyModeProvider({ children }: { children: React.ReactNode }) {
   const [isDiscreet, setIsDiscreetState] = React.useState(false);
 
   const applyDiscreet = React.useCallback((next: boolean) => {
@@ -68,16 +64,9 @@ export function PrivacyModeProvider({
     applyDiscreet(!isDiscreet);
   }, [isDiscreet, applyDiscreet]);
 
-  const value = React.useMemo(
-    () => ({ isDiscreet, toggleDiscreet, setDiscreet: applyDiscreet }),
-    [isDiscreet, toggleDiscreet, applyDiscreet]
-  );
+  const value = React.useMemo(() => ({ isDiscreet, toggleDiscreet, setDiscreet: applyDiscreet }), [isDiscreet, toggleDiscreet, applyDiscreet]);
 
-  return (
-    <PrivacyModeContext.Provider value={value}>
-      {children}
-    </PrivacyModeContext.Provider>
-  );
+  return <PrivacyModeContext.Provider value={value}>{children}</PrivacyModeContext.Provider>;
 }
 
 export function usePrivacyMode() {

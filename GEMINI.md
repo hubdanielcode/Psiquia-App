@@ -1,4 +1,4 @@
-# Marcaí: Instructions
+# psiquia: Instructions
 
 Read this entire file before executing any task. Rules live in `.agents/rules/`, procedures live in `.agents/skills/`.
 
@@ -12,12 +12,12 @@ You prioritize clean scopes and predictable outcomes. You avoid overcomplicated 
 
 ### Include
 
-1. Create, read, update and delete appointments on the user's agenda (single sessions and Marcaí Pro recurring weekly/biweekly series).
+1. Create, read, update and delete appointments on the user's agenda (single sessions and psiquia Pro recurring weekly/biweekly series).
 2. Normalized patient profiles (`Cadastro de Pacientes`) storing WhatsApp, CPF (Modulo-11 validated), default session fee (BRL), session packages (`pacotes` with credit deduction), and full chronological session history with auto-fill on booking.
 3. Flexible clinic working hours (`06:00h`–`22:00h`), session durations (`30`/`45`/`50`/`60` min), active weekdays, and blocked times (weekly recurring breaks like lunch or specific holiday dates).
-4. A Virtual Assistant (**Marcaí Pro**) featuring a Gemini AI Copilot (`gemini-4-hydrogen` with automatic failover to `gemini-3.5-flash-lite` / `gemini-4-argon`), BRL financial summary (monthly received vs. pending revenue), and 1-click WhatsApp confirmations & Pix reminders (`wa.me`).
+4. A Virtual Assistant (**psiquia Pro**) featuring a Gemini AI Copilot (`gemini-4-hydrogen` with automatic failover to `gemini-3.5-flash-lite` / `gemini-4-argon`), BRL financial summary (monthly received vs. pending revenue), and 1-click WhatsApp confirmations & Pix reminders (`wa.me`).
 5. Authentication with Google and with email/password.
-6. Freemium monetization via Stripe (Free tier: up to 25 appointments + patient profiles + flexible schedule; Marcaí Pro Monthly R$ 29,90/mês & Annual R$ 329,90/ano: unlimited appointments, AI Assistant, recurring series, public self-booking link, encrypted *Prontuário Simplificado*, PDF receipts & *Receita Saúde* CSV export, automated WhatsApp Cloud API reminders & confirmation webhooks, and Google Calendar / Meet two-way sync).
+6. Freemium monetization via Stripe (Free tier: up to 25 appointments + patient profiles + flexible schedule; psiquia Pro Monthly R$ 29,90/mês & Annual R$ 329,90/ano: unlimited appointments, AI Assistant, recurring series, public self-booking link, encrypted _Prontuário Simplificado_, PDF receipts & _Receita Saúde_ CSV export, automated WhatsApp Cloud API reminders & confirmation webhooks, and Google Calendar / Meet two-way sync).
 7. Automated background WhatsApp reminders (Meta Cloud API v22 + HMAC-SHA256 webhook at `/api/webhooks/whatsapp` + `CRON_SECRET`-secured `/api/cron/whatsapp-reminders`) updating appointment confirmation status automatically (`PENDING` -> `REMINDER_SENT` -> `CONFIRMED` / `CANCELLED` / `RESCHEDULE_REQUESTED`).
 8. Google Calendar & Google Meet two-way sync (`/integrations`, OAuth 2.0 routes `/api/integrations/google/connect` & `/callback` with AES-256-GCM encrypted tokens, automatic Meet telehealth links, and `/api/cron/google-sync`).
 9. Privacy-first **Modo Discreto** (`Alt+D` / header toggle blurring patient names & BRL values across `/dashboard`, `/patients`, and `/fiscal`), CFP-neutral reminder copy toggle (`whatsappNeutralCopy`), 1-click EMVCo **Pix Copia e Cola** generator (`pixKey`/`pixReceiverName`/`pixCity`), 1-click full account backup export (`/api/export/account?format=json|csv`), installable offline-resilient mobile PWA (`manifest.webmanifest` + `/sw.js`), and proactive Copilot churn-risk / gap-filling insights.
@@ -33,7 +33,7 @@ You prioritize clean scopes and predictable outcomes. You avoid overcomplicated 
 - Frontend: shadcn/ui, Tailwind CSS.
 - Backend: Supabase as a PostgreSQL database only (never Supabase Auth), Prisma 7.
 - Payments: Stripe (`stripe` Node SDK — Checkout Sessions, Customer Billing Portal, signed Webhooks).
-- AI Copilot (Marcaí Pro): Google Gemini (`@google/genai` Interactions API with `gemini-4-hydrogen`, `thinking_level: "low"`, `store: false`, and fast failover to `gemini-3.5-flash-lite` / `gemini-4-argon`).
+- AI Copilot (psiquia Pro): Google Gemini (`@google/genai` Interactions API with `gemini-4-hydrogen`, `thinking_level: "low"`, `store: false`, and fast failover to `gemini-3.5-flash-lite` / `gemini-4-argon`).
 - Auth: Auth.js v5 (`next-auth` beta), JWT sessions.
 - Overall: Next.js (App Router), TypeScript.
 - Validation: Zod.
@@ -43,16 +43,16 @@ You prioritize clean scopes and predictable outcomes. You avoid overcomplicated 
 
 Use these before improvising. Each one holds the detailed procedure for its topic.
 
-| Skills                    | Use when                                                                                                |
-| ------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `nextjs-prisma7-setup`    | Touching Prisma, `prisma.config.ts`, `next.config.ts`, DB connection or webpack/Prisma runtime errors   |
-| `setup-auth`              | Sign in/up, Google login, password recovery, sessions, route protection                                 |
-| `add-crud-feature`        | Adding or extending an entity, server actions, Zod schemas, dashboard forms                             |
-| `shadcn-select-with-icon` | Any shadcn `Select` that shows an icon next to the value                                                |
-| `utc3-dates`              | Any date parsing, formatting (`DD/MM/YY`), week grid, working hours (`08:00`–`20:00`), or timezones |
-| `add-unit-test`           | Writing or updating unit tests in `src/lib/__tests__/` (`node:test` + `tsx`)                            |
-| `pre-commit-check`        | Verifying typecheck, tests, SelectTrigger safety, and `.env` safety before committing                   |
-| `commit-messages-writer`  | Writing Conventional Commits messages and committing staged changes after confirmation                  |
+| Skills                    | Use when                                                                                              |
+| ------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `nextjs-prisma7-setup`    | Touching Prisma, `prisma.config.ts`, `next.config.ts`, DB connection or webpack/Prisma runtime errors |
+| `setup-auth`              | Sign in/up, Google login, password recovery, sessions, route protection                               |
+| `add-crud-feature`        | Adding or extending an entity, server actions, Zod schemas, dashboard forms                           |
+| `shadcn-select-with-icon` | Any shadcn `Select` that shows an icon next to the value                                              |
+| `utc3-dates`              | Any date parsing, formatting (`DD/MM/YY`), week grid, working hours (`08:00`–`20:00`), or timezones   |
+| `add-unit-test`           | Writing or updating unit tests in `src/lib/__tests__/` (`node:test` + `tsx`)                          |
+| `pre-commit-check`        | Verifying typecheck, tests, SelectTrigger safety, and `.env` safety before committing                 |
+| `commit-messages-writer`  | Writing Conventional Commits messages and committing staged changes after confirmation                |
 
 ## Data Model
 
@@ -104,14 +104,14 @@ prisma/schema.prisma is the source of truth; keep this section in sync with it.
 - slotDurationMinutes: `Int @default(60)` (`30` | `45` | `50` | `60`)
 - workingDays: `Int[] @default([1, 2, 3, 4, 5, 6, 0])`
 - bookingSlug: `String? @unique` (public `/agendar/[slug]` URL)
-- bookingEnabled: `Boolean @default(false)` (Marcaí Pro)
+- bookingEnabled: `Boolean @default(false)` (psiquia Pro)
 - clinicName: `String?`
 - professionalTitle: `String?`
 - professionalRegistry: `String?` (CRP/CRM/CRN)
 - professionalCpf: `String?` (11-digit cleaned CPF)
 - defaultBookingPriceCents: `Int?`
 - bookingDescription: `String?`
-- whatsappRemindersEnabled: `Boolean @default(false)` (Marcaí Pro)
+- whatsappRemindersEnabled: `Boolean @default(false)` (psiquia Pro)
 - whatsappLeadHours: `Int @default(24)` (`12` | `24` | `48`)
 - whatsappTemplateName: `String?` (optional Meta-approved template name)
 - whatsappNeutralCopy: `Boolean @default(false)` (ultra-neutral CFP lock-screen copy)
@@ -253,10 +253,10 @@ Multi-page layout:
 - Dashboard page (`/dashboard`) with:
   1. Quick actions (**Novo Agendamento**, **Assistente Virtual**, **Horários**, **Pacientes**) and KPI summary cards.
   2. A dynamic weekly schedule grid (default `08:00h`–`20:00h`, adapting to custom clinic hours, durations, and blocked slots) plus a table view with BRL values.
-- Patients page (`/patients`): searchable patient profiles with CPF, WhatsApp, default fee, package credits (`pacotes`), chronological session history, and AES-256-GCM encrypted *Prontuário Simplificado* (Pro).
-- Fiscal & Public Link page (`/fiscal`, Pro): configure public self-booking link (`/agendar/[slug]`), professional fiscal profile (CRP/CRM/CRN + CPF), download 1-click PDF receipts (`/api/receipts/[appointmentId]`), and export *Receita Saúde* CSV.
+- Patients page (`/patients`): searchable patient profiles with CPF, WhatsApp, default fee, package credits (`pacotes`), chronological session history, and AES-256-GCM encrypted _Prontuário Simplificado_ (Pro).
+- Fiscal & Public Link page (`/fiscal`, Pro): configure public self-booking link (`/agendar/[slug]`), professional fiscal profile (CRP/CRM/CRN + CPF), download 1-click PDF receipts (`/api/receipts/[appointmentId]`), and export _Receita Saúde_ CSV.
 - Public Self-Booking page (`/agendar/[slug]`): mobile-first public scheduling page showing only open, unblocked UTC-3 slots for Pro clinicians.
-- Billing page (`/billing`): Free vs. Marcaí Pro plan status, appointment usage meter, Stripe Checkout (Monthly/Annual), and Stripe Customer Portal.
+- Billing page (`/billing`): Free vs. psiquia Pro plan status, appointment usage meter, Stripe Checkout (Monthly/Annual), and Stripe Customer Portal.
 
 A header is shown on the main pages (landing, dashboard, patients, billing, legal) but not on the sign in / sign up pages.
 

@@ -1,4 +1,4 @@
-# Deterministic pre-commit verification for Marcaí.
+# Deterministic pre-commit verification for psiquia.
 # Run from the project root. Exits 0 only if all checks pass.
 $ErrorActionPreference = "Stop"
 

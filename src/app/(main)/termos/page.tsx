@@ -1,23 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  LegalDocumentShell,
-  LegalSection,
-  type LegalTocItem,
-} from "@/components/legal/legal-document-shell";
+import { LegalDocumentShell, LegalSection, type LegalTocItem } from "@/components/legal/legal-document-shell";
 import { BILLING_PLANS, FREE_APPOINTMENT_LIMIT } from "@/lib/billing";
 import { CDC_WITHDRAWAL_DAYS, LEGAL_OPERATOR } from "@/lib/legal";
 
 export const metadata: Metadata = {
-  title: "Termos de Uso — Marcaí",
-  description:
-    "Termos de Uso do Marcaí, incluindo regras de assinatura, renovação automática, cancelamento e responsabilidades.",
+  title: "Termos de Uso — psiquia",
+  description: "Termos de Uso do psiquia, incluindo regras de assinatura, renovação automática, cancelamento e responsabilidades.",
 };
 
 const TOC: readonly LegalTocItem[] = [
   { id: "aceitacao", label: "Aceitação e Objeto do Serviço" },
   { id: "conta", label: "Cadastro, Conta e Segurança" },
-  { id: "assinatura", label: "Planos e Assinatura (Marcaí Pro)" },
+  { id: "assinatura", label: "Planos e Assinatura (psiquia Pro)" },
   { id: "renovacao", label: "Renovação Automática e Cobrança" },
   { id: "cancelamento", label: "Cancelamento e Direito de Arrependimento" },
   { id: "dados-pacientes", label: "Dados de Pacientes e Assistente IA" },
@@ -31,16 +26,18 @@ export default function TermsOfUsePage() {
     <LegalDocumentShell
       currentPath="/termos"
       badgeLabel="Termos de Uso"
-      title="Termos de Uso do Marcaí"
-      subtitle="Estes Termos regem o acesso e o uso da plataforma Marcaí, incluindo a conta gratuita, a assinatura recorrente Marcaí Pro, a renovação automática e as regras de cancelamento."
+      title="Termos de Uso do psiquia"
+      subtitle="Estes Termos regem o acesso e o uso da plataforma psiquia, incluindo a conta gratuita, a assinatura recorrente psiquia Pro, a renovação automática e as regras de cancelamento."
       toc={TOC}
     >
-      <LegalSection id="aceitacao" number="01" title="Aceitação e Objeto do Serviço">
+      <LegalSection
+        id="aceitacao"
+        number="01"
+        title="Aceitação e Objeto do Serviço"
+      >
         <p>
-          Ao criar uma conta, acessar ou utilizar o{" "}
-          <strong>{LEGAL_OPERATOR.brandName}</strong>, operado por{" "}
-          <strong>{LEGAL_OPERATOR.companyName}</strong>, você declara ter lido,
-          compreendido e concordado integralmente com estes Termos de Uso, com a{" "}
+          Ao criar uma conta, acessar ou utilizar o <strong>{LEGAL_OPERATOR.brandName}</strong>, operado por{" "}
+          <strong>{LEGAL_OPERATOR.companyName}</strong>, você declara ter lido, compreendido e concordado integralmente com estes Termos de Uso, com a{" "}
           <Link
             href="/privacidade"
             className="font-semibold text-[#7A00AA] hover:underline"
@@ -64,36 +61,31 @@ export default function TermsOfUsePage() {
           .
         </p>
         <p>
-          O Marcaí é uma aplicação web de organização de agenda profissional em
-          horário oficial de Brasília, projetada para
-          agendamento semanal (08:00h às 20:00h), controle de status de pagamento
-          e, no plano pago, recursos de Assistente Virtual e Copiloto IA.
+          O psiquia é uma aplicação web de organização de agenda profissional em horário oficial de Brasília, projetada para agendamento semanal
+          (08:00h às 20:00h), controle de status de pagamento e, no plano pago, recursos de Assistente Virtual e Copiloto IA.
         </p>
         <p>
-          O uso da plataforma destina-se a maiores de 18 (dezoito) anos com plena
-          capacidade civil ou representantes legalmente autorizados de pessoas
+          O uso da plataforma destina-se a maiores de 18 (dezoito) anos com plena capacidade civil ou representantes legalmente autorizados de pessoas
           jurídicas.
         </p>
       </LegalSection>
 
-      <LegalSection id="conta" number="02" title="Cadastro, Conta e Segurança">
+      <LegalSection
+        id="conta"
+        number="02"
+        title="Cadastro, Conta e Segurança"
+      >
         <p>
-          Você pode criar sua conta usando endereço de e-mail e senha ou por meio
-          de autenticação social com sua conta <strong>Google</strong>. Você se
-          compromete a fornecer informações verídicas e mantê-las atualizadas.
+          Você pode criar sua conta usando endereço de e-mail e senha ou por meio de autenticação social com sua conta <strong>Google</strong>. Você
+          se compromete a fornecer informações verídicas e mantê-las atualizadas.
         </p>
         <ul className="list-disc space-y-1.5 pl-5">
+          <li>A guarda e a confidencialidade da sua senha e do acesso à sua conta Google são de sua exclusiva responsabilidade.</li>
           <li>
-            A guarda e a confidencialidade da sua senha e do acesso à sua conta
-            Google são de sua exclusiva responsabilidade.
+            Cada conta é pessoal e intransferível, sendo vedado o compartilhamento de credenciais que comprometa a segurança dos dados de terceiros.
           </li>
           <li>
-            Cada conta é pessoal e intransferível, sendo vedado o compartilhamento
-            de credenciais que comprometa a segurança dos dados de terceiros.
-          </li>
-          <li>
-            Em caso de suspeita de acesso não autorizado, redefina sua senha
-            imediatamente e avise nosso suporte pelo e-mail{" "}
+            Em caso de suspeita de acesso não autorizado, redefina sua senha imediatamente e avise nosso suporte pelo e-mail{" "}
             <a
               href={`mailto:${LEGAL_OPERATOR.supportEmail}`}
               className="font-semibold text-[#7A00AA] hover:underline"
@@ -108,11 +100,10 @@ export default function TermsOfUsePage() {
       <LegalSection
         id="assinatura"
         number="03"
-        title="Planos e Assinatura (Marcaí Pro)"
+        title="Planos e Assinatura (psiquia Pro)"
       >
         <p>
-          O Marcaí adota o modelo <em>freemium</em>, oferecendo duas modalidades
-          de uso:
+          O psiquia adota o modelo <em>freemium</em>, oferecendo duas modalidades de uso:
         </p>
 
         <div className="overflow-x-auto rounded-xl border border-[#E5E5E5]">
@@ -127,44 +118,31 @@ export default function TermsOfUsePage() {
             </thead>
             <tbody className="divide-y divide-[#E5E5E5]">
               <tr>
-                <td className="px-4 py-3 font-bold text-[#282828]">
-                  {BILLING_PLANS.FREE.name}
-                </td>
-                <td className="px-4 py-3 tabular-nums font-semibold">
-                  {BILLING_PLANS.FREE.priceLabel}/mês
-                </td>
+                <td className="px-4 py-3 font-bold text-[#282828]">{BILLING_PLANS.FREE.name}</td>
+                <td className="px-4 py-3 tabular-nums font-semibold">{BILLING_PLANS.FREE.priceLabel}/mês</td>
                 <td className="px-4 py-3">Indeterminado</td>
-                <td className="px-4 py-3">
-                  Até {FREE_APPOINTMENT_LIMIT} agendamentos, grade semanal e
-                  tabela, controle manual de pagamento.
-                </td>
+                <td className="px-4 py-3">Até {FREE_APPOINTMENT_LIMIT} agendamentos, grade semanal e tabela, controle manual de pagamento.</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-bold text-[#7A00AA]">
-                  {BILLING_PLANS.PRO.name} (Mensal)
-                </td>
+                <td className="px-4 py-3 font-bold text-[#7A00AA]">{BILLING_PLANS.PRO.name} (Mensal)</td>
                 <td className="px-4 py-3 tabular-nums font-semibold">
                   {BILLING_PLANS.PRO.monthly.priceLabel}
                   {BILLING_PLANS.PRO.monthly.periodLabel}
                 </td>
                 <td className="px-4 py-3">Mensal (renovação automática)</td>
                 <td className="px-4 py-3">
-                  Agendamentos ilimitados, Assistente Virtual com Copiloto IA
-                  (Google Gemini), resumo financeiro e cobranças em 1 clique.
+                  Agendamentos ilimitados, Assistente Virtual com Copiloto IA (Google Gemini), resumo financeiro e cobranças em 1 clique.
                 </td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-bold text-[#7A00AA]">
-                  {BILLING_PLANS.PRO.name} (Anual)
-                </td>
+                <td className="px-4 py-3 font-bold text-[#7A00AA]">{BILLING_PLANS.PRO.name} (Anual)</td>
                 <td className="px-4 py-3 tabular-nums font-semibold">
                   {BILLING_PLANS.PRO.yearly.priceLabel}
                   {BILLING_PLANS.PRO.yearly.periodLabel}
                 </td>
                 <td className="px-4 py-3">Anual (renovação automática)</td>
                 <td className="px-4 py-3">
-                  Todos os recursos do Marcaí Pro com economia equivalente a 1
-                  mês grátis ({BILLING_PLANS.PRO.yearly.monthlyEquivalentLabel}).
+                  Todos os recursos do psiquia Pro com economia equivalente a 1 mês grátis ({BILLING_PLANS.PRO.yearly.monthlyEquivalentLabel}).
                 </td>
               </tr>
             </tbody>
@@ -172,9 +150,8 @@ export default function TermsOfUsePage() {
         </div>
 
         <p>
-          Todos os pagamentos são processados exclusivamente pelo{" "}
-          <strong>Stripe</strong>. O Marcaí não armazena o número completo do
-          seu cartão de crédito ou código de segurança (CVV).
+          Todos os pagamentos são processados exclusivamente pelo <strong>Stripe</strong>. O psiquia não armazena o número completo do seu cartão de
+          crédito ou código de segurança (CVV).
         </p>
       </LegalSection>
 
@@ -184,12 +161,9 @@ export default function TermsOfUsePage() {
         title="Renovação Automática, Falhas de Pagamento e Reajustes"
       >
         <p>
-          <strong>Renovação automática:</strong> ao contratar o plano{" "}
-          <strong>Marcaí Pro</strong> (Mensal ou Anual), sua assinatura será{" "}
-          <strong>renovada automaticamente</strong> ao término de cada ciclo de
-          cobrança, pelo mesmo período e valor vigente, utilizando o método de
-          pagamento cadastrado no Stripe, salvo se você cancelar antes da data
-          de renovação.
+          <strong>Renovação automática:</strong> ao contratar o plano <strong>psiquia Pro</strong> (Mensal ou Anual), sua assinatura será{" "}
+          <strong>renovada automaticamente</strong> ao término de cada ciclo de cobrança, pelo mesmo período e valor vigente, utilizando o método de
+          pagamento cadastrado no Stripe, salvo se você cancelar antes da data de renovação.
         </p>
         <p>
           A data da próxima renovação fica sempre visível na página{" "}
@@ -203,18 +177,13 @@ export default function TermsOfUsePage() {
         </p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            <strong>Falha na cobrança:</strong> caso a renovação não seja
-            aprovada pela operadora (status <em>Pagamento pendente</em> ou{" "}
-            <em>Em atraso</em>), o Stripe poderá realizar novas tentativas
-            automáticas. Persistindo a pendência, o acesso aos recursos Pro será
-            suspenso e a conta retornará ao plano Gratuito até a regularização do
-            método de pagamento.
+            <strong>Falha na cobrança:</strong> caso a renovação não seja aprovada pela operadora (status <em>Pagamento pendente</em> ou{" "}
+            <em>Em atraso</em>), o Stripe poderá realizar novas tentativas automáticas. Persistindo a pendência, o acesso aos recursos Pro será
+            suspenso e a conta retornará ao plano Gratuito até a regularização do método de pagamento.
           </li>
           <li>
-            <strong>Reajustes de preço:</strong> poderemos atualizar os preços
-            das assinaturas mediante aviso prévio mínimo de{" "}
-            <strong>30 (trinta) dias</strong> antes do início do próximo ciclo de
-            cobrança. Caso não concorde com o novo valor, você poderá cancelar
+            <strong>Reajustes de preço:</strong> poderemos atualizar os preços das assinaturas mediante aviso prévio mínimo de{" "}
+            <strong>30 (trinta) dias</strong> antes do início do próximo ciclo de cobrança. Caso não concorde com o novo valor, você poderá cancelar
             antes da renovação sem qualquer ônus.
           </li>
         </ul>
@@ -226,8 +195,7 @@ export default function TermsOfUsePage() {
         title="Cancelamento e Direito de Arrependimento"
       >
         <p>
-          Você pode cancelar sua assinatura <strong>Marcaí Pro</strong> a
-          qualquer momento, sem multa e sem fidelidade, diretamente pelo{" "}
+          Você pode cancelar sua assinatura <strong>psiquia Pro</strong> a qualquer momento, sem multa e sem fidelidade, diretamente pelo{" "}
           <strong>Portal do Cliente Stripe</strong> acessível em{" "}
           <Link
             href="/billing"
@@ -239,25 +207,18 @@ export default function TermsOfUsePage() {
         </p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            <strong>Efeito do cancelamento:</strong> ao cancelar fora do prazo de
-            arrependimento, a renovação automática é interrompida imediatamente e
-            você mantém acesso completo ao Marcaí Pro até o último dia do ciclo
-            já pago.
+            <strong>Efeito do cancelamento:</strong> ao cancelar fora do prazo de arrependimento, a renovação automática é interrompida imediatamente
+            e você mantém acesso completo ao psiquia Pro até o último dia do ciclo já pago.
           </li>
           <li>
-            <strong>Retorno ao plano Gratuito:</strong> após o fim do ciclo pago,
-            seus agendamentos já salvos permanecem intactos e acessíveis para
-            leitura, edição e exclusão; apenas a criação de novos agendamentos
-            respeitará o limite de {FREE_APPOINTMENT_LIMIT} registros do plano
+            <strong>Retorno ao plano Gratuito:</strong> após o fim do ciclo pago, seus agendamentos já salvos permanecem intactos e acessíveis para
+            leitura, edição e exclusão; apenas a criação de novos agendamentos respeitará o limite de {FREE_APPOINTMENT_LIMIT} registros do plano
             Gratuito.
           </li>
           <li>
-            <strong>Direito de arrependimento (CDC — {CDC_WITHDRAWAL_DAYS} dias):</strong>{" "}
-            na primeira contratação online de qualquer plano pago, você tem o
-            direito legal de desistir em até{" "}
-            <strong>{CDC_WITHDRAWAL_DAYS} dias corridos</strong> com reembolso
-            integral (100%), nos termos do Art. 49 do Código de Defesa do
-            Consumidor. Consulte todos os detalhes na nossa{" "}
+            <strong>Direito de arrependimento (CDC — {CDC_WITHDRAWAL_DAYS} dias):</strong> na primeira contratação online de qualquer plano pago, você
+            tem o direito legal de desistir em até <strong>{CDC_WITHDRAWAL_DAYS} dias corridos</strong> com reembolso integral (100%), nos termos do
+            Art. 49 do Código de Defesa do Consumidor. Consulte todos os detalhes na nossa{" "}
             <Link
               href="/reembolso"
               className="font-semibold text-[#7A00AA] hover:underline"
@@ -275,10 +236,8 @@ export default function TermsOfUsePage() {
         title="Dados de Pacientes e Assistente Virtual (IA)"
       >
         <p>
-          Ao inserir informações de pacientes ou clientes na sua agenda (como
-          nome, data/horário, telefone/WhatsApp, valor da sessão e observações),
-          você atua como <strong>Controlador</strong> desses dados nos termos da
-          LGPD (Lei nº 13.709/2018), e o Marcaí atua como{" "}
+          Ao inserir informações de pacientes ou clientes na sua agenda (como nome, data/horário, telefone/WhatsApp, valor da sessão e observações),
+          você atua como <strong>Controlador</strong> desses dados nos termos da LGPD (Lei nº 13.709/2018), e o psiquia atua como{" "}
           <strong>Operador</strong>, conforme detalhado no{" "}
           <Link
             href="/dpa"
@@ -289,18 +248,12 @@ export default function TermsOfUsePage() {
           .
         </p>
         <div className="rounded-xl border border-[#7A00AA]/25 bg-[#7A00AA]/5 p-4 text-xs leading-relaxed text-[#282828]">
-          <p className="font-bold text-[#7A00AA]">
-            Aviso importante sobre prontuário e Inteligência Artificial
-          </p>
+          <p className="font-bold text-[#7A00AA]">Aviso importante sobre prontuário e Inteligência Artificial</p>
           <p className="mt-1">
-            O Marcaí é uma ferramenta administrativa de agenda e lembretes —{" "}
-            <strong>não substitui prontuário eletrônico regulamentado</strong>{" "}
-            nem presta aconselhamento médico, psicológico, jurídico ou
-            financeiro. Recomendamos não armazenar diagnósticos, CID ou
-            históricos clínicos sensíveis no campo &quot;Observações&quot;. As
-            respostas e sugestões geradas pelo Copiloto IA (Google Gemini) no
-            plano Pro devem sempre ser revisadas pelo profissional antes de
-            qualquer ação ou envio ao paciente.
+            O psiquia é uma ferramenta administrativa de agenda e lembretes — <strong>não substitui prontuário eletrônico regulamentado</strong> nem
+            presta aconselhamento médico, psicológico, jurídico ou financeiro. Recomendamos não armazenar diagnósticos, CID ou históricos clínicos
+            sensíveis no campo &quot;Observações&quot;. As respostas e sugestões geradas pelo Copiloto IA (Google Gemini) no plano Pro devem sempre
+            ser revisadas pelo profissional antes de qualquer ação ou envio ao paciente.
           </p>
         </div>
       </LegalSection>
@@ -311,31 +264,17 @@ export default function TermsOfUsePage() {
         title="Uso Aceitável e Propriedade Intelectual"
       >
         <p>
-          Todo o código-fonte, design, marca <strong>Marcaí</strong>, textos e
-          interfaces da plataforma pertencem exclusivamente a{" "}
-          {LEGAL_OPERATOR.companyName}, concedendo-se ao usuário licença
-          limitada, revogável, não exclusiva e intransferível de uso durante a
-          vigência da conta.
+          Todo o código-fonte, design, agenda <strong>psiquia</strong>, textos e interfaces da plataforma pertencem exclusivamente a{" "}
+          {LEGAL_OPERATOR.companyName}, concedendo-se ao usuário licença limitada, revogável, não exclusiva e intransferível de uso durante a vigência
+          da conta.
         </p>
         <p>É estritamente proibido:</p>
         <ul className="list-disc space-y-1.5 pl-5">
-          <li>
-            Tentar burlar limites de plano, controles de autenticação,
-            isolamento de dados ou mecanismos de segurança da plataforma;
-          </li>
-          <li>
-            Realizar engenharia reversa, raspagem automatizada (scraping) ou
-            sobrecarga intencional da infraestrutura;
-          </li>
-          <li>
-            Utilizar o serviço para atividades ilícitas, spam ou tratamento de
-            dados pessoais sem base legal válida.
-          </li>
+          <li>Tentar burlar limites de plano, controles de autenticação, isolamento de dados ou mecanismos de segurança da plataforma;</li>
+          <li>Realizar engenharia reversa, raspagem automatizada (scraping) ou sobrecarga intencional da infraestrutura;</li>
+          <li>Utilizar o serviço para atividades ilícitas, spam ou tratamento de dados pessoais sem base legal válida.</li>
         </ul>
-        <p>
-          Os dados que você insere na sua agenda permanecem integralmente de sua
-          titularidade.
-        </p>
+        <p>Os dados que você insere na sua agenda permanecem integralmente de sua titularidade.</p>
       </LegalSection>
 
       <LegalSection
@@ -344,18 +283,14 @@ export default function TermsOfUsePage() {
         title="Disponibilidade e Limitação de Responsabilidade"
       >
         <p>
-          Empregamos boas práticas de engenharia e provedores em nuvem
-          reconhecidos para manter o Marcaí disponível e seguro. Ainda assim,
-          podem ocorrer janelas de manutenção programada ou indisponibilidades
-          temporárias decorrentes de terceiros (provedores de nuvem, internet ou
-          meios de pagamento).
+          Empregamos boas práticas de engenharia e provedores em nuvem reconhecidos para manter o psiquia disponível e seguro. Ainda assim, podem
+          ocorrer janelas de manutenção programada ou indisponibilidades temporárias decorrentes de terceiros (provedores de nuvem, internet ou meios
+          de pagamento).
         </p>
         <p>
-          Na máxima extensão permitida pela legislação brasileira (respeitados os
-          direitos irrenunciáveis do Código de Defesa do Consumidor), o Marcaí
-          não se responsabiliza por danos indiretos, lucros cessantes decorrentes
-          de faltas de pacientes, falhas na entrega de mensagens externas ou
-          decisões clínicas tomadas pelo usuário.
+          Na máxima extensão permitida pela legislação brasileira (respeitados os direitos irrenunciáveis do Código de Defesa do Consumidor), o
+          psiquia não se responsabiliza por danos indiretos, lucros cessantes decorrentes de faltas de pacientes, falhas na entrega de mensagens
+          externas ou decisões clínicas tomadas pelo usuário.
         </p>
       </LegalSection>
 
@@ -365,18 +300,14 @@ export default function TermsOfUsePage() {
         title="Alterações nos Termos, Lei Aplicável e Foro"
       >
         <p>
-          Podemos atualizar estes Termos para refletir melhorias do produto ou
-          mudanças legais. Alterações relevantes serão destacadas com a nova data
-          de atualização nesta página e, quando aplicável, informadas no painel
-          do aplicativo. O uso continuado após a vigência das alterações implica
+          Podemos atualizar estes Termos para refletir melhorias do produto ou mudanças legais. Alterações relevantes serão destacadas com a nova data
+          de atualização nesta página e, quando aplicável, informadas no painel do aplicativo. O uso continuado após a vigência das alterações implica
           concordância com a versão atualizada.
         </p>
         <p>
-          Estes Termos são regidos pelas leis da{" "}
-          <strong>República Federativa do Brasil</strong>. Fica eleito o foro da
-          comarca de <strong>{LEGAL_OPERATOR.jurisdictionCity}</strong>, salvo
-          quando o usuário se enquadrar como consumidor, hipótese em que poderá
-          optar pelo foro do seu domicílio (Art. 101, I, do CDC).
+          Estes Termos são regidos pelas leis da <strong>República Federativa do Brasil</strong>. Fica eleito o foro da coagenda de{" "}
+          <strong>{LEGAL_OPERATOR.jurisdictionCity}</strong>, salvo quando o usuário se enquadrar como consumidor, hipótese em que poderá optar pelo
+          foro do seu domicílio (Art. 101, I, do CDC).
         </p>
       </LegalSection>
     </LegalDocumentShell>

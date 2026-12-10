@@ -32,54 +32,10 @@ export interface ProfessionalFiscalProfile {
   cpf: string | null;
 }
 
-const UNITS = [
-  "",
-  "um",
-  "dois",
-  "três",
-  "quatro",
-  "cinco",
-  "seis",
-  "sete",
-  "oito",
-  "nove",
-];
-const TEENS = [
-  "dez",
-  "onze",
-  "doze",
-  "treze",
-  "quatorze",
-  "quinze",
-  "dezesseis",
-  "dezessete",
-  "dezoito",
-  "dezenove",
-];
-const TENS = [
-  "",
-  "",
-  "vinte",
-  "trinta",
-  "quarenta",
-  "cinquenta",
-  "sessenta",
-  "setenta",
-  "oitenta",
-  "noventa",
-];
-const HUNDREDS = [
-  "",
-  "cento",
-  "duzentos",
-  "trezentos",
-  "quatrocentos",
-  "quinhentos",
-  "seiscentos",
-  "setecentos",
-  "oitocentos",
-  "novecentos",
-];
+const UNITS = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"];
+const TEENS = ["dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
+const TENS = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+const HUNDREDS = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
 
 function under1000ToPTBR(n: number): string {
   if (n === 0) return "";
@@ -159,10 +115,7 @@ function escapeCsvCell(value: string): string {
 /**
  * Builds a UTF-8 BOM semicolon-delimited CSV tailored to Brazil's Receita Saúde / Carnê-Leão workflow.
  */
-export function buildReceitaSaudeCsv(
-  entries: ReceitaSaudeEntry[],
-  professional: ProfessionalFiscalProfile
-): string {
+export function buildReceitaSaudeCsv(entries: ReceitaSaudeEntry[], professional: ProfessionalFiscalProfile): string {
   const header = [
     "Numero Recibo",
     "Data Pagamento",
@@ -269,9 +222,7 @@ export function generateReceiptPdfBytes(data: ReceiptData): Buffer {
   if (data.professionalTitle) {
     ops.push(`BT /F1 10 Tf 48 708 Td (${encodePdfText(data.professionalTitle)}) Tj ET`);
   }
-  ops.push(
-    `BT /F1 10 Tf 48 692 Td (${encodePdfText(`Registro Profissional: ${profRegistryLabel}   |   CPF: ${profCpfLabel}`)}) Tj ET`
-  );
+  ops.push(`BT /F1 10 Tf 48 692 Td (${encodePdfText(`Registro Profissional: ${profRegistryLabel}   |   CPF: ${profCpfLabel}`)}) Tj ET`);
 
   // Divider line
   ops.push("0.85 0.85 0.85 RG 1 w 48 678 m 547 678 l S");
@@ -315,7 +266,7 @@ export function generateReceiptPdfBytes(data: ReceiptData): Buffer {
   // Footer
   ops.push("0.45 0.45 0.45 rg");
   ops.push(
-    `BT /F1 8 Tf 48 48 Td (${encodePdfText("Documento emitido via Marcaí Pro — Conferir dados antes do lançamento no Receita Saúde / Carnê-Leão.")}) Tj ET`
+    `BT /F1 8 Tf 48 48 Td (${encodePdfText("Documento emitido via psiquia Pro — Conferir dados antes do lançamento no Receita Saúde / Carnê-Leão.")}) Tj ET`,
   );
 
   const streamContent = ops.join("\n") + "\n";

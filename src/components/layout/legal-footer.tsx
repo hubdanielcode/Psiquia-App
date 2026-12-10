@@ -37,7 +37,7 @@ export function LegalFooter() {
         </div>
 
         <div className="mt-6 flex flex-col justify-between gap-2 border-t border-[#E4E2EE] pt-5 text-[11px] text-[#5B566E] sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} Marcaí. Todos os direitos reservados.</p>
+          <p>© {new Date().getFullYear()} psiquia. Todos os direitos reservados.</p>
           <span className="flex space-x-1">
             <p>Pagamentos processados pelo Stripe</p> <p>•</p> <p>Dados protegidos conforme a LGPD.</p>
           </span>

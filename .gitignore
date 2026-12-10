@@ -20,8 +20,6 @@ yarn-debug.log*
 yarn-error.log*
 
 # env files
-.env
-.env.local
 
 # typescript
 *.tsbuildinfo
@@ -29,3 +27,4 @@ next-env.d.ts
 
 # prisma generated client
 /src/generated/prisma
+config.bat

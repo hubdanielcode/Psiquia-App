@@ -127,7 +127,7 @@ export async function updateBookingAndFiscalProfileAction(input: BookingAndFisca
       if (!isProSubscription(sub)) {
         return {
           success: false,
-          message: "O Link Público de Agendamento Online é exclusivo do Marcaí Pro.",
+          message: "O Link Público de Agendamento Online é exclusivo do psiquia Pro.",
         };
       }
     }
@@ -263,7 +263,7 @@ export async function getPublicBookingPageData(rawSlug: string): Promise<PublicB
 
   return {
     slug,
-    displayName: configRow.clinicName || configRow.user.name || "Profissional Marcaí",
+    displayName: configRow.clinicName || configRow.user.name || "Profissional psiquia",
     avatarUrl: configRow.user.image ?? null,
     professionalTitle: configRow.professionalTitle,
     professionalRegistry: configRow.professionalRegistry,

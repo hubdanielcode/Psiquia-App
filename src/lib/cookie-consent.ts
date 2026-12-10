@@ -1,5 +1,5 @@
-export const COOKIE_CONSENT_STORAGE_KEY = "marcai_cookie_consent_v1";
-export const COOKIE_CONSENT_COOKIE_NAME = "marcai_cookie_consent";
+export const COOKIE_CONSENT_STORAGE_KEY = "psiquia_cookie_consent_v1";
+export const COOKIE_CONSENT_COOKIE_NAME = "psiquia_cookie_consent";
 export const COOKIE_CONSENT_VERSION = "1.0";
 export const COOKIE_CONSENT_MAX_AGE_SECONDS = 60 * 60 * 24 * 180; // 180 days
 
@@ -11,9 +11,7 @@ export interface CookieConsentPreferences {
   updatedAt: string;
 }
 
-export function createAcceptAllConsent(
-  now: Date = new Date()
-): CookieConsentPreferences {
+export function createAcceptAllConsent(now: Date = new Date()): CookieConsentPreferences {
   return {
     version: COOKIE_CONSENT_VERSION,
     essential: true,
@@ -23,9 +21,7 @@ export function createAcceptAllConsent(
   };
 }
 
-export function createRejectNonEssentialConsent(
-  now: Date = new Date()
-): CookieConsentPreferences {
+export function createRejectNonEssentialConsent(now: Date = new Date()): CookieConsentPreferences {
   return {
     version: COOKIE_CONSENT_VERSION,
     essential: true,
@@ -35,10 +31,7 @@ export function createRejectNonEssentialConsent(
   };
 }
 
-export function createCustomConsent(
-  input: { preferences: boolean; analytics: boolean },
-  now: Date = new Date()
-): CookieConsentPreferences {
+export function createCustomConsent(input: { preferences: boolean; analytics: boolean }, now: Date = new Date()): CookieConsentPreferences {
   return {
     version: COOKIE_CONSENT_VERSION,
     essential: true,
@@ -48,9 +41,7 @@ export function createCustomConsent(
   };
 }
 
-export function serializeCookieConsent(
-  consent: CookieConsentPreferences
-): string {
+export function serializeCookieConsent(consent: CookieConsentPreferences): string {
   return JSON.stringify(consent);
 }
 
@@ -58,9 +49,7 @@ export function serializeCookieConsent(
  * Safely parses stored consent JSON. Returns null on missing, malformed,
  * or outdated schema versions so the banner prompts again cleanly.
  */
-export function parseCookieConsent(
-  raw: string | null | undefined
-): CookieConsentPreferences | null {
+export function parseCookieConsent(raw: string | null | undefined): CookieConsentPreferences | null {
   if (!raw || typeof raw !== "string") return null;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -86,9 +75,7 @@ export function parseCookieConsent(
   }
 }
 
-export function buildConsentDocumentCookie(
-  consent: CookieConsentPreferences
-): string {
+export function buildConsentDocumentCookie(consent: CookieConsentPreferences): string {
   const encoded = encodeURIComponent(serializeCookieConsent(consent));
   return `${COOKIE_CONSENT_COOKIE_NAME}=${encoded}; Path=/; Max-Age=${COOKIE_CONSENT_MAX_AGE_SECONDS}; SameSite=Lax`;
 }

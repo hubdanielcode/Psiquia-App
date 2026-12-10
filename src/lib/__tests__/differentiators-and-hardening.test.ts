@@ -1,39 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  computeCrc16Ccitt,
-  generatePixBrCode,
-  isValidPixKey,
-  normalizePixKey,
-  pixSettingsSchema,
-  sanitizePixAscii,
-} from "../pix-brcode";
+import { computeCrc16Ccitt, generatePixBrCode, isValidPixKey, normalizePixKey, pixSettingsSchema, sanitizePixAscii } from "../pix-brcode";
 import { buildWhatsAppMessage } from "../assistant-utils";
 import { buildAutomatedReminderText } from "../whatsapp-cloud";
-import {
-  checkRateLimit,
-  formatRateLimitMessage,
-  getClientIpFromHeaders,
-  resetRateLimitStore,
-} from "../rate-limit";
+import { checkRateLimit, formatRateLimitMessage, getClientIpFromHeaders, resetRateLimitStore } from "../rate-limit";
 import { resolveClinicalEncryptionKey } from "../clinical-crypto";
 import { computeProactiveCopilotInsights } from "../copilot-insights";
-import {
-  buildAccountExportCsv,
-  buildAccountExportJson,
-  type FullAccountExportPayload,
-} from "../account-export";
-import {
-  OFFLINE_TODAY_CACHE_KEY,
-  buildTodayOfflineSnapshot,
-  loadTodayOfflineSnapshot,
-  saveTodayOfflineSnapshot,
-} from "../pwa-offline";
-import {
-  buildPasswordResetEmailContent,
-  isTransactionalEmailConfigured,
-  sendPasswordResetEmail,
-} from "../email";
+import { buildAccountExportCsv, buildAccountExportJson, type FullAccountExportPayload } from "../account-export";
+import { OFFLINE_TODAY_CACHE_KEY, buildTodayOfflineSnapshot, loadTodayOfflineSnapshot, saveTodayOfflineSnapshot } from "../pwa-offline";
+import { buildPasswordResetEmailContent, isTransactionalEmailConfigured, sendPasswordResetEmail } from "../email";
 import { buildUTC3Date } from "../date-utils";
 
 test("Pix BR Code generator builds valid EMVCo Copia e Cola payloads with exact CRC16-CCITT and amount", () => {
@@ -59,7 +34,7 @@ test("Pix BR Code generator builds valid EMVCo Copia e Cola payloads with exact 
     receiverName: "Dra. Camila Silva",
     city: "São Paulo",
     amountCents: 25050,
-    txid: "MARCAI0001",
+    txid: "psiquia0001",
   });
   assert.ok(brCode);
   assert.ok(brCode.startsWith("000201"));
@@ -68,7 +43,7 @@ test("Pix BR Code generator builds valid EMVCo Copia e Cola payloads with exact 
   assert.ok(brCode.includes("5406250.50"));
   assert.ok(brCode.includes("5802BR"));
   assert.ok(brCode.includes("SAO PAULO"));
-  assert.ok(brCode.includes("MARCAI0001"));
+  assert.ok(brCode.includes("psiquia0001"));
 
   // Verify embedded trailing CRC16 matches recomputed CRC16
   const bodyBeforeCrc = brCode.slice(0, -4);
@@ -99,11 +74,7 @@ test("Pix BR Code generator builds valid EMVCo Copia e Cola payloads with exact 
 test("Neutral CFP reminder copy omits clinical terms and Pix payment messages embed Copia e Cola", () => {
   const apptDate = buildUTC3Date(2026, 11, 7, 14, 0);
 
-  const neutralConfirm = buildWhatsAppMessage(
-    "confirm",
-    { name: "Marina", date: apptDate },
-    { neutralCopy: true }
-  );
+  const neutralConfirm = buildWhatsAppMessage("confirm", { name: "Marina", date: apptDate }, { neutralCopy: true });
   assert.ok(neutralConfirm.includes("compromisso"));
   assert.equal(neutralConfirm.toLowerCase().includes("sessão"), false);
 
@@ -126,7 +97,7 @@ test("Neutral CFP reminder copy omits clinical terms and Pix payment messages em
       pixReceiverName: "Dra. Camila",
       pixCity: "São Paulo",
       appointmentId: "appt-abc-123",
-    }
+    },
   );
   assert.ok(pixPaymentMsg.includes("Chave Pix: dra.camila@clinica.com"));
   assert.ok(pixPaymentMsg.includes("Pix Copia e Cola:"));
@@ -169,16 +140,10 @@ test("resolveClinicalEncryptionKey fails closed in production when dedicated key
     assert.equal(resolveClinicalEncryptionKey(undefined, "development").length, 32);
 
     // Production MUST fail closed even when AUTH_SECRET is set
-    assert.throws(
-      () => resolveClinicalEncryptionKey(undefined, "production"),
-      /required in production/i
-    );
+    assert.throws(() => resolveClinicalEncryptionKey(undefined, "production"), /required in production/i);
 
     // Production succeeds when dedicated key is provided
-    assert.equal(
-      resolveClinicalEncryptionKey("a".repeat(64), "production").length,
-      32
-    );
+    assert.equal(resolveClinicalEncryptionKey("a".repeat(64), "production").length, 32);
   } finally {
     if (prevDedicated === undefined) delete process.env.CLINICAL_NOTES_ENCRYPTION_KEY;
     else process.env.CLINICAL_NOTES_ENCRYPTION_KEY = prevDedicated;
@@ -251,10 +216,7 @@ test("computeProactiveCopilotInsights detects churn risk (>=21d absent) and prio
   });
   assert.equal(neutralInsights.churnRisks.length, 1);
   assert.equal(neutralInsights.churnRisks[0].patientName, "Clara   Mendes");
-  assert.equal(
-    neutralInsights.churnRisks[0].suggestedReengagementMessage.toLowerCase().includes("sessão"),
-    false
-  );
+  assert.equal(neutralInsights.churnRisks[0].suggestedReengagementMessage.toLowerCase().includes("sessão"), false);
 
   const emptyInsights = computeProactiveCopilotInsights({ now, appointments: [] });
   assert.equal(emptyInsights.churnRisks.length, 0);
@@ -343,7 +305,7 @@ test("Full account export formats JSON and UTF-8 BOM CSV, and offline snapshot f
       { id: "today-early", name: "Ana", date: buildUTC3Date(2026, 11, 7, 9, 0), durationMinutes: 60, isPaid: false },
       { id: "tomorrow-1", name: "Bruno", date: buildUTC3Date(2026, 11, 8, 10, 0), durationMinutes: 60, isPaid: false },
     ],
-    now
+    now,
   );
   assert.equal(snapshot.dateIsoKey, "2026-12-07");
   assert.equal(snapshot.appointments.length, 2);
@@ -377,10 +339,7 @@ test("Full account export formats JSON and UTF-8 BOM CSV, and offline snapshot f
     assert.equal(loadTodayOfflineSnapshot(), null);
 
     // Malformed shape (appointments not array) returns null safely
-    store.set(
-      OFFLINE_TODAY_CACHE_KEY,
-      JSON.stringify({ savedAt: now.toISOString(), dateIsoKey: "2026-12-07", appointments: "nope" })
-    );
+    store.set(OFFLINE_TODAY_CACHE_KEY, JSON.stringify({ savedAt: now.toISOString(), dateIsoKey: "2026-12-07", appointments: "nope" }));
     assert.equal(loadTodayOfflineSnapshot(), null);
 
     // QuotaExceededError on setItem is swallowed silently
@@ -399,17 +358,17 @@ test("Password reset transactional email escapes XSS in firstName, validates Res
   const built = buildPasswordResetEmailContent({
     to: "doc@clinica.com",
     recipientName: "<script>Ana&co</script> Silva",
-    resetUrl: 'https://marcai.app/recover-password?token="abc"',
+    resetUrl: 'https://psiquia.app/recover-password?token="abc"',
   });
-  assert.ok(built.subject.includes("Marcaí"));
+  assert.ok(built.subject.includes("psiquia"));
   assert.ok(built.html.includes("&lt;script&gt;Ana&amp;co&lt;/script&gt;"));
-  assert.ok(built.html.includes("https://marcai.app/recover-password?token=&quot;abc&quot;"));
+  assert.ok(built.html.includes("https://psiquia.app/recover-password?token=&quot;abc&quot;"));
   assert.equal(built.html.includes("<script>"), false);
 
   const defaultName = buildPasswordResetEmailContent({
     to: "doc@clinica.com",
     recipientName: "   ",
-    resetUrl: "https://marcai.app/recover-password?token=abc",
+    resetUrl: "https://psiquia.app/recover-password?token=abc",
   });
   assert.ok(defaultName.text.includes("Olá, Profissional!"));
 
@@ -432,15 +391,15 @@ test("Password reset transactional email escapes XSS in firstName, validates Res
   try {
     const devRes = await sendPasswordResetEmail(
       { to: "doc@clinica.com", resetUrl: "http://localhost:3000/recover-password?token=123" },
-      { apiKey: "", nodeEnv: "development" }
+      { apiKey: "", nodeEnv: "development" },
     );
     assert.equal(devRes.provider, "dev-console");
     assert.equal(devRes.sent, false);
 
     // Production without API key -> unconfigured
     const prodUnconf = await sendPasswordResetEmail(
-      { to: "doc@clinica.com", resetUrl: "https://marcai.app/recover-password?token=123" },
-      { apiKey: "", nodeEnv: "production" }
+      { to: "doc@clinica.com", resetUrl: "https://psiquia.app/recover-password?token=123" },
+      { apiKey: "", nodeEnv: "production" },
     );
     assert.equal(prodUnconf.provider, "unconfigured");
   } finally {
@@ -453,17 +412,17 @@ test("Password reset transactional email escapes XSS in firstName, validates Res
   let capturedAuth = "";
   let capturedBody: Record<string, unknown> = {};
   const sentRes = await sendPasswordResetEmail(
-    { to: "doc@clinica.com", resetUrl: "https://marcai.app/recover-password?token=123" },
+    { to: "doc@clinica.com", resetUrl: "https://psiquia.app/recover-password?token=123" },
     {
       apiKey: "re_test_123",
-      from: "Marcaí <noreply@marcai.app>",
+      from: "psiquia <noreply@psiquia.app>",
       fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
         capturedUrl = String(url);
         capturedAuth = String((init?.headers as Record<string, string>)?.Authorization ?? "");
         capturedBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
         return new Response(JSON.stringify({ id: "email_123" }), { status: 200 });
       }) as typeof fetch,
-    }
+    },
   );
   assert.equal(sentRes.sent, true);
   assert.equal(sentRes.provider, "resend");
@@ -471,40 +430,39 @@ test("Password reset transactional email escapes XSS in firstName, validates Res
   assert.equal(capturedUrl, "https://api.resend.com/emails");
   assert.equal(capturedAuth, "Bearer re_test_123");
   assert.deepEqual(capturedBody.to, ["doc@clinica.com"]);
-  assert.equal(capturedBody.from, "Marcaí <noreply@marcai.app>");
+  assert.equal(capturedBody.from, "psiquia <noreply@psiquia.app>");
 
   // Non-JSON 502 error response falls back cleanly to status message
   const badGatewayRes = await sendPasswordResetEmail(
-    { to: "doc@clinica.com", resetUrl: "https://marcai.app/recover-password?token=123" },
+    { to: "doc@clinica.com", resetUrl: "https://psiquia.app/recover-password?token=123" },
     {
       apiKey: "re_test_123",
       fetchImpl: (async () => new Response("<html>Bad Gateway</html>", { status: 502 })) as typeof fetch,
-    }
+    },
   );
   assert.equal(badGatewayRes.sent, false);
   assert.equal(badGatewayRes.provider, "resend");
   assert.ok(badGatewayRes.errorMessage?.includes("502"));
 
   const errRes = await sendPasswordResetEmail(
-    { to: "doc@clinica.com", resetUrl: "https://marcai.app/recover-password?token=123" },
+    { to: "doc@clinica.com", resetUrl: "https://psiquia.app/recover-password?token=123" },
     {
       apiKey: "re_test_123",
-      fetchImpl: (async () =>
-        new Response(JSON.stringify({ message: "Domain not verified" }), { status: 422 })) as typeof fetch,
-    }
+      fetchImpl: (async () => new Response(JSON.stringify({ message: "Domain not verified" }), { status: 422 })) as typeof fetch,
+    },
   );
   assert.equal(errRes.sent, false);
   assert.equal(errRes.provider, "resend");
   assert.equal(errRes.errorMessage, "Domain not verified");
 
   const netErr = await sendPasswordResetEmail(
-    { to: "doc@clinica.com", resetUrl: "https://marcai.app/recover-password?token=123" },
+    { to: "doc@clinica.com", resetUrl: "https://psiquia.app/recover-password?token=123" },
     {
       apiKey: "re_test_123",
       fetchImpl: (async () => {
         throw new Error("ECONNRESET");
       }) as typeof fetch,
-    }
+    },
   );
   assert.equal(netErr.sent, false);
   assert.equal(netErr.provider, "resend");

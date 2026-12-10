@@ -13,7 +13,7 @@ import {
   encryptGoogleTokens,
   extractGoogleMeetLink,
   getGoogleCalendarRedirectUri,
-  mapGoogleEventToMarcaiFields,
+  mapGoogleEventTopsiquiaFields,
   type GoogleCalendarEventResource,
 } from "@/lib/google-calendar";
 
@@ -32,9 +32,7 @@ export interface GoogleTokenExchangeResult {
 /**
  * Exchanges an OAuth 2.0 authorization code for access + refresh tokens and fetches account email.
  */
-export async function exchangeGoogleAuthCode(
-  code: string
-): Promise<GoogleTokenExchangeResult> {
+export async function exchangeGoogleAuthCode(code: string): Promise<GoogleTokenExchangeResult> {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) {
@@ -64,11 +62,7 @@ export async function exchangeGoogleAuthCode(
   } | null;
 
   if (!tokenRes.ok || !tokenJson?.access_token) {
-    throw new Error(
-      tokenJson?.error_description ??
-        tokenJson?.error ??
-        "Não foi possível concluir a autenticação com o Google."
-    );
+    throw new Error(tokenJson?.error_description ?? tokenJson?.error ?? "Não foi possível concluir a autenticação com o Google.");
   }
 
   const userInfoRes = await fetch(GOOGLE_USERINFO_ENDPOINT, {
@@ -80,10 +74,7 @@ export async function exchangeGoogleAuthCode(
   } | null;
 
   const expiresInSec = Number(tokenJson.expires_in ?? 3600);
-  const grantedScopes =
-    typeof tokenJson.scope === "string"
-      ? tokenJson.scope.split(/\s+/).filter(Boolean)
-      : [];
+  const grantedScopes = typeof tokenJson.scope === "string" ? tokenJson.scope.split(/\s+/).filter(Boolean) : [];
 
   return {
     accessToken: tokenJson.access_token,
@@ -121,19 +112,11 @@ async function getValidGoogleAccessToken(integration: {
     const legacySecret = process.env.AUTH_SECRET?.trim();
     const dedicatedKey = process.env.CLINICAL_NOTES_ENCRYPTION_KEY?.trim();
     if (legacySecret && dedicatedKey) {
-      const migrated = decryptGoogleTokens(
-        integration.userId,
-        integration,
-        legacySecret
-      );
+      const migrated = decryptGoogleTokens(integration.userId, integration, legacySecret);
       accessToken = migrated.accessToken;
       refreshToken = migrated.refreshToken;
 
-      const reEncrypted = encryptGoogleTokens(
-        integration.userId,
-        accessToken,
-        refreshToken
-      );
+      const reEncrypted = encryptGoogleTokens(integration.userId, accessToken, refreshToken);
       await prisma.googleCalendarIntegration.update({
         where: { id: integration.id },
         data: {
@@ -181,20 +164,11 @@ async function getValidGoogleAccessToken(integration: {
   } | null;
 
   if (!res.ok || !json?.access_token) {
-    throw new Error(
-      json?.error_description ??
-        "Token do Google Calendar expirado. Reconecte sua conta em Integrações."
-    );
+    throw new Error(json?.error_description ?? "Token do Google Calendar expirado. Reconecte sua conta em Integrações.");
   }
 
-  const newExpiresAt = new Date(
-    Date.now() + Number(json.expires_in ?? 3600) * 1000
-  );
-  const reEncrypted = encryptGoogleTokens(
-    integration.userId,
-    json.access_token,
-    refreshToken
-  );
+  const newExpiresAt = new Date(Date.now() + Number(json.expires_in ?? 3600) * 1000);
+  const reEncrypted = encryptGoogleTokens(integration.userId, json.access_token, refreshToken);
 
   await prisma.googleCalendarIntegration.update({
     where: { id: integration.id },
@@ -211,7 +185,7 @@ async function getValidGoogleAccessToken(integration: {
 }
 
 /**
- * Outbound sync: pushes a created or updated Marcaí appointment to Google Calendar
+ * Outbound sync: pushes a created or updated psiquia appointment to Google Calendar
  * and persists the resulting `googleEventId` + `meetLink` back onto the appointment.
  * Fails gracefully (logs error on integration) so local booking is never blocked.
  */
@@ -229,7 +203,7 @@ export async function pushAppointmentToGoogleCalendar(
     patientEmail?: string | null;
     googleEventId: string | null;
     meetLink: string | null;
-  }
+  },
 ): Promise<{ googleEventId: string | null; meetLink: string | null }> {
   const [integration, subscription, linkedPatient] = await Promise.all([
     prisma.googleCalendarIntegration.findUnique({ where: { userId } }),
@@ -242,11 +216,7 @@ export async function pushAppointmentToGoogleCalendar(
       : Promise.resolve(null),
   ]);
 
-  if (
-    !integration ||
-    !integration.syncEnabled ||
-    !isProSubscription(subscription)
-  ) {
+  if (!integration || !integration.syncEnabled || !isProSubscription(subscription)) {
     return {
       googleEventId: appointment.googleEventId,
       meetLink: appointment.meetLink,
@@ -255,15 +225,13 @@ export async function pushAppointmentToGoogleCalendar(
 
   try {
     const accessToken = await getValidGoogleAccessToken(integration);
-    const shouldRequestMeet =
-      integration.autoCreateMeetLinks && !appointment.meetLink;
-    const resolvedPatientEmail =
-      appointment.patientEmail ?? linkedPatient?.email ?? null;
+    const shouldRequestMeet = integration.autoCreateMeetLinks && !appointment.meetLink;
+    const resolvedPatientEmail = appointment.patientEmail ?? linkedPatient?.email ?? null;
     const body = buildGoogleEventBody(
       { ...appointment, patientEmail: resolvedPatientEmail },
       {
         autoCreateMeetLinks: shouldRequestMeet,
-      }
+      },
     );
 
     const calendarPath = encodeURIComponent(integration.calendarId || "primary");
@@ -300,13 +268,10 @@ export async function pushAppointmentToGoogleCalendar(
     // Google Calendar sometimes provisions Meet rooms asynchronously (conferenceData pending) — poll once briefly
     if (shouldRequestMeet && !nextMeetLink && nextGoogleEventId) {
       await new Promise((resolve) => setTimeout(resolve, 650));
-      const followUpRes = await fetch(
-        `${GOOGLE_CALENDAR_API_BASE}/calendars/${calendarPath}/events/${encodeURIComponent(nextGoogleEventId)}`,
-        {
-          headers: { Authorization: `Bearer ${accessToken}` },
-          signal: AbortSignal.timeout(8_000),
-        }
-      ).catch(() => null);
+      const followUpRes = await fetch(`${GOOGLE_CALENDAR_API_BASE}/calendars/${calendarPath}/events/${encodeURIComponent(nextGoogleEventId)}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(8_000),
+      }).catch(() => null);
 
       if (followUpRes?.ok) {
         const refreshedEvent = (await followUpRes.json()) as GoogleCalendarEventResource;
@@ -314,10 +279,7 @@ export async function pushAppointmentToGoogleCalendar(
       }
     }
 
-    if (
-      nextGoogleEventId !== appointment.googleEventId ||
-      nextMeetLink !== appointment.meetLink
-    ) {
+    if (nextGoogleEventId !== appointment.googleEventId || nextMeetLink !== appointment.meetLink) {
       await prisma.appointment.update({
         where: { id: appointment.id },
         data: {
@@ -337,8 +299,7 @@ export async function pushAppointmentToGoogleCalendar(
       meetLink: nextMeetLink,
     };
   } catch (error) {
-    const msg =
-      error instanceof Error ? error.message : "Erro ao sincronizar evento.";
+    const msg = error instanceof Error ? error.message : "Erro ao sincronizar evento.";
     console.warn("[google-calendar] pushAppointmentToGoogleCalendar error:", msg);
     await prisma.googleCalendarIntegration
       .update({
@@ -354,12 +315,9 @@ export async function pushAppointmentToGoogleCalendar(
 }
 
 /**
- * Deletes a previously synced event from Google Calendar when deleted in Marcaí.
+ * Deletes a previously synced event from Google Calendar when deleted in psiquia.
  */
-export async function deleteAppointmentFromGoogleCalendar(
-  userId: string,
-  googleEventId: string | null | undefined
-): Promise<void> {
+export async function deleteAppointmentFromGoogleCalendar(userId: string, googleEventId: string | null | undefined): Promise<void> {
   if (!googleEventId) return;
 
   const [integration, subscription] = await Promise.all([
@@ -367,35 +325,25 @@ export async function deleteAppointmentFromGoogleCalendar(
     prisma.subscription.findUnique({ where: { userId } }),
   ]);
 
-  if (
-    !integration ||
-    !integration.syncEnabled ||
-    !isProSubscription(subscription)
-  ) {
+  if (!integration || !integration.syncEnabled || !isProSubscription(subscription)) {
     return;
   }
 
   try {
     const accessToken = await getValidGoogleAccessToken(integration);
     const calendarPath = encodeURIComponent(integration.calendarId || "primary");
-    const res = await fetch(
-      `${GOOGLE_CALENDAR_API_BASE}/calendars/${calendarPath}/events/${encodeURIComponent(googleEventId)}`,
-      {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${accessToken}` },
-        signal: AbortSignal.timeout(10_000),
-      }
-    );
+    const res = await fetch(`${GOOGLE_CALENDAR_API_BASE}/calendars/${calendarPath}/events/${encodeURIComponent(googleEventId)}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(10_000),
+    });
 
     // 204/200/404/410 are all safe terminal outcomes for deletion
     if (!res.ok && res.status !== 404 && res.status !== 410) {
       throw new Error(`HTTP ${res.status}`);
     }
   } catch (error) {
-    console.warn(
-      "[google-calendar] deleteAppointmentFromGoogleCalendar warning:",
-      error instanceof Error ? error.message : error
-    );
+    console.warn("[google-calendar] deleteAppointmentFromGoogleCalendar warning:", error instanceof Error ? error.message : error);
   }
 }
 
@@ -408,15 +356,13 @@ export interface GoogleTwoWaySyncSummary {
 }
 
 /**
- * Full two-way incremental sync between Marcaí and the clinician's Google Calendar:
+ * Full two-way incremental sync between psiquia and the clinician's Google Calendar:
  * 1. Pulls incremental Google Calendar changes using `syncToken` (or recent window on first sync / 410 reset).
  * 2. Updates existing linked appointments, marks remotely cancelled events as CANCELLED,
- *    and imports new timed Google events that pass Marcaí's schedule availability & overlap guards.
- * 3. Pushes upcoming local Marcaí appointments that do not yet have a `googleEventId`.
+ *    and imports new timed Google events that pass psiquia's schedule availability & overlap guards.
+ * 3. Pushes upcoming local psiquia appointments that do not yet have a `googleEventId`.
  */
-export async function syncGoogleCalendarTwoWay(
-  userId: string
-): Promise<GoogleTwoWaySyncSummary> {
+export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTwoWaySyncSummary> {
   const [integration, subscription, scheduleRow, blockRows] = await Promise.all([
     prisma.googleCalendarIntegration.findUnique({ where: { userId } }),
     prisma.subscription.findUnique({ where: { userId } }),
@@ -428,7 +374,7 @@ export async function syncGoogleCalendarTwoWay(
     throw new Error("Google Calendar não está conectado.");
   }
   if (!isProSubscription(subscription)) {
-    throw new Error("A sincronização com Google Calendar é exclusiva do Marcaí Pro.");
+    throw new Error("A sincronização com Google Calendar é exclusiva do psiquia Pro.");
   }
 
   const scheduleConfig: ScheduleConfigDTO = scheduleRow
@@ -436,10 +382,7 @@ export async function syncGoogleCalendarTwoWay(
         workStartMinutes: scheduleRow.workStartMinutes,
         workEndMinutes: scheduleRow.workEndMinutes,
         slotDurationMinutes: scheduleRow.slotDurationMinutes,
-        workingDays:
-          scheduleRow.workingDays.length > 0
-            ? scheduleRow.workingDays
-            : DEFAULT_SCHEDULE_CONFIG.workingDays,
+        workingDays: scheduleRow.workingDays.length > 0 ? scheduleRow.workingDays : DEFAULT_SCHEDULE_CONFIG.workingDays,
       }
     : DEFAULT_SCHEDULE_CONFIG;
 
@@ -465,9 +408,7 @@ export async function syncGoogleCalendarTwoWay(
     let finalSyncToken: string | null = null;
 
     do {
-      const url = new URL(
-        `${GOOGLE_CALENDAR_API_BASE}/calendars/${calendarPath}/events`
-      );
+      const url = new URL(`${GOOGLE_CALENDAR_API_BASE}/calendars/${calendarPath}/events`);
       url.searchParams.set("singleEvents", "true");
       url.searchParams.set("maxResults", "100");
       if (useSyncToken) {
@@ -545,17 +486,14 @@ export async function syncGoogleCalendarTwoWay(
     let pushedCount = 0;
 
     for (const rawEvent of allEvents) {
-      const mapped = mapGoogleEventToMarcaiFields(rawEvent);
+      const mapped = mapGoogleEventTopsiquiaFields(rawEvent);
       if (!mapped) {
         skippedCount += 1;
         continue;
       }
 
       const matched = existingAppointments.find(
-        (a) =>
-          a.googleEventId === mapped.googleEventId ||
-          (mapped.marcaiAppointmentId !== null &&
-            a.id === mapped.marcaiAppointmentId)
+        (a) => a.googleEventId === mapped.googleEventId || (mapped.psiquiaAppointmentId !== null && a.id === mapped.psiquiaAppointmentId),
       );
 
       if (mapped.cancelled) {
@@ -576,12 +514,8 @@ export async function syncGoogleCalendarTwoWay(
       }
 
       if (matched) {
-        const dateChanged =
-          matched.date.getTime() !== mapped.date.getTime() ||
-          matched.durationMinutes !== mapped.durationMinutes;
-        const meetChanged = Boolean(
-          mapped.meetLink && mapped.meetLink !== matched.meetLink
-        );
+        const dateChanged = matched.date.getTime() !== mapped.date.getTime() || matched.durationMinutes !== mapped.durationMinutes;
+        const meetChanged = Boolean(mapped.meetLink && mapped.meetLink !== matched.meetLink);
         const linkMissing = !matched.googleEventId;
 
         if (!dateChanged && !meetChanged && !linkMissing) {
@@ -589,12 +523,7 @@ export async function syncGoogleCalendarTwoWay(
         }
 
         if (dateChanged) {
-          const conflict = findOverlappingAppointment(
-            mapped.date,
-            mapped.durationMinutes,
-            existingAppointments,
-            matched.id
-          );
+          const conflict = findOverlappingAppointment(mapped.date, mapped.durationMinutes, existingAppointments, matched.id);
           if (conflict) {
             skippedCount += 1;
             continue;
@@ -617,22 +546,13 @@ export async function syncGoogleCalendarTwoWay(
         updatedCount += 1;
       } else {
         // Inbound new event from Google Calendar -> enforce schedule availability + overlap guards
-        const availabilityError = checkScheduleAvailabilityForDate(
-          mapped.date,
-          mapped.durationMinutes,
-          scheduleConfig,
-          blockedSlots
-        );
+        const availabilityError = checkScheduleAvailabilityForDate(mapped.date, mapped.durationMinutes, scheduleConfig, blockedSlots);
         if (availabilityError) {
           skippedCount += 1;
           continue;
         }
 
-        const conflict = findOverlappingAppointment(
-          mapped.date,
-          mapped.durationMinutes,
-          existingAppointments
-        );
+        const conflict = findOverlappingAppointment(mapped.date, mapped.durationMinutes, existingAppointments);
         if (conflict) {
           skippedCount += 1;
           continue;
@@ -668,13 +588,10 @@ export async function syncGoogleCalendarTwoWay(
       }
     }
 
-    // Outbound catch-up: push upcoming local Marcaí appointments missing googleEventId
+    // Outbound catch-up: push upcoming local psiquia appointments missing googleEventId
     const now = new Date();
     const unsyncedUpcoming = existingAppointments.filter(
-      (a) =>
-        !a.googleEventId &&
-        a.date.getTime() >= now.getTime() - 24 * 60 * 60 * 1000 &&
-        a.confirmationStatus !== "CANCELLED"
+      (a) => !a.googleEventId && a.date.getTime() >= now.getTime() - 24 * 60 * 60 * 1000 && a.confirmationStatus !== "CANCELLED",
     );
 
     for (const appt of unsyncedUpcoming.slice(0, 25)) {
@@ -701,8 +618,7 @@ export async function syncGoogleCalendarTwoWay(
       skippedCount,
     };
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Erro na sincronização com Google Calendar.";
+    const message = error instanceof Error ? error.message : "Erro na sincronização com Google Calendar.";
     await prisma.googleCalendarIntegration.update({
       where: { id: integration.id },
       data: { lastSyncError: message.slice(0, 400) },

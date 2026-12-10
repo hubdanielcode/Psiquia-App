@@ -24,13 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   disconnectGoogleCalendarAction,
   runWhatsAppRemindersNowAction,
@@ -47,10 +41,7 @@ interface IntegrationsWorkspaceProps {
   googleNotice?: string | null;
 }
 
-const GOOGLE_NOTICE_MESSAGES: Record<
-  string,
-  { type: "success" | "error"; text: string }
-> = {
+const GOOGLE_NOTICE_MESSAGES: Record<string, { type: "success" | "error"; text: string }> = {
   connected: {
     type: "success",
     text: "Google Calendar conectado e sincronizado com sucesso!",
@@ -65,7 +56,7 @@ const GOOGLE_NOTICE_MESSAGES: Record<
   },
   pro_required: {
     type: "error",
-    text: "A sincronização com o Google Calendar e Google Meet é exclusiva do Marcaí Pro.",
+    text: "A sincronização com o Google Calendar e Google Meet é exclusiva do psiquia Pro.",
   },
   unconfigured: {
     type: "error",
@@ -94,36 +85,21 @@ const LOG_STATUS_LABELS: Record<string, string> = {
   FAILED: "Não entregue",
 };
 
-export function IntegrationsWorkspace({
-  initialOverview,
-  googleNotice,
-}: IntegrationsWorkspaceProps) {
+export function IntegrationsWorkspace({ initialOverview, googleNotice }: IntegrationsWorkspaceProps) {
   const [overview, setOverview] = React.useState(initialOverview);
 
   // WhatsApp settings state
   const [waEnabled, setWaEnabled] = React.useState(overview.whatsapp.enabled);
-  const [waLeadHours, setWaLeadHours] = React.useState(
-    String(overview.whatsapp.leadHours)
-  );
-  const [waNeutralCopy, setWaNeutralCopy] = React.useState(
-    overview.whatsapp.neutralCopy
-  );
-  const [waVideoEnabled, setWaVideoEnabled] = React.useState(
-    overview.whatsapp.videoCallsEnabled
-  );
-  const [waDefaultCallLink, setWaDefaultCallLink] = React.useState(
-    overview.whatsapp.defaultCallLink ?? ""
-  );
+  const [waLeadHours, setWaLeadHours] = React.useState(String(overview.whatsapp.leadHours));
+  const [waNeutralCopy, setWaNeutralCopy] = React.useState(overview.whatsapp.neutralCopy);
+  const [waVideoEnabled, setWaVideoEnabled] = React.useState(overview.whatsapp.videoCallsEnabled);
+  const [waDefaultCallLink, setWaDefaultCallLink] = React.useState(overview.whatsapp.defaultCallLink ?? "");
   const [savingWa, setSavingWa] = React.useState(false);
   const [runningWa, setRunningWa] = React.useState(false);
 
   // Google Calendar settings state
-  const [googleSyncEnabled, setGoogleSyncEnabled] = React.useState(
-    overview.googleCalendar.syncEnabled
-  );
-  const [autoMeet, setAutoMeet] = React.useState(
-    overview.googleCalendar.autoCreateMeetLinks
-  );
+  const [googleSyncEnabled, setGoogleSyncEnabled] = React.useState(overview.googleCalendar.syncEnabled);
+  const [autoMeet, setAutoMeet] = React.useState(overview.googleCalendar.autoCreateMeetLinks);
   const [savingGoogle, setSavingGoogle] = React.useState(false);
   const [syncingGoogle, setSyncingGoogle] = React.useState(false);
   const [disconnectingGoogle, setDisconnectingGoogle] = React.useState(false);
@@ -281,9 +257,7 @@ export function IntegrationsWorkspace({
               <Plug className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-[#1E1B29]">
-                Integrações e Automações
-              </h1>
+              <h1 className="text-2xl font-bold tracking-tight text-[#1E1B29]">Integrações e Automações</h1>
               <p className="text-sm text-[#5B566E]">
                 Lembretes automáticos no WhatsApp para seus pacientes e sincronização com Google Calendar e Google Meet.
               </p>
@@ -292,10 +266,13 @@ export function IntegrationsWorkspace({
         </div>
 
         {!overview.isPro && (
-          <Button asChild className="gap-2">
+          <Button
+            asChild
+            className="gap-2"
+          >
             <Link href="/billing">
               <Crown className="h-4 w-4" />
-              Ativar Marcaí Pro
+              Ativar psiquia Pro
             </Link>
           </Button>
         )}
@@ -306,15 +283,17 @@ export function IntegrationsWorkspace({
           <div className="flex items-start gap-3">
             <Crown className="mt-0.5 h-5 w-5 shrink-0 text-[#7A00AA]" />
             <div>
-              <p className="text-sm font-semibold text-[#1E1B29]">
-                Automações exclusivas do Marcaí Pro
-              </p>
+              <p className="text-sm font-semibold text-[#1E1B29]">Automações exclusivas do psiquia Pro</p>
               <p className="mt-0.5 text-xs text-[#5B566E]">
-                Ative o Marcaí Pro para enviar lembretes automáticos no WhatsApp, receber confirmações de presença direto na agenda e gerar links do Google Meet automaticamente.
+                Ative o psiquia Pro para enviar lembretes automáticos no WhatsApp, receber confirmações de presença direto na agenda e gerar links do
+                Google Meet automaticamente.
               </p>
             </div>
           </div>
-          <Button asChild size="sm">
+          <Button
+            asChild
+            size="sm"
+          >
             <Link href="/billing">Ver planos Pro</Link>
           </Button>
         </div>
@@ -329,29 +308,15 @@ export function IntegrationsWorkspace({
                 <MessageSquare className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-base font-semibold text-[#1E1B29]">
-                  Lembretes no WhatsApp
-                </h2>
-                <p className="text-xs text-[#5B566E]">
-                  Envie lembretes automáticos e receba a confirmação do paciente direto na agenda.
-                </p>
+                <h2 className="text-base font-semibold text-[#1E1B29]">Lembretes no WhatsApp</h2>
+                <p className="text-xs text-[#5B566E]">Envie lembretes automáticos e receba a confirmação do paciente direto na agenda.</p>
               </div>
             </div>
             <Badge
               className="shrink-0 whitespace-nowrap"
-              variant={
-                !overview.whatsapp.cloudApiConfigured
-                  ? "warning"
-                  : overview.whatsapp.enabled
-                    ? "teal"
-                    : "secondary"
-              }
+              variant={!overview.whatsapp.cloudApiConfigured ? "warning" : overview.whatsapp.enabled ? "teal" : "secondary"}
             >
-              {!overview.whatsapp.cloudApiConfigured
-                ? "Indisponível"
-                : overview.whatsapp.enabled
-                  ? "Ativo"
-                  : "Pronto para ativar"}
+              {!overview.whatsapp.cloudApiConfigured ? "Indisponível" : overview.whatsapp.enabled ? "Ativo" : "Pronto para ativar"}
             </Badge>
           </div>
 
@@ -361,7 +326,8 @@ export function IntegrationsWorkspace({
               <div>
                 <p className="font-semibold">Envio automático temporariamente indisponível</p>
                 <p className="mt-0.5 text-amber-800">
-                  O envio automático pelo WhatsApp está aguardando ativação pela equipe do Marcaí. Enquanto isso, você pode enviar lembretes com 1 clique direto pela agenda.
+                  O envio automático pelo WhatsApp está aguardando ativação pela equipe do psiquia. Enquanto isso, você pode enviar lembretes com 1
+                  clique direto pela agenda.
                 </p>
               </div>
             </div>
@@ -374,9 +340,7 @@ export function IntegrationsWorkspace({
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E4E2EE] bg-[#F6F5FA]/60 px-3.5 py-3">
                 <div>
-                  <p className="text-sm font-medium text-[#1E1B29]">
-                    Ativar lembretes automáticos
-                  </p>
+                  <p className="text-sm font-medium text-[#1E1B29]">Ativar lembretes automáticos</p>
                   <p className="text-xs text-[#5B566E]">
                     Seus pacientes recebem a mensagem antes da consulta e confirmam respondendo no próprio WhatsApp.
                   </p>
@@ -391,11 +355,10 @@ export function IntegrationsWorkspace({
 
               <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E4E2EE] bg-[#F6F5FA]/60 px-3.5 py-3">
                 <div>
-                  <p className="text-sm font-medium text-[#1E1B29]">
-                    Texto neutro CFP (sigilo na tela bloqueada)
-                  </p>
+                  <p className="text-sm font-medium text-[#1E1B29]">Texto neutro CFP (sigilo na tela bloqueada)</p>
                   <p className="text-xs text-[#5B566E]">
-                    Usa &ldquo;compromisso agendado&rdquo; em vez de &ldquo;sessão&rdquo; ou &ldquo;atendimento&rdquo; nos lembretes automáticos, links wa.me e rascunhos da IA.
+                    Usa &ldquo;compromisso agendado&rdquo; em vez de &ldquo;sessão&rdquo; ou &ldquo;atendimento&rdquo; nos lembretes automáticos,
+                    links wa.me e rascunhos da IA.
                   </p>
                 </div>
                 <Switch
@@ -410,9 +373,7 @@ export function IntegrationsWorkspace({
                   <div className="flex items-start gap-2">
                     <Video className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
                     <div>
-                      <p className="text-sm font-medium text-[#1E1B29]">
-                        Chamada de vídeo no WhatsApp
-                      </p>
+                      <p className="text-sm font-medium text-[#1E1B29]">Chamada de vídeo no WhatsApp</p>
                       <p className="text-xs text-[#5B566E]">
                         Exibe botão em 1 clique na agenda para iniciar vídeo no WhatsApp e inclui o link nos lembretes.
                       </p>
@@ -427,7 +388,10 @@ export function IntegrationsWorkspace({
 
                 {waVideoEnabled && (
                   <div className="space-y-1.5 border-t border-emerald-200/70 pt-2.5">
-                    <Label htmlFor="wa-default-call-link" className="text-xs">
+                    <Label
+                      htmlFor="wa-default-call-link"
+                      className="text-xs"
+                    >
                       Link padrão de chamada de vídeo (opcional)
                     </Label>
                     <input
@@ -439,7 +403,8 @@ export function IntegrationsWorkspace({
                       className="flex h-9 w-full rounded-lg border border-[#DCD9E8] bg-white px-3 py-1 text-xs text-[#1E1B29] placeholder:text-[#5B566E]/60 focus:outline-none focus:ring-2 focus:ring-[#7A00AA]/30"
                     />
                     <p className="text-[11px] leading-relaxed text-[#5B566E]">
-                      No WhatsApp, abra <strong>Ligações → Criar link de chamada</strong> e cole aqui para anexar automaticamente às novas sessões — ou deixe em branco para abrir a conversa direta com o paciente.
+                      No WhatsApp, abra <strong>Ligações → Criar link de chamada</strong> e cole aqui para anexar automaticamente às novas sessões —
+                      ou deixe em branco para abrir a conversa direta com o paciente.
                     </p>
                   </div>
                 )}
@@ -469,10 +434,9 @@ export function IntegrationsWorkspace({
               <div className="rounded-xl border border-[#E4E2EE] bg-[#F6F5FA]/50 p-3.5 text-xs text-[#5B566E]">
                 <p className="font-medium text-[#1E1B29]">Como funciona para o paciente</p>
                 <p className="mt-1 leading-relaxed">
-                  Enviamos uma mensagem cordial com a data e o horário da consulta. O paciente responde{" "}
-                  <strong className="text-[#1E1B29]">1</strong> para confirmar,{" "}
-                  <strong className="text-[#1E1B29]">2</strong> para cancelar ou{" "}
-                  <strong className="text-[#1E1B29]">3</strong> para pedir remarcação, e o status atualiza sozinho na sua agenda.
+                  Enviamos uma mensagem cordial com a data e o horário da consulta. O paciente responde <strong className="text-[#1E1B29]">1</strong>{" "}
+                  para confirmar, <strong className="text-[#1E1B29]">2</strong> para cancelar ou <strong className="text-[#1E1B29]">3</strong> para
+                  pedir reagendação, e o status atualiza sozinho na sua agenda.
                 </p>
               </div>
             </div>
@@ -493,11 +457,7 @@ export function IntegrationsWorkspace({
                 onClick={handleRunWhatsAppNow}
                 className="gap-2"
               >
-                {runningWa ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
+                {runningWa ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 Enviar lembretes agora
               </Button>
             </div>
@@ -512,29 +472,15 @@ export function IntegrationsWorkspace({
                 <CalendarSync className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-base font-semibold text-[#1E1B29]">
-                  Google Calendar & Meet
-                </h2>
-                <p className="text-xs text-[#5B566E]">
-                  Mantenha sua agenda sincronizada e gere links de atendimento online automaticamente.
-                </p>
+                <h2 className="text-base font-semibold text-[#1E1B29]">Google Calendar & Meet</h2>
+                <p className="text-xs text-[#5B566E]">Mantenha sua agenda sincronizada e gere links de atendimento online automaticamente.</p>
               </div>
             </div>
             <Badge
               className="shrink-0 whitespace-nowrap"
-              variant={
-                overview.googleCalendar.connected
-                  ? "teal"
-                  : overview.googleCalendar.oauthConfigured
-                    ? "secondary"
-                    : "warning"
-              }
+              variant={overview.googleCalendar.connected ? "teal" : overview.googleCalendar.oauthConfigured ? "secondary" : "warning"}
             >
-              {overview.googleCalendar.connected
-                ? "Conectado"
-                : overview.googleCalendar.oauthConfigured
-                  ? "Desconectado"
-                  : "Indisponível"}
+              {overview.googleCalendar.connected ? "Conectado" : overview.googleCalendar.oauthConfigured ? "Desconectado" : "Indisponível"}
             </Badge>
           </div>
 
@@ -543,31 +489,24 @@ export function IntegrationsWorkspace({
               <div className="rounded-xl border border-[#99F6E4] bg-[#ECFDFB]/70 p-3.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#0F766E]">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span className="truncate">
-                    Conta conectada: {overview.googleCalendar.accountEmail}
-                  </span>
+                  <span className="truncate">Conta conectada: {overview.googleCalendar.accountEmail}</span>
                 </div>
                 <p className="mt-1 text-xs text-[#5B566E]">
-                  {lastSyncedFormatted
-                    ? `Última sincronização em ${lastSyncedFormatted}.`
-                    : "Aguardando primeira sincronização."}
+                  {lastSyncedFormatted ? `Última sincronização em ${lastSyncedFormatted}.` : "Aguardando primeira sincronização."}
                 </p>
                 {overview.googleCalendar.lastSyncError && (
-                  <p className="mt-1.5 text-xs font-medium text-[#C62828]">
-                    Último aviso: {overview.googleCalendar.lastSyncError}
-                  </p>
+                  <p className="mt-1.5 text-xs font-medium text-[#C62828]">Último aviso: {overview.googleCalendar.lastSyncError}</p>
                 )}
               </div>
 
-              <form onSubmit={handleSaveGooglePrefs} className="space-y-3">
+              <form
+                onSubmit={handleSaveGooglePrefs}
+                className="space-y-3"
+              >
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E4E2EE] bg-[#F6F5FA]/60 px-3.5 py-3">
                   <div>
-                    <p className="text-sm font-medium text-[#1E1B29]">
-                      Sincronização automática ativa
-                    </p>
-                    <p className="text-xs text-[#5B566E]">
-                      Mantém suas consultas atualizadas entre o Marcaí e o Google Calendar.
-                    </p>
+                    <p className="text-sm font-medium text-[#1E1B29]">Sincronização automática ativa</p>
+                    <p className="text-xs text-[#5B566E]">Mantém suas consultas atualizadas entre o psiquia e o Google Calendar.</p>
                   </div>
                   <Switch
                     checked={googleSyncEnabled}
@@ -580,12 +519,8 @@ export function IntegrationsWorkspace({
                   <div className="flex items-start gap-2">
                     <Video className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E]" />
                     <div>
-                      <p className="text-sm font-medium text-[#1E1B29]">
-                        Gerar link do Google Meet automaticamente
-                      </p>
-                      <p className="text-xs text-[#5B566E]">
-                        Cria uma sala de atendimento online em cada nova sessão agendada.
-                      </p>
+                      <p className="text-sm font-medium text-[#1E1B29]">Gerar link do Google Meet automaticamente</p>
+                      <p className="text-xs text-[#5B566E]">Cria uma sala de atendimento online em cada nova sessão agendada.</p>
                     </div>
                   </div>
                   <Switch
@@ -601,9 +536,7 @@ export function IntegrationsWorkspace({
                     disabled={savingGoogle}
                     className="gap-2"
                   >
-                    {savingGoogle && (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    )}
+                    {savingGoogle && <Loader2 className="h-4 w-4 animate-spin" />}
                     Salvar preferências
                   </Button>
                   <Button
@@ -613,9 +546,7 @@ export function IntegrationsWorkspace({
                     onClick={handleSyncGoogleNow}
                     className="gap-2"
                   >
-                    <RefreshCw
-                      className={`h-4 w-4 ${syncingGoogle ? "animate-spin" : ""}`}
-                    />
+                    <RefreshCw className={`h-4 w-4 ${syncingGoogle ? "animate-spin" : ""}`} />
                     Sincronizar agora
                   </Button>
                   <Button
@@ -639,30 +570,20 @@ export function IntegrationsWorkspace({
                   Conexão segura e privada com sua conta Google
                 </p>
                 <ul className="list-disc space-y-1 pl-5">
-                  <li>
-                    Sessões criadas no Marcaí aparecem automaticamente no seu Google Calendar com link do Google Meet.
-                  </li>
-                  <li>
-                    Alterações feitas no Google Calendar são atualizadas aqui respeitando seus horários e bloqueios.
-                  </li>
-                  <li>
-                    Você pode desconectar sua conta a qualquer momento com 1 clique.
-                  </li>
+                  <li>Sessões criadas no psiquia aparecem automaticamente no seu Google Calendar com link do Google Meet.</li>
+                  <li>Alterações feitas no Google Calendar são atualizadas aqui respeitando seus horários e bloqueios.</li>
+                  <li>Você pode desconectar sua conta a qualquer momento com 1 clique.</li>
                 </ul>
               </div>
 
               {!overview.googleCalendar.oauthConfigured && (
-                <p className="text-xs text-amber-800">
-                  A conexão com o Google Calendar está aguardando ativação pela equipe do Marcaí.
-                </p>
+                <p className="text-xs text-amber-800">A conexão com o Google Calendar está aguardando ativação pela equipe do psiquia.</p>
               )}
 
               <div>
                 <Button
                   asChild
-                  disabled={
-                    !overview.isPro || !overview.googleCalendar.oauthConfigured
-                  }
+                  disabled={!overview.isPro || !overview.googleCalendar.oauthConfigured}
                   className="w-full gap-2 sm:w-auto"
                 >
                   <a href="/api/integrations/google/connect">
@@ -680,14 +601,13 @@ export function IntegrationsWorkspace({
       <section className="mt-8 rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-[#1E1B29]">
-              Histórico de Lembretes e Respostas (WhatsApp)
-            </h2>
-            <p className="text-xs text-[#5B566E]">
-              Últimos 25 lembretes enviados e respostas recebidas dos seus pacientes.
-            </p>
+            <h2 className="text-base font-semibold text-[#1E1B29]">Histórico de Lembretes e Respostas (WhatsApp)</h2>
+            <p className="text-xs text-[#5B566E]">Últimos 25 lembretes enviados e respostas recebidas dos seus pacientes.</p>
           </div>
-          <Badge variant="secondary" className="shrink-0 whitespace-nowrap">
+          <Badge
+            variant="secondary"
+            className="shrink-0 whitespace-nowrap"
+          >
             {overview.whatsapp.recentLogs.length} registro(s)
           </Badge>
         </div>
@@ -715,20 +635,15 @@ export function IntegrationsWorkspace({
                     <tr key={log.id}>
                       <td className="py-2.5 pr-3 font-medium text-[#1E1B29]">
                         <div>{log.patientName}</div>
-                        <div className="text-[11px] tabular-nums text-[#5B566E]">
-                          {masks.phoneNumber(log.phoneE164)}
-                        </div>
+                        <div className="text-[11px] tabular-nums text-[#5B566E]">{masks.phoneNumber(log.phoneE164)}</div>
                       </td>
                       <td className="py-2.5 pr-3 tabular-nums text-[#1E1B29]">
-                        {formatDateDDMMYY(apptDate)} às{" "}
-                        {formatHourUTC3(apptDate)}
+                        {formatDateDDMMYY(apptDate)} às {formatHourUTC3(apptDate)}
                       </td>
                       <td className="py-2.5 pr-3">
                         <Badge
                           className="whitespace-nowrap"
-                          variant={
-                            log.direction === "INBOUND" ? "teal" : "secondary"
-                          }
+                          variant={log.direction === "INBOUND" ? "teal" : "secondary"}
                         >
                           {log.direction === "INBOUND" ? "Resposta" : "Lembrete"}
                         </Badge>
@@ -738,25 +653,17 @@ export function IntegrationsWorkspace({
                           variant={
                             log.status === "FAILED"
                               ? "outline"
-                              : log.status === "REPLIED" ||
-                                  log.status === "READ" ||
-                                  log.status === "DELIVERED"
+                              : log.status === "REPLIED" || log.status === "READ" || log.status === "DELIVERED"
                                 ? "teal"
                                 : "secondary"
                           }
-                          className={
-                            log.status === "FAILED"
-                              ? "whitespace-nowrap border-red-200 bg-red-50 text-[#C62828]"
-                              : "whitespace-nowrap"
-                          }
+                          className={log.status === "FAILED" ? "whitespace-nowrap border-red-200 bg-red-50 text-[#C62828]" : "whitespace-nowrap"}
                         >
                           {LOG_STATUS_LABELS[log.status] ?? log.status}
                         </Badge>
                       </td>
                       <td className="max-w-xs py-2.5 text-[#5B566E]">
-                        <p className="truncate">
-                          {log.errorMessage ?? log.bodyPreview ?? "—"}
-                        </p>
+                        <p className="truncate">{log.errorMessage ?? log.bodyPreview ?? "—"}</p>
                       </td>
                     </tr>
                   );

@@ -27,16 +27,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import {
-  updateBookingAndFiscalProfileAction,
-  type BookingAndFiscalProfileDTO,
-} from "@/actions/booking";
+import { updateBookingAndFiscalProfileAction, type BookingAndFiscalProfileDTO } from "@/actions/booking";
 import type { FiscalPageDataDTO } from "@/actions/fiscal";
-import {
-  formatBRL,
-  formatCentsForInput,
-  parseBRLInputToCents,
-} from "@/lib/assistant-utils";
+import { formatBRL, formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
 import { formatCPF, isValidCPF } from "@/lib/clinic-utils";
 import { isValidProfessionalRegistry, isValidSpecialtyTitle } from "@/lib/masks-and-regex";
 import { masks } from "@/lib/masks";
@@ -55,19 +48,11 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
   const [clinicName, setClinicName] = React.useState(data.profile.clinicName ?? data.userName);
   const [professionalTitle, setProfessionalTitle] = React.useState(data.profile.professionalTitle ?? "");
   const [professionalRegistry, setProfessionalRegistry] = React.useState(data.profile.professionalRegistry ?? "");
-  const [professionalCpf, setProfessionalCpf] = React.useState(
-    data.profile.professionalCpf ? formatCPF(data.profile.professionalCpf) : ""
-  );
-  const [bookingPriceInput, setBookingPriceInput] = React.useState(
-    masks.sessionPrice(formatCentsForInput(data.profile.defaultBookingPriceCents))
-  );
-  const [bookingDescription, setBookingDescription] = React.useState(
-    data.profile.bookingDescription ?? ""
-  );
+  const [professionalCpf, setProfessionalCpf] = React.useState(data.profile.professionalCpf ? formatCPF(data.profile.professionalCpf) : "");
+  const [bookingPriceInput, setBookingPriceInput] = React.useState(masks.sessionPrice(formatCentsForInput(data.profile.defaultBookingPriceCents)));
+  const [bookingDescription, setBookingDescription] = React.useState(data.profile.bookingDescription ?? "");
   const [pixKey, setPixKey] = React.useState(data.profile.pixKey ?? "");
-  const [pixReceiverName, setPixReceiverName] = React.useState(
-    data.profile.pixReceiverName ?? data.profile.clinicName ?? data.userName
-  );
+  const [pixReceiverName, setPixReceiverName] = React.useState(data.profile.pixReceiverName ?? data.profile.clinicName ?? data.userName);
   const [pixCity, setPixCity] = React.useState(data.profile.pixCity ?? "");
   const [saving, setSaving] = React.useState(false);
   const [copiedLink, setCopiedLink] = React.useState(false);
@@ -93,12 +78,8 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
   }, [data.paidAppointments, selectedMonth]);
 
   const totalFilteredCents = React.useMemo(
-    () =>
-      filteredPaid.reduce(
-        (acc, item) => acc + (item.priceCents && item.priceCents > 0 ? item.priceCents : 0),
-        0
-      ),
-    [filteredPaid]
+    () => filteredPaid.reduce((acc, item) => acc + (item.priceCents && item.priceCents > 0 ? item.priceCents : 0), 0),
+    [filteredPaid],
   );
 
   const publicUrl = React.useMemo(() => {
@@ -174,9 +155,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
   };
 
   const handleExportReceitaSaudeCsv = () => {
-    const priced = filteredPaid.filter(
-      (item) => typeof item.priceCents === "number" && item.priceCents > 0
-    );
+    const priced = filteredPaid.filter((item) => typeof item.priceCents === "number" && item.priceCents > 0);
     if (priced.length === 0) {
       toast.error("Nenhuma sessão paga com valor informado para exportar.");
       return;
@@ -196,14 +175,14 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
         name: profile.clinicName || data.userName,
         registry: profile.professionalRegistry,
         cpf: profile.professionalCpf,
-      }
+      },
     );
 
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `receita-saude-marcai-${selectedMonth === "all" ? "geral" : selectedMonth}.csv`;
+    a.download = `receita-saude-psiquia-${selectedMonth === "all" ? "geral" : selectedMonth}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success(`CSV exportado (${priced.length} ${priced.length === 1 ? "lançamento" : "lançamentos"}).`);
@@ -221,12 +200,13 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
           Voltar para a Agenda
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-2.5">
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#282828] sm:text-3xl">
-            Link Público & Fiscal (Recibos / Receita Saúde)
-          </h1>
-          <Badge variant="purpleSoft" className="gap-1">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#282828] sm:text-3xl">Link Público & Fiscal (Recibos / Receita Saúde)</h1>
+          <Badge
+            variant="purpleSoft"
+            className="gap-1"
+          >
             <Crown className="h-3 w-3" />
-            Marcaí Pro
+            psiquia Pro
           </Badge>
         </div>
         <p className="mt-1 text-sm text-[#282828]/65">
@@ -239,15 +219,18 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#7A00AA] text-[#FFFFFF]">
             <Lock className="h-6 w-6" />
           </div>
-          <h2 className="mt-4 text-xl font-extrabold text-[#282828]">
-            Recursos exclusivos do Marcaí Pro
-          </h2>
+          <h2 className="mt-4 text-xl font-extrabold text-[#282828]">Recursos exclusivos do psiquia Pro</h2>
           <p className="mx-auto mt-2 max-w-lg text-sm text-[#282828]/70">
-            Assine o Marcaí Pro para publicar seu link de agendamento online (<code>/agendar/seu-nome</code>), emitir recibos PDF em 1 clique, exportar CSV do Receita Saúde e registrar evoluções no Prontuário Criptografado.
+            Assine o psiquia Pro para publicar seu link de agendamento online (<code>/agendar/seu-nome</code>), emitir recibos PDF em 1 clique,
+            exportar CSV do Receita Saúde e registrar evoluções no Prontuário Criptografado.
           </p>
-          <Button asChild size="lg" className="mt-6 rounded-xl font-bold">
+          <Button
+            asChild
+            size="lg"
+            className="mt-6 rounded-xl font-bold"
+          >
             <Link href="/billing">
-              Conhecer Marcaí Pro
+              Conhecer psiquia Pro
               <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>
@@ -267,12 +250,8 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                     <Globe className="h-4 w-4" />
                   </div>
                   <div>
-                    <h2 className="text-base font-extrabold text-[#282828]">
-                      Agendamento Online
-                    </h2>
-                    <p className="text-xs text-[#282828]/60">
-                      Mostra apenas horários livres respeitando seus bloqueios.
-                    </p>
+                    <h2 className="text-base font-extrabold text-[#282828]">Agendamento Online</h2>
+                    <p className="text-xs text-[#282828]/60">Mostra apenas horários livres respeitando seus bloqueios.</p>
                   </div>
                 </div>
                 <Switch
@@ -310,8 +289,16 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                       {copiedLink ? <Check className="h-3 w-3 text-[#7A00AA]" /> : <Copy className="h-3 w-3" />}
                       {copiedLink ? "Copiado" : "Copiar"}
                     </Button>
-                    <Button asChild size="sm" variant="outline" className="h-7 rounded-lg text-xs">
-                      <Link href={`/agendar/${profile.bookingSlug}`} target="_blank">
+                    <Button
+                      asChild
+                      size="sm"
+                      variant="outline"
+                      className="h-7 rounded-lg text-xs"
+                    >
+                      <Link
+                        href={`/agendar/${profile.bookingSlug}`}
+                        target="_blank"
+                      >
                         <ExternalLink className="h-3 w-3" />
                         Abrir
                       </Link>
@@ -356,12 +343,8 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                     <FileText className="h-4 w-4" />
                   </div>
                   <div>
-                    <h2 className="text-base font-extrabold text-[#282828]">
-                      Dados Fiscais (Recibos & Receita Saúde)
-                    </h2>
-                    <p className="text-xs text-[#282828]/60">
-                      Usados no cabeçalho dos seus recibos PDF e no CSV fiscal.
-                    </p>
+                    <h2 className="text-base font-extrabold text-[#282828]">Dados Fiscais (Recibos & Receita Saúde)</h2>
+                    <p className="text-xs text-[#282828]/60">Usados no cabeçalho dos seus recibos PDF e no CSV fiscal.</p>
                   </div>
                 </div>
 
@@ -416,9 +399,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                 <div className="rounded-xl border border-[#99F6E4] bg-[#ECFDFB]/60 p-3.5 space-y-3">
                   <div className="flex items-center gap-2">
                     <QrCode className="h-4 w-4 text-[#0F766E]" />
-                    <p className="text-xs font-extrabold text-[#0F766E]">
-                      Pix em 1 clique (Copia e Cola automático)
-                    </p>
+                    <p className="text-xs font-extrabold text-[#0F766E]">Pix em 1 clique (Copia e Cola automático)</p>
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="pix-key">Chave Pix (CPF, CNPJ, e-mail, +55... ou aleatória)</Label>
@@ -455,7 +436,11 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                 </div>
               </div>
 
-              <Button type="submit" disabled={saving} className="w-full rounded-xl font-bold">
+              <Button
+                type="submit"
+                disabled={saving}
+                className="w-full rounded-xl font-bold"
+              >
                 {saving ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -472,9 +457,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
           <section className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="text-lg font-extrabold text-[#282828]">
-                  Recibos PDF e Exportação Receita Saúde
-                </h2>
+                <h2 className="text-lg font-extrabold text-[#282828]">Recibos PDF e Exportação Receita Saúde</h2>
                 <p className="text-xs text-[#282828]/60">
                   {filteredPaid.length} sessões pagas • Total: <strong className="discreet-blur">{formatBRL(totalFilteredCents)}</strong>
                 </p>
@@ -489,7 +472,10 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                 >
                   <option value="all">Todos os meses</option>
                   {availableMonths.map((ym) => (
-                    <option key={ym} value={ym}>
+                    <option
+                      key={ym}
+                      value={ym}
+                    >
                       {ym}
                     </option>
                   ))}
@@ -508,7 +494,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
 
             {filteredPaid.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[#E5E5E5] bg-[#FFFFFF] p-10 text-center text-sm text-[#282828]/60">
-                Nenhuma sessão marcada como paga neste período.
+                Nenhuma sessão agendada como paga neste período.
               </div>
             ) : (
               <div className="overflow-hidden rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF]">
@@ -529,9 +515,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                       const hasPrice = typeof item.priceCents === "number" && item.priceCents > 0;
                       return (
                         <TableRow key={item.id}>
-                          <TableCell className="font-mono text-xs font-bold text-[#7A00AA]">
-                            #{item.receiptNumber}
-                          </TableCell>
+                          <TableCell className="font-mono text-xs font-bold text-[#7A00AA]">#{item.receiptNumber}</TableCell>
                           <TableCell className="discreet-blur font-bold text-[#282828]">{item.patientName}</TableCell>
                           <TableCell className="discreet-blur tabular-nums text-xs">
                             {item.patientCpf ? (
@@ -551,8 +535,17 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                           </TableCell>
                           <TableCell className="text-right">
                             {hasPrice ? (
-                              <Button asChild size="sm" variant="outline" className="h-8 rounded-lg text-xs">
-                                <a href={`/api/receipts/${item.id}`} target="_blank" rel="noopener noreferrer">
+                              <Button
+                                asChild
+                                size="sm"
+                                variant="outline"
+                                className="h-8 rounded-lg text-xs"
+                              >
+                                <a
+                                  href={`/api/receipts/${item.id}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
                                   <Download className="h-3.5 w-3.5 text-[#7A00AA]" />
                                   Baixar PDF
                                 </a>
@@ -580,24 +573,39 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-[#282828]">
-                Exportação Completa da Conta (Sem Lock-In)
-              </h2>
+              <h2 className="text-base font-extrabold text-[#282828]">Exportação Completa da Conta (Sem Lock-In)</h2>
               <p className="mt-0.5 text-xs text-[#282828]/65">
-                Baixe em 1 clique todos os seus pacientes, agendamentos, bloqueios e evoluções do prontuário descriptografadas (LGPD Art. 18 — portabilidade de dados).
+                Baixe em 1 clique todos os seus pacientes, agendamentos, bloqueios e evoluções do prontuário descriptografadas (LGPD Art. 18 —
+                portabilidade de dados).
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl text-xs font-bold">
-              <a href="/api/export/account?format=json" download>
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 gap-1.5 rounded-xl text-xs font-bold"
+            >
+              <a
+                href="/api/export/account?format=json"
+                download
+              >
                 <FileJson className="h-4 w-4 text-[#7A00AA]" />
                 Backup JSON
               </a>
             </Button>
-            <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl text-xs font-bold">
-              <a href="/api/export/account?format=csv" download>
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 gap-1.5 rounded-xl text-xs font-bold"
+            >
+              <a
+                href="/api/export/account?format=csv"
+                download
+              >
                 <FileSpreadsheet className="h-4 w-4 text-[#0F766E]" />
                 Planilha CSV
               </a>

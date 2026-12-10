@@ -1,6 +1,6 @@
 ---
 trigger: always_on
-description: Append-only list of lessons learned from user corrections and mistakes in the Marcaí project.
+description: Append-only list of lessons learned from user corrections and mistakes in the psiquia project.
 ---
 
 # Learned Rules
@@ -8,6 +8,7 @@ description: Append-only list of lessons learned from user corrections and mista
 Append-only. Format: `N. [CATEGORY] Never/Always do X — because Y`.
 Categories: `[STYLE], [CODE], [ARCH], [TOOL], [PROCESS], [DATA], [UX], [OTHER]`.
 The process for maintaining this file is defined in the "Ruleset" section of `GEMINI.md`.
+h
 
 <!-- New rules are appended below this line. Do not edit above this section. -->
 
@@ -21,4 +22,4 @@ The process for maintaining this file is defined in the "Ruleset" section of `GE
 8. [CODE] Always block 3+ identical consecutive letters (`(\p{L})\1{2,}` case-insensitive) live in `maskPersonName` and require nome e sobrenome (2+ words) via `REGEX.FULL_NAME` on user-facing full-name fields — because allowing arbitrary letter strings still lets keyboard-mashing gibberish like `AAAAAAAAAAAAAAAAASSSSSSSSSSSSSs` pass validation.
 9. [UX] Always format `masks.sessionPrice` as a cent-shift BRL mask with `.` thousands separators capped at 6 digits (`9.999,99`, e.g. `15000` → `150,00`, `125000` → `1.250,00`) — because unformatted 6-digit integer decimal typing produced `100000,00` without thousands separators.
 10. [STYLE] Always give `<DialogContent>` `grid-cols-[minmax(0,1fr)] overflow-x-hidden` (and give flex banners inside it `min-w-0 w-full flex-wrap` + `min-w-0 flex-1` on text blocks) when displaying long URLs alongside action buttons — because Shadcn's default `grid` uses `auto` track sizing, letting an unguarded URL + button row widen the entire dialog horizontally and clip inputs/footer buttons.
-10. [ARCH] Never import server modules that use `node:*` builtins (e.g. `node:crypto`, `node:fs`) from `"use client"` components; extract pure browser-safe helpers into a separate module and re-export from the server module — because Next.js Webpack fails production builds with `UnhandledSchemeError: Reading from "node:crypto" is not handled by plugins`.
+11. [ARCH] Never import server modules that use `node:*` builtins (e.g. `node:crypto`, `node:fs`) from `"use client"` components; extract pure browser-safe helpers into a separate module and re-export from the server module — because Next.js Webpack fails production builds with `UnhandledSchemeError: Reading from "node:crypto" is not handled by plugins`.

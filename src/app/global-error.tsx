@@ -2,15 +2,9 @@
 
 import * as React from "react";
 
-export default function GlobalError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   React.useEffect(() => {
-    console.error("[Marcaí] Erro global:", error);
+    console.error("[psiquia] Erro global:", error);
   }, [error]);
 
   return (
@@ -20,12 +14,9 @@ export default function GlobalError({
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#7A00AA]/10 text-xl font-extrabold text-[#7A00AA]">
             !
           </div>
-          <h1 className="mt-5 text-xl font-extrabold text-[#282828]">
-            Ops! Algo não saiu como esperado
-          </h1>
+          <h1 className="mt-5 text-xl font-extrabold text-[#282828]">Ops! Algo não saiu como esperado</h1>
           <p className="mt-2.5 text-sm leading-relaxed text-[#282828]/70">
-            Tivemos um problema temporário ao abrir o Marcaí. Clique no botão
-            abaixo para tentar novamente.
+            Tivemos um problema temporário ao abrir o psiquia. Clique no botão abaixo para tentar novamente.
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <button

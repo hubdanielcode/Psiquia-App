@@ -1,15 +1,16 @@
 ---
 name: add-unit-test
 description: >-
-  Writes unit tests for Marcaí using Node's built-in test runner (node:test,
+  Writes unit tests for psiquia using Node's built-in test runner (node:test,
   node:assert/strict) executed via tsx. Use when adding tests for a new utility,
   Zod schema, date helper, or bug fix, or when updating tests in src/lib/__tests__/.
 ---
 
-# Add Unit Test (Marcaí)
+# Add Unit Test (psiquia)
 
 ## Why it matters
-Marcaí runs tests with `tsx --test src/lib/__tests__/*.test.ts` using Node's built-in `node:test` and `node:assert/strict`. Do not install Jest or Vitest, and do not place tests outside `src/lib/__tests__/*.test.ts` (otherwise `npm test` won't pick them up).
+
+psiquia runs tests with `tsx --test src/lib/__tests__/*.test.ts` using Node's built-in `node:test` and `node:assert/strict`. Do not install Jest or Vitest, and do not place tests outside `src/lib/__tests__/*.test.ts` (otherwise `npm test` won't pick them up).
 
 ## Steps
 
@@ -23,10 +24,12 @@ Marcaí runs tests with `tsx --test src/lib/__tests__/*.test.ts` using Node's bu
 5. If testing date or timezone logic, follow the `utc3-dates` skill and pass explicit `now` dates instead of relying on system time.
 
 ## Verify
+
 - Run `npm test` — all tests (existing and new) must pass.
 - Run `npm run typecheck` — must exit 0.
 
 ## Don't
+
 - Never install Jest, Vitest, Mocha, or Chai.
 - Never use `describe`/`expect` globals — use `test` from `node:test` and `assert` from `node:assert/strict`.
 - Never hit a live database or network from unit tests.

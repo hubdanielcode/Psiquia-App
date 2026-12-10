@@ -18,34 +18,29 @@ export function isTransactionalEmailConfigured(): boolean {
 /**
  * Builds the PT-BR HTML & plain-text password reset email content.
  */
-export function buildPasswordResetEmailContent(
-  input: PasswordResetEmailPayload
-): { subject: string; html: string; text: string } {
+export function buildPasswordResetEmailContent(input: PasswordResetEmailPayload): { subject: string; html: string; text: string } {
   const firstName = input.recipientName?.trim().split(/\s+/)[0] || "Profissional";
-  const subject = "Redefinição de senha — Marcaí";
+  const subject = "Redefinição de senha — psiquia";
 
   const text = [
     `Olá, ${firstName}!`,
     "",
-    "Recebemos uma solicitação para redefinir a senha da sua conta no Marcaí.",
+    "Recebemos uma solicitação para redefinir a senha da sua conta no psiquia.",
     `Acesse o link abaixo (válido por 1 hora):`,
     input.resetUrl,
     "",
     "Se você não solicitou esta alteração, pode ignorar este e-mail com segurança.",
-    "— Equipe Marcaí",
+    "— Equipe psiquia",
   ].join("\n");
 
   const safeUrl = input.resetUrl.replace(/"/g, "&quot;");
-  const safeName = firstName
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  const safeName = firstName.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
   const html = `<!DOCTYPE html>
 <html lang="pt-BR">
   <body style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; background:#F6F5FA; color:#1E1B29; padding:32px 16px;">
     <div style="max-width:520px; margin:0 auto; background:#FFFFFF; border:1px solid #E4E2EE; border-radius:16px; padding:28px;">
-      <p style="font-size:13px; font-weight:700; color:#7A00AA; margin:0 0 12px;">Marcaí</p>
+      <p style="font-size:13px; font-weight:700; color:#7A00AA; margin:0 0 12px;">psiquia</p>
       <h1 style="font-size:20px; margin:0 0 12px; color:#1E1B29;">Redefinição de senha</h1>
       <p style="font-size:14px; line-height:1.6; color:#5B566E; margin:0 0 20px;">
         Olá, ${safeName}! Recebemos uma solicitação para redefinir a senha da sua conta. Clique no botão abaixo para criar uma nova senha (link válido por 1 hora):
@@ -76,13 +71,10 @@ export async function sendPasswordResetEmail(
     from?: string;
     nodeEnv?: string;
     fetchImpl?: typeof fetch;
-  }
+  },
 ): Promise<SendEmailResult> {
   const apiKey = options?.apiKey ?? process.env.RESEND_API_KEY?.trim();
-  const from =
-    options?.from ??
-    process.env.EMAIL_FROM?.trim() ??
-    "Marcaí <onboarding@resend.dev>";
+  const from = options?.from ?? process.env.EMAIL_FROM?.trim() ?? "psiquia <onboarding@resend.dev>";
   const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV ?? "development";
   const fetchFn = options?.fetchImpl ?? fetch;
 
@@ -90,12 +82,10 @@ export async function sendPasswordResetEmail(
 
   if (!apiKey) {
     if (nodeEnv !== "production") {
-      console.info(`[Marcaí Dev] Link de recuperação de senha (${input.to}): ${input.resetUrl}`);
+      console.info(`[psiquia Dev] Link de recuperação de senha (${input.to}): ${input.resetUrl}`);
       return { sent: false, provider: "dev-console" };
     }
-    console.warn(
-      "[email] RESEND_API_KEY não configurada em produção — e-mail de recuperação não enviado."
-    );
+    console.warn("[email] RESEND_API_KEY não configurada em produção — e-mail de recuperação não enviado.");
     return {
       sent: false,
       provider: "unconfigured",
@@ -142,8 +132,7 @@ export async function sendPasswordResetEmail(
     return {
       sent: false,
       provider: "resend",
-      errorMessage:
-        error instanceof Error ? error.message : "Falha ao enviar e-mail.",
+      errorMessage: error instanceof Error ? error.message : "Falha ao enviar e-mail.",
     };
   }
 }

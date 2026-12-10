@@ -2,10 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Marcaí — Agenda Clínica Inteligente",
-    short_name: "Marcaí",
-    description:
-      "Agenda semanal com Copiloto IA, Pix Copia e Cola, prontuário criptografado e acesso offline à agenda do dia.",
+    name: "psiquia — Agenda Clínica Inteligente",
+    short_name: "psiquia",
+    description: "Agenda semanal com Copiloto IA, Pix Copia e Cola, prontuário criptografado e acesso offline à agenda do dia.",
     start_url: "/dashboard",
     display: "standalone",
     background_color: "#F6F5FA",

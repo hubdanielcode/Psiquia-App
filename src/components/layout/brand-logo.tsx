@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarCheck2 } from "lucide-react";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 interface BrandLogoProps {
@@ -8,46 +8,36 @@ interface BrandLogoProps {
   className?: string;
 }
 
-export function BrandLogo({
-  href = "/",
-  size = "md",
-  className,
-}: BrandLogoProps) {
-  const iconBox =
-    size === "sm"
-      ? "h-8 w-8 rounded-lg"
-      : size === "lg"
-      ? "h-11 w-11 rounded-xl"
-      : "h-9 w-9 rounded-xl";
+export function BrandLogo({ href = "/", size = "md", className }: BrandLogoProps) {
+  const iconSize = size === "sm" ? 28 : size === "lg" ? 42 : 34;
 
-  const iconSize = size === "sm" ? "h-4 w-4" : size === "lg" ? "h-6 w-6" : "h-5 w-5";
-  const textSize =
-    size === "sm" ? "text-lg" : size === "lg" ? "text-2xl" : "text-xl";
+  const textSize = size === "sm" ? "text-lg" : size === "lg" ? "text-2xl" : "text-xl";
 
   return (
     <Link
       href={href}
-      className={cn(
-        "inline-flex items-center gap-2.5 group focus:outline-none",
-        className
-      )}
+      className={cn("inline-flex items-center gap-2.5 group shrink-0 focus:outline-none", className)}
     >
+      {/* Símbolo original psiquia */}
       <span
-        className={cn(
-          "flex items-center justify-center bg-[#7A00AA] text-[#FFFFFF] shadow-sm transition-transform duration-150 group-hover:scale-[1.03]",
-          iconBox
-        )}
+        className="flex shrink-0 items-center justify-center"
+        style={{
+          width: iconSize,
+          height: iconSize,
+        }}
       >
-        <CalendarCheck2 className={iconSize} strokeWidth={2.2} />
+        <Image
+          src="/agenda-logo.png"
+          alt="Símbolo psiquia"
+          width={iconSize}
+          height={iconSize}
+          priority
+          className="w-full h-full object-contain transition-transform duration-150 group-hover:scale-105"
+        />
       </span>
-      <span
-        className={cn(
-          "font-extrabold tracking-tight text-[#282828]",
-          textSize
-        )}
-      >
-        Marca<span className="text-[#7A00AA]">í</span>
-      </span>
+
+      {/* Nome psiquia */}
+      <span className={cn("font-extrabold tracking-tight text-[#7A00AA] whitespace-nowrap", textSize)}>Psiquia</span>
     </Link>
   );
 }

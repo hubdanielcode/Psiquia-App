@@ -1,5 +1,5 @@
 /**
- * Compatibility facade re-exporting Marcaí's centralized `masks` and `regex` modules
+ * Compatibility facade re-exporting psiquia's centralized `masks` and `regex` modules
  * along with lightweight regex validation predicates.
  */
 
@@ -125,11 +125,7 @@ export function isValidDateBR(value: string): boolean {
   if (!regex.dateBR.test(trimmed)) return false;
   const [dd, mm, yyyy] = trimmed.split("/").map(Number);
   const candidate = new Date(Date.UTC(yyyy, mm - 1, dd));
-  return (
-    candidate.getUTCFullYear() === yyyy &&
-    candidate.getUTCMonth() === mm - 1 &&
-    candidate.getUTCDate() === dd
-  );
+  return candidate.getUTCFullYear() === yyyy && candidate.getUTCMonth() === mm - 1 && candidate.getUTCDate() === dd;
 }
 
 export function isStrongPassword(value: string): boolean {

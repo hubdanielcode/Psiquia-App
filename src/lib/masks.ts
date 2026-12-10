@@ -241,8 +241,8 @@ const masks = {
   planTier: (value: PlanTier) => {
     const planTierLabel = {
       FREE: "Gratuito",
-      PRO: "Marcaí Pro",
-    } as Record<PlanTier, "Gratuito" | "Marcaí Pro">;
+      PRO: "psiquia Pro",
+    } as Record<PlanTier, "Gratuito" | "psiquia Pro">;
 
     return planTierLabel[value];
   },

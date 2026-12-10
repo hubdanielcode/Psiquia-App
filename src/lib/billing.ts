@@ -4,14 +4,7 @@ export const FREE_APPOINTMENT_LIMIT = 25;
 
 export type PlanTier = "FREE" | "PRO";
 export type BillingInterval = "monthly" | "yearly";
-export type SubscriptionStatus =
-  | "INACTIVE"
-  | "TRIALING"
-  | "ACTIVE"
-  | "PAST_DUE"
-  | "CANCELED"
-  | "UNPAID"
-  | "INCOMPLETE";
+export type SubscriptionStatus = "INACTIVE" | "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELED" | "UNPAID" | "INCOMPLETE";
 
 export interface BillingSummaryDTO {
   plan: PlanTier;
@@ -45,7 +38,7 @@ export const BILLING_PLANS = {
   },
   PRO: {
     tier: "PRO" as const,
-    name: "Marcaí Pro",
+    name: "psiquia Pro",
     description: "Para profissionais que querem agenda sem limites e assistente inteligente.",
     monthly: {
       interval: "monthly" as const,
@@ -97,9 +90,7 @@ const STRIPE_STATUS_MAP: Record<string, SubscriptionStatus> = {
   paused: "INACTIVE",
 };
 
-export function normalizeStripeStatus(
-  stripeStatus: string | null | undefined
-): SubscriptionStatus {
+export function normalizeStripeStatus(stripeStatus: string | null | undefined): SubscriptionStatus {
   if (!stripeStatus) return "INACTIVE";
   const normalized = stripeStatus.trim().toLowerCase();
   return STRIPE_STATUS_MAP[normalized] ?? "INACTIVE";
@@ -113,7 +104,7 @@ export function isProSubscription(
       }
     | null
     | undefined,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): boolean {
   if (!subscription?.status) return false;
   const upper = subscription.status.trim().toUpperCase();
@@ -122,10 +113,7 @@ export function isProSubscription(
   }
 
   if (subscription.currentPeriodEnd) {
-    const endDate =
-      subscription.currentPeriodEnd instanceof Date
-        ? subscription.currentPeriodEnd
-        : new Date(subscription.currentPeriodEnd);
+    const endDate = subscription.currentPeriodEnd instanceof Date ? subscription.currentPeriodEnd : new Date(subscription.currentPeriodEnd);
 
     if (!Number.isNaN(endDate.getTime())) {
       // Allow a 24h webhook/clock grace window past currentPeriodEnd while Stripe still reports ACTIVE/TRIALING
@@ -144,7 +132,7 @@ export function resolveIntervalFromPriceId(
   env: {
     monthlyPriceId?: string | null;
     yearlyPriceId?: string | null;
-  } = {}
+  } = {},
 ): BillingInterval | null {
   if (!priceId) return null;
   if (env.monthlyPriceId && priceId === env.monthlyPriceId) {
@@ -156,26 +144,17 @@ export function resolveIntervalFromPriceId(
   return null;
 }
 
-export function canCreateAppointment(
-  isPro: boolean,
-  currentAppointmentCount: number
-): boolean {
+export function canCreateAppointment(isPro: boolean, currentAppointmentCount: number): boolean {
   if (isPro) return true;
   return currentAppointmentCount < FREE_APPOINTMENT_LIMIT;
 }
 
-export function getRemainingFreeAppointments(
-  isPro: boolean,
-  currentAppointmentCount: number
-): number | null {
+export function getRemainingFreeAppointments(isPro: boolean, currentAppointmentCount: number): number | null {
   if (isPro) return null;
   return Math.max(0, FREE_APPOINTMENT_LIMIT - Math.max(0, currentAppointmentCount));
 }
 
-export function formatSubscriptionStatusLabel(
-  status: SubscriptionStatus,
-  cancelAtPeriodEnd = false
-): string {
+export function formatSubscriptionStatusLabel(status: SubscriptionStatus, cancelAtPeriodEnd = false): string {
   if (cancelAtPeriodEnd && (status === "ACTIVE" || status === "TRIALING")) {
     return "Cancelamento agendado";
   }

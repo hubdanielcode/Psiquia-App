@@ -19,11 +19,7 @@ export interface PixSettingsDTO {
 /**
  * Removes accents and non-ASCII printable characters for EMVCo Pix BR Code fields.
  */
-export function sanitizePixAscii(
-  raw: string | null | undefined,
-  maxLength: number,
-  fallback: string
-): string {
+export function sanitizePixAscii(raw: string | null | undefined, maxLength: number, fallback: string): string {
   const cleaned = (raw ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -78,11 +74,7 @@ export function isValidPixKey(raw: string | null | undefined): boolean {
   if (!value || value.length > 77) return false;
 
   // UUID random key (EVP)
-  if (
-    /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
-      value
-    )
-  ) {
+  if (/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(value)) {
     return true;
   }
 
@@ -127,41 +119,22 @@ export function normalizePixKey(raw: string): string {
 
 export const pixSettingsSchema = z
   .object({
-    pixKey: z
-      .string()
-      .trim()
-      .max(77, "A chave Pix deve ter no máximo 77 caracteres.")
-      .optional()
-      .nullable(),
-    pixReceiverName: z
-      .string()
-      .trim()
-      .max(60, "Nome do recebedor muito longo.")
-      .optional()
-      .nullable(),
-    pixCity: z
-      .string()
-      .trim()
-      .max(40, "Nome da cidade muito longo.")
-      .optional()
-      .nullable(),
+    pixKey: z.string().trim().max(77, "A chave Pix deve ter no máximo 77 caracteres.").optional().nullable(),
+    pixReceiverName: z.string().trim().max(60, "Nome do recebedor muito longo.").optional().nullable(),
+    pixCity: z.string().trim().max(40, "Nome da cidade muito longo.").optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.pixKey && data.pixKey.length > 0 && !isValidPixKey(data.pixKey)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["pixKey"],
-        message:
-          "Informe uma chave Pix válida (CPF, CNPJ, e-mail, telefone +55... ou chave aleatória).",
+        message: "Informe uma chave Pix válida (CPF, CNPJ, e-mail, telefone +55... ou chave aleatória).",
       });
     }
   })
   .transform((data) => ({
     pixKey: data.pixKey && data.pixKey.length > 0 ? normalizePixKey(data.pixKey) : null,
-    pixReceiverName:
-      data.pixReceiverName && data.pixReceiverName.length > 0
-        ? data.pixReceiverName
-        : null,
+    pixReceiverName: data.pixReceiverName && data.pixReceiverName.length > 0 ? data.pixReceiverName : null,
     pixCity: data.pixCity && data.pixCity.length > 0 ? data.pixCity : null,
   }));
 
@@ -174,12 +147,11 @@ export function generatePixBrCode(input: PixBrCodeInput): string | null {
   if (!rawKey) return null;
 
   const normalizedKey = normalizePixKey(rawKey);
-  const merchantName = sanitizePixAscii(input.receiverName, 25, "MARCAI CLINICA");
+  const merchantName = sanitizePixAscii(input.receiverName, 25, "psiquia CLINICA");
   const merchantCity = sanitizePixAscii(input.city, 15, "SAO PAULO");
 
   // Tag 26: Merchant Account Information (GUI + Key + optional Description)
-  let merchantAccountInfo =
-    emvField("00", "br.gov.bcb.pix") + emvField("01", normalizedKey);
+  let merchantAccountInfo = emvField("00", "br.gov.bcb.pix") + emvField("01", normalizedKey);
 
   if (input.description?.trim()) {
     const cleanDesc = sanitizePixAscii(input.description, 40, "");
@@ -194,9 +166,7 @@ export function generatePixBrCode(input: PixBrCodeInput): string | null {
 
   // Tag 54: Transaction Amount (optional, formatted with dot decimal e.g. "200.00")
   const amountField =
-    typeof input.amountCents === "number" &&
-    Number.isFinite(input.amountCents) &&
-    input.amountCents > 0
+    typeof input.amountCents === "number" && Number.isFinite(input.amountCents) && input.amountCents > 0
       ? emvField("54", (Math.round(input.amountCents) / 100).toFixed(2))
       : "";
 
