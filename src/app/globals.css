@@ -1,0 +1,171 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: var(--radius-button);
+  --radius-lg: var(--radius-button-lg);
+  --radius-xl: var(--radius-card);
+}
+
+:root {
+  --font-plus-jakarta: "Plus Jakarta Sans";
+
+  /* Brand Primary — Purple (strictly for primary CTAs, active item, Pro emphasis) */
+  --primary: #7a00aa;
+  --primary-hover: #65008e;
+  --primary-soft: #f3e8fa;
+  --primary-foreground: #ffffff;
+
+  /* Secondary Positive Accent — Teal/Aqua (paid, confirmed, checkmarks, 7-day guarantee) */
+  --accent: #0d9488;
+  --accent-foreground: #0f766e;
+  --accent-soft: #ecfdfb;
+  --accent-border: #99f6e4;
+
+  /* Layered Neutral Surfaces */
+  --surface-canvas: #f6f5fa;
+  --surface: #ffffff;
+  --surface-2: #eeedf5;
+  --surface-dark: #14101f;
+
+  /* Semantic Aliases */
+  --background: var(--surface-canvas);
+  --foreground: #1e1b29;
+  --text: #1e1b29;
+  --muted-text: #5b566e;
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--text);
+  --muted: var(--surface-2);
+  --muted-foreground: var(--muted-text);
+  --destructive: #c62828;
+  --destructive-foreground: #ffffff;
+  --border: #e4e2ee;
+  --input: #dcd9e8;
+  --ring: #7a00aa;
+
+  /* Radii */
+  --radius: 0.75rem;
+  --radius-button: 10px;
+  --radius-button-lg: 12px;
+  --radius-card: 16px;
+
+  /* 3-Level Diffuse Shadows */
+  --shadow-sm: 0 1px 2px rgba(20, 16, 31, 0.04), 0 1px 3px rgba(20, 16, 31, 0.03);
+  --shadow-md: 0 6px 18px -4px rgba(20, 16, 31, 0.07), 0 2px 6px -2px rgba(20, 16, 31, 0.04);
+  --shadow-lg: 0 18px 42px -10px rgba(20, 16, 31, 0.11), 0 6px 16px -4px rgba(20, 16, 31, 0.05);
+
+  /* Spacing Scale */
+  --space-card: 1.5rem;
+  --space-section: 5rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--surface-canvas);
+    color: var(--text);
+    @apply antialiased selection:bg-[#7A00AA] selection:text-[#FFFFFF];
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+/* Marketing-only subtle slow mesh drift (never used inside /dashboard) */
+@keyframes psiquia-mesh-drift-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, 4%, 0) scale(1.06);
+  }
+}
+
+@keyframes psiquia-mesh-drift-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-4%, -3%, 0) scale(1.05);
+  }
+}
+
+.animate-mesh-a {
+  animation: psiquia-mesh-drift-a 26s ease-in-out infinite;
+}
+
+.animate-mesh-b {
+  animation: psiquia-mesh-drift-b 30s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-mesh-a,
+  .animate-mesh-b {
+    animation: none !important;
+  }
+}
+
+/* Subtle neutral scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--surface-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d8d5e5;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #bcb7d1;
+}
+
+/* Privacy-first Modo Discreto: instantly blurs patient names and R$ values */
+.discreet-blur {
+  transition: filter 150ms ease;
+}
+
+html[data-discreet="true"] .discreet-blur {
+  filter: blur(6px);
+  user-select: none;
+}

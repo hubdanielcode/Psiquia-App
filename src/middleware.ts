@@ -1,0 +1,48 @@
+import NextAuth from "next-auth";
+import { NextResponse } from "next/server";
+import { authConfig } from "@/auth.config";
+import { clearAuthCookies } from "@/lib/auth-cookies";
+import { isSessionClaimValid } from "@/lib/session-policy";
+import { resolveRouteAction } from "@/lib/route-access";
+
+const { auth } = NextAuth(authConfig);
+
+export default auth((req) => {
+  const { nextUrl } = req;
+  const token = req.auth as { sessionExpiresAt?: number; sessionStartedAt?: number } | null;
+  const action = resolveRouteAction(nextUrl.pathname, Boolean(token && isSessionClaimValid(token)));
+
+  if (action === "redirect-to-auth") {
+    const response = NextResponse.redirect(new URL("/auth", nextUrl));
+    clearAuthCookies(response);
+    return response;
+  }
+
+  if (action === "redirect-to-dashboard") {
+    return NextResponse.redirect(new URL("/dashboard", nextUrl));
+  }
+
+  // Clear stale cookies on auth routes when session is invalid/missing.
+  if (action === "clear-stale-cookies" && req.cookies.getAll().some((cookie) => cookie.name.includes("authjs"))) {
+    const response = NextResponse.next();
+    clearAuthCookies(response);
+    return response;
+  }
+
+  return NextResponse.next();
+});
+
+export const config = {
+  matcher: [
+    "/dashboard/:path*",
+    "/billing/:path*",
+    "/patients/:path*",
+    "/fiscal/:path*",
+    "/integrations/:path*",
+    "/marketing/:path*",
+    "/profile/:path*",
+    "/auth",
+    "/sign-in",
+    "/sign-up",
+  ],
+};
