@@ -23,9 +23,17 @@ const RESERVED_BOOKING_SLUGS = new Set([
   "api",
   "admin",
   "agendar",
+  "book",
+  "psychologists",
+  "psicologos",
+  "appointments",
+  "documents",
   "termos",
+  "terms",
   "privacidade",
+  "privacy",
   "reembolso",
+  "refund",
   "dpa",
 ]);
 
@@ -62,8 +70,10 @@ export interface BookedIntervalLike {
 }
 
 /**
- * Converts a user-entered slug ("Dra. Camila Silva!") into a clean URL-safe booking slug
- * ("dra-camila-silva"). Returns null if too short, too long, or reserved.
+ * Converts a user-entered slug into a clean URL-safe booking slug.
+ *
+ * @param raw - Raw slug or professional name entered by the user.
+ * @returns Normalized URL-safe slug, or `null` if shorter than 3 chars, longer than 50 chars, or reserved.
  */
 export function normalizeBookingSlug(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -82,8 +92,13 @@ export function normalizeBookingSlug(raw: string | null | undefined): string | n
 }
 
 /**
- * Checks whether a candidate slot [slotStartMin, slotStartMin + slotDuration) overlaps
- * any existing booked appointment on the same UTC-3 day.
+ * Checks whether a candidate slot `[slotStartMinutes, slotStartMinutes + slotDurationMinutes)`
+ * overlaps any existing booked appointment on the same UTC-3 day.
+ *
+ * @param slotStartMinutes - Candidate slot start time in minutes since UTC-3 midnight.
+ * @param slotDurationMinutes - Candidate slot duration in minutes.
+ * @param bookedOnSameDay - Existing booked intervals on that UTC-3 day.
+ * @returns `true` if the candidate slot overlaps any booked interval.
  */
 export function doesSlotOverlapBooked(
   slotStartMinutes: number,
@@ -102,8 +117,15 @@ export function doesSlotOverlapBooked(
 /**
  * Computes sanitized public self-booking slots across the next `days` UTC-3 days,
  * automatically respecting custom working hours, slot durations, active weekdays,
- * BlockedSlots (lunch/holidays), minimum lead time today, and existing appointments.
- * Exposes ZERO private patient details.
+ * blocked slots, minimum lead time today, and existing appointments without exposing patient data.
+ *
+ * @param config - Clinic schedule configuration defining hours, duration, and working days.
+ * @param blockedSlots - Weekly recurring and date-specific blocked intervals.
+ * @param bookedAppointments - Existing appointments used only for overlap exclusion.
+ * @param now - Reference instant in UTC-3.
+ * @param days - Number of future days to compute (clamped to `1..31`).
+ * @param minLeadMinutesToday - Minimum notice in minutes required for same-day bookings.
+ * @returns Array of days that have at least one open public slot.
  */
 export function computePublicAvailableSlots(
   config: ScheduleConfigDTO,

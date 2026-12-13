@@ -63,13 +63,20 @@ export const BRAZIL_UF_LIST = [
   "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
 ] as const;
 
+/**
+ * Normalizes a lead's acquisition source from a query alias to the closed enum.
+ *
+ * @param raw - The raw source string, possibly empty or in Portuguese.
+ * @param fallback - The source to use when the value is unknown.
+ * @returns The normalized acquisition source.
+ */
 export function normalizeAcquisitionSource(
   raw: string | null | undefined,
   fallback: AcquisitionSource = "DIRECT_LINK"
 ): AcquisitionSource {
   if (!raw) return fallback;
   const cleaned = raw.trim().toLowerCase();
-  if (cleaned === "marketplace" || cleaned === "diretorio" || cleaned === "directory") {
+  if (cleaned === "marketplace" || cleaned === "diretorio" || cleaned === "directory" || cleaned === "vitrine") {
     return "MARKETPLACE";
   }
   if (cleaned === "referral" || cleaned === "indicacao" || cleaned === "ref") {
@@ -84,6 +91,14 @@ export function normalizeAcquisitionSource(
   return fallback;
 }
 
+/**
+ * Calculates the referral commission for a booked session, in centavos.
+ * Invalid or non-positive inputs yield zero so a bad record never creates a charge.
+ *
+ * @param sessionPriceCents - The session price in BRL centavos.
+ * @param commissionPercent - The commission percentage, clamped to 0–100.
+ * @returns The commission in BRL centavos, never negative.
+ */
 export function calculateLeadCommissionCents(
   sessionPriceCents: number | null | undefined,
   commissionPercent: number = DEFAULT_COMMISSION_PERCENT
@@ -106,6 +121,12 @@ export function calculateLeadCommissionCents(
   return Math.round((sessionPriceCents * clampedPercent) / 100);
 }
 
+/**
+ * Translates a directory modality to a PT-BR label.
+ *
+ * @param modality - The stored modality value.
+ * @returns The PT-BR label, defaulting to online.
+ */
 export function formatModalityLabel(modality: string | null | undefined): string {
   switch (modality) {
     case "PRESENCIAL":
@@ -118,6 +139,14 @@ export function formatModalityLabel(modality: string | null | undefined): string
   }
 }
 
+/**
+ * Builds the PT-BR location label shown in the public directory.
+ *
+ * @param city - The professional's city, if any.
+ * @param state - The professional's state, if any.
+ * @param modality - The appointment modality.
+ * @returns A label that combines the modality and the known location.
+ */
 export function formatLocationLabel(
   city: string | null | undefined,
   state: string | null | undefined,
@@ -139,6 +168,12 @@ export function formatLocationLabel(
   return cityState ? `Online e Presencial • ${cityState}` : "Online e Presencial";
 }
 
+/**
+ * Translates a marketing lead status to a PT-BR label.
+ *
+ * @param status - The stored lead status.
+ * @returns The PT-BR label, defaulting to the booked label for unknown values.
+ */
 export function formatLeadStatusLabel(status: string): string {
   switch (status) {
     case "BOOKED":
@@ -157,9 +192,11 @@ export function formatLeadStatusLabel(status: string): string {
 }
 
 /**
- * Determines the resulting AcquisitionLead status when its linked appointment is deleted:
- * - BOOKED -> NO_SHOW_WAIVED (audit trail preserved, R$ 0 owed)
- * - COMPLETED / INVOICED / PAID -> preserved unchanged so deleting a paid session never erases earned commission.
+ * Determines the resulting `AcquisitionLead` status when its linked appointment is deleted:
+ * `BOOKED` transitions to `NO_SHOW_WAIVED`; already-earned statuses are preserved unchanged.
+ *
+ * @param currentStatus - Current status string of the linked `AcquisitionLead`.
+ * @returns Resulting {@link LeadStatus} after appointment deletion.
  */
 export function resolveLeadStatusOnAppointmentDelete(
   currentStatus: string
@@ -204,7 +241,7 @@ export const directoryProfileSchema = z.object({
     .trim()
     .toUpperCase()
     .refine(
-      (val) => val === "" || (BRAZIL_UF_LIST as readonly string[]).includes(val),
+      (stateCode) => stateCode === "" || (BRAZIL_UF_LIST as readonly string[]).includes(stateCode),
       "Selecione uma UF válida."
     )
     .optional()
@@ -228,6 +265,8 @@ export interface DirectoryProfessionalCardDTO {
   slotDurationMinutes: number;
   defaultBookingPriceCents: number | null;
   acceptingNewPatients: boolean;
+  averageRating?: number | null;
+  reviewCount?: number;
 }
 
 export interface ClientDirectoryFilterState {
@@ -250,7 +289,11 @@ function normalizeSearchText(value: string | null | undefined): string {
 /**
  * Pure, instant client-side filter for the public `/psicologos` directory.
  * Accent-insensitive and case-insensitive across name, title, CRP, city, state,
- * approach, specialties, and bio. Supports multi-term queries (e.g. "ansiedade salvador").
+ * approach, specialties, and bio, supporting multi-term queries.
+ *
+ * @param professionals - Directory professional cards to filter.
+ * @param filters - Active search query, specialty, modality, and state filters.
+ * @returns Filtered array of matching {@link DirectoryProfessionalCardDTO} items.
  */
 export function filterDirectoryProfessionals(
   professionals: readonly DirectoryProfessionalCardDTO[],
@@ -326,7 +369,10 @@ export interface ProfessionalJsonLdInput {
 }
 
 /**
- * Builds Schema.org JSON-LD for Google SEO on public psychologist booking pages.
+ * Builds Schema.org `MedicalBusiness` JSON-LD for SEO on public psychologist booking pages.
+ *
+ * @param input - Professional profile details used to populate structured metadata.
+ * @returns Plain JSON-LD object ready for serialization via {@link serializeJsonLd}.
  */
 export function buildProfessionalJsonLd(input: ProfessionalJsonLdInput) {
   const cleanName = input.displayName.trim();
@@ -380,6 +426,9 @@ export function buildProfessionalJsonLd(input: ProfessionalJsonLdInput) {
 /**
  * Safely serializes JSON-LD for embedding inside a `<script type="application/ld+json">` tag,
  * escaping characters that could prematurely terminate the script tag or break JS parsers.
+ *
+ * @param payload - JSON-LD data object to serialize.
+ * @returns Escaped JSON string safe for inline script injection.
  */
 export function serializeJsonLd(payload: unknown): string {
   return JSON.stringify(payload)

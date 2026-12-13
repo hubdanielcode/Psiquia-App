@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
 import { getPublicBookingPageData, recordPublicProfileView } from "@/actions/booking";
+import { getPublicReviewsByBookingSlug } from "@/actions/reviews";
 import { PublicBookingClient } from "@/components/booking/public-booking-client";
 import { buildProfessionalJsonLd, formatLocationLabel, normalizeAcquisitionSource, serializeJsonLd } from "@/lib/directory-utils";
 import { getAppBaseUrl } from "@/lib/stripe";
@@ -9,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 interface PublicBookingPageProps {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ src?: string }>;
+  searchParams: Promise<{ origem?: string; src?: string; pagamento?: string; payment?: string }>;
 }
 
 export async function generateMetadata({ params }: PublicBookingPageProps): Promise<Metadata> {
@@ -18,7 +21,7 @@ export async function generateMetadata({ params }: PublicBookingPageProps): Prom
 
   if (!data) {
     return {
-      title: "Agenda não encontrada | psiquia",
+      title: "Agenda não encontrada | Psiquia",
       robots: { index: false, follow: false },
     };
   }
@@ -27,7 +30,7 @@ export async function generateMetadata({ params }: PublicBookingPageProps): Prom
   const locationPart = formatLocationLabel(data.city, data.state, data.modality);
   const specialtiesPart = data.specialties.length > 0 ? ` • ${data.specialties.slice(0, 3).join(", ")}` : "";
 
-  const title = `${data.displayName}${registryPart} — Agendar Sessão | psiquia`;
+  const title = `${data.displayName}${registryPart} — Agendar Sessão | Psiquia`;
   const description =
     data.bookingDescription?.trim() || `Agende sua sessão com ${data.displayName}${registryPart}. ${locationPart}${specialtiesPart}.`;
 
@@ -49,14 +52,31 @@ export async function generateMetadata({ params }: PublicBookingPageProps): Prom
 }
 
 export default async function PublicBookingPage({ params, searchParams }: PublicBookingPageProps) {
-  const [{ slug }, sp] = await Promise.all([params, searchParams]);
-  const data = await getPublicBookingPageData(slug);
+  const [{ slug }, sp, session] = await Promise.all([params, searchParams, auth()]);
+  const [data, bookingUser, reviewsSummary] = await Promise.all([
+    getPublicBookingPageData(slug),
+    session?.user?.id
+      ? prisma.user.findUnique({
+          where: { id: session.user.id },
+          select: { name: true, email: true },
+        })
+      : Promise.resolve(null),
+    getPublicReviewsByBookingSlug(slug),
+  ]);
 
   if (!data) {
     notFound();
   }
 
-  const acquisitionSource = normalizeAcquisitionSource(sp.src, "DIRECT_LINK");
+  const rawSource = sp.origem ?? sp.src;
+  const acquisitionSource = normalizeAcquisitionSource(rawSource, "DIRECT_LINK");
+  const rawPayment = sp.pagamento ?? sp.payment;
+  const paymentStatus =
+    rawPayment === "sucesso" || rawPayment === "success"
+      ? "success"
+      : rawPayment === "cancelado" || rawPayment === "cancelled"
+        ? "cancelled"
+        : null;
   await recordPublicProfileView(data.slug);
 
   const jsonLd = buildProfessionalJsonLd({
@@ -80,7 +100,11 @@ export default async function PublicBookingPage({ params, searchParams }: Public
       />
       <PublicBookingClient
         data={data}
+        reviewsSummary={reviewsSummary}
         acquisitionSource={acquisitionSource}
+        authenticatedUser={bookingUser ? { name: bookingUser.name, email: bookingUser.email } : null}
+        srcParam={rawSource ?? null}
+        paymentStatus={paymentStatus}
       />
     </>
   );

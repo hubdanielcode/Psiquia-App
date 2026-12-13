@@ -110,11 +110,11 @@ export function DirectoryFilters({ initialQ, initialSpecialty, initialModality, 
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-[#E4E2EE] bg-white p-4 shadow-[0_8px_28px_rgba(30,27,41,0.05)] sm:p-5"
+      className="rounded-2xl border border-[#DFE6F2] bg-white p-4 shadow-[0_8px_28px_rgba(0,27,94,0.05)] sm:p-5"
     >
       <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
         <div className="relative md:col-span-4">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5B566E]/70" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#51607A]/70" />
           <Input
             type="search"
             value={q}
@@ -135,7 +135,7 @@ export function DirectoryFilters({ initialQ, initialSpecialty, initialModality, 
           >
             <SelectTrigger className="h-10 w-full">
               <div className="flex min-w-0 items-center gap-2">
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#7A00AA]" />
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#005EFF]" />
                 <SelectValue placeholder="Especialidade" />
               </div>
             </SelectTrigger>
@@ -163,7 +163,7 @@ export function DirectoryFilters({ initialQ, initialSpecialty, initialModality, 
           >
             <SelectTrigger className="h-10 w-full">
               <div className="flex min-w-0 items-center gap-2">
-                <Video className="h-3.5 w-3.5 shrink-0 text-[#7A00AA]" />
+                <Video className="h-3.5 w-3.5 shrink-0 text-[#005EFF]" />
                 <SelectValue placeholder="Modalidade" />
               </div>
             </SelectTrigger>
@@ -185,7 +185,7 @@ export function DirectoryFilters({ initialQ, initialSpecialty, initialModality, 
           >
             <SelectTrigger className="h-10 w-full">
               <div className="flex min-w-0 items-center gap-2">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-[#7A00AA]" />
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-[#005EFF]" />
                 <SelectValue placeholder="Estado (UF)" />
               </div>
             </SelectTrigger>
@@ -216,13 +216,13 @@ export function DirectoryFilters({ initialQ, initialSpecialty, initialModality, 
       </div>
 
       {hasActiveFilters && (
-        <div className="mt-3 flex items-center justify-end border-t border-[#F0EEF7] pt-3">
+        <div className="mt-3 flex items-center justify-end border-t border-[#EBF0F8] pt-3">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={handleReset}
-            className="h-8 gap-1.5 text-xs text-[#5B566E] hover:text-[#1E1B29]"
+            className="h-8 gap-1.5 text-xs text-[#51607A] hover:text-[#0F1D3A]"
           >
             <X className="h-3.5 w-3.5" />
             Limpar filtros
