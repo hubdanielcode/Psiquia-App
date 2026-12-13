@@ -1,3 +1,4 @@
+import "server-only";
 import crypto from "node:crypto";
 
 export interface EncryptedClinicalPayload {
@@ -7,22 +8,19 @@ export interface EncryptedClinicalPayload {
 }
 
 const ALGORITHM = "aes-256-gcm";
-const IV_LENGTH = 12; // 96-bit GCM nonce
+const IV_LENGTH = 12;
 
 /**
- * Resolves a 32-byte AES-256 key from CLINICAL_NOTES_ENCRYPTION_KEY (64-char hex,
- * 32-byte base64, or arbitrary secret hashed via SHA-256).
- * Fails closed in production if CLINICAL_NOTES_ENCRYPTION_KEY is missing so rotating
- * AUTH_SECRET can never break decryption of persisted notes or OAuth tokens.
+ * Resolves the dedicated 32-byte AES-256 key from `CLINICAL_NOTES_ENCRYPTION_KEY`.
+ * The value must be exactly 32 bytes, encoded as 64 hexadecimal characters or base64.
+ * There is no fallback secret and no passphrase derivation: a missing or malformed key throws.
+ *
+ * @param rawOverride - Optional key supplied by a test or migration, instead of the environment variable.
+ * @returns The 32-byte key buffer used by AES-256-GCM.
+ * @throws {Error} If the key is missing or is not exactly 32 bytes.
  */
-export function resolveClinicalEncryptionKey(rawOverride?: string, nodeEnv: string = process.env.NODE_ENV ?? "development"): Buffer {
-  const dedicated = (rawOverride ?? process.env.CLINICAL_NOTES_ENCRYPTION_KEY ?? "").trim();
-
-  if (nodeEnv === "production" && !dedicated) {
-    throw new Error("CLINICAL_NOTES_ENCRYPTION_KEY is required in production (AUTH_SECRET fallback is disabled to protect encrypted clinical data).");
-  }
-
-  const raw = dedicated || (process.env.AUTH_SECRET ?? "").trim();
+export function resolveClinicalEncryptionKey(rawOverride?: string): Buffer {
+  const raw = (rawOverride ?? process.env.CLINICAL_NOTES_ENCRYPTION_KEY ?? "").trim();
 
   if (!raw) {
     throw new Error("CLINICAL_NOTES_ENCRYPTION_KEY is required to encrypt or decrypt clinical notes.");
@@ -37,19 +35,33 @@ export function resolveClinicalEncryptionKey(rawOverride?: string, nodeEnv: stri
     return base64Candidate;
   }
 
-  return crypto.createHash("sha256").update(`psiquia-clinical-v1:${raw}`, "utf8").digest();
+  throw new Error("CLINICAL_NOTES_ENCRYPTION_KEY must be exactly 32 bytes (64-character hex or base64).");
 }
 
+/**
+ * Reports whether a dedicated encryption key is present in the environment.
+ *
+ * @returns `true` when `CLINICAL_NOTES_ENCRYPTION_KEY` is configured.
+ */
 export function isDedicatedClinicalKeyConfigured(): boolean {
   return Boolean(process.env.CLINICAL_NOTES_ENCRYPTION_KEY?.trim());
 }
 
 /**
  * Encrypts sensitive LGPD/CFP clinical notes with AES-256-GCM.
- * Binds Additional Authenticated Data (AAD) to `userId:patientId` so ciphertext
- * cannot be transplanted across patients or tenants.
+ * The AAD is bound to the owner and purpose so a ciphertext cannot be transplanted.
+ *
+ * @param plaintext - The text to encrypt.
+ * @param aadContext - The owner and purpose, for example `userId:patientId`.
+ * @param rawKeyOverride - Optional key supplied by a test or migration.
+ * @returns The ciphertext, random IV, and authentication tag, all base64 encoded.
+ * @throws {Error} If the key is missing or malformed.
  */
-export function encryptClinicalText(plaintext: string, aadContext: string, rawKeyOverride?: string): EncryptedClinicalPayload {
+export function encryptClinicalText(
+  plaintext: string,
+  aadContext: string,
+  rawKeyOverride?: string
+): EncryptedClinicalPayload {
   const key = resolveClinicalEncryptionKey(rawKeyOverride);
   const iv = crypto.randomBytes(IV_LENGTH);
   const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
@@ -67,9 +79,18 @@ export function encryptClinicalText(plaintext: string, aadContext: string, rawKe
 
 /**
  * Decrypts and authenticates an AES-256-GCM clinical note payload.
- * Throws if tampered, wrong key, or mismatched AAD context.
+ *
+ * @param payload - The stored ciphertext, IV, and authentication tag.
+ * @param aadContext - The owner and purpose used when the payload was encrypted.
+ * @param rawKeyOverride - Optional key supplied by a test or migration.
+ * @returns The decrypted UTF-8 text.
+ * @throws {Error} If the key is missing, the payload was tampered with, or the AAD does not match.
  */
-export function decryptClinicalText(payload: EncryptedClinicalPayload, aadContext: string, rawKeyOverride?: string): string {
+export function decryptClinicalText(
+  payload: EncryptedClinicalPayload,
+  aadContext: string,
+  rawKeyOverride?: string
+): string {
   const key = resolveClinicalEncryptionKey(rawKeyOverride);
   const iv = Buffer.from(payload.iv, "base64");
   const authTag = Buffer.from(payload.authTag, "base64");

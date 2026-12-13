@@ -1,8 +1,11 @@
 "use server";
 
+import { logSafeError } from "@/lib/log-safe-error";
+
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { isProSubscription } from "@/lib/billing";
 import { decryptClinicalText, encryptClinicalText } from "@/lib/clinical-crypto";
 import { buildUTC3Date } from "@/lib/date-utils";
@@ -22,21 +25,20 @@ export interface ClinicalNoteDTO {
 }
 
 async function requireProUserId(): Promise<{ ok: true; userId: string } | { ok: false; message: string }> {
-  const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) {
-    return { ok: false, message: "Sessão expirada. Faça login novamente." };
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) {
+    return profCheck;
   }
 
-  const sub = await prisma.subscription.findUnique({ where: { userId } });
+  const sub = await prisma.subscription.findUnique({ where: { userId: profCheck.userId } });
   if (!isProSubscription(sub)) {
     return {
       ok: false,
-      message: "O Prontuário Criptografado é exclusivo para assinantes psiquia Pro.",
+      message: "O Prontuário Criptografado é exclusivo para assinantes Psiquia Pro.",
     };
   }
 
-  return { ok: true, userId };
+  return { ok: true, userId: profCheck.userId };
 }
 
 function parseIsoDateToUTC3Noon(isoDate: string): Date {
@@ -44,6 +46,12 @@ function parseIsoDateToUTC3Noon(isoDate: string): Date {
   return buildUTC3Date(y, m - 1, d, 12, 0);
 }
 
+/**
+ * Reads the decrypted clinical notes of an owned patient for a Pro professional.
+ *
+ * @param patientId - The patient whose notes are read.
+ * @returns The notes on success, or a PT-BR failure message.
+ */
 export async function getClinicalNotesForPatientAction(patientId: string): Promise<ActionResult<ClinicalNoteDTO[]>> {
   const authCheck = await requireProUserId();
   if (!authCheck.ok) {
@@ -89,14 +97,20 @@ export async function getClinicalNotesForPatientAction(patientId: string): Promi
       data: decrypted,
     };
   } catch (error) {
-    console.error("getClinicalNotesForPatientAction error:", error);
+    logSafeError("getClinicalNotesForPatientAction", error);
     return {
       success: false,
-      message: getFriendlyErrorMessage(error, "Não foi possível descriptografar o prontuário agora. Verifique CLINICAL_NOTES_ENCRYPTION_KEY."),
+      message: getFriendlyErrorMessage(error, "Não foi possível abrir o prontuário agora. Tente novamente em instantes."),
     };
   }
 }
 
+/**
+ * Encrypts and stores a clinical note for an owned patient.
+ *
+ * @param input - The patient, session date, title, and clinical content.
+ * @returns The created note on success, or a PT-BR failure message.
+ */
 export async function createClinicalNoteAction(input: {
   patientId: string;
   appointmentId?: string | null;
@@ -145,7 +159,7 @@ export async function createClinicalNoteAction(input: {
       },
     });
 
-    revalidatePath("/patients");
+    revalidatePath("/pacientes");
     return {
       success: true,
       message: "Evolução clínica salva com criptografia AES-256-GCM.",
@@ -161,7 +175,7 @@ export async function createClinicalNoteAction(input: {
       },
     };
   } catch (error) {
-    console.error("createClinicalNoteAction error:", error);
+    logSafeError("createClinicalNoteAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível salvar a evolução clínica agora."),
@@ -169,6 +183,12 @@ export async function createClinicalNoteAction(input: {
   }
 }
 
+/**
+ * Deletes an owned clinical note.
+ *
+ * @param id - The note to delete.
+ * @returns A PT-BR success or failure message.
+ */
 export async function deleteClinicalNoteAction(id: string): Promise<ActionResult> {
   const authCheck = await requireProUserId();
   if (!authCheck.ok) {
@@ -185,10 +205,10 @@ export async function deleteClinicalNoteAction(id: string): Promise<ActionResult
     }
 
     await prisma.clinicalNote.delete({ where: { id: existing.id } });
-    revalidatePath("/patients");
+    revalidatePath("/pacientes");
     return { success: true, message: "Registro de evolução removido." };
   } catch (error) {
-    console.error("deleteClinicalNoteAction error:", error);
+    logSafeError("deleteClinicalNoteAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível remover o registro agora."),
