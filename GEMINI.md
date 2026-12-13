@@ -107,7 +107,7 @@ prisma/schema.prisma is the source of truth; keep this section in sync with it.
 - bookingEnabled: `Boolean @default(false)` (psiquia Pro)
 - clinicName: `String?`
 - professionalTitle: `String?`
-- professionalRegistry: `String?` (CRP/CRM/CRN)
+- professionalRegistry: `String?` (CRP)
 - professionalCpf: `String?` (11-digit cleaned CPF)
 - defaultBookingPriceCents: `Int?`
 - bookingDescription: `String?`
@@ -254,7 +254,7 @@ Multi-page layout:
   1. Quick actions (**Novo Agendamento**, **Assistente Virtual**, **Horários**, **Pacientes**) and KPI summary cards.
   2. A dynamic weekly schedule grid (default `08:00h`–`20:00h`, adapting to custom clinic hours, durations, and blocked slots) plus a table view with BRL values.
 - Patients page (`/patients`): searchable patient profiles with CPF, WhatsApp, default fee, package credits (`pacotes`), chronological session history, and AES-256-GCM encrypted _Prontuário Simplificado_ (Pro).
-- Fiscal & Public Link page (`/fiscal`, Pro): configure public self-booking link (`/agendar/[slug]`), professional fiscal profile (CRP/CRM/CRN + CPF), download 1-click PDF receipts (`/api/receipts/[appointmentId]`), and export _Receita Saúde_ CSV.
+- Fiscal & Public Link page (`/fiscal`, Pro): configure public self-booking link (`/agendar/[slug]`), professional fiscal profile (CRP + CPF), download 1-click PDF receipts (`/api/receipts/[appointmentId]`), and export _Receita Saúde_ CSV.
 - Public Self-Booking page (`/agendar/[slug]`): mobile-first public scheduling page showing only open, unblocked UTC-3 slots for Pro clinicians.
 - Billing page (`/billing`): Free vs. psiquia Pro plan status, appointment usage meter, Stripe Checkout (Monthly/Annual), and Stripe Customer Portal.
 
