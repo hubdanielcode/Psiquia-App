@@ -1,8 +1,11 @@
 "use server";
 
+import { logSafeError } from "@/lib/log-safe-error";
+
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { flexibleAppointmentInputSchema } from "@/lib/validations";
 import { FREE_APPOINTMENT_LIMIT, canCreateAppointment, isProSubscription } from "@/lib/billing";
 import {
@@ -17,6 +20,7 @@ import {
 } from "@/lib/clinic-utils";
 import { addDaysUTC3, formatDateDDMMYY } from "@/lib/date-utils";
 import { deleteAppointmentFromGoogleCalendar, pushAppointmentToGoogleCalendar } from "@/lib/google-calendar-sync";
+import { googleSyncErrorText } from "@/lib/google-sync-errors";
 import { normalizeConfirmationStatus, type ConfirmationStatus } from "@/lib/whatsapp-cloud";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { calculateLeadCommissionCents } from "@/lib/directory-utils";
@@ -85,8 +89,8 @@ function serializeAppointment(row: {
 }
 
 async function requireUserId(): Promise<string | null> {
-  const session = await auth();
-  return session?.user?.id ?? null;
+  const check = await requireProfessionalActionContext();
+  return check.ok ? check.userId : null;
 }
 
 async function syncAcquisitionLeadPaymentStatus(userId: string, appointmentId: string, isPaid: boolean, priceCents: number | null): Promise<void> {
@@ -172,9 +176,11 @@ export interface DashboardAppointmentsWindowDTO {
 }
 
 /**
- * Bounded appointment fetch for `/dashboard` SSR: loads [today - 90d, today + 180d]
+ * Bounded appointment fetch for `/painel` SSR: loads `[today - 90d, today + 180d]`
  * plus any unpaid balances (capped at 500 rows) so large accounts never perform
  * unbounded full-table loads into memory.
+ *
+ * @returns {@link DashboardAppointmentsWindowDTO} containing appointments, historical flag, and UTC window bounds.
  */
 export async function getDashboardAppointmentsForCurrentUser(): Promise<DashboardAppointmentsWindowDTO> {
   const userId = await requireUserId();
@@ -220,6 +226,9 @@ export async function getDashboardAppointmentsForCurrentUser(): Promise<Dashboar
 /**
  * On-demand paginated/range fetch when the clinician navigates outside the initial
  * dashboard date window or requests older historical appointments.
+ *
+ * @param input - Optional ISO date bounds (`startIso`, `endIso`) and row cap (`take`, clamped to `20..500`).
+ * @returns {@link ActionResult} carrying the matching serialized {@link AppointmentDTO} list.
  */
 export async function getAppointmentsInRangeAction(input?: {
   startIso?: string;
@@ -258,11 +267,22 @@ export async function getAppointmentsInRangeAction(input?: {
   };
 }
 
+/**
+ * Reads the signed-in professional's appointments for the interface.
+ *
+ * @returns The owned appointments, newest first.
+ */
 export async function getAppointmentsForCurrentUser(): Promise<AppointmentDTO[]> {
   const { appointments } = await getDashboardAppointmentsForCurrentUser();
   return appointments;
 }
 
+/**
+ * Creates one appointment, enforcing ownership, the Free limit, working hours, conflicts, and packages.
+ *
+ * @param input - The appointment fields validated by the flexible appointment schema.
+ * @returns The created appointment on success, or a PT-BR failure message.
+ */
 export async function createAppointmentAction(input: {
   name: string;
   dateFormatted: string;
@@ -302,7 +322,7 @@ export async function createAppointmentAction(input: {
     if (!canCreateAppointment(isPro, currentCount)) {
       return {
         success: false,
-        message: `Você atingiu o limite de ${FREE_APPOINTMENT_LIMIT} agendamentos do plano Gratuito. Faça upgrade para o psiquia Pro para criar agendamentos ilimitados.`,
+        message: `Você atingiu o limite de ${FREE_APPOINTMENT_LIMIT} agendamentos do plano Gratuito. Faça upgrade para o Psiquia Pro para criar agendamentos ilimitados.`,
       };
     }
 
@@ -375,9 +395,9 @@ export async function createAppointmentAction(input: {
 
     const synced = await pushAppointmentToGoogleCalendar(userId, created);
 
-    revalidatePath("/dashboard");
-    revalidatePath("/billing");
-    revalidatePath("/patients");
+    revalidatePath("/painel");
+    revalidatePath("/planos");
+    revalidatePath("/pacientes");
     return {
       success: true,
       message: shouldDebitPackage
@@ -390,7 +410,7 @@ export async function createAppointmentAction(input: {
       }),
     };
   } catch (error) {
-    console.error("createAppointmentAction error:", error);
+    logSafeError("createAppointmentAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível salvar o agendamento agora. Tente novamente em instantes."),
@@ -398,6 +418,12 @@ export async function createAppointmentAction(input: {
   }
 }
 
+/**
+ * Creates a Pro recurring series, validating every occurrence for working hours and conflicts.
+ *
+ * @param input - The series fields, including frequency and occurrence count.
+ * @returns The created appointments on success, or a PT-BR failure message.
+ */
 export async function createAppointmentSeriesAction(input: {
   name: string;
   dateFormatted: string;
@@ -434,7 +460,7 @@ export async function createAppointmentSeriesAction(input: {
     if (!isProSubscription(subscription)) {
       return {
         success: false,
-        message: "Séries recorrentes (semanais e quinzenais) são exclusivas do psiquia Pro.",
+        message: "Séries recorrentes (semanais e quinzenais) são exclusivas do Psiquia Pro.",
       };
     }
 
@@ -523,9 +549,9 @@ export async function createAppointmentSeriesAction(input: {
       }),
     );
 
-    revalidatePath("/dashboard");
-    revalidatePath("/billing");
-    revalidatePath("/patients");
+    revalidatePath("/painel");
+    revalidatePath("/planos");
+    revalidatePath("/pacientes");
 
     const freqLabel = frequency === "MONTHLY" ? "mensais" : frequency === "BIWEEKLY" ? "quinzenais" : "semanais";
     return {
@@ -534,7 +560,7 @@ export async function createAppointmentSeriesAction(input: {
       data: syncedRows.map(serializeAppointment),
     };
   } catch (error) {
-    console.error("createAppointmentSeriesAction error:", error);
+    logSafeError("createAppointmentSeriesAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível criar a série recorrente agora."),
@@ -542,6 +568,13 @@ export async function createAppointmentSeriesAction(input: {
   }
 }
 
+/**
+ * Updates an owned appointment, re-checking working hours and conflicts when the slot moves.
+ *
+ * @param id - The appointment to update.
+ * @param input - The updated appointment fields.
+ * @returns The updated appointment on success, or a PT-BR failure message.
+ */
 export async function updateAppointmentAction(
   id: string,
   input: {
@@ -652,9 +685,9 @@ export async function updateAppointmentAction(
 
     const synced = await pushAppointmentToGoogleCalendar(userId, updated);
 
-    revalidatePath("/dashboard");
-    revalidatePath("/patients");
-    revalidatePath("/marketing");
+    revalidatePath("/painel");
+    revalidatePath("/pacientes");
+    revalidatePath("/divulgacao");
     return {
       success: true,
       message: `Agendamento atualizado para ${parsed.data.dateFormatted}.`,
@@ -665,7 +698,7 @@ export async function updateAppointmentAction(
       }),
     };
   } catch (error) {
-    console.error("updateAppointmentAction error:", error);
+    logSafeError("updateAppointmentAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível atualizar o agendamento agora. Tente novamente em instantes."),
@@ -673,6 +706,13 @@ export async function updateAppointmentAction(
   }
 }
 
+/**
+ * Marks an owned appointment as paid or unpaid and keeps the referral lead in sync.
+ *
+ * @param id - The appointment to update.
+ * @param isPaid - The new payment state.
+ * @returns The updated appointment on success, or a PT-BR failure message.
+ */
 export async function toggleAppointmentPaidAction(id: string, isPaid: boolean): Promise<ActionResult<AppointmentDTO>> {
   const userId = await requireUserId();
   if (!userId) {
@@ -695,16 +735,16 @@ export async function toggleAppointmentPaidAction(id: string, isPaid: boolean): 
 
     await syncAcquisitionLeadPaymentStatus(userId, updated.id, updated.isPaid, updated.priceCents);
 
-    revalidatePath("/dashboard");
-    revalidatePath("/patients");
-    revalidatePath("/marketing");
+    revalidatePath("/painel");
+    revalidatePath("/pacientes");
+    revalidatePath("/divulgacao");
     return {
       success: true,
       message: isPaid ? `Pagamento de ${updated.name} agendado como recebido.` : `Pagamento de ${updated.name} agendado como pendente.`,
       data: serializeAppointment(updated),
     };
   } catch (error) {
-    console.error("toggleAppointmentPaidAction error:", error);
+    logSafeError("toggleAppointmentPaidAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível atualizar o pagamento agora. Tente novamente em instantes."),
@@ -712,6 +752,13 @@ export async function toggleAppointmentPaidAction(id: string, isPaid: boolean): 
   }
 }
 
+/**
+ * Deletes an owned appointment, or every future occurrence of its series, and its Google events.
+ *
+ * @param id - The appointment to delete.
+ * @param scope - `single` for one occurrence, `future` for the rest of the series.
+ * @returns The deleted IDs on success, or a PT-BR failure message.
+ */
 export async function deleteAppointmentAction(id: string, scope: "single" | "future" = "single"): Promise<ActionResult<{ deletedIds: string[] }>> {
   const userId = await requireUserId();
   if (!userId) {
@@ -749,10 +796,10 @@ export async function deleteAppointmentAction(id: string, scope: "single" | "fut
 
       await Promise.all(targets.filter((t) => Boolean(t.googleEventId)).map((t) => deleteAppointmentFromGoogleCalendar(userId, t.googleEventId)));
 
-      revalidatePath("/dashboard");
-      revalidatePath("/billing");
-      revalidatePath("/patients");
-      revalidatePath("/marketing");
+      revalidatePath("/painel");
+      revalidatePath("/planos");
+      revalidatePath("/pacientes");
+      revalidatePath("/divulgacao");
       return {
         success: true,
         message: `${deletedIds.length} sessões da série de ${existing.name} excluídas.`,
@@ -770,17 +817,17 @@ export async function deleteAppointmentAction(id: string, scope: "single" | "fut
       await deleteAppointmentFromGoogleCalendar(userId, existing.googleEventId);
     }
 
-    revalidatePath("/dashboard");
-    revalidatePath("/billing");
-    revalidatePath("/patients");
-    revalidatePath("/marketing");
+    revalidatePath("/painel");
+    revalidatePath("/planos");
+    revalidatePath("/pacientes");
+    revalidatePath("/divulgacao");
     return {
       success: true,
       message: `Agendamento de ${existing.name} excluído.`,
       data: { deletedIds: [existing.id] },
     };
   } catch (error) {
-    console.error("deleteAppointmentAction error:", error);
+    logSafeError("deleteAppointmentAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível excluir o agendamento agora. Tente novamente em instantes."),
@@ -791,6 +838,9 @@ export async function deleteAppointmentAction(id: string, scope: "single" | "fut
 /**
  * Generates (or refreshes) a Google Meet telehealth room for an existing appointment
  * via the clinician's connected Google Calendar integration.
+ *
+ * @param id - UUID of the appointment owned by the authenticated professional.
+ * @returns {@link ActionResult} containing the updated {@link AppointmentDTO} with its `meetLink`, or a PT-BR error message.
  */
 export async function generateAppointmentMeetLinkAction(id: string): Promise<ActionResult<AppointmentDTO>> {
   const userId = await requireUserId();
@@ -821,10 +871,11 @@ export async function generateAppointmentMeetLinkAction(id: string): Promise<Act
         where: { userId },
         select: { lastSyncError: true },
       });
+      const syncWarning = googleSyncErrorText(refreshedIntegration?.lastSyncError);
       return {
         success: false,
-        message: refreshedIntegration?.lastSyncError
-          ? `Não foi possível gerar o link do Google Meet: ${refreshedIntegration.lastSyncError}`
+        message: syncWarning
+          ? `Não foi possível gerar o link do Google Meet: ${syncWarning}`
           : "Não foi possível gerar o link do Google Meet agora. Verifique sua conexão em Integrações.",
       };
     }
@@ -833,7 +884,7 @@ export async function generateAppointmentMeetLinkAction(id: string): Promise<Act
       where: { id: existing.id },
     });
 
-    revalidatePath("/dashboard");
+    revalidatePath("/painel");
     return {
       success: true,
       message: "Sala do Google Meet gerada com sucesso!",
@@ -846,7 +897,7 @@ export async function generateAppointmentMeetLinkAction(id: string): Promise<Act
       ),
     };
   } catch (error) {
-    console.error("generateAppointmentMeetLinkAction error:", error);
+    logSafeError("generateAppointmentMeetLinkAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível gerar o link do Google Meet agora."),

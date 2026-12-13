@@ -4,14 +4,14 @@ import { LegalDocumentShell, LegalSection, type LegalTocItem } from "@/component
 import { LEGAL_OPERATOR, LEGAL_SUBPROCESSORS } from "@/lib/legal";
 
 export const metadata: Metadata = {
-  title: "Acordo de Processamento de Dados (DPA) — psiquia",
-  description: "Acordo de Processamento de Dados (DPA) sob a LGPD aplicável aos dados de pacientes inseridos por profissionais no psiquia.",
+  title: "Acordo de Processamento de Dados (DPA) — Psiquia",
+  description: "Acordo de Processamento de Dados (DPA) sob a LGPD aplicável aos dados de pacientes inseridos por profissionais no Psiquia.",
 };
 
 const TOC: readonly LegalTocItem[] = [
   { id: "objeto-papeis", label: "Objeto e Papéis das Partes (LGPD)" },
   { id: "escopo-dados", label: "Escopo, Categorias e Dados Sensíveis" },
-  { id: "obrigacoes-operador", label: "Obrigações do psiquia (Operador)" },
+  { id: "obrigacoes-operador", label: "Obrigações do Psiquia (Operador)" },
   { id: "obrigacoes-controlador", label: "Obrigações do Usuário (Controlador)" },
   { id: "suboperadores", label: "Suboperadores Autorizados" },
   { id: "seguranca-toms", label: "Medidas Técnicas e Organizacionais" },
@@ -25,7 +25,7 @@ export default function DataProcessingAgreementPage() {
       currentPath="/dpa"
       badgeLabel="DPA • Proteção de Dados de Pacientes"
       title="Acordo de Processamento de Dados (DPA)"
-      subtitle="Este Acordo integra os Termos de Uso do psiquia e regula o tratamento de dados pessoais de pacientes e clientes inseridos na agenda pelo profissional usuário, em conformidade com a LGPD (Lei nº 13.709/2018)."
+      subtitle="Este Acordo integra os Termos de Uso do Psiquia e regula o tratamento de dados pessoais de pacientes e clientes inseridos na agenda pelo profissional usuário, em conformidade com a LGPD (Lei nº 13.709/2018)."
       toc={TOC}
     >
       <LegalSection
@@ -50,14 +50,14 @@ export default function DataProcessingAgreementPage() {
             <tbody className="divide-y divide-[#E5E5E5]">
               <tr className="align-top">
                 <td className="px-4 py-3 font-bold text-[#282828]">Você (Profissional / Clínica)</td>
-                <td className="px-4 py-3 font-bold text-[#7A00AA]">Controlador (Art. 5º, VI)</td>
+                <td className="px-4 py-3 font-bold text-[#005EFF]">Controlador (Art. 5º, VI)</td>
                 <td className="px-4 py-3 text-[#282828]/80">
                   Decide quais dados de pacientes inserir na agenda, define a finalidade do atendimento, assegura a base legal adequada junto ao
                   paciente e responde às solicitações de seus titulares.
                 </td>
               </tr>
               <tr className="align-top">
-                <td className="px-4 py-3 font-bold text-[#282828]">{LEGAL_OPERATOR.companyName} (psiquia)</td>
+                <td className="px-4 py-3 font-bold text-[#282828]">{LEGAL_OPERATOR.companyName} (Psiquia)</td>
                 <td className="px-4 py-3 font-bold text-[#282828]">Operador (Art. 5º, VII)</td>
                 <td className="px-4 py-3 text-[#282828]/80">
                   Armazena e processa os dados de pacientes exclusivamente em nome do Controlador, segundo as instruções expressas pelo uso da
@@ -68,7 +68,7 @@ export default function DataProcessingAgreementPage() {
           </table>
         </div>
 
-        <p>Este DPA permanece vigente durante todo o período em que o psiquia tratar dados pessoais de pacientes em nome do Controlador.</p>
+        <p>Este DPA permanece vigente durante todo o período em que o Psiquia tratar dados pessoais de pacientes em nome do Controlador.</p>
       </LegalSection>
 
       <LegalSection
@@ -79,7 +79,7 @@ export default function DataProcessingAgreementPage() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
             <strong>Natureza e finalidade:</strong> armazenamento seguro, exibição em grade semanal e tabela, edição/exclusão de horários, controle
-            financeiro de status de pagamento e, no plano psiquia Pro, geração de lembretes e assistência administrativa por IA a pedido do
+            financeiro de status de pagamento e, no plano Psiquia Pro, geração de lembretes e assistência administrativa por IA a pedido do
             Controlador.
           </li>
           <li>
@@ -91,10 +91,10 @@ export default function DataProcessingAgreementPage() {
           </li>
         </ul>
 
-        <div className="rounded-xl border border-[#7A00AA]/25 bg-[#7A00AA]/5 p-4 text-xs leading-relaxed text-[#282828]">
-          <p className="font-bold text-[#7A00AA]">Restrição a Dados Pessoais Sensíveis de Saúde (Art. 5º, II e Art. 11 da LGPD)</p>
+        <div className="rounded-xl border border-[#005EFF]/25 bg-[#005EFF]/5 p-4 text-xs leading-relaxed text-[#282828]">
+          <p className="font-bold text-[#005EFF]">Restrição a Dados Pessoais Sensíveis de Saúde (Art. 5º, II e Art. 11 da LGPD)</p>
           <p className="mt-1">
-            O psiquia foi projetado exclusivamente para <strong>agendamento e organização financeira</strong>, não como prontuário eletrônico clínico.
+            O Psiquia foi projetado exclusivamente para <strong>agendamento e organização financeira</strong>, não como prontuário eletrônico clínico.
             O Controlador compromete-se a <strong>não inserir dados clínicos sensíveis</strong> (como diagnósticos, CID, exames, prescrições ou
             histórico médico detalhado) no campo livre de &quot;Observações&quot;. Caso o Controlador opte por registrar informações de saúde mesmo
             assim, assume integral responsabilidade pelo cumprimento do Art. 11 da LGPD e das normas do respectivo conselho profissional.
@@ -105,9 +105,9 @@ export default function DataProcessingAgreementPage() {
       <LegalSection
         id="obrigacoes-operador"
         number="03"
-        title="Obrigações do psiquia (Operador)"
+        title="Obrigações do Psiquia (Operador)"
       >
-        <p>Na qualidade de Operador, o psiquia obriga-se a:</p>
+        <p>Na qualidade de Operador, o Psiquia obriga-se a:</p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
             <strong>Instruções documentadas:</strong> tratar os dados de pacientes exclusivamente para fornecer e manter a plataforma conforme as
@@ -137,7 +137,7 @@ export default function DataProcessingAgreementPage() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
             Possui base legal válida sob a LGPD (ex.: execução de contrato de prestação de serviços, tutela da saúde ou consentimento) para registrar
-            e gerenciar os dados de seus pacientes no psiquia;
+            e gerenciar os dados de seus pacientes no Psiquia;
           </li>
           <li>Informa seus pacientes de forma transparente sobre o uso de software de agendamento de terceiros;</li>
           <li>
@@ -153,10 +153,10 @@ export default function DataProcessingAgreementPage() {
         title="Suboperadores Autorizados e Transferência Internacional"
       >
         <p>
-          O Controlador concede autorização geral para que o psiquia utilize os suboperadores essenciais listados abaixo (também descritos na{" "}
+          O Controlador concede autorização geral para que o Psiquia utilize os suboperadores essenciais listados abaixo (também descritos na{" "}
           <Link
             href="/privacidade#subprocessadores"
-            className="font-semibold text-[#7A00AA] hover:underline"
+            className="font-semibold text-[#005EFF] hover:underline"
           >
             Política de Privacidade
           </Link>
@@ -183,7 +183,7 @@ export default function DataProcessingAgreementPage() {
         title="Medidas Técnicas e Organizacionais de Segurança (TOMs)"
       >
         <p>
-          Em conformidade com o Art. 46 da LGPD, o psiquia adota medidas técnicas e administrativas aptas a proteger os dados de pacientes contra
+          Em conformidade com o Art. 46 da LGPD, o Psiquia adota medidas técnicas e administrativas aptas a proteger os dados de pacientes contra
           acessos não autorizados e situações acidentais ou ilícitas:
         </p>
         <ul className="list-disc space-y-1.5 pl-5">
@@ -210,7 +210,7 @@ export default function DataProcessingAgreementPage() {
         title="Notificação de Incidentes de Segurança"
       >
         <p>
-          Caso o psiquia tome conhecimento de um incidente de segurança confirmado que afete dados pessoais de pacientes sob custódia do Controlador,
+          Caso o Psiquia tome conhecimento de um incidente de segurança confirmado que afete dados pessoais de pacientes sob custódia do Controlador,
           notificaremos o Controlador sem demora injustificada — buscando fazê-lo em até <strong>48 (quarenta e oito) horas úteis</strong> após a
           confirmação — fornecendo informações disponíveis sobre a natureza do incidente, os dados potencialmente afetados e as medidas de contenção
           adotadas, de modo a apoiar eventual comunicação à ANPD e aos titulares (Art. 48 da LGPD).
@@ -223,14 +223,14 @@ export default function DataProcessingAgreementPage() {
         title="Assistência a Direitos de Titulares, Devolução e Exclusão"
       >
         <p>
-          O Controlador pode visualizar, corrigir e excluir individualmente qualquer agendamento de paciente diretamente no painel do psiquia a
+          O Controlador pode visualizar, corrigir e excluir individualmente qualquer agendamento de paciente diretamente no painel do Psiquia a
           qualquer momento.
         </p>
         <p>
           Ao encerrar sua conta, o Controlador pode solicitar a exclusão definitiva de todos os dados de pacientes armazenados pelo e-mail{" "}
           <a
             href={`mailto:${LEGAL_OPERATOR.privacyEmail}`}
-            className="font-semibold text-[#7A00AA] hover:underline"
+            className="font-semibold text-[#005EFF] hover:underline"
           >
             {LEGAL_OPERATOR.privacyEmail}
           </a>

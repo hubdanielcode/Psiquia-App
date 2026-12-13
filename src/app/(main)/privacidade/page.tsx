@@ -5,9 +5,9 @@ import { CookieSettingsButton } from "@/components/legal/cookie-consent-provider
 import { LEGAL_COOKIES, LEGAL_OPERATOR, LEGAL_SUBPROCESSORS } from "@/lib/legal";
 
 export const metadata: Metadata = {
-  title: "Política de Privacidade e Cookies — psiquia",
+  title: "Política de Privacidade e Cookies — Psiquia",
   description:
-    "Saiba como o psiquia coleta, usa e protege seus dados pessoais conforme a LGPD, nossa lista de subprocessadores e nosso aviso de cookies.",
+    "Saiba como o Psiquia coleta, usa e protege seus dados pessoais conforme a LGPD, nossa lista de subprocessadores e nosso aviso de cookies.",
 };
 
 const TOC: readonly LegalTocItem[] = [
@@ -28,7 +28,7 @@ export default function PrivacyPolicyPage() {
       currentPath="/privacidade"
       badgeLabel="Privacidade & LGPD"
       title="Política de Privacidade e Aviso de Cookies"
-      subtitle="Explicamos de forma clara e transparente quais dados tratamos no psiquia, com quais subprocessadores compartilhamos informações para operar a plataforma, seus direitos sob a LGPD e como utilizamos cookies."
+      subtitle="Explicamos de forma clara e transparente quais dados tratamos no Psiquia, com quais subprocessadores compartilhamos informações para operar a plataforma, seus direitos sob a LGPD e como utilizamos cookies."
       toc={TOC}
     >
       <LegalSection
@@ -44,15 +44,15 @@ export default function PrivacyPolicyPage() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
             <strong>Dados da sua conta de usuário (Controlador):</strong> para os dados de cadastro, login e assinatura do profissional que utiliza o
-            psiquia, atuamos como <strong>Controlador</strong>.
+            Psiquia, atuamos como <strong>Controlador</strong>.
           </li>
           <li>
             <strong>Dados dos seus pacientes inseridos na agenda (Operador):</strong> para os dados de pacientes que você cadastra em seus
-            agendamentos, <strong>você (profissional ou clínica) é o Controlador</strong> e o psiquia atua exclusivamente como{" "}
+            agendamentos, <strong>você (profissional ou clínica) é o Controlador</strong> e o Psiquia atua exclusivamente como{" "}
             <strong>Operador</strong>, regido pelo nosso{" "}
             <Link
               href="/dpa"
-              className="font-semibold text-[#7A00AA] hover:underline"
+              className="font-semibold text-[#005EFF] hover:underline"
             >
               Acordo de Processamento de Dados (DPA)
             </Link>
@@ -74,7 +74,7 @@ export default function PrivacyPolicyPage() {
             foto de perfil).
           </li>
           <li>
-            <strong>Dados de assinatura e faturamento:</strong> plano ativo (Gratuito ou psiquia Pro), periodicidade (mensal ou anual), status da
+            <strong>Dados de assinatura e faturamento:</strong> plano ativo (Gratuito ou Psiquia Pro), periodicidade (mensal ou anual), status da
             assinatura, data de renovação e identificadores técnicos gerados pelo <strong>Stripe</strong>. Não temos acesso nem armazenamos o número
             completo do seu cartão de crédito ou CVV.
           </li>
@@ -98,7 +98,7 @@ export default function PrivacyPolicyPage() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
             <strong>Execução de contrato (Art. 7º, V):</strong> criar e autenticar sua conta, exibir e salvar sua agenda semanal, operar o Assistente
-            Virtual (no plano psiquia Pro) e processar assinaturas/cancelamentos.
+            Virtual (no plano Psiquia Pro) e processar assinaturas/cancelamentos.
           </li>
           <li>
             <strong>Cumprimento de obrigação legal ou regulatória (Art. 7º, II):</strong> atendimento a exigências fiscais, contábeis, do Código de
@@ -123,7 +123,7 @@ export default function PrivacyPolicyPage() {
         number="04"
         title="Subprocessadores e Provedores de Infraestrutura"
       >
-        <p>Para oferecer o psiquia com segurança, escalabilidade e alta disponibilidade, contamos com os seguintes subprocessadores essenciais:</p>
+        <p>Para oferecer o Psiquia com segurança, escalabilidade e alta disponibilidade, contamos com os seguintes subprocessadores essenciais:</p>
 
         <div className="overflow-x-auto rounded-xl border border-[#E5E5E5]">
           <table className="w-full text-left text-xs">
@@ -147,7 +147,7 @@ export default function PrivacyPolicyPage() {
                       href={sub.privacyUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-1 inline-block text-[11px] font-semibold text-[#7A00AA] hover:underline"
+                      className="mt-1 inline-block text-[11px] font-semibold text-[#005EFF] hover:underline"
                     >
                       Política de Privacidade ↗
                     </a>
@@ -162,7 +162,7 @@ export default function PrivacyPolicyPage() {
         </div>
 
         <p className="text-xs text-[#282828]/65">
-          Nota sobre o <strong>Google Gemini API</strong>: no plano psiquia Pro, somente o contexto estritamente necessário da agenda é enviado à API
+          Nota sobre o <strong>Google Gemini API</strong>: no plano Psiquia Pro, somente o contexto estritamente necessário da agenda é enviado à API
           quando o usuário interage com o Copiloto IA. Os dados são utilizados exclusivamente para gerar a resposta solicitada no momento.
         </p>
       </LegalSection>
@@ -229,7 +229,7 @@ export default function PrivacyPolicyPage() {
           Para exercer qualquer direito, envie um e-mail para{" "}
           <a
             href={`mailto:${LEGAL_OPERATOR.privacyEmail}`}
-            className="font-semibold text-[#7A00AA] hover:underline"
+            className="font-semibold text-[#005EFF] hover:underline"
           >
             {LEGAL_OPERATOR.privacyEmail}
           </a>
@@ -245,7 +245,7 @@ export default function PrivacyPolicyPage() {
         title="Aviso de Cookies"
       >
         <p>
-          Cookies são pequenos arquivos de texto armazenados pelo navegador para garantir o funcionamento seguro da aplicação. O psiquia adota uma
+          Cookies são pequenos arquivos de texto armazenados pelo navegador para garantir o funcionamento seguro da aplicação. O Psiquia adota uma
           política minimalista: utilizamos <strong>apenas cookies estritamente necessários</strong> para autenticação, segurança e processamento de
           pagamento.
         </p>
@@ -269,7 +269,7 @@ export default function PrivacyPolicyPage() {
                   key={cookie.name}
                   className="align-top"
                 >
-                  <td className="px-4 py-3 font-mono text-[11px] font-semibold text-[#7A00AA]">{cookie.name}</td>
+                  <td className="px-4 py-3 font-mono text-[11px] font-semibold text-[#005EFF]">{cookie.name}</td>
                   <td className="px-4 py-3 font-semibold text-[#282828]">{cookie.provider}</td>
                   <td className="px-4 py-3 text-[#282828]/80">{cookie.category}</td>
                   <td className="px-4 py-3 text-[#282828]/75">
@@ -313,7 +313,7 @@ export default function PrivacyPolicyPage() {
             <strong>E-mail de Privacidade:</strong>{" "}
             <a
               href={`mailto:${LEGAL_OPERATOR.privacyEmail}`}
-              className="font-semibold text-[#7A00AA] hover:underline"
+              className="font-semibold text-[#005EFF] hover:underline"
             >
               {LEGAL_OPERATOR.privacyEmail}
             </a>

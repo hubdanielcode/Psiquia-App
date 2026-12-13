@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] text-[#1E1B29] shadow-var(--shadow-sm)", className)}
+    className={cn("rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] text-[#0F1D3A] shadow-var(--shadow-sm)", className)}
     {...props}
   />
 ));
@@ -22,7 +22,7 @@ CardHeader.displayName = "CardHeader";
 const CardTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTMLHeadingElement>>(({ className, ...props }, ref) => (
   <h3
     ref={ref}
-    className={cn("text-lg font-semibold tracking-[-0.02em] text-[#1E1B29]", className)}
+    className={cn("text-lg font-semibold tracking-[-0.02em] text-[#0F1D3A]", className)}
     {...props}
   />
 ));
@@ -31,7 +31,7 @@ CardTitle.displayName = "CardTitle";
 const CardDescription = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLParagraphElement>>(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn("text-sm text-[#5B566E]", className)}
+    className={cn("text-sm text-[#51607A]", className)}
     {...props}
   />
 ));

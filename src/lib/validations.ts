@@ -83,13 +83,36 @@ export const appointmentInputSchema = z
 export type AppointmentInput = z.input<typeof appointmentInputSchema>;
 export type ValidatedAppointment = z.output<typeof appointmentInputSchema>;
 
+export const PASSWORD_MIN_LENGTH = 8;
+
+/** bcrypt only reads the first 72 bytes, so the ceiling is measured in UTF-8 bytes. */
+export const PASSWORD_MAX_BYTES = 72;
+
+export const newPasswordSchema = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, "A senha deve ter pelo menos 8 caracteres.")
+  .regex(/\p{Lu}/u, "Inclua pelo menos uma letra maiúscula.")
+  .regex(/\p{Ll}/u, "Inclua pelo menos uma letra minúscula.")
+  .regex(/\d/, "Inclua pelo menos um número.")
+  .refine(
+    (value) => new TextEncoder().encode(value).length <= PASSWORD_MAX_BYTES,
+    "A senha é muito longa (máximo de 72 bytes; acentos e emojis ocupam mais de um)."
+  );
+
 export const signInSchema = z.object({
   email: z
     .string()
     .trim()
     .toLowerCase()
     .regex(REGEX.EMAIL, "Informe um endereço de e-mail válido."),
-  password: z.string().min(6, "A senha deve ter pelo menos 6 caracteres."),
+  // Sign-in never applies the password policy, so existing users are not locked out.
+  password: z
+    .string()
+    .min(1, "Informe sua senha.")
+    .refine(
+      (value) => new TextEncoder().encode(value).length <= PASSWORD_MAX_BYTES,
+      "A senha é muito longa."
+    ),
 });
 
 export const signUpSchema = z
@@ -105,7 +128,7 @@ export const signUpSchema = z
       .trim()
       .toLowerCase()
       .regex(REGEX.EMAIL, "Informe um endereço de e-mail válido."),
-    password: z.string().min(6, "A senha deve ter pelo menos 6 caracteres.").max(72, "A senha deve ter no máximo 72 caracteres."),
+    password: newPasswordSchema,
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -123,8 +146,8 @@ export const requestPasswordResetSchema = z.object({
 
 export const confirmPasswordResetSchema = z
   .object({
-    token: z.string().min(10, "Token de recuperação inválido."),
-    password: z.string().min(6, "A nova senha deve ter pelo menos 6 caracteres.").max(72, "A senha deve ter no máximo 72 caracteres."),
+    token: z.string().regex(/^[0-9a-f]{64}$/, "Token de recuperação inválido."),
+    password: newPasswordSchema,
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -424,7 +447,7 @@ export const bookingAndFiscalProfileSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["professionalRegistry"],
-        message: "Registro profissional inválido (ex: CRP 06/123456 ou CRM-SP 123456).",
+        message: "Registro CRP inválido (ex.: CRP 06/123456).",
       });
     }
     if (data.professionalCpf && data.professionalCpf.length > 0 && !isValidCPF(data.professionalCpf)) {

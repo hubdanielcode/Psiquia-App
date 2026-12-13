@@ -27,7 +27,7 @@ test("exposes all four required legal navigation routes with complete metadata",
 test("exposes valid operator identification, version, and UTC-3 DD/MM/YY last-updated date", () => {
   assert.ok(parseDDMMYYToUTC3Date(LEGAL_LAST_UPDATED, 12) instanceof Date);
   assert.ok(LEGAL_VERSION.trim().length > 0);
-  assert.equal(LEGAL_OPERATOR.brandName, "psiquia");
+  assert.equal(LEGAL_OPERATOR.brandName, "Psiquia");
   assert.ok(LEGAL_OPERATOR.companyName.trim().length > 0);
   assert.ok(LEGAL_OPERATOR.cnpj.trim().length > 0);
   assert.ok(LEGAL_OPERATOR.address.trim().length > 0);

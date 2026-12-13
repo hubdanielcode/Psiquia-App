@@ -100,6 +100,7 @@ async function resizeAvatarFile(file: File): Promise<string> {
 export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
   const router = useRouter();
   const { openSettings: openCookieSettings } = useCookieConsent();
+  const isProfessional = initialData.canAccessProfessional;
 
   // Basic account & photo state
   const [name, setName] = React.useState(initialData.name);
@@ -233,21 +234,21 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
       title: "Recibos e Agenda Online",
       description: "Configure seu link de agendamento, CPF profissional, chave Pix e emissão de recibos.",
       icon: FileText,
-      iconBg: "bg-[#F3E8FA] text-[#7A00AA]",
+      iconBg: "bg-[#EBF3FF] text-[#005EFF]",
       status: initialData.bookingEnabled ? "Agenda ativa" : "Não ativada",
       statusPositive: initialData.bookingEnabled,
     },
     {
-      href: "/marketing",
+      href: "/divulgacao",
       title: "Divulgar meu consultório",
       description: "Ative sua presença na Vitrine de Psicólogos e compartilhe sua agenda sem taxas.",
       icon: Megaphone,
-      iconBg: "bg-[#F3E8FA] text-[#7A00AA]",
+      iconBg: "bg-[#EBF3FF] text-[#005EFF]",
       status: initialData.directoryListed ? "Na Vitrine" : "Oculto",
       statusPositive: initialData.directoryListed,
     },
     {
-      href: "/integrations",
+      href: "/integracoes",
       title: "Integrações (WhatsApp & Meet)",
       description: "Conecte o Google Agenda/Meet e ative lembretes automáticos de confirmação no WhatsApp.",
       icon: Plug,
@@ -256,12 +257,12 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
       statusPositive: initialData.googleCalendarConnected || initialData.whatsappRemindersEnabled,
     },
     {
-      href: "/billing",
+      href: "/planos",
       title: "Plano e Cobrança",
-      description: "Acompanhe seu plano atual, limite de agendamentos, faturas e assinatura psiquia Pro.",
+      description: "Acompanhe seu plano atual, limite de agendamentos, faturas e assinatura Psiquia Pro.",
       icon: CreditCard,
-      iconBg: "bg-[#EEEDF5] text-[#1E1B29]",
-      status: initialData.isPro ? "psiquia Pro" : "Plano Gratuito",
+      iconBg: "bg-[#EBF0F8] text-[#0F1D3A]",
+      status: initialData.isPro ? "Psiquia Pro" : "Plano Gratuito",
       statusPositive: initialData.isPro,
     },
   ];
@@ -270,22 +271,26 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="space-y-1.5">
-        <Badge className="rounded-full bg-[#F3E8FA] text-[#7A00AA] hover:bg-[#F3E8FA]">
+        <Badge className="rounded-full bg-[#EBF3FF] text-[#005EFF] hover:bg-[#EBF3FF]">
           <User className="mr-1 h-3 w-3" />
-          Conta e Consultório
+          {isProfessional ? "Conta e Consultório" : "Minha Conta"}
         </Badge>
-        <h1 className="text-2xl font-bold tracking-tight text-[#1E1B29] sm:text-3xl">Meu Perfil</h1>
-        <p className="text-sm text-[#5B566E]">
-          Atualize sua foto, seus dados exibidos na Vitrine de Psicólogos e acesse as configurações do seu consultório.
+        <h1 className="text-2xl font-bold tracking-tight text-[#0F1D3A] sm:text-3xl">Meu Perfil</h1>
+        <p className="text-sm text-[#51607A]">
+          {isProfessional
+            ? "Atualize sua foto, seus dados exibidos na Vitrine de Psicólogos e acesse as configurações do seu consultório."
+            : "Atualize sua foto, seu nome completo e suas preferências de privacidade."}
         </p>
       </div>
 
       {/* Profile Photo & Basic Details */}
-      <Card className="rounded-2xl border-[#E4E2EE] shadow-xs">
+      <Card className="rounded-2xl border-[#DFE6F2] shadow-xs">
         <CardHeader className="pb-4">
-          <CardTitle className="text-lg font-bold text-[#1E1B29]">Foto de perfil e identificação</CardTitle>
-          <CardDescription className="text-[#5B566E]">
-            Sua foto aparece na Vitrine de Psicólogos, na sua página de agendamento online e no topo da sua conta.
+          <CardTitle className="text-lg font-bold text-[#0F1D3A]">Foto de perfil e identificação</CardTitle>
+          <CardDescription className="text-[#51607A]">
+            {isProfessional
+              ? "Sua foto aparece na Vitrine de Psicólogos, na sua página de agendamento online e no topo da sua conta."
+              : "Seu nome completo e sua foto são usados na sua conta e ao agendar consultas no Psiquia."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -294,8 +299,8 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
             className="space-y-6"
           >
             {/* Avatar uploader row */}
-            <div className="flex flex-col items-start gap-5 rounded-2xl border border-[#E4E2EE] bg-[#F6F5FA]/70 p-5 sm:flex-row sm:items-center">
-              <div className="relative h-22 w-22 shrink-0 overflow-hidden rounded-full border-2 border-white bg-[#F3E8FA] shadow-sm">
+            <div className="flex flex-col items-start gap-5 rounded-2xl border border-[#DFE6F2] bg-[#F5F8FD]/70 p-5 sm:flex-row sm:items-center">
+              <div className="relative h-22 w-22 shrink-0 overflow-hidden rounded-full border-2 border-white bg-[#EBF3FF] shadow-sm">
                 {image ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -304,14 +309,14 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
                     className="h-full w-full object-cover rounded-full"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-2xl font-bold text-[#7A00AA]">{initials}</div>
+                  <div className="flex h-full w-full items-center justify-center text-2xl font-bold text-[#005EFF]">{initials}</div>
                 )}
               </div>
 
               <div className="flex-1 space-y-2.5">
                 <div>
-                  <p className="text-sm font-semibold text-[#1E1B29]">Foto profissional</p>
-                  <p className="text-xs leading-relaxed text-[#5B566E]">
+                  <p className="text-sm font-semibold text-[#0F1D3A]">Foto profissional</p>
+                  <p className="text-xs leading-relaxed text-[#51607A]">
                     Envie uma foto nítida do seu rosto (JPG, PNG ou WebP). Ajustamos automaticamente o recorte para ficar bem alinhado.
                   </p>
                 </div>
@@ -332,9 +337,9 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
                     className="h-9 gap-1.5 rounded-xl bg-white text-xs font-semibold"
                   >
                     {processingPhoto ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7A00AA]" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#005EFF]" />
                     ) : (
-                      <Camera className="h-3.5 w-3.5 text-[#7A00AA]" />
+                      <Camera className="h-3.5 w-3.5 text-[#005EFF]" />
                     )}
                     {image ? "Alterar foto" : "Adicionar foto"}
                   </Button>
@@ -344,7 +349,7 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
                       size="sm"
                       variant="ghost"
                       onClick={() => setImage(null)}
-                      className="h-9 gap-1.5 rounded-xl text-xs font-medium text-[#5B566E] hover:text-[#C62828]"
+                      className="h-9 gap-1.5 rounded-xl text-xs font-medium text-[#51607A] hover:text-[#C62828]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       Remover foto
@@ -359,7 +364,7 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
               <div className="space-y-1.5">
                 <Label
                   htmlFor="profile-name"
-                  className="text-xs font-semibold text-[#1E1B29]"
+                  className="text-xs font-semibold text-[#0F1D3A]"
                 >
                   Nome completo
                 </Label>
@@ -380,7 +385,7 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
               <div className="space-y-1.5">
                 <Label
                   htmlFor="profile-email"
-                  className="text-xs font-semibold text-[#1E1B29]"
+                  className="text-xs font-semibold text-[#0F1D3A]"
                 >
                   E-mail da conta
                 </Label>
@@ -388,7 +393,7 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
                   id="profile-email"
                   value={initialData.email}
                   disabled
-                  className="h-10 rounded-xl bg-[#F6F5FA] text-[#5B566E]"
+                  className="h-10 rounded-xl bg-[#F5F8FD] text-[#51607A]"
                 />
                 {initialData.professionalRegistry && (
                   <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0F766E]">
@@ -399,11 +404,11 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
               </div>
             </div>
 
-            <div className="flex items-center justify-end border-t border-[#E4E2EE] pt-4">
+            <div className="flex items-center justify-end border-t border-[#DFE6F2] pt-4">
               <Button
                 type="submit"
                 disabled={savingAccount || processingPhoto || !hasAccountChanges}
-                className="h-10 w-full rounded-xl bg-[#7A00AA] px-6 font-semibold text-white hover:bg-[#65008E] sm:w-auto"
+                className="h-10 w-full rounded-xl bg-[#005EFF] px-6 font-semibold text-white hover:bg-[#004AD4] sm:w-auto"
               >
                 {savingAccount ? (
                   <>
@@ -419,23 +424,24 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
         </CardContent>
       </Card>
 
-      {/* Public Professional Profile (Vitrine de Psicólogos) */}
-      <Card className="rounded-2xl border-[#E4E2EE] shadow-xs">
+      {/* Public Professional Profile (Vitrine de Psicólogos) — only for psychologists with CRP */}
+      {isProfessional && (
+        <Card className="rounded-2xl border-[#DFE6F2] shadow-xs">
         <CardHeader className="pb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-1">
-              <CardTitle className="flex items-center gap-2 text-lg font-bold text-[#1E1B29]">
-                <BriefcaseMedical className="h-4.5 w-4.5 text-[#7A00AA]" />
+              <CardTitle className="flex items-center gap-2 text-lg font-bold text-[#0F1D3A]">
+                <BriefcaseMedical className="h-4.5 w-4.5 text-[#005EFF]" />
                 Dados profissionais na Vitrine
               </CardTitle>
-              <CardDescription className="text-[#5B566E]">
+              <CardDescription className="text-[#51607A]">
                 Edite as informações que os pacientes veem na página de Psicólogos e na sua agenda online.
               </CardDescription>
             </div>
             <Badge
               variant="outline"
               className={`rounded-full text-xs font-medium ${
-                initialData.directoryListed ? "border-[#0D9488]/30 bg-[#ECFDFB] text-[#0F766E]" : "border-[#E4E2EE] bg-[#F6F5FA] text-[#5B566E]"
+                initialData.directoryListed ? "border-[#0D9488]/30 bg-[#ECFDFB] text-[#0F766E]" : "border-[#DFE6F2] bg-[#F5F8FD] text-[#51607A]"
               }`}
             >
               {initialData.directoryListed ? "Visível na Vitrine" : "Oculto na Vitrine"}
@@ -451,7 +457,7 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
               <div className="space-y-1.5">
                 <Label
                   htmlFor="prof-title"
-                  className="text-xs font-semibold text-[#1E1B29]"
+                  className="text-xs font-semibold text-[#0F1D3A]"
                 >
                   Título profissional
                 </Label>
@@ -468,9 +474,9 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
               <div className="space-y-1.5">
                 <Label
                   htmlFor="prof-registry"
-                  className="text-xs font-semibold text-[#1E1B29]"
+                  className="text-xs font-semibold text-[#0F1D3A]"
                 >
-                  Registro (CRP / CRM / CRN)
+                  Registro (CRP)
                 </Label>
                 <Input
                   id="prof-registry"
@@ -485,12 +491,12 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
               <div className="space-y-1.5">
                 <Label
                   htmlFor="prof-price"
-                  className="text-xs font-semibold text-[#1E1B29]"
+                  className="text-xs font-semibold text-[#0F1D3A]"
                 >
                   Valor da consulta (R$)
                 </Label>
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#5B566E]">R$</span>
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#51607A]">R$</span>
                   <Input
                     id="prof-price"
                     inputMode="numeric"
@@ -505,14 +511,14 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-[#1E1B29]">Como você atende</Label>
+                <Label className="text-xs font-semibold text-[#0F1D3A]">Como você atende</Label>
                 <Select
                   value={modality}
                   onValueChange={(v) => setModality(v as DirectoryModality)}
                 >
                   <SelectTrigger className="h-10 w-full rounded-xl">
                     <div className="flex min-w-0 items-center gap-2">
-                      <Video className="h-3.5 w-3.5 shrink-0 text-[#7A00AA]" />
+                      <Video className="h-3.5 w-3.5 shrink-0 text-[#005EFF]" />
                       <SelectValue />
                     </div>
                   </SelectTrigger>
@@ -525,14 +531,14 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-[#1E1B29]">Abordagem clínica</Label>
+                <Label className="text-xs font-semibold text-[#0F1D3A]">Abordagem clínica</Label>
                 <Select
                   value={approach}
                   onValueChange={setApproach}
                 >
                   <SelectTrigger className="h-10 w-full rounded-xl">
                     <div className="flex min-w-0 items-center gap-2">
-                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#7A00AA]" />
+                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#005EFF]" />
                       <SelectValue placeholder="Escolha sua abordagem" />
                     </div>
                   </SelectTrigger>
@@ -553,7 +559,7 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
               <div className="space-y-1.5">
                 <Label
                   htmlFor="prof-city"
-                  className="text-xs font-semibold text-[#1E1B29]"
+                  className="text-xs font-semibold text-[#0F1D3A]"
                 >
                   Cidade
                 </Label>
@@ -568,14 +574,14 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-[#1E1B29]">Estado</Label>
+                <Label className="text-xs font-semibold text-[#0F1D3A]">Estado</Label>
                 <Select
                   value={state}
                   onValueChange={setState}
                 >
                   <SelectTrigger className="h-10 w-full rounded-xl">
                     <div className="flex min-w-0 items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[#7A00AA]" />
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[#005EFF]" />
                       <SelectValue placeholder="Escolha o estado" />
                     </div>
                   </SelectTrigger>
@@ -598,11 +604,11 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
               <div className="flex items-center justify-between">
                 <Label
                   htmlFor="prof-bio"
-                  className="text-xs font-semibold text-[#1E1B29]"
+                  className="text-xs font-semibold text-[#0F1D3A]"
                 >
                   Apresentação para pacientes
                 </Label>
-                <span className="text-[11px] text-[#5B566E]">{bookingDescription.length}/400</span>
+                <span className="text-[11px] text-[#51607A]">{bookingDescription.length}/400</span>
               </div>
               <textarea
                 id="prof-bio"
@@ -611,14 +617,14 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
                 onChange={(e) => setBookingDescription(masks.bookingDescription(e.target.value).slice(0, 400))}
                 placeholder="Conte brevemente como funciona seu atendimento, sua experiência e para quem é indicado."
                 maxLength={400}
-                className="w-full rounded-xl border border-[#E4E2EE] bg-white px-3 py-2.5 text-sm text-[#1E1B29] placeholder:text-[#5B566E]/60 focus:border-[#7A00AA] focus:outline-none focus:ring-2 focus:ring-[#7A00AA]/20"
+                className="w-full rounded-xl border border-[#DFE6F2] bg-white px-3 py-2.5 text-sm text-[#0F1D3A] placeholder:text-[#51607A]/60 focus:border-[#005EFF] focus:outline-none focus:ring-2 focus:ring-[#005EFF]/20"
               />
             </div>
 
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold text-[#1E1B29]">Temas e especialidades que você atende ({specialties.length}/6)</Label>
-                <span className="text-xs text-[#5B566E]">Toque para agendar</span>
+                <Label className="text-xs font-semibold text-[#0F1D3A]">Temas e especialidades que você atende ({specialties.length}/6)</Label>
+                <span className="text-xs text-[#51607A]">Toque para agendar</span>
               </div>
               <div className="flex flex-wrap gap-2">
                 {DIRECTORY_SPECIALTIES.map((spec) => {
@@ -630,8 +636,8 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
                       onClick={() => toggleSpecialty(spec)}
                       className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                         active
-                          ? "border-[#7A00AA] bg-[#7A00AA] text-white"
-                          : "border-[#E4E2EE] bg-white text-[#5B566E] hover:border-[#7A00AA]/40 hover:text-[#1E1B29]"
+                          ? "border-[#005EFF] bg-[#005EFF] text-white"
+                          : "border-[#DFE6F2] bg-white text-[#51607A] hover:border-[#005EFF]/40 hover:text-[#0F1D3A]"
                       }`}
                     >
                       {spec}
@@ -641,11 +647,11 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
               </div>
             </div>
 
-            <div className="flex items-center justify-end border-t border-[#E4E2EE] pt-4">
+            <div className="flex items-center justify-end border-t border-[#DFE6F2] pt-4">
               <Button
                 type="submit"
                 disabled={savingProfessional}
-                className="h-10 w-full rounded-xl bg-[#7A00AA] px-6 font-semibold text-white hover:bg-[#65008E] sm:w-auto"
+                className="h-10 w-full rounded-xl bg-[#005EFF] px-6 font-semibold text-white hover:bg-[#004AD4] sm:w-auto"
               >
                 {savingProfessional ? (
                   <>
@@ -660,61 +666,66 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
           </form>
         </CardContent>
       </Card>
+      )}
 
-      {/* Management Hub */}
+      {/* Management Hub (only for psychologists with CRP) */}
       <div className="space-y-3">
-        <div>
-          <h2 className="text-lg font-bold text-[#1E1B29]">Gerenciar consultório</h2>
-          <p className="text-xs text-[#5B566E]">Acesse rapidamente suas ferramentas de agenda, divulgação, integrações e assinatura.</p>
-        </div>
+        {isProfessional && (
+          <>
+            <div>
+              <h2 className="text-lg font-bold text-[#0F1D3A]">Gerenciar consultório</h2>
+              <p className="text-xs text-[#51607A]">Acesse rapidamente suas ferramentas de agenda, divulgação, integrações e assinatura.</p>
+            </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {managementCards.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="group flex flex-col justify-between rounded-2xl border border-[#E4E2EE] bg-white p-5 shadow-xs transition-all hover:border-[#7A00AA]/40 hover:shadow-[0_10px_28px_rgba(122,0,170,0.07)]"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${item.iconBg}`}>
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <Badge
-                      variant="outline"
-                      className={`rounded-full text-[11px] font-medium ${
-                        item.statusPositive ? "border-[#0D9488]/30 bg-[#ECFDFB] text-[#0F766E]" : "border-[#E4E2EE] bg-[#F6F5FA] text-[#5B566E]"
-                      }`}
-                    >
-                      {item.status}
-                    </Badge>
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="text-sm font-bold text-[#1E1B29] transition-colors group-hover:text-[#7A00AA]">{item.title}</h3>
-                    <p className="text-xs leading-relaxed text-[#5B566E]">{item.description}</p>
-                  </div>
-                </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {managementCards.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="group flex flex-col justify-between rounded-2xl border border-[#DFE6F2] bg-white p-5 shadow-xs transition-all hover:border-[#005EFF]/40 hover:shadow-[0_10px_28px_rgba(0,94,255,0.07)]"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${item.iconBg}`}>
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={`rounded-full text-[11px] font-medium ${
+                            item.statusPositive ? "border-[#0D9488]/30 bg-[#ECFDFB] text-[#0F766E]" : "border-[#DFE6F2] bg-[#F5F8FD] text-[#51607A]"
+                          }`}
+                        >
+                          {item.status}
+                        </Badge>
+                      </div>
+                      <div className="space-y-1">
+                        <h3 className="text-sm font-bold text-[#0F1D3A] transition-colors group-hover:text-[#005EFF]">{item.title}</h3>
+                        <p className="text-xs leading-relaxed text-[#51607A]">{item.description}</p>
+                      </div>
+                    </div>
 
-                <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#7A00AA]">
-                  Abrir
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+                    <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#005EFF]">
+                      Abrir
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </>
+        )}
 
         {/* Privacy & Cookies Utility Row */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E4E2EE] bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#DFE6F2] bg-white p-4 shadow-xs">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEEDF5] text-[#5B566E]">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBF0F8] text-[#51607A]">
               <Cookie className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-sm font-semibold text-[#1E1B29]">Privacidade e Cookies</p>
-              <p className="text-xs text-[#5B566E]">Revise ou altere suas preferências de cookies quando quiser.</p>
+              <p className="text-sm font-semibold text-[#0F1D3A]">Privacidade e Cookies</p>
+              <p className="text-xs text-[#51607A]">Revise ou altere suas preferências de cookies quando quiser.</p>
             </div>
           </div>
           <Button

@@ -31,10 +31,11 @@
 :root {
   --font-plus-jakarta: "Plus Jakarta Sans";
 
-  /* Brand Primary — Purple (strictly for primary CTAs, active item, Pro emphasis) */
-  --primary: #7a00aa;
-  --primary-hover: #65008e;
-  --primary-soft: #f3e8fa;
+  /* Brand Primary — Psiquia Blue & Deep Navy */
+  --primary: #005eff;
+  --primary-hover: #004ad4;
+  --primary-navy: #001b5e;
+  --primary-soft: #ebf3ff;
   --primary-foreground: #ffffff;
 
   /* Secondary Positive Accent — Teal/Aqua (paid, confirmed, checkmarks, 7-day guarantee) */
@@ -44,16 +45,16 @@
   --accent-border: #99f6e4;
 
   /* Layered Neutral Surfaces */
-  --surface-canvas: #f6f5fa;
+  --surface-canvas: #f5f8fd;
   --surface: #ffffff;
-  --surface-2: #eeedf5;
-  --surface-dark: #14101f;
+  --surface-2: #ebf0f8;
+  --surface-dark: #07163b;
 
   /* Semantic Aliases */
   --background: var(--surface-canvas);
-  --foreground: #1e1b29;
-  --text: #1e1b29;
-  --muted-text: #5b566e;
+  --foreground: #0f1d3a;
+  --text: #0f1d3a;
+  --muted-text: #51607a;
   --card: var(--surface);
   --card-foreground: var(--text);
   --popover: var(--surface);
@@ -64,9 +65,9 @@
   --muted-foreground: var(--muted-text);
   --destructive: #c62828;
   --destructive-foreground: #ffffff;
-  --border: #e4e2ee;
-  --input: #dcd9e8;
-  --ring: #7a00aa;
+  --border: #dfe6f2;
+  --input: #d2dcec;
+  --ring: #005eff;
 
   /* Radii */
   --radius: 0.75rem;
@@ -75,9 +76,9 @@
   --radius-card: 16px;
 
   /* 3-Level Diffuse Shadows */
-  --shadow-sm: 0 1px 2px rgba(20, 16, 31, 0.04), 0 1px 3px rgba(20, 16, 31, 0.03);
-  --shadow-md: 0 6px 18px -4px rgba(20, 16, 31, 0.07), 0 2px 6px -2px rgba(20, 16, 31, 0.04);
-  --shadow-lg: 0 18px 42px -10px rgba(20, 16, 31, 0.11), 0 6px 16px -4px rgba(20, 16, 31, 0.05);
+  --shadow-sm: 0 1px 2px rgba(0, 27, 94, 0.04), 0 1px 3px rgba(0, 27, 94, 0.03);
+  --shadow-md: 0 6px 18px -4px rgba(0, 27, 94, 0.07), 0 2px 6px -2px rgba(0, 27, 94, 0.04);
+  --shadow-lg: 0 18px 42px -10px rgba(0, 27, 94, 0.11), 0 6px 16px -4px rgba(0, 27, 94, 0.05);
 
   /* Spacing Scale */
   --space-card: 1.5rem;
@@ -96,7 +97,7 @@
   body {
     background-color: var(--surface-canvas);
     color: var(--text);
-    @apply antialiased selection:bg-[#7A00AA] selection:text-[#FFFFFF];
+    @apply antialiased selection:bg-[#005EFF] selection:text-[#FFFFFF];
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
@@ -152,12 +153,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d8d5e5;
+  background: #cbd7eb;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #bcb7d1;
+  background: #a8bcde;
 }
 
 /* Privacy-first Modo Discreto: instantly blurs patient names and R$ values */

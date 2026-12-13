@@ -13,7 +13,7 @@ export default function NotFoundPage() {
           />
         </div>
 
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#7A00AA]/10 text-[#7A00AA]">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#005EFF]/10 text-[#005EFF]">
           <AlertCircle className="h-6 w-6" />
         </div>
 
@@ -26,10 +26,10 @@ export default function NotFoundPage() {
         <div className="mt-6 flex justify-center">
           <Link
             href="/"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#7A00AA] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition-colors hover:bg-[#64008C]"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#005EFF] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition-colors hover:bg-[#64008C]"
           >
             <ArrowLeft className="h-4 w-4" />
-            Voltar para o psiquia
+            Voltar para o Psiquia
           </Link>
         </div>
       </div>

@@ -2,13 +2,13 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "psiquia — Agenda Clínica Inteligente",
-    short_name: "psiquia",
-    description: "Agenda semanal com Copiloto IA, Pix Copia e Cola, prontuário criptografado e acesso offline à agenda do dia.",
-    start_url: "/dashboard",
+    name: "Psiquia — Cuidado Psicológico & Agenda Clínica",
+    short_name: "Psiquia",
+    description: "Encontre psicólogos verificados com CRP ou organize sua rotina clínica com agenda inteligente, prontuário criptografado e Copiloto IA.",
+    start_url: "/painel",
     display: "standalone",
-    background_color: "#F6F5FA",
-    theme_color: "#7A00AA",
+    background_color: "#F5F8FD",
+    theme_color: "#005EFF",
     lang: "pt-BR",
     orientation: "portrait-primary",
     icons: [

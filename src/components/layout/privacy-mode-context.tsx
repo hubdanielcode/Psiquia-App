@@ -69,6 +69,11 @@ export function PrivacyModeProvider({ children }: { children: React.ReactNode })
   return <PrivacyModeContext.Provider value={value}>{children}</PrivacyModeContext.Provider>;
 }
 
+/**
+ * Reads the clinic privacy mode (*Modo Discreto*) state and toggle helpers from {@link PrivacyModeProvider}.
+ *
+ * @returns Current discreet mode flag (`isDiscreet`) and update callbacks (`toggleDiscreet`, `setDiscreet`).
+ */
 export function usePrivacyMode() {
   return React.useContext(PrivacyModeContext);
 }

@@ -108,7 +108,7 @@ export function AnimatedMeshBackground({ variant = "light", className }: { varia
         <div
           className="animate-mesh-a absolute -top-1/2 -left-1/4 h-[140%] w-[75%] rounded-full opacity-55 blur-[110px]"
           style={{
-            background: "radial-gradient(ellipse at center, rgba(122, 0, 170, 0.55) 0%, rgba(122, 0, 170, 0) 70%)",
+            background: "radial-gradient(ellipse at center, rgba(0, 94, 255, 0.52) 0%, rgba(0, 94, 255, 0) 70%)",
           }}
         />
         <div
@@ -129,13 +129,13 @@ export function AnimatedMeshBackground({ variant = "light", className }: { varia
       <div
         className="animate-mesh-a absolute -top-40 right-[-10%] h-120 w-155 opacity-60 blur-[115px]"
         style={{
-          background: "radial-gradient(ellipse at center, rgba(122, 0, 170, 0.12) 0%, rgba(122, 0, 170, 0) 70%)",
+          background: "radial-gradient(ellipse at center, rgba(0, 94, 255, 0.13) 0%, rgba(0, 94, 255, 0) 70%)",
         }}
       />
       <div
         className="animate-mesh-b absolute -bottom-32 left-[-8%] h-105 w-135 opacity-60 blur-[115px]"
         style={{
-          background: "radial-gradient(ellipse at center, rgba(13, 148, 136, 0.10) 0%, rgba(13, 148, 136, 0) 70%)",
+          background: "radial-gradient(ellipse at center, rgba(13, 148, 136, 0.11) 0%, rgba(13, 148, 136, 0) 70%)",
         }}
       />
     </div>

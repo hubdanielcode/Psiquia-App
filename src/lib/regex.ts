@@ -1,5 +1,5 @@
 /**
- * Project-wide Regular Expressions for psiquia, grouped by domain.
+ * Project-wide Regular Expressions for Psiquia, grouped by domain.
  */
 
 const regex = {

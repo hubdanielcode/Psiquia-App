@@ -20,7 +20,7 @@ test("isNextRedirectError detects Next.js redirect errors by digest or message o
 
 test("maps known Prisma error codes to clear Portuguese messages without leaking codes", () => {
   const cases: Array<{ code: string; expectedSubstring: string }> = [
-    { code: "P1000", expectedSubstring: "autenticar a conexão com o banco de dados" },
+    { code: "P1000", expectedSubstring: "Não conseguimos concluir a operação agora" },
     { code: "P1001", expectedSubstring: "conectar ao servidor" },
     { code: "P1002", expectedSubstring: "conectar ao servidor" },
     { code: "P1008", expectedSubstring: "conectar ao servidor" },
@@ -66,7 +66,7 @@ test("maps network, database authentication, and credentials patterns cleanly ac
     "Authentication failed against database server",
   ]) {
     const msg = getFriendlyErrorMessage(new Error(raw));
-    assert.ok(msg.includes("acessar o banco de dados"));
+    assert.ok(msg.includes("Não conseguimos concluir a operação agora"));
     assert.ok(!msg.toLowerCase().includes("postgres"));
   }
 

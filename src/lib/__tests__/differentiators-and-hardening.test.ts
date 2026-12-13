@@ -129,21 +129,18 @@ test("Sliding-window rate limiter enforces limits, window expiration, and IP ext
   assert.equal(getClientIpFromHeaders(new Headers()), "unknown");
 });
 
-test("resolveClinicalEncryptionKey fails closed in production when dedicated key is missing", () => {
+test("resolveClinicalEncryptionKey ignores AUTH_SECRET and fails closed without a dedicated key", () => {
   const prevDedicated = process.env.CLINICAL_NOTES_ENCRYPTION_KEY;
   const prevAuth = process.env.AUTH_SECRET;
   try {
     delete process.env.CLINICAL_NOTES_ENCRYPTION_KEY;
     process.env.AUTH_SECRET = "dev-auth-secret-should-not-be-used-in-prod";
 
-    // Development allows fallback to AUTH_SECRET
-    assert.equal(resolveClinicalEncryptionKey(undefined, "development").length, 32);
+    // There is no AUTH_SECRET fallback in any environment.
+    assert.throws(() => resolveClinicalEncryptionKey(), /CLINICAL_NOTES_ENCRYPTION_KEY/);
 
-    // Production MUST fail closed even when AUTH_SECRET is set
-    assert.throws(() => resolveClinicalEncryptionKey(undefined, "production"), /required in production/i);
-
-    // Production succeeds when dedicated key is provided
-    assert.equal(resolveClinicalEncryptionKey("a".repeat(64), "production").length, 32);
+    // The dedicated key is accepted when present.
+    assert.equal(resolveClinicalEncryptionKey("a".repeat(64)).length, 32);
   } finally {
     if (prevDedicated === undefined) delete process.env.CLINICAL_NOTES_ENCRYPTION_KEY;
     else process.env.CLINICAL_NOTES_ENCRYPTION_KEY = prevDedicated;
@@ -360,7 +357,7 @@ test("Password reset transactional email escapes XSS in firstName, validates Res
     recipientName: "<script>Ana&co</script> Silva",
     resetUrl: 'https://psiquia.app/recover-password?token="abc"',
   });
-  assert.ok(built.subject.includes("psiquia"));
+  assert.ok(built.subject.includes("Psiquia"));
   assert.ok(built.html.includes("&lt;script&gt;Ana&amp;co&lt;/script&gt;"));
   assert.ok(built.html.includes("https://psiquia.app/recover-password?token=&quot;abc&quot;"));
   assert.equal(built.html.includes("<script>"), false);
@@ -415,7 +412,7 @@ test("Password reset transactional email escapes XSS in firstName, validates Res
     { to: "doc@clinica.com", resetUrl: "https://psiquia.app/recover-password?token=123" },
     {
       apiKey: "re_test_123",
-      from: "psiquia <noreply@psiquia.app>",
+      from: "Psiquia <noreply@psiquia.app>",
       fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
         capturedUrl = String(url);
         capturedAuth = String((init?.headers as Record<string, string>)?.Authorization ?? "");
@@ -430,9 +427,9 @@ test("Password reset transactional email escapes XSS in firstName, validates Res
   assert.equal(capturedUrl, "https://api.resend.com/emails");
   assert.equal(capturedAuth, "Bearer re_test_123");
   assert.deepEqual(capturedBody.to, ["doc@clinica.com"]);
-  assert.equal(capturedBody.from, "psiquia <noreply@psiquia.app>");
+  assert.equal(capturedBody.from, "Psiquia <noreply@psiquia.app>");
 
-  // Non-JSON 502 error response falls back cleanly to status message
+  // Non-JSON 502 error response maps to a closed provider code
   const badGatewayRes = await sendPasswordResetEmail(
     { to: "doc@clinica.com", resetUrl: "https://psiquia.app/recover-password?token=123" },
     {
@@ -442,7 +439,7 @@ test("Password reset transactional email escapes XSS in firstName, validates Res
   );
   assert.equal(badGatewayRes.sent, false);
   assert.equal(badGatewayRes.provider, "resend");
-  assert.ok(badGatewayRes.errorMessage?.includes("502"));
+  assert.equal(badGatewayRes.errorCode, "PROVIDER_UNAVAILABLE");
 
   const errRes = await sendPasswordResetEmail(
     { to: "doc@clinica.com", resetUrl: "https://psiquia.app/recover-password?token=123" },
@@ -453,7 +450,7 @@ test("Password reset transactional email escapes XSS in firstName, validates Res
   );
   assert.equal(errRes.sent, false);
   assert.equal(errRes.provider, "resend");
-  assert.equal(errRes.errorMessage, "Domain not verified");
+  assert.equal(errRes.errorCode, "PROVIDER_REJECTED");
 
   const netErr = await sendPasswordResetEmail(
     { to: "doc@clinica.com", resetUrl: "https://psiquia.app/recover-password?token=123" },
@@ -466,5 +463,5 @@ test("Password reset transactional email escapes XSS in firstName, validates Res
   );
   assert.equal(netErr.sent, false);
   assert.equal(netErr.provider, "resend");
-  assert.equal(netErr.errorMessage, "ECONNRESET");
+  assert.equal(netErr.errorCode, "PROVIDER_UNAVAILABLE");
 });

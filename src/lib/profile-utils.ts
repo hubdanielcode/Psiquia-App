@@ -14,6 +14,12 @@ export const AVATAR_TARGET_SIZE_PX = 256;
 const ALLOWED_AVATAR_DATA_URL_REGEX =
   /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
 
+/**
+ * Checks whether an avatar value is an empty value, an allowed data URL, or a safe HTTPS URL.
+ *
+ * @param value - The stored avatar.
+ * @returns `true` when the value is safe to store and render.
+ */
 export function isValidAvatarImage(value: string | null | undefined): boolean {
   if (value === null || value === undefined || value === "") {
     return true;
@@ -43,21 +49,45 @@ export function isValidAvatarImage(value: string | null | undefined): boolean {
   }
 }
 
+const HONORIFIC_PREFIXES = new Set(["dr", "dra", "prof", "profa", "sr", "sra"]);
+
+/**
+ * Builds uppercase Nome + Sobrenome initials (first name + last surname),
+ * ignoring honorific prefixes like "Dr." / "Dra.", with e-mail and fallback support.
+ *
+ * @param name - The person's full name.
+ * @param email - The fallback e-mail when no name exists.
+ * @param fallback - The final fallback initial.
+ * @returns The initials shown in the avatar.
+ */
 export function getUserInitials(
   name?: string | null,
   email?: string | null,
-  fallback = "M"
+  fallback = "P"
 ): string {
-  const source = name?.trim() || email?.trim() || "";
-  if (!source) return fallback;
-  return (
-    source
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? "")
-      .join("") || fallback
-  );
+  const cleanName = name?.trim() ?? "";
+  if (cleanName) {
+    const rawParts = cleanName.split(/\s+/).filter(Boolean);
+    const stripped =
+      rawParts.length > 1 && HONORIFIC_PREFIXES.has(rawParts[0].replace(/\.+$/, "").toLowerCase())
+        ? rawParts.slice(1)
+        : rawParts;
+    if (stripped.length >= 2) {
+      const first = stripped[0][0]?.toUpperCase() ?? "";
+      const last = stripped[stripped.length - 1][0]?.toUpperCase() ?? "";
+      if (first || last) return `${first}${last}`;
+    }
+    if (stripped.length === 1 && stripped[0][0]) {
+      return stripped[0][0].toUpperCase();
+    }
+  }
+
+  const cleanEmail = email?.trim() ?? "";
+  if (cleanEmail && cleanEmail[0]) {
+    return cleanEmail[0].toUpperCase();
+  }
+
+  return fallback;
 }
 
 export const profileUpdateSchema = z.object({

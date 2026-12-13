@@ -81,13 +81,13 @@ export function WeeklyScheduleGrid({
         initial={{ opacity: 0, y: prefersReduced ? 0 : 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease: MOTION_EASE_OUT }}
-        className="flex flex-col items-center justify-center rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] px-6 py-16 text-center shadow-var(--shadow-sm)"
+        className="flex flex-col items-center justify-center rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] px-6 py-16 text-center shadow-var(--shadow-sm)"
       >
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#99F6E4] bg-[#ECFDFB] text-[#0F766E]">
           <CalendarPlus className="h-6 w-6" />
         </div>
-        <h3 className="mt-4 text-base font-semibold tracking-[-0.015em] text-[#1E1B29]">Nenhum agendamento ainda</h3>
-        <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-[#5B566E]">
+        <h3 className="mt-4 text-base font-semibold tracking-[-0.015em] text-[#0F1D3A]">Nenhum agendamento ainda</h3>
+        <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-[#51607A]">
           Sua agenda está pronta. Cadastre seu primeiro paciente para visualizar sua grade semanal.
         </p>
         {onCreateFirst && (
@@ -105,13 +105,13 @@ export function WeeklyScheduleGrid({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] shadow-var(--shadow-sm)">
+    <div className="relative overflow-hidden rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] shadow-var(--shadow-sm)">
       <div className="overflow-x-auto">
         <div className="min-w-210">
           {/* Header Row: Time + 7 Days of the Week */}
-          <div className="grid grid-cols-[78px_repeat(7,minmax(0,1fr))] border-b border-[#E4E2EE] bg-[#F6F5FA]/65">
-            <div className="flex flex-col items-center justify-center border-r border-[#E4E2EE] px-2 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#5B566E]">
-              <Clock className="mb-1 h-3.5 w-3.5 text-[#5B566E]" />
+          <div className="grid grid-cols-[78px_repeat(7,minmax(0,1fr))] border-b border-[#DFE6F2] bg-[#F5F8FD]/65">
+            <div className="flex flex-col items-center justify-center border-r border-[#DFE6F2] px-2 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#51607A]">
+              <Clock className="mb-1 h-3.5 w-3.5 text-[#51607A]" />
               Horário
             </div>
 
@@ -122,24 +122,24 @@ export function WeeklyScheduleGrid({
                 <div
                   key={day.isoKey}
                   className={cn(
-                    "flex flex-col items-center justify-center border-r border-[#E4E2EE] px-2 py-3 last:border-r-0",
-                    day.isToday && "bg-[#F3E8FA]/55",
+                    "flex flex-col items-center justify-center border-r border-[#DFE6F2] px-2 py-3 last:border-r-0",
+                    day.isToday && "bg-[#EBF3FF]/55",
                     isDayOff && "opacity-45",
                   )}
                 >
-                  <span className={cn("text-[11px] font-semibold uppercase tracking-wider", day.isToday ? "text-[#7A00AA]" : "text-[#5B566E]")}>
+                  <span className={cn("text-[11px] font-semibold uppercase tracking-wider", day.isToday ? "text-[#005EFF]" : "text-[#51607A]")}>
                     {day.weekdayShort}
                   </span>
                   <div className="mt-1 flex items-center gap-1">
                     <span
                       className={cn(
                         "flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold tabular-nums",
-                        day.isToday ? "bg-[#7A00AA] text-[#FFFFFF] shadow-[0_2px_8px_rgba(122,0,170,0.28)]" : "text-[#1E1B29]",
+                        day.isToday ? "bg-[#005EFF] text-[#FFFFFF] shadow-[0_2px_8px_rgba(0,94,255,0.28)]" : "text-[#0F1D3A]",
                       )}
                     >
                       {day.dayNumber}
                     </span>
-                    <span className="text-xs text-[#5B566E]">{day.monthShort}</span>
+                    <span className="text-xs text-[#51607A]">{day.monthShort}</span>
                   </div>
                 </div>
               );
@@ -147,14 +147,14 @@ export function WeeklyScheduleGrid({
           </div>
 
           {/* Dynamic Body Rows */}
-          <div className="divide-y divide-[#E4E2EE]/75">
+          <div className="divide-y divide-[#DFE6F2]/75">
             {slots.map((slot) => (
               <div
                 key={slot.totalMinutes}
                 className="grid grid-cols-[78px_repeat(7,minmax(0,1fr))]"
               >
                 {/* Time Column */}
-                <div className="flex items-start justify-center border-r border-[#E4E2EE] bg-[#FFFFFF] px-2 pt-3 text-[11px] font-medium tabular-nums text-[#5B566E]">
+                <div className="flex items-start justify-center border-r border-[#DFE6F2] bg-[#FFFFFF] px-2 pt-3 text-[11px] font-medium tabular-nums text-[#51607A]">
                   {slot.label}
                 </div>
 
@@ -176,16 +176,16 @@ export function WeeklyScheduleGrid({
                     <div
                       key={key}
                       className={cn(
-                        "group relative min-h-19 border-r border-[#E4E2EE]/70 p-1.5 transition-colors last:border-r-0",
-                        day.isToday && !blockReason && "bg-[#F3E8FA]/22",
-                        blockReason && cellAppointments.length === 0 && "bg-[#EEEDF5]/60",
-                        !blockReason && cellAppointments.length === 0 && "hover:bg-[#F6F5FA]",
+                        "group relative min-h-19 border-r border-[#DFE6F2]/70 p-1.5 transition-colors last:border-r-0",
+                        day.isToday && !blockReason && "bg-[#EBF3FF]/22",
+                        blockReason && cellAppointments.length === 0 && "bg-[#EBF0F8]/60",
+                        !blockReason && cellAppointments.length === 0 && "hover:bg-[#F5F8FD]",
                       )}
                     >
                       {cellAppointments.length === 0 ? (
                         blockReason ? (
                           <div className="flex h-full min-h-15.5 w-full items-center justify-center rounded-lg px-1 text-center">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#5B566E]/75">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#51607A]/75">
                               <Ban className="h-3 w-3 shrink-0" />
                               <span className="max-w-24 truncate">{blockReason}</span>
                             </span>
@@ -197,8 +197,8 @@ export function WeeklyScheduleGrid({
                             aria-label={`Agendar em ${day.weekdayFull} às ${slot.label}`}
                             className="flex h-full min-h-15.5 w-full items-center justify-center rounded-[10px] border border-transparent opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus:opacity-100 focus:outline-none cursor-pointer"
                           >
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-[#E4E2EE] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#1E1B29] shadow-var(--shadow-sm) transition-colors hover:border-[#7A00AA]/35 hover:text-[#7A00AA]">
-                              <Plus className="h-3 w-3 text-[#7A00AA]" />
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-[#DFE6F2] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#0F1D3A] shadow-var(--shadow-sm) transition-colors hover:border-[#005EFF]/35 hover:text-[#005EFF]">
+                              <Plus className="h-3 w-3 text-[#005EFF]" />
                               Agendar
                             </span>
                           </button>
@@ -223,12 +223,12 @@ export function WeeklyScheduleGrid({
                                 }}
                                 onClick={() => onSelectAppointment(appt)}
                                 className={cn(
-                                  "w-full rounded-[10px] border border-[#E4E2EE] bg-[#FFFFFF] p-2 text-left shadow-var(--shadow-sm) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-[#CFCBDD] hover:shadow-var(--shadow-md)active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#7A00AA]/35 cursor-pointer",
+                                  "w-full rounded-[10px] border border-[#DFE6F2] bg-[#FFFFFF] p-2 text-left shadow-var(--shadow-sm) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-[#C2D1E8] hover:shadow-var(--shadow-md)active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#005EFF]/35 cursor-pointer",
                                   appt.isPaid ? "border-l-[3px] border-l-[#0D9488]" : "border-l-[3px] border-l-amber-500",
                                 )}
                               >
                                 <div className="flex items-center justify-between gap-1">
-                                  <p className="discreet-blur truncate text-xs font-semibold text-[#1E1B29]">{appt.name}</p>
+                                  <p className="discreet-blur truncate text-xs font-semibold text-[#0F1D3A]">{appt.name}</p>
                                   <div className="flex shrink-0 items-center gap-1">
                                     {appt.meetLink && (
                                       <Video
@@ -250,14 +250,14 @@ export function WeeklyScheduleGrid({
                                     )}
                                     {appt.seriesId && (
                                       <Repeat
-                                        className="h-3 w-3 text-[#5B566E]"
+                                        className="h-3 w-3 text-[#51607A]"
                                         aria-label="Sessão recorrente"
                                       />
                                     )}
                                   </div>
                                 </div>
                                 <div className="mt-1 flex items-center justify-between gap-1">
-                                  <span className="text-[10px] font-medium tabular-nums text-[#5B566E]">
+                                  <span className="text-[10px] font-medium tabular-nums text-[#51607A]">
                                     {formatHourUTC3(apptDate)}
                                     {appt.durationMinutes !== 60 ? ` · ${appt.durationMinutes}m` : ""}
                                   </span>
@@ -278,7 +278,7 @@ export function WeeklyScheduleGrid({
                                         appt.confirmationStatus === "CONFIRMED" &&
                                           "bg-emerald-50 text-emerald-700",
                                         appt.confirmationStatus === "REMINDER_SENT" &&
-                                          "bg-[#F3E8FA] text-[#7A00AA]",
+                                          "bg-[#EBF3FF] text-[#005EFF]",
                                         appt.confirmationStatus === "CANCELLED" &&
                                           "bg-red-50 text-[#C62828]",
                                         appt.confirmationStatus === "RESCHEDULE_REQUESTED" &&

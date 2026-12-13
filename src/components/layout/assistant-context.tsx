@@ -48,6 +48,12 @@ export function AssistantDrawerProvider({
   );
 }
 
+/**
+ * Reads the Virtual Assistant drawer state and toggle actions from {@link AssistantDrawerProvider}.
+ *
+ * @returns Drawer open state and controls (`open`, `setOpen`, `openDrawer`, `closeDrawer`, `toggleDrawer`).
+ * @throws {Error} When called outside of `AssistantDrawerProvider`.
+ */
 export function useAssistantDrawer() {
   const ctx = React.useContext(AssistantDrawerContext);
   if (!ctx) {

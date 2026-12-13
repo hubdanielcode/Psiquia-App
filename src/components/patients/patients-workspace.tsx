@@ -5,10 +5,13 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
+  Ban,
   CalendarClock,
   CheckCircle2,
   Crown,
+  Download,
   FileLock2,
+  FileText,
   History,
   Loader2,
   Lock,
@@ -19,6 +22,7 @@ import {
   Phone,
   Plus,
   Search,
+  Send,
   ShieldCheck,
   Trash2,
   User,
@@ -44,6 +48,10 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createClinicalNoteAction, deleteClinicalNoteAction, getClinicalNotesForPatientAction, type ClinicalNoteDTO } from "@/actions/clinical-notes";
+import { listClinicalDocumentsForPatientAction, revokeClinicalDocumentAction, type ClinicalDocumentDTO } from "@/actions/clinical-documents";
+import { ClinicalDocumentDialog } from "@/components/patients/clinical-document-dialog";
+import { DocumentSendDialog } from "@/components/patients/document-send-dialog";
+import { CLINICAL_DOCUMENT_STATUS_LABELS, CLINICAL_DOCUMENT_TYPE_META } from "@/lib/clinical-documents";
 import {
   addPatientPackageAction,
   createPatientAction,
@@ -59,6 +67,7 @@ import { isValidEmail, isValidFullName, isValidPhoneBR } from "@/lib/masks-and-r
 import { masks } from "@/lib/masks";
 import { formatDateDDMMYY, formatDateISOKeyUTC3, formatHourUTC3 } from "@/lib/date-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { getUserInitials } from "@/lib/profile-utils";
 
 interface PatientsWorkspaceProps {
   initialPatients: PatientDTO[];
@@ -83,12 +92,19 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[] | undefined>>({});
   const [formError, setFormError] = React.useState<string | null>(null);
 
-  // History & Encrypted Prontuário Sheet state
+  // History, Encrypted Prontuário & CFP Documents Sheet state
   const [historyOpen, setHistoryOpen] = React.useState(false);
-  const [sheetTab, setSheetTab] = React.useState<"sessions" | "notes">("sessions");
+  const [sheetTab, setSheetTab] = React.useState<"sessions" | "notes" | "documents">("sessions");
   const [historyLoading, setHistoryLoading] = React.useState(false);
   const [historyData, setHistoryData] = React.useState<PatientHistoryDTO | null>(null);
   const [clinicalNotes, setClinicalNotes] = React.useState<ClinicalNoteDTO[]>([]);
+  const [clinicalDocs, setClinicalDocs] = React.useState<ClinicalDocumentDTO[]>([]);
+  const [whatsappCloudConfigured, setWhatsappCloudConfigured] = React.useState(false);
+  const [docDialogOpen, setDocDialogOpen] = React.useState(false);
+  const [sendDialogOpen, setSendDialogOpen] = React.useState(false);
+  const [activeDocForSend, setActiveDocForSend] = React.useState<ClinicalDocumentDTO | null>(null);
+  const [activeShareUrl, setActiveShareUrl] = React.useState<string | null>(null);
+  const [revokingDocId, setRevokingDocId] = React.useState<string | null>(null);
   const [noteTitle, setNoteTitle] = React.useState("");
   const [noteDateIso, setNoteDateIso] = React.useState(() => formatDateISOKeyUTC3(new Date()));
   const [noteContent, setNoteContent] = React.useState("");
@@ -234,20 +250,22 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
     }
   };
 
-  const handleOpenHistory = async (patient: PatientDTO, initialTab: "sessions" | "notes" = "sessions") => {
+  const handleOpenHistory = async (patient: PatientDTO, initialTab: "sessions" | "notes" | "documents" = "sessions") => {
     setSheetTab(initialTab);
     setHistoryOpen(true);
     setHistoryLoading(true);
     setHistoryData(null);
     setClinicalNotes([]);
+    setClinicalDocs([]);
     setNoteTitle("");
     setNoteContent("");
     setNoteDateIso(formatDateISOKeyUTC3(new Date()));
 
     try {
-      const [historyRes, notesRes] = await Promise.all([
+      const [historyRes, notesRes, docsRes] = await Promise.all([
         getPatientHistoryAction(patient.id),
         isPro ? getClinicalNotesForPatientAction(patient.id) : Promise.resolve(null),
+        isPro ? listClinicalDocumentsForPatientAction(patient.id) : Promise.resolve(null),
       ]);
 
       if (!historyRes.success || !historyRes.data) {
@@ -258,6 +276,10 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
       setHistoryData(historyRes.data);
       if (notesRes?.success && notesRes.data) {
         setClinicalNotes(notesRes.data);
+      }
+      if (docsRes?.success && docsRes.data) {
+        setClinicalDocs(docsRes.data.documents);
+        setWhatsappCloudConfigured(docsRes.data.whatsappCloudConfigured);
       }
     } catch (error) {
       toast.error(getFriendlyErrorMessage(error, "Erro ao carregar histórico."));
@@ -307,28 +329,45 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
     }
   };
 
+  const handleRevokeDocument = async (documentId: string) => {
+    setRevokingDocId(documentId);
+    try {
+      const res = await revokeClinicalDocumentAction(documentId);
+      if (!res.success) {
+        toast.error(res.message);
+        return;
+      }
+      toast.success(res.message);
+      setClinicalDocs((prev) => prev.map((d) => (d.id === documentId ? { ...d, status: "REVOKED", revokedAt: new Date().toISOString() } : d)));
+    } catch (error) {
+      toast.error(getFriendlyErrorMessage(error, "Erro ao revogar documento."));
+    } finally {
+      setRevokingDocId(null);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#7A00AA] hover:underline"
+            href="/painel"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#005EFF] hover:underline"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Voltar para a Agenda
           </Link>
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-[#282828] sm:text-3xl">Cadastro de Pacientes</h1>
-          <p className="mt-1 text-sm text-[#282828]/65">
-            Salve WhatsApp, valor padrão, CPF e pacotes uma única vez — o psiquia preenche automaticamente ao agendar.
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#0F1D3A] sm:text-3xl">Cadastro de Pacientes</h1>
+          <p className="mt-1 text-sm text-[#51607A]">
+            Salve WhatsApp, valor padrão, CPF e pacotes uma única vez — o Psiquia preenche automaticamente ao agendar.
           </p>
         </div>
 
         <Button
           type="button"
           onClick={openCreate}
-          className="h-11 rounded-xl px-5 font-bold shadow-sm"
+          className="h-10 rounded-xl px-5 font-semibold shadow-sm"
         >
           <Plus className="h-4 w-4" />
           Novo Paciente
@@ -338,33 +377,33 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
       {/* Search & Count */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
+          <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#51607A]/60" />
           <Input
             placeholder="Buscar por nome, WhatsApp ou CPF..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 rounded-xl"
+            className="rounded-xl border-[#DFE6F2] bg-white pl-9 text-[#0F1D3A] placeholder:text-[#51607A]/60"
           />
         </div>
         <Badge
           variant="secondary"
-          className="w-fit gap-1.5 px-3 py-1"
+          className="w-fit gap-1.5 border border-[#DFE6F2] bg-white px-3 py-1 text-xs font-medium text-[#51607A]"
         >
-          <Users className="h-3.5 w-3.5 text-[#7A00AA]" />
+          <Users className="h-3.5 w-3.5 text-[#005EFF]" />
           {patients.length} {patients.length === 1 ? "paciente cadastrado" : "pacientes cadastrados"}
         </Badge>
       </div>
 
       {/* Patients List */}
       {filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#E5E5E5] bg-[#FFFFFF] px-6 py-14 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#7A00AA]/10 text-[#7A00AA]">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#DFE6F2] bg-[#FFFFFF] px-6 py-14 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#005EFF]/10 text-[#005EFF]">
             <Users className="h-6 w-6" />
           </div>
-          <h3 className="mt-4 text-base font-bold text-[#282828]">
+          <h3 className="mt-4 text-base font-semibold text-[#0F1D3A]">
             {patients.length === 0 ? "Nenhum paciente cadastrado ainda" : "Nenhum paciente encontrado"}
           </h3>
-          <p className="mt-1 max-w-md text-sm text-[#282828]/60">
+          <p className="mt-1 max-w-md text-sm text-[#51607A]">
             {patients.length === 0
               ? "Cadastre seus pacientes com WhatsApp, CPF, valor da sessão e pacotes para agilizar seus agendamentos."
               : "Tente buscar com outro termo."}
@@ -372,82 +411,126 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {filtered.map((p) => (
-            <div
-              key={p.id}
-              className="flex flex-col justify-between rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-5 transition-colors hover:border-[#7A00AA]/35"
-            >
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="discreet-blur truncate text-base font-extrabold text-[#282828]">{p.name}</h3>
-                    <div className="discreet-blur mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#282828]/65">
-                      {p.phone && (
-                        <span className="inline-flex items-center gap-1 tabular-nums">
-                          <Phone className="h-3 w-3 text-[#7A00AA]" />
-                          {p.phone}
-                        </span>
+          {filtered.map((p) => {
+            const initials = getUserInitials(p.name, p.email, "");
+
+            return (
+              <div
+                key={p.id}
+                className="flex flex-col justify-between rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] p-5 shadow-[0_1px_2px_rgba(0,27,94,0.04)] transition-all hover:border-[#005EFF]/30 hover:shadow-md"
+              >
+                <div className="space-y-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#005EFF]/10 text-xs font-semibold text-[#005EFF]">
+                        {initials || <User className="h-4 w-4" />}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="discreet-blur truncate text-[15px] font-semibold text-[#0F1D3A]">{p.name}</h3>
+                        <div className="discreet-blur mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#51607A]">
+                          {p.phone && (
+                            <span className="inline-flex items-center gap-1 tabular-nums">
+                              <Phone className="h-3 w-3 text-[#005EFF]/80" />
+                              {p.phone}
+                            </span>
+                          )}
+                          {p.cpf && <span className="tabular-nums">CPF: {formatCPF(p.cpf)}</span>}
+                          {p.email && (
+                            <span className="inline-flex items-center gap-1 truncate">
+                              <Mail className="h-3 w-3 text-[#005EFF]/80" />
+                              {p.email}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      {typeof p.defaultPriceCents === "number" && p.defaultPriceCents > 0 && (
+                        <Badge
+                          variant="purpleSoft"
+                          className="discreet-blur mr-1 shrink-0 font-semibold tabular-nums"
+                        >
+                          {formatBRL(p.defaultPriceCents)}
+                        </Badge>
                       )}
-                      {p.cpf && <span className="tabular-nums">CPF: {formatCPF(p.cpf)}</span>}
-                      {p.email && (
-                        <span className="inline-flex items-center gap-1 truncate">
-                          <Mail className="h-3 w-3 text-[#7A00AA]" />
-                          {p.email}
-                        </span>
-                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => openEdit(p)}
+                        aria-label={`Editar ${p.name}`}
+                        className="h-8 w-8 rounded-lg text-[#51607A] hover:bg-[#005EFF]/10 hover:text-[#005EFF]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Excluir ${p.name}`}
+                            className="h-8 w-8 rounded-lg text-[#51607A]/75 hover:bg-red-50 hover:text-[#C62828]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Remover cadastro de {p.name}?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              Os agendamentos já registrados na agenda serão mantidos, apenas o perfil do paciente será removido.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleDelete(p)}>Remover paciente</AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
                     </div>
                   </div>
 
-                  {typeof p.defaultPriceCents === "number" && p.defaultPriceCents > 0 && (
+                  {/* Package & Session Stats */}
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge
-                      variant="purpleSoft"
-                      className="discreet-blur shrink-0 tabular-nums"
+                      variant={p.packageCredits > 0 ? "purpleSoft" : "secondary"}
+                      className="gap-1 font-medium"
                     >
-                      {formatBRL(p.defaultPriceCents)}
+                      <Package className="h-3 w-3" />
+                      Pacote: {p.packageCredits}
+                      {p.packageTotal > 0 ? `/${p.packageTotal}` : ""} {p.packageCredits === 1 ? "crédito" : "créditos"}
                     </Badge>
-                  )}
+                    <Badge
+                      variant="secondary"
+                      className="gap-1 bg-[#F5F8FD] font-medium text-[#51607A]"
+                    >
+                      <CalendarClock className="h-3 w-3 text-[#005EFF]/75" />
+                      {p.appointmentCount} {p.appointmentCount === 1 ? "sessão" : "sessões"}
+                    </Badge>
+                    {p.unpaidCount > 0 && (
+                      <Badge
+                        variant="outline"
+                        className="border-amber-200 bg-amber-50 text-[11px] font-medium text-amber-800"
+                      >
+                        {p.unpaidCount} pendente{p.unpaidCount > 1 ? "s" : ""}
+                      </Badge>
+                    )}
+                  </div>
+
+                  {p.notes && <p className="discreet-blur line-clamp-2 text-xs text-[#51607A]">{p.notes}</p>}
                 </div>
 
-                {/* Package & Session Stats */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge
-                    variant={p.packageCredits > 0 ? "purpleSoft" : "secondary"}
-                    className="gap-1"
-                  >
-                    <Package className="h-3 w-3" />
-                    Pacote: {p.packageCredits}
-                    {p.packageTotal > 0 ? `/${p.packageTotal}` : ""} {p.packageCredits === 1 ? "crédito" : "créditos"}
-                  </Badge>
-                  <Badge
-                    variant="secondary"
-                    className="gap-1"
-                  >
-                    <CalendarClock className="h-3 w-3" />
-                    {p.appointmentCount} {p.appointmentCount === 1 ? "sessão" : "sessões"}
-                  </Badge>
-                  {p.unpaidCount > 0 && (
-                    <Badge
-                      variant="dark"
-                      className="text-[10px]"
-                    >
-                      {p.unpaidCount} pendente{p.unpaidCount > 1 ? "s" : ""}
-                    </Badge>
-                  )}
-                </div>
-
-                {p.notes && <p className="discreet-blur line-clamp-2 text-xs text-[#282828]/65">{p.notes}</p>}
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E5E5] pt-3">
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-[#DFE6F2] pt-3.5">
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     onClick={() => handleOpenHistory(p, "sessions")}
-                    className="h-8 rounded-lg text-xs"
+                    className="h-8 rounded-lg border-[#DFE6F2] bg-white px-2.5 text-xs font-medium text-[#0F1D3A] hover:border-[#005EFF]/35 hover:bg-[#F5F8FD]"
                   >
-                    <History className="h-3.5 w-3.5 text-[#7A00AA]" />
+                    <History className="h-3.5 w-3.5 text-[#005EFF]" />
                     Histórico
                   </Button>
                   <Button
@@ -455,10 +538,20 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                     variant="outline"
                     size="sm"
                     onClick={() => handleOpenHistory(p, "notes")}
-                    className="h-8 rounded-lg text-xs"
+                    className="h-8 rounded-lg border-[#DFE6F2] bg-white px-2.5 text-xs font-medium text-[#0F1D3A] hover:border-[#005EFF]/35 hover:bg-[#F5F8FD]"
                   >
-                    <FileLock2 className="h-3.5 w-3.5 text-[#7A00AA]" />
+                    <FileLock2 className="h-3.5 w-3.5 text-[#005EFF]" />
                     Prontuário
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleOpenHistory(p, "documents")}
+                    className="h-8 rounded-lg border-[#DFE6F2] bg-white px-2.5 text-xs font-medium text-[#0F1D3A] hover:border-[#005EFF]/35 hover:bg-[#F5F8FD]"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-[#005EFF]" />
+                    Documentos
                   </Button>
                   <Button
                     type="button"
@@ -466,9 +559,9 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                     size="sm"
                     disabled={busyPackageId === p.id}
                     onClick={() => handleAddPackage(p, 4)}
-                    className="h-8 rounded-lg text-xs"
+                    className="h-8 rounded-lg border-[#DFE6F2] bg-white px-2.5 text-xs font-medium text-[#0F1D3A] hover:border-[#005EFF]/35 hover:bg-[#F5F8FD]"
                   >
-                    <Package className="h-3.5 w-3.5 text-[#7A00AA]" />
+                    <Package className="h-3.5 w-3.5 text-[#005EFF]" />
                     {busyPackageId === p.id ? "..." : "+4 Pacote"}
                   </Button>
                   {p.phone && (
@@ -476,7 +569,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                       asChild
                       variant="outline"
                       size="sm"
-                      className="h-8 rounded-lg border-emerald-200 text-xs text-emerald-700 hover:bg-emerald-50"
+                      className="ml-auto h-8 rounded-lg border-emerald-200 bg-emerald-50/40 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
                     >
                       <a
                         href={buildWhatsAppUrl(p.phone, `Olá ${p.name}, tudo bem?`)}
@@ -489,47 +582,9 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                     </Button>
                   )}
                 </div>
-
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => openEdit(p)}
-                    aria-label={`Editar ${p.name}`}
-                    className="h-8 w-8"
-                  >
-                    <Pencil className="h-3.5 w-3.5 text-[#7A00AA]" />
-                  </Button>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Excluir ${p.name}`}
-                        className="h-8 w-8 text-[#282828]/60 hover:bg-red-50 hover:text-[#C62828]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Remover cadastro de {p.name}?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          Os agendamentos já registrados na agenda serão mantidos, apenas o perfil do paciente será removido.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => handleDelete(p)}>Remover paciente</AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -718,10 +773,10 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
 
             <Tabs
               value={sheetTab}
-              onValueChange={(v) => setSheetTab(v as "sessions" | "notes")}
+              onValueChange={(v) => setSheetTab(v as "sessions" | "notes" | "documents")}
               className="mt-3 w-full"
             >
-              <TabsList className="grid w-full grid-cols-2">
+              <TabsList className="grid w-full grid-cols-3">
                 <TabsTrigger
                   value="sessions"
                   className="gap-1.5 text-xs"
@@ -734,7 +789,14 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                   className="gap-1.5 text-xs"
                 >
                   <FileLock2 className="h-3.5 w-3.5" />
-                  Prontuário (PRO)
+                  Prontuário
+                </TabsTrigger>
+                <TabsTrigger
+                  value="documents"
+                  className="gap-1.5 text-xs"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Documentos ({clinicalDocs.length})
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -743,7 +805,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
           <div className="min-h-0 flex-1 overflow-y-auto p-6">
             {historyLoading ? (
               <div className="flex items-center justify-center py-12 text-sm text-[#282828]/60 gap-2">
-                <Loader2 className="h-4 w-4 animate-spin text-[#7A00AA]" />
+                <Loader2 className="h-4 w-4 animate-spin text-[#005EFF]" />
                 Carregando dados...
               </div>
             ) : sheetTab === "sessions" ? (
@@ -755,13 +817,32 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                 <div className="space-y-2.5">
                   {historyData.appointments.map((appt) => {
                     const dateObj = new Date(appt.date);
+                    const handleRevokeDocument = async (documentId: string) => {
+                      setRevokingDocId(documentId);
+                      try {
+                        const res = await revokeClinicalDocumentAction(documentId);
+                        if (!res.success) {
+                          toast.error(res.message);
+                          return;
+                        }
+                        toast.success(res.message);
+                        setClinicalDocs((prev) =>
+                          prev.map((d) => (d.id === documentId ? { ...d, status: "REVOKED", revokedAt: new Date().toISOString() } : d)),
+                        );
+                      } catch (error) {
+                        toast.error(getFriendlyErrorMessage(error, "Erro ao revogar documento."));
+                      } finally {
+                        setRevokingDocId(null);
+                      }
+                    };
+
                     return (
                       <div
                         key={appt.id}
                         className="flex items-center justify-between rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] p-3.5"
                       >
                         <div>
-                          <p className="text-sm font-bold text-[#282828] tabular-nums">
+                          <p className="text-sm font-semibold text-[#0F1D3A] tabular-nums">
                             {formatDateDDMMYY(dateObj)} • {formatHourUTC3(dateObj)}
                           </p>
                           <p className="text-xs text-[#282828]/60">
@@ -782,8 +863,8 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                 </div>
               )
             ) : !isPro ? (
-              <div className="rounded-2xl border border-[#7A00AA]/25 bg-[#7A00AA]/4 p-6 text-center">
-                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#7A00AA] text-[#FFFFFF]">
+              <div className="rounded-2xl border border-[#005EFF]/25 bg-[#005EFF]/4 p-6 text-center">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#005EFF] text-[#FFFFFF]">
                   <Lock className="h-5 w-5" />
                 </div>
                 <Badge
@@ -791,11 +872,22 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                   className="mt-3 gap-1"
                 >
                   <Crown className="h-3 w-3" />
-                  Exclusivo psiquia Pro
+                  Exclusivo Psiquia Pro
                 </Badge>
-                <h3 className="mt-2 text-base font-extrabold text-[#282828]">Prontuário Simplificado Criptografado</h3>
+                <h3 className="mt-2 text-base font-semibold text-[#0F1D3A]">
+                  {sheetTab === "documents" ? "Documentos Psicológicos (CFP nº 06/2019)" : "Prontuário Simplificado Criptografado"}
+                </h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-[#282828]/70">
-                  Registre a evolução cronológica de cada sessão com criptografia <strong>AES-256-GCM</strong> vinculada ao paciente (LGPD / CFP).
+                  {sheetTab === "documents" ? (
+                    <>
+                      Emita <strong>Declarações de Comparecimento</strong>, <strong>Atestados Psicológicos</strong>, <strong>Encaminhamentos</strong>{" "}
+                      e <strong>Laudos Psicológicos</strong> em PDF e envie ao paciente por WhatsApp ou E-mail com link protegido.
+                    </>
+                  ) : (
+                    <>
+                      Registre a evolução cronológica de cada sessão com criptografia <strong>AES-256-GCM</strong> vinculada ao paciente (LGPD / CFP).
+                    </>
+                  )}
                 </p>
                 <Button
                   asChild
@@ -803,13 +895,125 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                   className="mt-4 rounded-xl font-bold"
                 >
                   <Link
-                    href="/billing"
+                    href="/planos"
                     onClick={() => setHistoryOpen(false)}
                   >
-                    Liberar com psiquia Pro
+                    Liberar com Psiquia Pro
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </Button>
+              </div>
+            ) : sheetTab === "documents" ? (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#005EFF]/20 bg-[#005EFF]/5 p-3">
+                  <div className="text-xs text-[#282828]/80">
+                    <p className="font-bold text-[#005EFF]">Documentos Psicológicos (CFP nº 06/2019)</p>
+                    <p className="mt-0.5 text-[11px] text-[#282828]/65">
+                      Declaração, Atestado, Encaminhamento e Laudo Psicológico em PDF com envio direto.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setDocDialogOpen(true)}
+                    className="shrink-0 gap-1.5 rounded-xl bg-[#005EFF] font-bold text-white hover:bg-[#004AD4]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Emitir
+                  </Button>
+                </div>
+
+                {clinicalDocs.length === 0 ? (
+                  <p className="rounded-xl border border-[#E5E5E5] p-6 text-center text-xs text-[#282828]/60">
+                    Nenhum documento psicológico emitido para este paciente ainda.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {clinicalDocs.map((doc) => {
+                      const meta = CLINICAL_DOCUMENT_TYPE_META[doc.documentType];
+                      const isRevoked = doc.status === "REVOKED";
+                      return (
+                        <div
+                          key={doc.id}
+                          className={`rounded-xl border bg-[#FFFFFF] p-4 space-y-3 ${isRevoked ? "border-[#E5E5E5] opacity-65" : "border-[#E5E5E5]"}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Badge
+                                  variant="purpleSoft"
+                                  className="text-[10px]"
+                                >
+                                  {meta.shortLabel}
+                                </Badge>
+                                <Badge
+                                  variant={doc.status === "SENT" ? "default" : doc.status === "REVOKED" ? "secondary" : "outline"}
+                                  className="text-[10px]"
+                                >
+                                  {CLINICAL_DOCUMENT_STATUS_LABELS[doc.status]}
+                                </Badge>
+                                <span className="font-mono text-[10px] text-[#282828]/55">{doc.documentCode}</span>
+                              </div>
+                              <p className="mt-1.5 text-sm font-semibold text-[#0F1D3A]">{doc.title}</p>
+                              <p className="text-[11px] text-[#282828]/60 tabular-nums">
+                                Sessão: {formatDateDDMMYY(new Date(doc.sessionDate))} • Emitido em {formatDateDDMMYY(new Date(doc.issuedAt))}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            {!isRevoked && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => {
+                                  setActiveDocForSend(doc);
+                                  setActiveShareUrl(null);
+                                  setSendDialogOpen(true);
+                                }}
+                                className="h-8 gap-1.5 rounded-lg bg-[#005EFF] px-3 text-xs font-semibold text-white hover:bg-[#004AD4]"
+                              >
+                                <Send className="h-3.5 w-3.5" />
+                                {doc.status === "SENT" ? "Reenviar" : "Enviar"}
+                              </Button>
+                            )}
+
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              asChild
+                              className="h-8 gap-1.5 rounded-lg px-3 text-xs"
+                            >
+                              <a
+                                href={`/api/documents/${doc.id}/pdf`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                                PDF
+                              </a>
+                            </Button>
+
+                            {!isRevoked && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                disabled={revokingDocId === doc.id}
+                                onClick={() => handleRevokeDocument(doc.id)}
+                                className="ml-auto h-8 gap-1 px-2 text-xs text-[#C62828] hover:bg-red-50 hover:text-[#C62828]"
+                              >
+                                {revokingDocId === doc.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />}
+                                Revogar
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-5">
@@ -822,7 +1026,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                   onSubmit={handleSaveClinicalNote}
                   className="space-y-3 rounded-2xl border border-[#E5E5E5] bg-[#E5E5E5]/20 p-4"
                 >
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#7A00AA]">Nova evolução clínica</p>
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#005EFF]">Nova evolução clínica</p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
                       <Label
@@ -871,7 +1075,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                       placeholder="Descreva observações, evolução e encaminhamentos da sessão..."
                       required
                       maxLength={10000}
-                      className="flex w-full rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2 text-sm text-[#282828] placeholder:text-[#282828]/40 focus:outline-none focus:ring-2 focus:ring-[#7A00AA]"
+                      className="flex w-full rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2 text-sm text-[#282828] placeholder:text-[#282828]/40 focus:outline-none focus:ring-2 focus:ring-[#005EFF]"
                     />
                   </div>
                   <Button
@@ -907,8 +1111,8 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <p className="text-sm font-extrabold text-[#282828]">{note.title}</p>
-                            <p className="text-[11px] font-semibold text-[#7A00AA] tabular-nums">{formatDateDDMMYY(new Date(note.sessionDate))}</p>
+                            <p className="text-sm font-semibold text-[#0F1D3A]">{note.title}</p>
+                            <p className="text-[11px] font-semibold text-[#005EFF] tabular-nums">{formatDateDDMMYY(new Date(note.sessionDate))}</p>
                           </div>
                           <Button
                             type="button"
@@ -931,6 +1135,39 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
           </div>
         </SheetContent>
       </Sheet>
+
+      {historyData && (
+        <>
+          <ClinicalDocumentDialog
+            open={docDialogOpen}
+            onOpenChange={setDocDialogOpen}
+            patientId={historyData.patient.id}
+            patientName={historyData.patient.name}
+            onCreated={(doc, shareUrl, waCloud) => {
+              setClinicalDocs((prev) => [doc, ...prev]);
+              setWhatsappCloudConfigured(waCloud);
+              setActiveDocForSend(doc);
+              setActiveShareUrl(shareUrl);
+              setSendDialogOpen(true);
+            }}
+          />
+
+          <DocumentSendDialog
+            open={sendDialogOpen}
+            onOpenChange={setSendDialogOpen}
+            document={activeDocForSend}
+            initialShareUrl={activeShareUrl}
+            patientName={historyData.patient.name}
+            patientPhone={historyData.patient.phone}
+            patientEmail={historyData.patient.email}
+            patientHasCpf={Boolean(historyData.patient.cpf && historyData.patient.cpf.replace(/\D/g, "").length === 11)}
+            whatsappCloudConfigured={whatsappCloudConfigured}
+            onSent={(docId, sentAt) => {
+              setClinicalDocs((prev) => prev.map((d) => (d.id === docId ? { ...d, status: "SENT", sentAt } : d)));
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

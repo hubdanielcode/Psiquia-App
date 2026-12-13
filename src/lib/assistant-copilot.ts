@@ -117,8 +117,11 @@ export interface OwnedAppointmentLike {
 }
 
 /**
- * Returns the deduplicated Gemini model failover chain per Learned Rule #4:
- * configured primary (default gemini-4-hydrogen) -> gemini-3.5-flash-lite -> gemini-4-argon.
+ * Returns the deduplicated Gemini model failover chain:
+ * configured primary (default `gemini-4-hydrogen`) followed by fallback models.
+ *
+ * @param configuredModel - Optional model name configured via environment variable.
+ * @returns Ordered, deduplicated list of Gemini model identifiers to attempt.
  */
 export function getGeminiCandidateModels(
   configuredModel?: string | null
@@ -130,6 +133,9 @@ export function getGeminiCandidateModels(
 /**
  * Classifies whether a Gemini SDK error is transient (503/429/500/504, high demand, timeout)
  * and eligible for immediate failover to the next candidate model.
+ *
+ * @param modelError - Caught error value thrown by the Gemini SDK call.
+ * @returns `true` when the failure is transient and failover should be attempted.
  */
 export function isTransientGeminiError(modelError: unknown): boolean {
   const statusCode =
@@ -166,7 +172,11 @@ export interface SanitizedCopilotActionResult {
 /**
  * Validates and sanitizes an AI-proposed action against the user's real owned appointments,
  * the strict UTC-3 schema, and (when provided) the clinic's working days, hours, and blocked slots.
- * Returns { action, blockedReason } so callers can explain closed/blocked slots clearly in PT-BR.
+ *
+ * @param rawAction - Untrusted action object proposed by the Gemini Copilot.
+ * @param ownedAppointments - Appointments owned by the authenticated user for ownership and conflict checks.
+ * @param scheduleGuard - Optional clinic schedule configuration and blocked slots to enforce availability.
+ * @returns Object with the sanitized `action` (or `null`) and an optional PT-BR `blockedReason`.
  */
 export function sanitizeCopilotProposedActionWithReason(
   rawAction: RawCopilotProposedAction | null | undefined,
@@ -354,7 +364,12 @@ export function sanitizeCopilotProposedActionWithReason(
 
 /**
  * Validates and sanitizes an AI-proposed action against the user's real owned appointments
- * and the strict UTC-3 schema (plus optional clinic schedule guard). Returns null if any check fails.
+ * and the strict UTC-3 schema (plus optional clinic schedule guard).
+ *
+ * @param rawAction - Untrusted action object proposed by the Gemini Copilot.
+ * @param ownedAppointments - Appointments owned by the authenticated user.
+ * @param scheduleGuard - Optional clinic schedule configuration and blocked slots.
+ * @returns Sanitized {@link CopilotProposedAction}, or `null` if any validation or guard fails.
  */
 export function sanitizeCopilotProposedAction(
   rawAction: RawCopilotProposedAction | null | undefined,

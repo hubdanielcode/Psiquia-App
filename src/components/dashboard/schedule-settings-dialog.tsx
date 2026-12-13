@@ -230,8 +230,8 @@ export function ScheduleSettingsDialog({
                     onClick={() => setDuration(mins)}
                     className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
                       duration === mins
-                        ? "border-[#7A00AA] bg-[#7A00AA] text-[#FFFFFF]"
-                        : "border-[#E5E5E5] bg-[#FFFFFF] text-[#282828] hover:border-[#7A00AA]/40"
+                        ? "border-[#005EFF] bg-[#005EFF] text-[#FFFFFF]"
+                        : "border-[#E5E5E5] bg-[#FFFFFF] text-[#282828] hover:border-[#005EFF]/40"
                     }`}
                   >
                     {mins} min
@@ -252,7 +252,7 @@ export function ScheduleSettingsDialog({
                       onClick={() => toggleDay(day.key)}
                       className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                         active
-                          ? "border-[#7A00AA] bg-[#7A00AA]/10 text-[#7A00AA]"
+                          ? "border-[#005EFF] bg-[#005EFF]/10 text-[#005EFF]"
                           : "border-[#E5E5E5] bg-[#FFFFFF] text-[#282828]/50 hover:text-[#282828]"
                       }`}
                     >
@@ -287,7 +287,7 @@ export function ScheduleSettingsDialog({
                   type="button"
                   onClick={() => setBlockMode("weekly")}
                   className={`rounded-lg px-3 py-1 text-xs font-bold cursor-pointer ${
-                    blockMode === "weekly" ? "bg-[#7A00AA] text-[#FFFFFF]" : "bg-[#FFFFFF] text-[#282828]/70"
+                    blockMode === "weekly" ? "bg-[#005EFF] text-[#FFFFFF]" : "bg-[#FFFFFF] text-[#282828]/70"
                   }`}
                 >
                   Semanal (ex: Almoço)
@@ -296,7 +296,7 @@ export function ScheduleSettingsDialog({
                   type="button"
                   onClick={() => setBlockMode("date")}
                   className={`rounded-lg px-3 py-1 text-xs font-bold cursor-pointer ${
-                    blockMode === "date" ? "bg-[#7A00AA] text-[#FFFFFF]" : "bg-[#FFFFFF] text-[#282828]/70"
+                    blockMode === "date" ? "bg-[#005EFF] text-[#FFFFFF]" : "bg-[#FFFFFF] text-[#282828]/70"
                   }`}
                 >
                   Data específica (ex: Feriado)

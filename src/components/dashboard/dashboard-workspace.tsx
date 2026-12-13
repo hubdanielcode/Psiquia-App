@@ -188,7 +188,7 @@ export function DashboardWorkspace({
         })
         .finally(cleanUrl);
     } else {
-      toast.success("Assinatura psiquia Pro confirmada!");
+      toast.success("Assinatura Psiquia Pro confirmada!");
       cleanUrl();
     }
   }, [checkoutSuccess, checkoutSessionId]);
@@ -409,34 +409,34 @@ export function DashboardWorkspace({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-medium text-[#5B566E]">{formatDateDDMMYY(new Date())} · Horário de Brasília</p>
+              <p className="text-xs font-medium text-[#51607A]">{formatDateDDMMYY(new Date())} · Horário de Brasília</p>
               {billing.isPro ? (
-                <Link href="/billing">
+                <Link href="/planos">
                   <Badge
                     variant="purpleSoft"
-                    className="gap-1 hover:bg-[#7A00AA]/15"
+                    className="gap-1 hover:bg-[#005EFF]/15"
                   >
                     <Crown className="h-3 w-3" />
-                    psiquia Pro
+                    Psiquia Pro
                   </Badge>
                 </Link>
               ) : (
                 <Link
-                  href="/billing"
+                  href="/planos"
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                     appointments.length >= FREE_APPOINTMENT_LIMIT
                       ? "border-[#C62828]/30 bg-[#C62828]/8 text-[#C62828] hover:bg-[#C62828]/12"
-                      : "border-[#E4E2EE] bg-[#FFFFFF] text-[#5B566E] hover:border-[#CFCBDD] hover:text-[#1E1B29]"
+                      : "border-[#DFE6F2] bg-[#FFFFFF] text-[#51607A] hover:border-[#C2D1E8] hover:text-[#0F1D3A]"
                   }`}
                 >
                   <span>
                     Plano Gratuito · {appointments.length}/{FREE_APPOINTMENT_LIMIT}
                   </span>
-                  <span className="font-semibold text-[#7A00AA]">Upgrade</span>
+                  <span className="font-semibold text-[#005EFF]">Upgrade</span>
                 </Link>
               )}
             </div>
-            <h1 className="mt-1 text-2xl font-bold tracking-2xl text-[#1E1B29] sm:text-3xl">Olá, {userName.split(" ")[0]}</h1>
+            <h1 className="mt-1 text-2xl font-bold tracking-2xl text-[#0F1D3A] sm:text-3xl">Olá, {userName.split(" ")[0]}</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -445,8 +445,8 @@ export function DashboardWorkspace({
               variant="outline"
               className="h-10 px-3.5"
             >
-              <Link href="/patients">
-                <Users className="h-4 w-4 text-[#5B566E]" />
+              <Link href="/pacientes">
+                <Users className="h-4 w-4 text-[#51607A]" />
                 <span className="hidden sm:inline">Pacientes</span>
               </Link>
             </Button>
@@ -456,7 +456,7 @@ export function DashboardWorkspace({
               onClick={() => setScheduleDialogOpen(true)}
               className="h-10 px-3.5"
             >
-              <SlidersHorizontal className="h-4 w-4 text-[#5B566E]" />
+              <SlidersHorizontal className="h-4 w-4 text-[#51607A]" />
               <span className="hidden sm:inline">Horários</span>
             </Button>
             <Button
@@ -465,10 +465,10 @@ export function DashboardWorkspace({
               onClick={() => setIsOpen(true)}
               className="h-10 px-3.5"
             >
-              <Sparkles className="h-4 w-4 text-[#7A00AA]" />
+              <Sparkles className="h-4 w-4 text-[#005EFF]" />
               Assistente Virtual
               {!billing.canUseAssistant && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-[#F3E8FA] px-1.5 py-0.5 text-[10px] font-semibold text-[#7A00AA]">
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-[#EBF3FF] px-1.5 py-0.5 text-[10px] font-semibold text-[#005EFF]">
                   <Lock className="h-2.5 w-2.5" />
                   PRO
                 </span>
@@ -488,28 +488,28 @@ export function DashboardWorkspace({
         {/* 3 Layered Metric Cards with Supporting Colors (Neutral, Teal, Amber/Teal) */}
         <StaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <StaggerItem>
-            <div className="flex h-full items-center justify-between rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] p-5 shadow-var(--shadow-sm) transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-var(--shadow-md)">
+            <div className="flex h-full items-center justify-between rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] p-5 shadow-var(--shadow-sm) transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-var(--shadow-md)">
               <div>
-                <p className="text-xs font-medium text-[#5B566E]">Sessões nesta semana</p>
-                <p className="mt-1.5 text-2xl font-bold tracking-[-0.02em] tabular-nums text-[#1E1B29]">{weekAppointmentsCount}</p>
+                <p className="text-xs font-medium text-[#51607A]">Sessões nesta semana</p>
+                <p className="mt-1.5 text-2xl font-bold tracking-[-0.02em] tabular-nums text-[#0F1D3A]">{weekAppointmentsCount}</p>
               </div>
-              <div className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-[#E4E2EE] bg-[#EEEDF5] text-[#1E1B29]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-[#DFE6F2] bg-[#EBF0F8] text-[#0F1D3A]">
                 <CalendarDays className="h-5 w-5" />
               </div>
             </div>
           </StaggerItem>
 
           <StaggerItem>
-            <div className="flex h-full items-center justify-between rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] p-5 shadow-var(--shadow-sm) transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-var(--shadow-md)">
+            <div className="flex h-full items-center justify-between rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] p-5 shadow-var(--shadow-sm) transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-var(--shadow-md)">
               <div className="min-w-0 pr-2">
-                <p className="text-xs font-medium text-[#5B566E]">Próximo atendimento</p>
+                <p className="text-xs font-medium text-[#51607A]">Próximo atendimento</p>
                 {nextUpcoming ? (
                   <>
-                    <p className="mt-1 truncate text-base font-semibold text-[#1E1B29]">{nextUpcoming.name}</p>
+                    <p className="mt-1 truncate text-base font-semibold text-[#0F1D3A]">{nextUpcoming.name}</p>
                     <p className="mt-0.5 text-xs font-medium text-[#0F766E]">{describeRelativeTimeUTC3(new Date(nextUpcoming.date))}</p>
                   </>
                 ) : (
-                  <p className="mt-1.5 text-sm font-medium text-[#5B566E]/75">Nenhum horário futuro</p>
+                  <p className="mt-1.5 text-sm font-medium text-[#51607A]/75">Nenhum horário futuro</p>
                 )}
               </div>
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-[#99F6E4] bg-[#ECFDFB] text-[#0F766E]">
@@ -522,12 +522,12 @@ export function DashboardWorkspace({
             <button
               type="button"
               onClick={() => setIsOpen(true)}
-              className="flex h-full w-full items-center justify-between rounded-2xll border border-[#E4E2EE] bg-[#FFFFFF] p-5 text-left shadow-var(--shadow-sm) transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#CFCBDD] hover:shadow-var(--shadow-md) active:scale-[0.99] cursor-pointer"
+              className="flex h-full w-full items-center justify-between rounded-2xll border border-[#DFE6F2] bg-[#FFFFFF] p-5 text-left shadow-var(--shadow-sm) transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#C2D1E8] hover:shadow-var(--shadow-md) active:scale-[0.99] cursor-pointer"
             >
               <div>
-                <p className="text-xs font-medium text-[#5B566E]">Pagamentos a cobrar</p>
+                <p className="text-xs font-medium text-[#51607A]">Pagamentos a cobrar</p>
                 <div className="mt-1.5 flex items-baseline gap-2">
-                  <p className="text-2xl font-bold tracking-[-0.02em] tabular-nums text-[#1E1B29]">{unpaidCount}</p>
+                  <p className="text-2xl font-bold tracking-[-0.02em] tabular-nums text-[#0F1D3A]">{unpaidCount}</p>
                   <span className={`text-xs font-medium ${unpaidCount === 0 ? "text-[#0F766E]" : "text-amber-800"}`}>
                     {unpaidCount === 0 ? "Tudo em dia" : "Pendentes"}
                   </span>
@@ -551,7 +551,7 @@ export function DashboardWorkspace({
           <>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
-                <div className="inline-flex items-center rounded-[10px] border border-[#E4E2EE] bg-[#FFFFFF] p-0.5 shadow-var(--shadow-sm)">
+                <div className="inline-flex items-center rounded-[10px] border border-[#DFE6F2] bg-[#FFFFFF] p-0.5 shadow-var(--shadow-sm)">
                   <Button
                     type="button"
                     variant="ghost"
@@ -566,7 +566,7 @@ export function DashboardWorkspace({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-8 rounded-[8px] px-3 text-xs font-semibold text-[#1E1B29]"
+                    className="h-8 rounded-[8px] px-3 text-xs font-semibold text-[#0F1D3A]"
                     onClick={() => setWeekAnchor(new Date())}
                   >
                     Hoje
@@ -583,14 +583,14 @@ export function DashboardWorkspace({
                   </Button>
                 </div>
 
-                <span className="text-sm font-semibold text-[#1E1B29] tabular-nums">{weekRangeLabel}</span>
+                <span className="text-sm font-semibold text-[#0F1D3A] tabular-nums">{weekRangeLabel}</span>
               </div>
 
               {/* Sliding View Switcher */}
               <div
                 role="tablist"
                 aria-label="Visualização da agenda"
-                className="relative inline-flex items-center rounded-[10px] border border-[#E4E2EE] bg-[#EEEDF5] p-1"
+                className="relative inline-flex items-center rounded-[10px] border border-[#DFE6F2] bg-[#EBF0F8] p-1"
               >
                 {(
                   [
@@ -607,7 +607,7 @@ export function DashboardWorkspace({
                       aria-selected={active}
                       onClick={() => setViewMode(id)}
                       className={`relative z-10 inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                        active ? "text-[#7A00AA]" : "text-[#5B566E] hover:text-[#1E1B29]"
+                        active ? "text-[#005EFF]" : "text-[#51607A] hover:text-[#0F1D3A]"
                       }`}
                     >
                       {active && (
@@ -732,7 +732,7 @@ export function DashboardWorkspace({
                     key={a.id}
                     className="flex items-center justify-between rounded-lg border border-amber-200 bg-white px-3 py-2"
                   >
-                    <span className="discreet-blur font-semibold text-[#1E1B29]">
+                    <span className="discreet-blur font-semibold text-[#0F1D3A]">
                       {a.hourLabel} — {a.name} ({a.durationMinutes} min)
                     </span>
                     <Badge variant={a.isPaid ? "teal" : "warning"}>{a.isPaid ? "Pago" : "Pendente"}</Badge>
@@ -801,12 +801,12 @@ export function DashboardWorkspace({
       >
         <DialogContent className="sm:max-w-115">
           <DialogHeader>
-            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-[#7A00AA] text-[#FFFFFF]">
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-[#005EFF] text-[#FFFFFF]">
               <Crown className="h-5 w-5" />
             </div>
             <DialogTitle className="text-xl font-extrabold">Limite de {FREE_APPOINTMENT_LIMIT} agendamentos atingido</DialogTitle>
             <DialogDescription>
-              O plano Gratuito inclui até {FREE_APPOINTMENT_LIMIT} agendamentos na sua agenda. Faça upgrade para o <strong>psiquia Pro</strong> para
+              O plano Gratuito inclui até {FREE_APPOINTMENT_LIMIT} agendamentos na sua agenda. Faça upgrade para o <strong>Psiquia Pro</strong> para
               liberar agendamentos ilimitados e o Assistente Virtual de cobranças.
             </DialogDescription>
           </DialogHeader>
@@ -836,7 +836,7 @@ export function DashboardWorkspace({
               variant="outline"
               disabled={busyUpgradeInterval !== null}
               onClick={() => handleStartUpgrade("yearly")}
-              className="h-11 w-full rounded-xl border-[#7A00AA]/35 text-[#7A00AA] hover:bg-[#7A00AA]/5 hover:text-[#7A00AA]"
+              className="h-11 w-full rounded-xl border-[#005EFF]/35 text-[#005EFF] hover:bg-[#005EFF]/5 hover:text-[#005EFF]"
             >
               {busyUpgradeInterval === "yearly" ? (
                 <>
@@ -853,9 +853,9 @@ export function DashboardWorkspace({
 
           <DialogFooter className="flex-row items-center justify-between pt-2">
             <Link
-              href="/billing"
+              href="/planos"
               onClick={() => setUpgradeDialogOpen(false)}
-              className="text-xs font-semibold text-[#7A00AA] hover:underline"
+              className="text-xs font-semibold text-[#005EFF] hover:underline"
             >
               Comparar planos
             </Link>

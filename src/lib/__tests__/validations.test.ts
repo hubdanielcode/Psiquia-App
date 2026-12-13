@@ -120,7 +120,7 @@ test("appointmentInputSchema enforces name, notes, date, and hour bounds", () =>
   }
 });
 
-test("signInSchema normalizes email and enforces minimum password length", () => {
+test("signInSchema normalizes email and never applies the sign-up password policy", () => {
   const valid = signInSchema.safeParse({
     email: "  Dra.Camila@Clinica.COM.BR  ",
     password: "secret",
@@ -134,8 +134,18 @@ test("signInSchema normalizes email and enforces minimum password length", () =>
     signInSchema.safeParse({ email: "invalid-email", password: "secret" }).success,
     false
   );
+  // Existing accounts keep working even when their password predates the current policy.
   assert.equal(
     signInSchema.safeParse({ email: "a@b.com", password: "12345" }).success,
+    true
+  );
+  assert.equal(
+    signInSchema.safeParse({ email: "a@b.com", password: "" }).success,
+    false
+  );
+  // bcrypt only reads 72 bytes, so longer sign-in attempts are rejected instead of truncated.
+  assert.equal(
+    signInSchema.safeParse({ email: "a@b.com", password: "x".repeat(73) }).success,
     false
   );
   assert.equal(signInSchema.safeParse({}).success, false);
@@ -154,17 +164,17 @@ test("signUpSchema validates name, email, password limits, and password confirma
     assert.equal(valid.data.email, "joao@example.com");
   }
 
-  // Exact boundary lengths: full name (min 2 words / 100 chars), password 6 & 72
+  // Exact boundary lengths: full name (min 2 words / 100 chars), password 8 & 72 bytes
   assert.equal(
     signUpSchema.safeParse({
       name: "A B",
       email: "ab@example.com",
-      password: "123456",
-      confirmPassword: "123456",
+      password: "Abcdefg1",
+      confirmPassword: "Abcdefg1",
     }).success,
     true
   );
-  const maxPwd = "p".repeat(72);
+  const maxPwd = `A1${"a".repeat(70)}`;
   const maxSignUpName = "Ana Clara Oliveira ".repeat(6).trim().slice(0, 100);
   assert.equal(
     signUpSchema.safeParse({
@@ -175,6 +185,20 @@ test("signUpSchema validates name, email, password limits, and password confirma
     }).success,
     true
   );
+
+  // Weak passwords fail: too short, no uppercase, no lowercase, no digit
+  for (const weak of ["Abcdef1", "abcdefg1", "ABCDEFG1", "Abcdefgh"]) {
+    assert.equal(
+      signUpSchema.safeParse({
+        name: "João Silva",
+        email: "joao@example.com",
+        password: weak,
+        confirmPassword: weak,
+      }).success,
+      false,
+      `Expected weak password "${weak}" to fail`
+    );
+  }
 
   // Name > 100 chars fails
   assert.equal(
@@ -209,14 +233,25 @@ test("signUpSchema validates name, email, password limits, and password confirma
     assert.ok(errors.confirmPassword && errors.confirmPassword.length > 0);
   }
 
-  // Password > 72 chars (bcrypt truncation ceiling) fails
-  const longPwd = "a".repeat(73);
+  // Password > 72 bytes (bcrypt truncation ceiling) fails
+  const longPwd = `A1${"a".repeat(71)}`;
   assert.equal(
     signUpSchema.safeParse({
       name: "João Silva",
       email: "joao@example.com",
       password: longPwd,
       confirmPassword: longPwd,
+    }).success,
+    false
+  );
+  // Accented characters count as multiple UTF-8 bytes toward the ceiling
+  const accentedLongPwd = `A1${"á".repeat(36)}`;
+  assert.equal(
+    signUpSchema.safeParse({
+      name: "João Silva",
+      email: "joao@example.com",
+      password: accentedLongPwd,
+      confirmPassword: accentedLongPwd,
     }).success,
     false
   );
@@ -231,16 +266,16 @@ test("password reset schemas validate email, token length boundaries, and matchi
   assert.equal(requestPasswordResetSchema.safeParse({ email: "bad@" }).success, false);
   assert.equal(requestPasswordResetSchema.safeParse({ email: "" }).success, false);
 
-  // Exact token min boundary (10 chars) and password bounds (6 & 72 chars)
+  // Token is a 64-character lowercase hex value and passwords follow the sign-up policy
   assert.equal(
     confirmPasswordResetSchema.safeParse({
-      token: "1234567890",
-      password: "123456",
-      confirmPassword: "123456",
+      token: "a".repeat(64),
+      password: "NewPassword1",
+      confirmPassword: "NewPassword1",
     }).success,
     true
   );
-  const maxPwd = "x".repeat(72);
+  const maxPwd = `A1${"x".repeat(70)}`;
   assert.equal(
     confirmPasswordResetSchema.safeParse({
       token: "a".repeat(64),
@@ -250,26 +285,29 @@ test("password reset schemas validate email, token length boundaries, and matchi
     true
   );
 
-  // Token of 9 chars fails
-  assert.equal(
-    confirmPasswordResetSchema.safeParse({
-      token: "123456789",
-      password: "NewPassword123!",
-      confirmPassword: "NewPassword123!",
-    }).success,
-    false
-  );
+  // Tokens shorter than 64 chars, non-hex, or uppercase are rejected
+  for (const badToken of ["123456789", "a".repeat(63), "a".repeat(65), "A".repeat(64), "g".repeat(64)]) {
+    assert.equal(
+      confirmPasswordResetSchema.safeParse({
+        token: badToken,
+        password: "NewPassword1",
+        confirmPassword: "NewPassword1",
+      }).success,
+      false,
+      `Expected token "${badToken}" to fail`
+    );
+  }
 
-  // Password of 5 or 73 chars fails
+  // Password of 7 or 73 bytes fails
   assert.equal(
     confirmPasswordResetSchema.safeParse({
       token: "a".repeat(64),
-      password: "12345",
-      confirmPassword: "12345",
+      password: "Abcde12",
+      confirmPassword: "Abcde12",
     }).success,
     false
   );
-  const tooLongPwd = "x".repeat(73);
+  const tooLongPwd = `A1${"x".repeat(71)}`;
   assert.equal(
     confirmPasswordResetSchema.safeParse({
       token: "a".repeat(64),
@@ -281,8 +319,8 @@ test("password reset schemas validate email, token length boundaries, and matchi
 
   const mismatch = confirmPasswordResetSchema.safeParse({
     token: "a".repeat(64),
-    password: "NewPassword123!",
-    confirmPassword: "OtherPassword123!",
+    password: "NewPassword1",
+    confirmPassword: "OtherPassword1",
   });
   assert.equal(mismatch.success, false);
   if (!mismatch.success) {

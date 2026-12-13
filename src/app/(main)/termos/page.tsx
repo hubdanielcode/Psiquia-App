@@ -5,14 +5,14 @@ import { BILLING_PLANS, FREE_APPOINTMENT_LIMIT } from "@/lib/billing";
 import { CDC_WITHDRAWAL_DAYS, LEGAL_OPERATOR } from "@/lib/legal";
 
 export const metadata: Metadata = {
-  title: "Termos de Uso — psiquia",
-  description: "Termos de Uso do psiquia, incluindo regras de assinatura, renovação automática, cancelamento e responsabilidades.",
+  title: "Termos de Uso — Psiquia",
+  description: "Termos de Uso do Psiquia, incluindo regras de assinatura, renovação automática, cancelamento e responsabilidades.",
 };
 
 const TOC: readonly LegalTocItem[] = [
   { id: "aceitacao", label: "Aceitação e Objeto do Serviço" },
   { id: "conta", label: "Cadastro, Conta e Segurança" },
-  { id: "assinatura", label: "Planos e Assinatura (psiquia Pro)" },
+  { id: "assinatura", label: "Planos e Assinatura (Psiquia Pro)" },
   { id: "renovacao", label: "Renovação Automática e Cobrança" },
   { id: "cancelamento", label: "Cancelamento e Direito de Arrependimento" },
   { id: "dados-pacientes", label: "Dados de Pacientes e Assistente IA" },
@@ -26,8 +26,8 @@ export default function TermsOfUsePage() {
     <LegalDocumentShell
       currentPath="/termos"
       badgeLabel="Termos de Uso"
-      title="Termos de Uso do psiquia"
-      subtitle="Estes Termos regem o acesso e o uso da plataforma psiquia, incluindo a conta gratuita, a assinatura recorrente psiquia Pro, a renovação automática e as regras de cancelamento."
+      title="Termos de Uso do Psiquia"
+      subtitle="Estes Termos regem o acesso e o uso da plataforma Psiquia, incluindo a conta gratuita, a assinatura recorrente Psiquia Pro, a renovação automática e as regras de cancelamento."
       toc={TOC}
     >
       <LegalSection
@@ -40,28 +40,28 @@ export default function TermsOfUsePage() {
           <strong>{LEGAL_OPERATOR.companyName}</strong>, você declara ter lido, compreendido e concordado integralmente com estes Termos de Uso, com a{" "}
           <Link
             href="/privacidade"
-            className="font-semibold text-[#7A00AA] hover:underline"
+            className="font-semibold text-[#005EFF] hover:underline"
           >
             Política de Privacidade
           </Link>
           , com o{" "}
           <Link
             href="/dpa"
-            className="font-semibold text-[#7A00AA] hover:underline"
+            className="font-semibold text-[#005EFF] hover:underline"
           >
             Acordo de Processamento de Dados (DPA)
           </Link>{" "}
           e com a{" "}
           <Link
             href="/reembolso"
-            className="font-semibold text-[#7A00AA] hover:underline"
+            className="font-semibold text-[#005EFF] hover:underline"
           >
             Política de Reembolso e Cancelamento
           </Link>
           .
         </p>
         <p>
-          O psiquia é uma aplicação web de organização de agenda profissional em horário oficial de Brasília, projetada para agendamento semanal
+          O Psiquia é uma aplicação web de organização de agenda profissional em horário oficial de Brasília, projetada para agendamento semanal
           (08:00h às 20:00h), controle de status de pagamento e, no plano pago, recursos de Assistente Virtual e Copiloto IA.
         </p>
         <p>
@@ -88,7 +88,7 @@ export default function TermsOfUsePage() {
             Em caso de suspeita de acesso não autorizado, redefina sua senha imediatamente e avise nosso suporte pelo e-mail{" "}
             <a
               href={`mailto:${LEGAL_OPERATOR.supportEmail}`}
-              className="font-semibold text-[#7A00AA] hover:underline"
+              className="font-semibold text-[#005EFF] hover:underline"
             >
               {LEGAL_OPERATOR.supportEmail}
             </a>
@@ -100,10 +100,10 @@ export default function TermsOfUsePage() {
       <LegalSection
         id="assinatura"
         number="03"
-        title="Planos e Assinatura (psiquia Pro)"
+        title="Planos e Assinatura (Psiquia Pro)"
       >
         <p>
-          O psiquia adota o modelo <em>freemium</em>, oferecendo duas modalidades de uso:
+          O Psiquia adota o modelo <em>freemium</em>, oferecendo duas modalidades de uso:
         </p>
 
         <div className="overflow-x-auto rounded-xl border border-[#E5E5E5]">
@@ -124,7 +124,7 @@ export default function TermsOfUsePage() {
                 <td className="px-4 py-3">Até {FREE_APPOINTMENT_LIMIT} agendamentos, grade semanal e tabela, controle manual de pagamento.</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-bold text-[#7A00AA]">{BILLING_PLANS.PRO.name} (Mensal)</td>
+                <td className="px-4 py-3 font-bold text-[#005EFF]">{BILLING_PLANS.PRO.name} (Mensal)</td>
                 <td className="px-4 py-3 tabular-nums font-semibold">
                   {BILLING_PLANS.PRO.monthly.priceLabel}
                   {BILLING_PLANS.PRO.monthly.periodLabel}
@@ -135,14 +135,14 @@ export default function TermsOfUsePage() {
                 </td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-bold text-[#7A00AA]">{BILLING_PLANS.PRO.name} (Anual)</td>
+                <td className="px-4 py-3 font-bold text-[#005EFF]">{BILLING_PLANS.PRO.name} (Anual)</td>
                 <td className="px-4 py-3 tabular-nums font-semibold">
                   {BILLING_PLANS.PRO.yearly.priceLabel}
                   {BILLING_PLANS.PRO.yearly.periodLabel}
                 </td>
                 <td className="px-4 py-3">Anual (renovação automática)</td>
                 <td className="px-4 py-3">
-                  Todos os recursos do psiquia Pro com economia equivalente a 1 mês grátis ({BILLING_PLANS.PRO.yearly.monthlyEquivalentLabel}).
+                  Todos os recursos do Psiquia Pro com economia equivalente a 1 mês grátis ({BILLING_PLANS.PRO.yearly.monthlyEquivalentLabel}).
                 </td>
               </tr>
             </tbody>
@@ -150,7 +150,7 @@ export default function TermsOfUsePage() {
         </div>
 
         <p>
-          Todos os pagamentos são processados exclusivamente pelo <strong>Stripe</strong>. O psiquia não armazena o número completo do seu cartão de
+          Todos os pagamentos são processados exclusivamente pelo <strong>Stripe</strong>. O Psiquia não armazena o número completo do seu cartão de
           crédito ou código de segurança (CVV).
         </p>
       </LegalSection>
@@ -161,15 +161,15 @@ export default function TermsOfUsePage() {
         title="Renovação Automática, Falhas de Pagamento e Reajustes"
       >
         <p>
-          <strong>Renovação automática:</strong> ao contratar o plano <strong>psiquia Pro</strong> (Mensal ou Anual), sua assinatura será{" "}
+          <strong>Renovação automática:</strong> ao contratar o plano <strong>Psiquia Pro</strong> (Mensal ou Anual), sua assinatura será{" "}
           <strong>renovada automaticamente</strong> ao término de cada ciclo de cobrança, pelo mesmo período e valor vigente, utilizando o método de
           pagamento cadastrado no Stripe, salvo se você cancelar antes da data de renovação.
         </p>
         <p>
           A data da próxima renovação fica sempre visível na página{" "}
           <Link
-            href="/billing"
-            className="font-semibold text-[#7A00AA] hover:underline"
+            href="/planos"
+            className="font-semibold text-[#005EFF] hover:underline"
           >
             Plano e Cobrança
           </Link>{" "}
@@ -195,11 +195,11 @@ export default function TermsOfUsePage() {
         title="Cancelamento e Direito de Arrependimento"
       >
         <p>
-          Você pode cancelar sua assinatura <strong>psiquia Pro</strong> a qualquer momento, sem multa e sem fidelidade, diretamente pelo{" "}
+          Você pode cancelar sua assinatura <strong>Psiquia Pro</strong> a qualquer momento, sem multa e sem fidelidade, diretamente pelo{" "}
           <strong>Portal do Cliente Stripe</strong> acessível em{" "}
           <Link
-            href="/billing"
-            className="font-semibold text-[#7A00AA] hover:underline"
+            href="/planos"
+            className="font-semibold text-[#005EFF] hover:underline"
           >
             Plano e Cobrança
           </Link>
@@ -208,7 +208,7 @@ export default function TermsOfUsePage() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
             <strong>Efeito do cancelamento:</strong> ao cancelar fora do prazo de arrependimento, a renovação automática é interrompida imediatamente
-            e você mantém acesso completo ao psiquia Pro até o último dia do ciclo já pago.
+            e você mantém acesso completo ao Psiquia Pro até o último dia do ciclo já pago.
           </li>
           <li>
             <strong>Retorno ao plano Gratuito:</strong> após o fim do ciclo pago, seus agendamentos já salvos permanecem intactos e acessíveis para
@@ -221,7 +221,7 @@ export default function TermsOfUsePage() {
             Art. 49 do Código de Defesa do Consumidor. Consulte todos os detalhes na nossa{" "}
             <Link
               href="/reembolso"
-              className="font-semibold text-[#7A00AA] hover:underline"
+              className="font-semibold text-[#005EFF] hover:underline"
             >
               Política de Reembolso e Cancelamento
             </Link>
@@ -237,20 +237,20 @@ export default function TermsOfUsePage() {
       >
         <p>
           Ao inserir informações de pacientes ou clientes na sua agenda (como nome, data/horário, telefone/WhatsApp, valor da sessão e observações),
-          você atua como <strong>Controlador</strong> desses dados nos termos da LGPD (Lei nº 13.709/2018), e o psiquia atua como{" "}
+          você atua como <strong>Controlador</strong> desses dados nos termos da LGPD (Lei nº 13.709/2018), e o Psiquia atua como{" "}
           <strong>Operador</strong>, conforme detalhado no{" "}
           <Link
             href="/dpa"
-            className="font-semibold text-[#7A00AA] hover:underline"
+            className="font-semibold text-[#005EFF] hover:underline"
           >
             Acordo de Processamento de Dados (DPA)
           </Link>
           .
         </p>
-        <div className="rounded-xl border border-[#7A00AA]/25 bg-[#7A00AA]/5 p-4 text-xs leading-relaxed text-[#282828]">
-          <p className="font-bold text-[#7A00AA]">Aviso importante sobre prontuário e Inteligência Artificial</p>
+        <div className="rounded-xl border border-[#005EFF]/25 bg-[#005EFF]/5 p-4 text-xs leading-relaxed text-[#282828]">
+          <p className="font-bold text-[#005EFF]">Aviso importante sobre prontuário e Inteligência Artificial</p>
           <p className="mt-1">
-            O psiquia é uma ferramenta administrativa de agenda e lembretes — <strong>não substitui prontuário eletrônico regulamentado</strong> nem
+            O Psiquia é uma ferramenta administrativa de agenda e lembretes — <strong>não substitui prontuário eletrônico regulamentado</strong> nem
             presta aconselhamento médico, psicológico, jurídico ou financeiro. Recomendamos não armazenar diagnósticos, CID ou históricos clínicos
             sensíveis no campo &quot;Observações&quot;. As respostas e sugestões geradas pelo Copiloto IA (Google Gemini) no plano Pro devem sempre
             ser revisadas pelo profissional antes de qualquer ação ou envio ao paciente.
@@ -264,7 +264,7 @@ export default function TermsOfUsePage() {
         title="Uso Aceitável e Propriedade Intelectual"
       >
         <p>
-          Todo o código-fonte, design, agenda <strong>psiquia</strong>, textos e interfaces da plataforma pertencem exclusivamente a{" "}
+          Todo o código-fonte, design, agenda <strong>Psiquia</strong>, textos e interfaces da plataforma pertencem exclusivamente a{" "}
           {LEGAL_OPERATOR.companyName}, concedendo-se ao usuário licença limitada, revogável, não exclusiva e intransferível de uso durante a vigência
           da conta.
         </p>
@@ -283,13 +283,13 @@ export default function TermsOfUsePage() {
         title="Disponibilidade e Limitação de Responsabilidade"
       >
         <p>
-          Empregamos boas práticas de engenharia e provedores em nuvem reconhecidos para manter o psiquia disponível e seguro. Ainda assim, podem
+          Empregamos boas práticas de engenharia e provedores em nuvem reconhecidos para manter o Psiquia disponível e seguro. Ainda assim, podem
           ocorrer janelas de manutenção programada ou indisponibilidades temporárias decorrentes de terceiros (provedores de nuvem, internet ou meios
           de pagamento).
         </p>
         <p>
           Na máxima extensão permitida pela legislação brasileira (respeitados os direitos irrenunciáveis do Código de Defesa do Consumidor), o
-          psiquia não se responsabiliza por danos indiretos, lucros cessantes decorrentes de faltas de pacientes, falhas na entrega de mensagens
+          Psiquia não se responsabiliza por danos indiretos, lucros cessantes decorrentes de faltas de pacientes, falhas na entrega de mensagens
           externas ou decisões clínicas tomadas pelo usuário.
         </p>
       </LegalSection>

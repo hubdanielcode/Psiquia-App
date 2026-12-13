@@ -120,7 +120,7 @@ test("masks text, date/time, slug, registry, and enum label formatters work clea
   assert.equal(masks.paymentStatus("paid"), "Pago");
   assert.equal(masks.paymentStatus("pending"), "Cobrar");
   assert.equal(masks.whatsappTemplate("confirm"), "Confirmação");
-  assert.equal(masks.planTier("PRO"), "psiquia Pro");
+  assert.equal(masks.planTier("PRO"), "Psiquia Pro");
   assert.equal(masks.billingInterval("yearly"), "Anual");
   assert.equal(masks.subscriptionStatus("ACTIVE"), "Ativo");
   assert.equal(masks.subscriptionStatus("PAST_DUE"), "Pagamento pendente");

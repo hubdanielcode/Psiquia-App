@@ -40,7 +40,7 @@ const SheetContent = React.forwardRef<
       {...props}
     >
       {children}
-      <SheetPrimitive.Close className="absolute right-4 top-4 rounded-lg p-1.5 text-[#282828]/60 transition-colors hover:bg-[#E5E5E5]/60 hover:text-[#282828] focus:outline-none focus:ring-2 focus:ring-[#7A00AA]">
+      <SheetPrimitive.Close className="absolute right-4 top-4 rounded-lg p-1.5 text-[#282828]/60 transition-colors hover:bg-[#E5E5E5]/60 hover:text-[#282828] focus:outline-none focus:ring-2 focus:ring-[#005EFF]">
         <X className="h-4 w-4" />
         <span className="sr-only">Fechar</span>
       </SheetPrimitive.Close>

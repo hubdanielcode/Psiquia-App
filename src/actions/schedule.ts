@@ -1,8 +1,11 @@
 "use server";
 
+import { logSafeError } from "@/lib/log-safe-error";
+
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import {
   DEFAULT_SCHEDULE_CONFIG,
   type BlockedSlotDTO,
@@ -18,10 +21,15 @@ export interface ScheduleSettingsDTO {
 }
 
 async function requireUserId(): Promise<string | null> {
-  const session = await auth();
-  return session?.user?.id ?? null;
+  const check = await requireProfessionalActionContext();
+  return check.ok ? check.userId : null;
 }
 
+/**
+ * Reads the signed-in professional's schedule configuration and blocked slots.
+ *
+ * @returns The settings, or the default schedule when there is no session.
+ */
 export async function getScheduleSettingsForCurrentUser(): Promise<ScheduleSettingsDTO> {
   const userId = await requireUserId();
   if (!userId) {
@@ -60,6 +68,12 @@ export async function getScheduleSettingsForCurrentUser(): Promise<ScheduleSetti
   return { config, blockedSlots };
 }
 
+/**
+ * Saves the signed-in professional's working hours and slot duration.
+ *
+ * @param input - The validated schedule configuration.
+ * @returns The saved configuration on success, or a PT-BR failure message.
+ */
 export async function updateScheduleConfigAction(
   input: ScheduleConfigDTO
 ): Promise<ActionResult<ScheduleConfigDTO>> {
@@ -97,7 +111,7 @@ export async function updateScheduleConfigAction(
       },
     });
 
-    revalidatePath("/dashboard");
+    revalidatePath("/painel");
     return {
       success: true,
       message: "Configuração da agenda salva com sucesso!",
@@ -109,7 +123,7 @@ export async function updateScheduleConfigAction(
       },
     };
   } catch (error) {
-    console.error("updateScheduleConfigAction error:", error);
+    logSafeError("updateScheduleConfigAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(
@@ -120,6 +134,12 @@ export async function updateScheduleConfigAction(
   }
 }
 
+/**
+ * Creates a weekly or date-specific blocked slot for the signed-in professional.
+ *
+ * @param input - The block title, weekly day or date, and time range.
+ * @returns The created block on success, or a PT-BR failure message.
+ */
 export async function createBlockedSlotAction(input: {
   title: string;
   dayOfWeek?: number | null;
@@ -154,7 +174,7 @@ export async function createBlockedSlotAction(input: {
       },
     });
 
-    revalidatePath("/dashboard");
+    revalidatePath("/painel");
     return {
       success: true,
       message: `Bloqueio "${created.title}" adicionado à agenda.`,
@@ -168,7 +188,7 @@ export async function createBlockedSlotAction(input: {
       },
     };
   } catch (error) {
-    console.error("createBlockedSlotAction error:", error);
+    logSafeError("createBlockedSlotAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(
@@ -179,6 +199,12 @@ export async function createBlockedSlotAction(input: {
   }
 }
 
+/**
+ * Deletes an owned blocked slot.
+ *
+ * @param id - The blocked slot to delete.
+ * @returns A PT-BR success or failure message.
+ */
 export async function deleteBlockedSlotAction(id: string): Promise<ActionResult> {
   const userId = await requireUserId();
   if (!userId) {
@@ -196,13 +222,13 @@ export async function deleteBlockedSlotAction(id: string): Promise<ActionResult>
 
     await prisma.blockedSlot.delete({ where: { id: existing.id } });
 
-    revalidatePath("/dashboard");
+    revalidatePath("/painel");
     return {
       success: true,
       message: `Bloqueio "${existing.title}" removido.`,
     };
   } catch (error) {
-    console.error("deleteBlockedSlotAction error:", error);
+    logSafeError("deleteBlockedSlotAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(

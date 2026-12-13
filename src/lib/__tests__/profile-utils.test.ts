@@ -70,10 +70,12 @@ test("profileUpdateSchema validates full names and optional avatar images", () =
   assert.equal(badAvatar.success, false);
 });
 
-test("getUserInitials builds clean 2-letter initials with email and fallback support", () => {
-  assert.equal(getUserInitials("Ana Carolina Silva", "ana@example.com"), "AC");
+test("getUserInitials builds Nome+Sobrenome initials ignoring honorifics with email and fallback support", () => {
+  assert.equal(getUserInitials("Ana Carolina Silva", "ana@example.com"), "AS");
+  assert.equal(getUserInitials("Dra. Mariana Costa", null), "MC");
+  assert.equal(getUserInitials("Beatriz N.", null), "BN");
   assert.equal(getUserInitials("", "lucas@example.com"), "L");
-  assert.equal(getUserInitials(null, null), "M");
+  assert.equal(getUserInitials(null, null), "P");
 });
 
 test("professionalProfileUpdateSchema validates consultation price, specialties limit, state UF, and modality", () => {

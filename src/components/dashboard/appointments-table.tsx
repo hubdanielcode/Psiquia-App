@@ -36,12 +36,12 @@ export function AppointmentsTable({
 }: AppointmentsTableProps) {
   if (appointments.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] px-6 py-16 text-center shadow-var(--shadow-sm)">
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] px-6 py-16 text-center shadow-var(--shadow-sm)">
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#99F6E4] bg-[#ECFDFB] text-[#0F766E]">
           <CalendarPlus className="h-6 w-6" />
         </div>
-        <h3 className="mt-4 text-base font-semibold tracking-[-0.015em] text-[#1E1B29]">Nenhum agendamento ainda</h3>
-        <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-[#5B566E]">
+        <h3 className="mt-4 text-base font-semibold tracking-[-0.015em] text-[#0F1D3A]">Nenhum agendamento ainda</h3>
+        <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-[#51607A]">
           Cadastre seu primeiro atendimento para visualizá-lo na tabela e acompanhar datas e pagamentos.
         </p>
         {onCreateFirst && (
@@ -59,10 +59,10 @@ export function AppointmentsTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] shadow-var(--shadow-sm)">
+    <div className="overflow-hidden rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] shadow-var(--shadow-sm)">
       <Table>
         <TableHeader>
-          <TableRow className="bg-[#F6F5FA]/60 hover:bg-[#F6F5FA]/60">
+          <TableRow className="bg-[#F5F8FD]/60 hover:bg-[#F5F8FD]/60">
             <TableHead>Paciente</TableHead>
             <TableHead>Data</TableHead>
             <TableHead>Horário</TableHead>
@@ -87,7 +87,7 @@ export function AppointmentsTable({
               <TableRow key={appt.id}>
                 <TableCell>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="discreet-blur font-semibold text-[#1E1B29]">{appt.name}</p>
+                    <p className="discreet-blur font-semibold text-[#0F1D3A]">{appt.name}</p>
                     {appt.confirmationStatus && appt.confirmationStatus !== "PENDING" && (
                       <Badge
                         variant={
@@ -110,15 +110,15 @@ export function AppointmentsTable({
                       </Badge>
                     )}
                   </div>
-                  {appt.notes && <p className="discreet-blur mt-0.5 max-w-xs truncate text-xs text-[#5B566E]">{appt.notes}</p>}
+                  {appt.notes && <p className="discreet-blur mt-0.5 max-w-xs truncate text-xs text-[#51607A]">{appt.notes}</p>}
                 </TableCell>
-                <TableCell className="text-sm tabular-nums text-[#1E1B29]/85">{formatDateDDMMYY(dateObj)}</TableCell>
-                <TableCell className="tabular-nums text-sm font-semibold text-[#1E1B29]">{formatHourUTC3(dateObj)}</TableCell>
-                <TableCell className="discreet-blur tabular-nums text-sm font-medium text-[#1E1B29]">
+                <TableCell className="text-sm tabular-nums text-[#0F1D3A]/85">{formatDateDDMMYY(dateObj)}</TableCell>
+                <TableCell className="tabular-nums text-sm font-semibold text-[#0F1D3A]">{formatHourUTC3(dateObj)}</TableCell>
+                <TableCell className="discreet-blur tabular-nums text-sm font-medium text-[#0F1D3A]">
                   {typeof appt.priceCents === "number" && appt.priceCents > 0 ? (
                     formatBRL(appt.priceCents)
                   ) : (
-                    <span className="text-xs font-normal text-[#5B566E]/60">—</span>
+                    <span className="text-xs font-normal text-[#51607A]/60">—</span>
                   )}
                 </TableCell>
                 <TableCell>
@@ -217,9 +217,9 @@ export function AppointmentsTable({
                       variant="ghost"
                       size="sm"
                       onClick={() => onEdit(appt)}
-                      className="h-8 gap-1.5 text-xs text-[#1E1B29]"
+                      className="h-8 gap-1.5 text-xs text-[#0F1D3A]"
                     >
-                      <Pencil className="h-3.5 w-3.5 text-[#5B566E]" />
+                      <Pencil className="h-3.5 w-3.5 text-[#51607A]" />
                       Alterar
                     </Button>
                     <Button
@@ -228,7 +228,7 @@ export function AppointmentsTable({
                       size="icon"
                       onClick={() => onDelete(appt)}
                       aria-label={`Excluir agendamento de ${appt.name}`}
-                      className="h-8 w-8 text-[#5B566E] hover:bg-red-50 hover:text-[#C62828]"
+                      className="h-8 w-8 text-[#51607A] hover:bg-red-50 hover:text-[#C62828]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>

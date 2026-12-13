@@ -1,5 +1,5 @@
 /**
- * Fixed UTC-3 (Brasília) date utilities for psiquia.
+ * Fixed UTC-3 (Brasília) date utilities for Psiquia.
  * Guarantees deterministic DD/MM/YY formatting and 08:00h–20:00h weekly grid placement
  * regardless of the host server or browser timezone.
  */
@@ -45,7 +45,10 @@ export interface UTC3DateParts {
 }
 
 /**
- * Extracts calendar components of a Date as observed in fixed UTC-3.
+ * Extracts calendar components of a `Date` as observed in fixed UTC-3.
+ *
+ * @param date - Instant to decompose in UTC-3.
+ * @returns Calendar and clock components (`year`, `monthIndex`, `day`, `hour`, `minute`, `dayOfWeek`).
  */
 export function getUTC3Parts(date: Date): UTC3DateParts {
   const shifted = new Date(date.getTime() + UTC_MINUS_3_OFFSET_MS);
@@ -60,7 +63,14 @@ export function getUTC3Parts(date: Date): UTC3DateParts {
 }
 
 /**
- * Builds a UTC Date representing YYYY-MM-DD HH:MM:00 in UTC-3.
+ * Builds a UTC `Date` representing `YYYY-MM-DD HH:MM:00` in fixed UTC-3.
+ *
+ * @param year - Full 4-digit year.
+ * @param monthIndex - Zero-based month index (`0..11`).
+ * @param day - Day of the month (`1..31`).
+ * @param hour - Hour in UTC-3 (`0..23`, defaults to `8`).
+ * @param minute - Minute in UTC-3 (`0..59`, defaults to `0`).
+ * @returns UTC `Date` anchored to the specified UTC-3 wall-clock time.
  */
 export function buildUTC3Date(year: number, monthIndex: number, day: number, hour = 8, minute = 0): Date {
   const utcMs = Date.UTC(year, monthIndex, day, hour, minute, 0, 0) - UTC_MINUS_3_OFFSET_MS;
@@ -68,7 +78,10 @@ export function buildUTC3Date(year: number, monthIndex: number, day: number, hou
 }
 
 /**
- * Formats a Date as exact DD/MM/YY in UTC-3 (e.g. "05/12/26").
+ * Formats a `Date` as exact `DD/MM/YY` in UTC-3 (e.g. `"05/12/26"`).
+ *
+ * @param date - Instant to format.
+ * @returns Date formatted as `DD/MM/YY` in UTC-3.
  */
 export function formatDateDDMMYY(date: Date): string {
   const { day, monthIndex, year } = getUTC3Parts(date);
@@ -79,7 +92,10 @@ export function formatDateDDMMYY(date: Date): string {
 }
 
 /**
- * Formats a Date as YYYY-MM-DD in UTC-3 (for HTML date inputs and slot keys).
+ * Formats a `Date` as `YYYY-MM-DD` in UTC-3 (for HTML date inputs and slot keys).
+ *
+ * @param date - Instant to format.
+ * @returns ISO date key (`YYYY-MM-DD`) in UTC-3.
  */
 export function formatDateISOKeyUTC3(date: Date): string {
   const { year, monthIndex, day } = getUTC3Parts(date);
@@ -87,7 +103,10 @@ export function formatDateISOKeyUTC3(date: Date): string {
 }
 
 /**
- * Converts an HTML date input string (YYYY-MM-DD) into DD/MM/YY.
+ * Converts an HTML date input string (`YYYY-MM-DD`) into `DD/MM/YY`.
+ *
+ * @param isoDate - ISO date string (`YYYY-MM-DD`).
+ * @returns Formatted `DD/MM/YY` string, or `null` if malformed or not a real calendar date.
  */
 export function isoDateToDDMMYY(isoDate: string): string | null {
   const match = REGEX.DATE_ISO.exec(isoDate.trim());
@@ -105,8 +124,12 @@ export function isoDateToDDMMYY(isoDate: string): string | null {
 }
 
 /**
- * Parses a DD/MM/YY string (2000–2099) + hour into a real UTC Date object anchored to UTC-3.
- * Returns null if the string format or calendar day is invalid (e.g. 31/02/26 or 29/02/26).
+ * Parses a `DD/MM/YY` string (`2000–2099`) and clock time into a real UTC `Date` anchored to UTC-3.
+ *
+ * @param formattedDate - Date string in `DD/MM/YY` format.
+ * @param hour - Hour in UTC-3 (`0..23`).
+ * @param minute - Minute in UTC-3 (`0..59`, defaults to `0`).
+ * @returns Valid UTC `Date`, or `null` if format, bounds, or calendar day is invalid.
  */
 export function parseDDMMYYToUTC3Date(formattedDate: string, hour: number, minute = 0): Date | null {
   const match = REGEX.DATE_DD_MM_YY.exec(formattedDate.trim());
@@ -140,14 +163,21 @@ export function parseDDMMYYToUTC3Date(formattedDate: string, hour: number, minut
 }
 
 /**
- * Formats an hour (and optional minute) as "08:00h" or "08:30h".
+ * Formats an hour (and optional minute) as `"08:00h"` or `"08:30h"`.
+ *
+ * @param hour - Hour component (`0..23`).
+ * @param minute - Minute component (`0..59`, defaults to `0`).
+ * @returns Zero-padded `"HH:MMh"` label.
  */
 export function formatHourLabel(hour: number, minute = 0): string {
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}h`;
 }
 
 /**
- * Formats a Date's time in UTC-3 as "HH:MMh".
+ * Formats a `Date`'s time in UTC-3 as `"HH:MMh"`.
+ *
+ * @param date - Instant to format.
+ * @returns Zero-padded `"HH:MMh"` time label in UTC-3.
  */
 export function formatHourUTC3(date: Date): string {
   const { hour, minute } = getUTC3Parts(date);
@@ -155,7 +185,10 @@ export function formatHourUTC3(date: Date): string {
 }
 
 /**
- * Returns the 7 days (Monday -> Sunday) of the week containing anchorDate in UTC-3.
+ * Returns the 7 days (Monday through Sunday) of the week containing `anchorDate` in UTC-3.
+ *
+ * @param anchorDate - Any instant within the desired UTC-3 calendar week.
+ * @returns Ordered 7-element array of day metadata objects from Monday to Sunday.
  */
 export function getWeekDaysUTC3(anchorDate: Date): Array<{
   date: Date;
@@ -194,7 +227,11 @@ export function getWeekDaysUTC3(anchorDate: Date): Array<{
 }
 
 /**
- * Shifts a Date by a number of days while preserving UTC-3 calendar alignment.
+ * Shifts a `Date` by a number of days while preserving UTC-3 calendar alignment.
+ *
+ * @param date - Base instant.
+ * @param days - Positive or negative integer day offset.
+ * @returns Shifted `Date` preserving the original UTC-3 hour and minute.
  */
 export function addDaysUTC3(date: Date, days: number): Date {
   const p = getUTC3Parts(date);
@@ -202,9 +239,12 @@ export function addDaysUTC3(date: Date, days: number): Date {
 }
 
 /**
- * Shifts a Date by a number of calendar months in UTC-3, clamping the day when
- * the target month has fewer days (e.g. Jan 31 + 1 month -> Feb 28/29), while
- * preserving the exact UTC-3 hour and minute.
+ * Shifts a `Date` by a number of calendar months in UTC-3, clamping the day when
+ * the target month has fewer days while preserving the exact UTC-3 hour and minute.
+ *
+ * @param date - Base instant.
+ * @param months - Positive or negative integer month offset.
+ * @returns Shifted `Date` in UTC-3.
  */
 export function addMonthsUTC3(date: Date, months: number): Date {
   const p = getUTC3Parts(date);
@@ -218,6 +258,10 @@ export function addMonthsUTC3(date: Date, months: number): Date {
 
 /**
  * Returns a human-friendly Portuguese relative description for an appointment time in UTC-3.
+ *
+ * @param appointmentDate - Scheduled appointment instant.
+ * @param now - Reference instant (defaults to current time).
+ * @returns PT-BR relative label (e.g. `"Começa em 15 min"`, `"Hoje às 14:00h (em 2h)"`, `"Amanhã às 09:00h"`).
  */
 export function describeRelativeTimeUTC3(appointmentDate: Date, now: Date = new Date()): string {
   const diffMs = appointmentDate.getTime() - now.getTime();

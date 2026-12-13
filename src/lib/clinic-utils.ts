@@ -39,6 +39,9 @@ export const DEFAULT_SCHEDULE_CONFIG: ScheduleConfigDTO = {
 
 /**
  * Strips all non-numeric characters from a CPF string.
+ *
+ * @param raw - Raw CPF string (formatted or unformatted), or null/undefined.
+ * @returns Digits-only CPF string.
  */
 export function cleanCPF(raw: string | null | undefined): string {
   return unmaskDigits(raw);
@@ -46,6 +49,9 @@ export function cleanCPF(raw: string | null | undefined): string {
 
 /**
  * Validates a Brazilian CPF using the official Receita Federal Modulo-11 algorithm.
+ *
+ * @param raw - Raw CPF string (formatted or digits-only), or null/undefined.
+ * @returns `true` if the CPF has 11 non-identical digits with valid check digits.
  */
 export function isValidCPF(raw: string | null | undefined): boolean {
   const digits = cleanCPF(raw);
@@ -70,7 +76,10 @@ export function isValidCPF(raw: string | null | undefined): boolean {
 }
 
 /**
- * Formats an 11-digit CPF as "000.000.000-00". Returns original string if incomplete.
+ * Formats an 11-digit CPF as `"000.000.000-00"`.
+ *
+ * @param raw - Raw CPF string, or null/undefined.
+ * @returns Formatted CPF string, or the trimmed original value when incomplete.
  */
 export function formatCPF(raw: string | null | undefined): string {
   const digits = cleanCPF(raw);
@@ -79,7 +88,10 @@ export function formatCPF(raw: string | null | undefined): string {
 }
 
 /**
- * Formats minutes since midnight (e.g., 510) as "08:30h".
+ * Formats minutes since midnight (e.g., `510`) as `"08:30h"`.
+ *
+ * @param totalMinutes - Minutes elapsed since midnight (`0..1439`).
+ * @returns Formatted `"HH:MMh"` label.
  */
 export function formatMinutesToTimeLabel(totalMinutes: number): string {
   const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.floor(totalMinutes)));
@@ -89,7 +101,10 @@ export function formatMinutesToTimeLabel(totalMinutes: number): string {
 }
 
 /**
- * Formats minutes since midnight as "HH:MM" for HTML time inputs.
+ * Formats minutes since midnight as `"HH:MM"` for HTML time inputs.
+ *
+ * @param totalMinutes - Minutes elapsed since midnight (`0..1439`).
+ * @returns Zero-padded `"HH:MM"` string.
  */
 export function formatMinutesToHHMM(totalMinutes: number): string {
   const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.floor(totalMinutes)));
@@ -99,7 +114,10 @@ export function formatMinutesToHHMM(totalMinutes: number): string {
 }
 
 /**
- * Parses "HH:MM" into minutes since midnight. Returns null if invalid.
+ * Parses `"HH:MM"` into minutes since midnight.
+ *
+ * @param value - Time string in `"HH:MM"` format.
+ * @returns Minutes since midnight (`0..1439`), or `null` if malformed.
  */
 export function parseHHMMToMinutes(value: string): number | null {
   const match = REGEX.TIME_HHMM.exec(value.trim());
@@ -110,8 +128,11 @@ export function parseHHMMToMinutes(value: string): number | null {
 }
 
 /**
- * Generates ordered time slots from workStartMinutes through workEndMinutes (inclusive of start,
- * inclusive of exact workEndMinutes when step divides cleanly like 08:00..20:00 @ 60min).
+ * Generates ordered time slots from `workStartMinutes` through `workEndMinutes`
+ * using the configured slot duration step.
+ *
+ * @param config - Clinic schedule configuration (defaults to {@link DEFAULT_SCHEDULE_CONFIG}).
+ * @returns Ordered array of {@link ScheduleTimeSlot} entries for the day.
  */
 export function generateScheduleSlots(
   config: ScheduleConfigDTO = DEFAULT_SCHEDULE_CONFIG
@@ -139,8 +160,15 @@ export function generateScheduleSlots(
 }
 
 /**
- * Checks whether a given date/time slot is blocked by clinic working days or a BlockedSlot.
- * Returns the PT-BR reason if blocked, or null if open.
+ * Checks whether a given date/time slot is blocked by clinic working days or a {@link BlockedSlotDTO}.
+ *
+ * @param dayIsoKey - UTC-3 date key in `YYYY-MM-DD` format.
+ * @param dayOfWeek - UTC-3 weekday index (`0` = Sunday .. `6` = Saturday).
+ * @param startMinutes - Candidate slot start in minutes since midnight.
+ * @param durationMinutes - Candidate slot duration in minutes.
+ * @param config - Clinic schedule configuration.
+ * @param blockedSlots - Weekly recurring and date-specific blocked intervals.
+ * @returns PT-BR block reason if unavailable, or `null` if open.
  */
 export function getSlotBlockReason(
   dayIsoKey: string,
@@ -185,9 +213,14 @@ const WEEKDAY_NAMES_FULL_PT_BR = [
 ] as const;
 
 /**
- * Validates whether a concrete UTC-3 appointment Date is open according to the
+ * Validates whether a concrete UTC-3 appointment `Date` is open according to the
  * clinic's configured working days, working hours, and blocked slots.
- * Returns a clear PT-BR error message if closed/blocked, or null if open.
+ *
+ * @param date - Candidate appointment `Date` in UTC-3.
+ * @param durationMinutes - Candidate session duration in minutes.
+ * @param config - Clinic schedule configuration.
+ * @param blockedSlots - Weekly recurring and date-specific blocked intervals.
+ * @returns PT-BR error message if closed or blocked, or `null` if available.
  */
 export function checkScheduleAvailabilityForDate(
   date: Date,
@@ -232,9 +265,14 @@ export interface ExistingAppointmentInterval {
 }
 
 /**
- * Checks whether a candidate appointment [candidateDate, candidateDate + duration) overlaps
- * any existing appointment (excluding excludeAppointmentId when editing/rescheduling).
- * Adjacent slots (e.g., 10:00-10:30 and 10:30-11:00) do not overlap.
+ * Checks whether a candidate appointment `[candidateDate, candidateDate + duration)` overlaps
+ * any existing appointment. Adjacent slots do not overlap.
+ *
+ * @param candidateDate - Candidate appointment start instant.
+ * @param candidateDurationMinutes - Candidate appointment duration in minutes.
+ * @param existingAppointments - Existing appointments to check against.
+ * @param excludeAppointmentId - Optional appointment ID to exclude (when editing/rescheduling).
+ * @returns The first overlapping appointment, or `null` if no conflict exists.
  */
 export function findOverlappingAppointment<T extends ExistingAppointmentInterval>(
   candidateDate: Date,
@@ -271,6 +309,9 @@ export function findOverlappingAppointment<T extends ExistingAppointmentInterval
 
 /**
  * Formats a clear PT-BR error message when a candidate slot conflicts with an existing booking.
+ *
+ * @param conflict - The overlapping appointment interval.
+ * @returns PT-BR conflict message referencing the conflicting UTC-3 time and patient name.
  */
 export function formatAppointmentConflictMessage(
   conflict: ExistingAppointmentInterval
@@ -284,8 +325,12 @@ export function formatAppointmentConflictMessage(
 }
 
 /**
- * Finds the best grid row (slot totalMinutes) for displaying an existing appointment
+ * Finds the best grid row (`totalMinutes`) for displaying an existing appointment
  * even if the clinic later changed its slot duration or working hours.
+ *
+ * @param appointmentMinutes - Appointment start time in minutes since UTC-3 midnight.
+ * @param slots - Available schedule grid slots.
+ * @returns Closest matching slot `totalMinutes`, or `null` if `slots` is empty.
  */
 export function resolveGridRowMinutes(
   appointmentMinutes: number,
@@ -308,7 +353,12 @@ export function resolveGridRowMinutes(
 }
 
 /**
- * Generates UTC-3 occurrence dates for a WEEKLY (+7d), BIWEEKLY (+14d), or MONTHLY (+1m) series.
+ * Generates UTC-3 occurrence dates for a `WEEKLY` (+7d), `BIWEEKLY` (+14d), or `MONTHLY` (+1m) series.
+ *
+ * @param startDate - First occurrence date in UTC-3.
+ * @param frequency - Recurrence interval (`"WEEKLY"`, `"BIWEEKLY"`, or `"MONTHLY"`).
+ * @param occurrences - Requested number of occurrences (clamped to `1..MAX_RECURRENCE_OCCURRENCES`).
+ * @returns Ordered array of UTC-3 `Date` instances for the series.
  */
 export function generateRecurrenceDates(
   startDate: Date,

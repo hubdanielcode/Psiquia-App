@@ -18,7 +18,11 @@ export interface OfflineTodaySnapshot {
 }
 
 /**
- * Extracts today's UTC-3 appointments into a lightweight offline snapshot (no clinical notes).
+ * Extracts today's UTC-3 appointments into a lightweight offline snapshot (excluding clinical notes).
+ *
+ * @param appointments - User's scheduled appointments.
+ * @param now - Reference instant determining today's UTC-3 date key.
+ * @returns Lightweight {@link OfflineTodaySnapshot} sorted chronologically.
  */
 export function buildTodayOfflineSnapshot(
   appointments: Array<{
@@ -57,6 +61,11 @@ export function buildTodayOfflineSnapshot(
   };
 }
 
+/**
+ * Stores today's schedule snapshot for offline reads. Storage failures are best-effort and ignored.
+ *
+ * @param snapshot - The schedule snapshot to persist.
+ */
 export function saveTodayOfflineSnapshot(snapshot: OfflineTodaySnapshot): void {
   if (typeof window === "undefined") return;
   try {
@@ -66,6 +75,11 @@ export function saveTodayOfflineSnapshot(snapshot: OfflineTodaySnapshot): void {
   }
 }
 
+/**
+ * Reads the stored offline schedule snapshot, discarding malformed data.
+ *
+ * @returns The validated snapshot, or `null` when none is stored.
+ */
 export function loadTodayOfflineSnapshot(): OfflineTodaySnapshot | null {
   if (typeof window === "undefined") return null;
   try {

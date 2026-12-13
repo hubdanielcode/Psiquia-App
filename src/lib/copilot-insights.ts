@@ -43,10 +43,10 @@ export interface ProactiveCopilotInsights {
 
 /**
  * Computes proactive clinic intelligence strictly in UTC-3:
- * 1. Patient drop-off / churn risk: patients whose last appointment was >= `churnThresholdDays` ago
- *    and who have NO upcoming appointments scheduled.
- * 2. Gap-filling opportunities: open slots in the next 48 hours (prioritizing gaps adjacent to
- *    existing bookings) paired with drop-off patients who could be invited.
+ * patient drop-off / churn risk and upcoming gap-filling opportunities.
+ *
+ * @param params - Appointments, optional schedule/block config, reference date, churn threshold, and neutral-copy flag.
+ * @returns Churn-risk patients, prioritized open-slot gap suggestions, and a PT-BR prompt summary.
  */
 export function computeProactiveCopilotInsights(params: {
   appointments: InsightAppointmentLike[];

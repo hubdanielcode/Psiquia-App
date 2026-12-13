@@ -1,5 +1,5 @@
-const CACHE_NAME = "psiquia-pwa-v2";
-const SHELL_ASSETS = ["/manifest.webmanifest", "/icons/icon-192.svg", "/icons/icon-512.svg"];
+const CACHE_NAME = "psiquia-pwa-v3";
+const SHELL_ASSETS = ["/manifest.webmanifest", "/icons/psiquia-icon.png", "/icons/icon-192.svg", "/icons/icon-512.svg"];
 
 const IS_LOCALHOST = self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1";
 
@@ -29,7 +29,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   // Never cache API routes, auth endpoints, or sensitive export responses
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth")) {
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/entrar") || url.pathname.startsWith("/auth")) {
     return;
   }
 
@@ -56,18 +56,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // App pages (e.g., /dashboard): network-first with cached fallback for offline resilience
+  // App pages (e.g., /painel): network-first with cached fallback for offline resilience
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (!IS_LOCALHOST && response.ok && url.pathname.startsWith("/dashboard")) {
+          if (!IS_LOCALHOST && response.ok && url.pathname.startsWith("/painel")) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
           return response;
         })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match("/dashboard"))),
+        .catch(() => caches.match(request).then((cached) => cached || caches.match("/painel"))),
     );
   }
 });

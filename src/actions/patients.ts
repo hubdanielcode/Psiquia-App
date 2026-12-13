@@ -1,8 +1,11 @@
 "use server";
 
+import { logSafeError } from "@/lib/log-safe-error";
+
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { patientInputSchema } from "@/lib/validations";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { normalizeConfirmationStatus } from "@/lib/whatsapp-cloud";
@@ -31,8 +34,8 @@ export interface PatientHistoryDTO {
 }
 
 async function requireUserId(): Promise<string | null> {
-  const session = await auth();
-  return session?.user?.id ?? null;
+  const check = await requireProfessionalActionContext();
+  return check.ok ? check.userId : null;
 }
 
 function serializePatient(
@@ -68,6 +71,11 @@ function serializePatient(
   };
 }
 
+/**
+ * Reads the signed-in professional's patients with their appointment counters.
+ *
+ * @returns The owned patients sorted by name, or an empty list when there is no session.
+ */
 export async function getPatientsForCurrentUser(): Promise<PatientDTO[]> {
   const userId = await requireUserId();
   if (!userId) return [];
@@ -90,6 +98,12 @@ export async function getPatientsForCurrentUser(): Promise<PatientDTO[]> {
   );
 }
 
+/**
+ * Reads the full chronological session history of an owned patient.
+ *
+ * @param patientId - The patient whose history is read.
+ * @returns The history on success, or a PT-BR failure message.
+ */
 export async function getPatientHistoryAction(
   patientId: string
 ): Promise<ActionResult<PatientHistoryDTO>> {
@@ -144,7 +158,7 @@ export async function getPatientHistoryAction(
       },
     };
   } catch (error) {
-    console.error("getPatientHistoryAction error:", error);
+    logSafeError("getPatientHistoryAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(
@@ -155,6 +169,12 @@ export async function getPatientHistoryAction(
   }
 }
 
+/**
+ * Creates a patient owned by the signed-in professional.
+ *
+ * @param input - The validated patient fields, including CPF and package values.
+ * @returns The created patient on success, or a PT-BR failure message.
+ */
 export async function createPatientAction(input: {
   name: string;
   phone?: string | null;
@@ -182,20 +202,27 @@ export async function createPatientAction(input: {
   try {
     const created = await prisma.patient.create({
       data: {
-        ...parsed.data,
         userId,
+        name: parsed.data.name,
+        phone: parsed.data.phone,
+        email: parsed.data.email,
+        cpf: parsed.data.cpf,
+        defaultPriceCents: parsed.data.defaultPriceCents,
+        packageCredits: parsed.data.packageCredits,
+        packageTotal: parsed.data.packageTotal,
+        notes: parsed.data.notes,
       },
     });
 
-    revalidatePath("/patients");
-    revalidatePath("/dashboard");
+    revalidatePath("/pacientes");
+    revalidatePath("/painel");
     return {
       success: true,
       message: `Paciente ${created.name} cadastrado com sucesso!`,
       data: serializePatient(created),
     };
   } catch (error) {
-    console.error("createPatientAction error:", error);
+    logSafeError("createPatientAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(
@@ -206,6 +233,13 @@ export async function createPatientAction(input: {
   }
 }
 
+/**
+ * Updates an owned patient using an explicit field map, never the raw input object.
+ *
+ * @param id - The patient to update.
+ * @param input - The validated patient fields.
+ * @returns The updated patient on success, or a PT-BR failure message.
+ */
 export async function updatePatientAction(
   id: string,
   input: {
@@ -245,11 +279,20 @@ export async function updatePatientAction(
 
     const updated = await prisma.patient.update({
       where: { id: existing.id },
-      data: parsed.data,
+      data: {
+        name: parsed.data.name,
+        phone: parsed.data.phone,
+        email: parsed.data.email,
+        cpf: parsed.data.cpf,
+        defaultPriceCents: parsed.data.defaultPriceCents,
+        packageCredits: parsed.data.packageCredits,
+        packageTotal: parsed.data.packageTotal,
+        notes: parsed.data.notes,
+      },
     });
 
-    revalidatePath("/patients");
-    revalidatePath("/dashboard");
+    revalidatePath("/pacientes");
+    revalidatePath("/painel");
     return {
       success: true,
       message: `Cadastro de ${updated.name} atualizado.`,
@@ -259,7 +302,7 @@ export async function updatePatientAction(
       }),
     };
   } catch (error) {
-    console.error("updatePatientAction error:", error);
+    logSafeError("updatePatientAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(
@@ -270,6 +313,13 @@ export async function updatePatientAction(
   }
 }
 
+/**
+ * Adds sessions to an owned patient's package and extends its total.
+ *
+ * @param id - The patient whose package is extended.
+ * @param sessionsToAdd - The number of sessions to add.
+ * @returns The updated patient on success, or a PT-BR failure message.
+ */
 export async function addPatientPackageAction(
   id: string,
   sessionsToAdd: number
@@ -310,8 +360,8 @@ export async function addPatientPackageAction(
       },
     });
 
-    revalidatePath("/patients");
-    revalidatePath("/dashboard");
+    revalidatePath("/pacientes");
+    revalidatePath("/painel");
     return {
       success: true,
       message: `Pacote de +${sessionsToAdd} ${sessionsToAdd === 1 ? "sessão" : "sessões"} adicionado para ${updated.name}!`,
@@ -321,7 +371,7 @@ export async function addPatientPackageAction(
       }),
     };
   } catch (error) {
-    console.error("addPatientPackageAction error:", error);
+    logSafeError("addPatientPackageAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(
@@ -332,6 +382,12 @@ export async function addPatientPackageAction(
   }
 }
 
+/**
+ * Deletes an owned patient.
+ *
+ * @param id - The patient to delete.
+ * @returns A PT-BR success or failure message.
+ */
 export async function deletePatientAction(id: string): Promise<ActionResult> {
   const userId = await requireUserId();
   if (!userId) {
@@ -351,14 +407,14 @@ export async function deletePatientAction(id: string): Promise<ActionResult> {
       where: { id: existing.id },
     });
 
-    revalidatePath("/patients");
-    revalidatePath("/dashboard");
+    revalidatePath("/pacientes");
+    revalidatePath("/painel");
     return {
       success: true,
       message: `Cadastro de ${existing.name} removido. O histórico de agendamentos foi preservado.`,
     };
   } catch (error) {
-    console.error("deletePatientAction error:", error);
+    logSafeError("deletePatientAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(

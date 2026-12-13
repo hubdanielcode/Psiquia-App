@@ -7,14 +7,21 @@ import { PwaRegister } from "@/components/pwa/pwa-register";
 import "./globals.css";
 
 export const viewport: Viewport = {
-  themeColor: "#7A00AA",
+  themeColor: "#005EFF",
 };
 
 export const metadata: Metadata = {
-  title: "Psiquia — Agenda Inteligente com Assistente Virtual",
-  description: "Organize seus atendimentos semanais, receba lembretes de sessões e nunca esqueça de cobrar seus pacientes com o psiquia.",
+  title: "Psiquia — Psicólogos Verificados e Agenda Clínica Acolhedora",
+  description: "Encontre psicólogos com CRP verificado e agende sua sessão online ou presencial, ou organize seu consultório com calma e clareza no Psiquia.",
   manifest: "/manifest.webmanifest",
-  icons: ["/icons/agenda-icon.png"],
+  icons: {
+    icon: [
+      { url: "/icons/psiquia-icon.png", type: "image/png", sizes: "192x192" },
+      { url: "/icons/icon-192.svg", type: "image/svg+xml" },
+    ],
+    shortcut: "/icons/psiquia-icon.png",
+    apple: "/icons/psiquia-icon.png",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -43,7 +50,7 @@ export default function RootLayout({
           crossOrigin=""
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
       </head>
@@ -60,9 +67,9 @@ export default function RootLayout({
             toastOptions={{
               style: {
                 background: "#FFFFFF",
-                color: "#1E1B29",
-                border: "1px solid #E4E2EE",
-                boxShadow: "0 6px 18px -4px rgba(20, 16, 31, 0.08), 0 2px 6px -2px rgba(20, 16, 31, 0.04)",
+                color: "#0F1D3A",
+                border: "1px solid #DFE6F2",
+                boxShadow: "0 6px 18px -4px rgba(0, 27, 94, 0.08), 0 2px 6px -2px rgba(0, 27, 94, 0.04)",
               },
             }}
           />

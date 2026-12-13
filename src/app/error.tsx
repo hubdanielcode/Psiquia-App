@@ -6,7 +6,7 @@ import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
 export default function RootError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   React.useEffect(() => {
-    console.error("[psiquia] Erro inesperado:", error);
+    console.error("[Psiquia] Erro inesperado:", { name: error.name, digest: error.digest });
   }, [error]);
 
   return (

@@ -1,8 +1,11 @@
 "use server";
 
+import { logSafeError } from "@/lib/log-safe-error";
+
 import { GoogleGenAI } from "@google/genai";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { isProSubscription } from "@/lib/billing";
 import { addDaysUTC3, formatDateDDMMYY, formatHourUTC3, getUTC3Parts } from "@/lib/date-utils";
 import { computeFinancialSummary, formatBRL } from "@/lib/assistant-utils";
@@ -23,6 +26,7 @@ import {
 } from "@/lib/assistant-copilot";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { getServerGeminiApiKey } from "@/lib/gemini-env";
+import { recordAiUsageLog } from "@/lib/ai-usage-logger";
 import { getAppBaseUrl } from "@/lib/stripe";
 import { formatLocationLabel } from "@/lib/directory-utils";
 import type { ActionResult } from "@/actions/auth";
@@ -95,12 +99,18 @@ function getGeminiApiKey(): string | null {
   return getServerGeminiApiKey();
 }
 
+/**
+ * Answers a Copilot message for a Pro professional, with rate limiting and Gemini failover.
+ *
+ * @param input - The message and the recent conversation history.
+ * @returns The assistant reply on success, or a PT-BR failure message.
+ */
 export async function askAssistantCopilotAction(input: { message: string; history?: CopilotHistoryTurn[] }): Promise<ActionResult<CopilotReplyDTO>> {
-  const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) {
-    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) {
+    return { success: false, message: profCheck.message };
   }
+  const userId = profCheck.userId;
 
   const rateCheck = checkRateLimit(`copilot:${userId}`, {
     limit: 20,
@@ -174,7 +184,7 @@ export async function askAssistantCopilotAction(input: { message: string; histor
   if (!isProSubscription(subscription)) {
     return {
       success: false,
-      message: "O Copiloto IA é exclusivo para assinantes do psiquia Pro.",
+      message: "O Copiloto IA é exclusivo para assinantes do Psiquia Pro.",
     };
   }
 
@@ -254,7 +264,7 @@ export async function askAssistantCopilotAction(input: { message: string; histor
   const professionalProfileSummary = [
     scheduleRow?.clinicName ? `Nome/Clínica: ${scheduleRow.clinicName}` : null,
     scheduleRow?.professionalTitle ? `Título: ${scheduleRow.professionalTitle}` : null,
-    scheduleRow?.professionalRegistry ? `Registro (CRP/CRM): ${scheduleRow.professionalRegistry}` : null,
+    scheduleRow?.professionalRegistry ? `Registro (CRP): ${scheduleRow.professionalRegistry}` : null,
     scheduleRow?.approach ? `Abordagem: ${scheduleRow.approach}` : null,
     scheduleRow?.specialties && scheduleRow.specialties.length > 0 ? `Especialidades: ${scheduleRow.specialties.join(", ")}` : null,
     `Atendimento: ${formatLocationLabel(scheduleRow?.city, scheduleRow?.state, scheduleRow?.modality)}`,
@@ -264,7 +274,7 @@ export async function askAssistantCopilotAction(input: { message: string; histor
     .join(" | ");
 
   const systemInstruction = [
-    "Você é o Copiloto IA do psiquia Pro, assistente clínico de agenda, financeiro e divulgação ética para profissionais brasileiros.",
+    "Você é o Copiloto IA do Psiquia Pro, assistente clínico de agenda, financeiro e divulgação ética para profissionais brasileiros.",
     "Regras obrigatórias:",
     "- Responda sempre em Português do Brasil (PT-BR), de forma cordial, direta e útil.",
     "- Todas as datas e horários são estritamente no fuso horário de Brasília (UTC-3), mas NÃO mencione a sigla 'UTC-3' nas respostas ao profissional (escreva datas e horários naturalmente).",
@@ -308,6 +318,7 @@ export async function askAssistantCopilotAction(input: { message: string; histor
     let lastError: unknown = null;
 
     for (const candidateModel of candidateModels) {
+      const startedAt = Date.now();
       try {
         const interaction = await ai.interactions.create(
           {
@@ -331,18 +342,45 @@ export async function askAssistantCopilotAction(input: { message: string; histor
           },
         );
 
+        const latencyMs = Date.now() - startedAt;
         const text = interaction.output_text?.trim() ?? "";
+
+        void recordAiUsageLog({
+          userId,
+          feature: "COPILOT",
+          model: candidateModel,
+          usage: interaction.usage,
+          latencyMs,
+          success: Boolean(text),
+          errorCode: text ? null : "EMPTY_RESPONSE",
+        });
+
         if (text) {
           rawText = text;
           break;
         }
       } catch (modelError) {
+        const latencyMs = Date.now() - startedAt;
         lastError = modelError;
         const isTransient = isTransientGeminiError(modelError);
+        const errorCode =
+          modelError && typeof modelError === "object" && "status" in modelError
+            ? `HTTP_${String((modelError as { status?: unknown }).status ?? "ERR")}`
+            : isTransient
+              ? "TRANSIENT_ERROR"
+              : "GEMINI_ERROR";
+
+        void recordAiUsageLog({
+          userId,
+          feature: "COPILOT",
+          model: candidateModel,
+          latencyMs,
+          success: false,
+          errorCode,
+        });
 
         console.warn(
-          `[assistant] Model ${candidateModel} failed (transient=${isTransient}):`,
-          modelError instanceof Error ? modelError.message : modelError,
+          `[assistant] Model ${candidateModel} failed (transient=${isTransient})`
         );
 
         if (!isTransient) {
@@ -422,7 +460,7 @@ export async function askAssistantCopilotAction(input: { message: string; histor
       },
     };
   } catch (error) {
-    console.error("askAssistantCopilotAction error:", error);
+    logSafeError("askAssistantCopilotAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível consultar o Copiloto IA agora. Tente novamente em instantes."),

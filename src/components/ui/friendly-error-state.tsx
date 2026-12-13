@@ -17,7 +17,7 @@ interface FriendlyErrorStateProps {
 
 export function FriendlyErrorState({
   title = "Ops! Algo não saiu como esperado",
-  description = "Encontramos um imprevisto temporário ao carregar esta página. Seus dados continuam seguros — tente novamente em alguns instantes.",
+  description = "Encontramos um imprevisto temporário ao carregar esta página. Tente novamente em alguns instantes.",
   onRetry,
   retryLabel = "Tentar novamente",
   homeHref = "/",
@@ -33,7 +33,7 @@ export function FriendlyErrorState({
           </div>
         )}
 
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#7A00AA]/10 text-[#7A00AA]">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#005EFF]/10 text-[#005EFF]">
           <AlertCircle className="h-6 w-6" />
         </div>
 

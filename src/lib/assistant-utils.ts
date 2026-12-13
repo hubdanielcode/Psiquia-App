@@ -34,7 +34,10 @@ const WEEKDAY_SHORT_PT_BR = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] a
 
 /**
  * Normalizes a Brazilian phone/WhatsApp string to international digits (e.g. 5511999998888)
- * suitable for `https://wa.me/<digits>`. Returns null if invalid.
+ * suitable for `https://wa.me/<digits>`.
+ *
+ * @param raw - Raw user-supplied phone string, or null/undefined.
+ * @returns Normalized E.164 digit string without `+`, or `null` if invalid.
  */
 export function normalizeBrazilWhatsAppPhone(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -61,7 +64,9 @@ export function normalizeBrazilWhatsAppPhone(raw: string | null | undefined): st
 
 /**
  * Deterministic BRL currency formatter (avoids non-breaking-space differences across OS/Node locales).
- * Example: 20050 -> "R$ 200,50", 125000 -> "R$ 1.250,00"
+ *
+ * @param cents - Monetary amount in integer BRL centavos.
+ * @returns Formatted BRL string (e.g. `"R$ 200,50"` or `"R$ 1.250,00"`).
  */
 export function formatBRL(cents: number): string {
   const safeCents = Number.isFinite(cents) ? Math.round(cents) : 0;
@@ -75,7 +80,10 @@ export function formatBRL(cents: number): string {
 }
 
 /**
- * Formats integer cents for a plain BRL text input (e.g. 20000 -> "200,00").
+ * Formats integer cents for a plain BRL text input (e.g. `20000` -> `"200,00"`).
+ *
+ * @param cents - Monetary amount in BRL centavos, or null/undefined.
+ * @returns Plain comma-decimal string for inputs, or `""` when unset or non-finite.
  */
 export function formatCentsForInput(cents: number | null | undefined): string {
   if (cents === null || cents === undefined || !Number.isFinite(cents)) {
@@ -88,8 +96,10 @@ export function formatCentsForInput(cents: number | null | undefined): string {
 }
 
 /**
- * Parses a user-typed BRL value ("200", "200,50", "R$ 1.250,90", "150.00") into integer centavos.
- * Empty input returns `{ valid: true, cents: null }`.
+ * Parses a user-typed BRL value (`"200"`, `"200,50"`, `"R$ 1.250,90"`, `"150.00"`) into integer centavos.
+ *
+ * @param raw - Raw BRL input string, or null/undefined.
+ * @returns `{ valid: true, cents }` (with `cents: null` for empty input) or `{ valid: false }` if malformed or out of bounds.
  */
 export function parseBRLInputToCents(raw: string | null | undefined): { valid: true; cents: number | null } | { valid: false } {
   if (raw === null || raw === undefined) {
@@ -163,6 +173,11 @@ export interface WhatsAppMessageOptions {
  * Generates warm, professional PT-BR WhatsApp messages strictly using UTC-3 dates.
  * Supports ultra-neutral CFP lock-screen copy (`neutralCopy: true`) and automatic
  * EMVCo Pix Copia e Cola embedding when `pixKey` is configured.
+ *
+ * @param template - Message template variant (`"confirm"`, `"payment"`, or `"reschedule"`).
+ * @param appt - Appointment summary containing patient name, date, and optional price in centavos.
+ * @param options - Optional privacy, Pix BR Code, and WhatsApp video call settings.
+ * @returns Ready-to-send PT-BR WhatsApp message body.
  */
 export function buildWhatsAppMessage(
   template: WhatsAppTemplateKey,
@@ -198,7 +213,7 @@ export function buildWhatsAppMessage(
       receiverName: options?.pixReceiverName,
       city: options?.pixCity,
       amountCents: appt.priceCents,
-      txid: options?.appointmentId ? `psiquia${options.appointmentId.replace(/[^A-Za-z0-9]/g, "").slice(0, 12)}` : undefined,
+      txid: options?.appointmentId ? `Psiquia${options.appointmentId.replace(/[^A-Za-z0-9]/g, "").slice(0, 12)}` : undefined,
     });
 
     if (brCode) {
@@ -219,6 +234,10 @@ export function buildWhatsAppMessage(
 /**
  * Builds a zero-cost `wa.me` deep link. When a valid Brazilian phone is provided,
  * opens the direct chat; otherwise opens WhatsApp's contact picker with the message prefilled.
+ *
+ * @param phone - Optional recipient phone number in any Brazilian or E.164 format.
+ * @param message - Plain-text message to URL-encode into the deep link.
+ * @returns `https://wa.me/...` deep link URL.
  */
 export function buildWhatsAppUrl(phone: string | null | undefined, message: string): string {
   const normalized = normalizeBrazilWhatsAppPhone(phone);
@@ -232,6 +251,10 @@ export function buildWhatsAppUrl(phone: string | null | undefined, message: stri
 /**
  * Computes monthly received/pending revenue and total overdue balance in BRL centavos,
  * strictly partitioned by the current UTC-3 calendar month.
+ *
+ * @param appointments - Professional's appointments already scoped by ownership.
+ * @param now - Reference instant used to determine the active UTC-3 calendar month.
+ * @returns Aggregated monthly and overall revenue counters in BRL centavos.
  */
 export function computeFinancialSummary(appointments: FinancialAppointmentLike[], now: Date = new Date()): FinancialSummary {
   const nowParts = getUTC3Parts(now);
@@ -281,7 +304,12 @@ export function computeFinancialSummary(appointments: FinancialAppointmentLike[]
 }
 
 /**
- * Finds open 1-hour slots (08:00h–20:00h UTC-3) across the next `days` calendar days.
+ * Finds open 1-hour slots (`08:00h`–`20:00h` UTC-3) across the next `days` calendar days.
+ *
+ * @param appointments - Existing appointments whose UTC-3 hours are already occupied.
+ * @param startDate - Starting reference instant in UTC-3.
+ * @param days - Number of consecutive calendar days to inspect.
+ * @returns Per-day list of available UTC-3 hours.
  */
 export function findFreeSlotsInRange(appointments: Array<{ date: string | Date }>, startDate: Date = new Date(), days = 5): DayFreeSlots[] {
   const occupiedByDay = new Map<string, Set<number>>();

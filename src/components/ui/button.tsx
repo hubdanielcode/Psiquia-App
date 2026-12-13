@@ -4,25 +4,27 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] text-sm font-medium transition-[transform,background-color,border-color,color,box-shadow] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A00AA]/35 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] text-sm font-medium transition-[transform,background-color,border-color,color,box-shadow] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005EFF]/35 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-[#7A00AA] text-[#FFFFFF] shadow-[0_1px_2px_rgba(122,0,170,0.28)] hover:bg-[#65008E] hover:shadow-[0_6px_18px_-4px_rgba(122,0,170,0.38)]",
-        dark: "bg-[#14101F] text-[#FFFFFF] shadow-[var(--shadow-sm)] hover:bg-[#221B33]",
+          "bg-[#005EFF] text-[#FFFFFF] shadow-[0_1px_2px_rgba(0,94,255,0.28)] hover:bg-[#004AD4] hover:shadow-[0_6px_18px_-4px_rgba(0,94,255,0.38)]",
+        dark: "bg-[#07163B] text-[#FFFFFF] shadow-[var(--shadow-sm)] hover:bg-[#0F2458]",
         teal: "bg-[#0D9488] text-[#FFFFFF] shadow-[0_1px_2px_rgba(13,148,136,0.25)] hover:bg-[#0F766E]",
         destructive:
           "bg-[#C62828] text-[#FFFFFF] hover:bg-[#AD2020]",
         outline:
-          "border border-[#E4E2EE] bg-[#FFFFFF] text-[#1E1B29] shadow-[var(--shadow-sm)] hover:border-[#CFCBDD] hover:bg-[#F6F5FA]",
+          "border border-[#DFE6F2] bg-[#FFFFFF] text-[#0F1D3A] shadow-[var(--shadow-sm)] hover:border-[#C2D1E8] hover:bg-[#F5F8FD]",
         secondary:
-          "bg-[#EEEDF5] text-[#1E1B29] hover:bg-[#E4E2EE]",
+          "bg-[#EBF0F8] text-[#0F1D3A] hover:bg-[#DFE6F2]",
         ghost:
-          "text-[#5B566E] hover:bg-[#EEEDF5]/80 hover:text-[#1E1B29]",
+          "text-[#51607A] hover:bg-[#EBF0F8]/80 hover:text-[#0F1D3A]",
         purpleGhost:
-          "text-[#7A00AA] hover:bg-[#F3E8FA]",
-        link: "text-[#7A00AA] underline-offset-4 hover:underline",
+          "text-[#005EFF] hover:bg-[#EBF3FF]",
+        blueGhost:
+          "text-[#005EFF] hover:bg-[#EBF3FF]",
+        link: "text-[#005EFF] underline-offset-4 hover:underline",
       },
       size: {
         default: "h-10 px-4 py-2",

@@ -7,6 +7,7 @@ import {
   Clock,
   Crown,
   ExternalLink,
+  FileText,
   Loader2,
   MessageCircle,
   Package,
@@ -65,6 +66,9 @@ import {
   type AppointmentDTO,
 } from "@/actions/appointments";
 import type { PatientDTO } from "@/actions/patients";
+import type { ClinicalDocumentDTO } from "@/actions/clinical-documents";
+import { ClinicalDocumentDialog } from "@/components/patients/clinical-document-dialog";
+import { DocumentSendDialog } from "@/components/patients/document-send-dialog";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { cn } from "@/lib/utils";
 
@@ -99,8 +103,8 @@ interface TelehealthBannerCardProps {
 
 const TELEHEALTH_CARD_STYLES = {
   purple: {
-    container: "border-[#7A00AA]/25 bg-[#F3E8FA]/75",
-    title: "text-[#7A00AA]",
+    container: "border-[#005EFF]/25 bg-[#EBF3FF]/75",
+    title: "text-[#005EFF]",
   },
   green: {
     container: "border-green-200 bg-green-50/75",
@@ -118,7 +122,7 @@ function TelehealthBannerCard({ tone, icon, title, subtitle, meta, actions }: Te
         <span className="shrink-0">{icon}</span>
         <div className="min-w-0 flex-1">
           <p className={cn("truncate text-xs font-semibold leading-4", styles.title)}>{title}</p>
-          <p className="mt-0.5 truncate text-[11px] leading-4 text-[#5B566E]">{subtitle}</p>
+          <p className="mt-0.5 truncate text-[11px] leading-4 text-[#51607A]">{subtitle}</p>
           {meta}
         </div>
       </div>
@@ -167,6 +171,11 @@ export function AppointmentDialog({
 
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isDeleting, setIsDeleting] = React.useState(false);
+  const [docDialogOpen, setDocDialogOpen] = React.useState(false);
+  const [sendDialogOpen, setSendDialogOpen] = React.useState(false);
+  const [createdDoc, setCreatedDoc] = React.useState<ClinicalDocumentDTO | null>(null);
+  const [createdDocShareUrl, setCreatedDocShareUrl] = React.useState<string | null>(null);
+  const [createdDocWaCloud, setCreatedDocWaCloud] = React.useState(false);
   const [isGeneratingMeet, setIsGeneratingMeet] = React.useState(false);
   const [liveMeetLink, setLiveMeetLink] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[] | undefined>>({});
@@ -456,7 +465,7 @@ export function AppointmentDialog({
               <div className="space-y-2.5">
                 <TelehealthBannerCard
                   tone="purple"
-                  icon={<Video className="h-4 w-4 text-[#7A00AA]" />}
+                  icon={<Video className="h-4 w-4 text-[#005EFF]" />}
                   title="Sala de teleatendimento Google Meet"
                   subtitle={
                     activeMeetLink
@@ -467,8 +476,8 @@ export function AppointmentDialog({
                   }
                   meta={
                     activeMeetLink && googleCalendarEmail ? (
-                      <p className="mt-0.5 truncate text-[10px] leading-3.5 font-semibold text-[#7A00AA]/80">
-                        Organizador: <span className="font-normal text-[#5B566E]">{googleCalendarEmail}</span>
+                      <p className="mt-0.5 truncate text-[10px] leading-3.5 font-semibold text-[#005EFF]/80">
+                        Organizador: <span className="font-normal text-[#51607A]">{googleCalendarEmail}</span>
                       </p>
                     ) : null
                   }
@@ -479,7 +488,7 @@ export function AppointmentDialog({
                           asChild
                           size="sm"
                           variant="outline"
-                          className="h-8 shrink-0 gap-1 border-[#7A00AA]/25 bg-white px-2.5 text-xs text-[#7A00AA] hover:bg-[#F3E8FA]"
+                          className="h-8 shrink-0 gap-1 border-[#005EFF]/25 bg-white px-2.5 text-xs text-[#005EFF] hover:bg-[#EBF3FF]"
                         >
                           <a
                             href={buildGoogleMeetInviteUrl({
@@ -499,7 +508,7 @@ export function AppointmentDialog({
                         <Button
                           asChild
                           size="sm"
-                          className="h-8 shrink-0 gap-1 bg-[#7A00AA] px-2.5 text-xs font-semibold text-white hover:bg-[#65008E]"
+                          className="h-8 shrink-0 gap-1 bg-[#005EFF] px-2.5 text-xs font-semibold text-white hover:bg-[#004AD4]"
                         >
                           <a
                             href={buildGoogleMeetHostUrl(activeMeetLink, googleCalendarEmail)}
@@ -519,7 +528,7 @@ export function AppointmentDialog({
                             size="sm"
                             disabled={isGeneratingMeet}
                             onClick={handleGenerateMeetLink}
-                            className="h-8 shrink-0 gap-1.5 bg-[#7A00AA] px-2.5 text-xs font-semibold text-white hover:bg-[#65008E]"
+                            className="h-8 shrink-0 gap-1.5 bg-[#005EFF] px-2.5 text-xs font-semibold text-white hover:bg-[#004AD4]"
                           >
                             {isGeneratingMeet ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Video className="h-3.5 w-3.5" />}
                             Gerar sala Meet
@@ -529,7 +538,7 @@ export function AppointmentDialog({
                           asChild
                           size="sm"
                           variant="outline"
-                          className="h-8 shrink-0 gap-1 border-[#7A00AA]/25 bg-white px-2.5 text-xs text-[#7A00AA] hover:bg-[#F3E8FA]"
+                          className="h-8 shrink-0 gap-1 border-[#005EFF]/25 bg-white px-2.5 text-xs text-[#005EFF] hover:bg-[#EBF3FF]"
                         >
                           <a
                             href={buildGoogleMeetHostUrl("https://meet.google.com/new", googleCalendarEmail)}
@@ -602,6 +611,25 @@ export function AppointmentDialog({
             );
           })()}
 
+        {isEditing && appointment && appointment.patientId && isPro && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#005EFF]/20 bg-[#F5F8FD] px-3.5 py-2.5">
+            <div className="flex items-center gap-2 text-xs text-[#0F1D3A]">
+              <FileText className="h-4 w-4 shrink-0 text-[#005EFF]" />
+              <span>Emitir Declaração, Atestado, Encaminhamento ou Laudo Psicológico para esta sessão</span>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setDocDialogOpen(true)}
+              className="h-8 gap-1.5 border-[#005EFF]/30 bg-white text-xs font-semibold text-[#005EFF] hover:bg-[#EBF3FF]"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              Emitir Documento
+            </Button>
+          </div>
+        )}
+
         <form
           onSubmit={handleSubmit}
           className="space-y-4 pt-1"
@@ -612,8 +640,8 @@ export function AppointmentDialog({
               <div className="flex items-center justify-between">
                 <Label htmlFor="appt-patient-select">Paciente cadastrado (opcional)</Label>
                 <Link
-                  href="/patients"
-                  className="text-[11px] font-semibold text-[#7A00AA] hover:underline"
+                  href="/pacientes"
+                  className="text-[11px] font-semibold text-[#005EFF] hover:underline"
                 >
                   Gerenciar pacientes
                 </Link>
@@ -624,7 +652,7 @@ export function AppointmentDialog({
               >
                 <SelectTrigger id="appt-patient-select">
                   <div className="flex min-w-0 items-center gap-2">
-                    <Users className="h-4 w-4 shrink-0 text-[#7A00AA]" />
+                    <Users className="h-4 w-4 shrink-0 text-[#005EFF]" />
                     <SelectValue placeholder="Digitar manualmente" />
                   </div>
                 </SelectTrigger>
@@ -691,7 +719,7 @@ export function AppointmentDialog({
                   required
                 />
               </div>
-              <p className="text-[11px] font-semibold text-[#7A00AA] truncate">{formattedPreview}</p>
+              <p className="text-[11px] font-semibold text-[#005EFF] truncate">{formattedPreview}</p>
               {fieldErrors.dateFormatted?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.dateFormatted[0]}</p>}
             </div>
 
@@ -803,9 +831,9 @@ export function AppointmentDialog({
 
           {/* Package Credit Switch (when selected patient has credits) */}
           {!isEditing && !isRecurring && selectedPatient && selectedPatient.packageCredits > 0 && (
-            <div className="flex items-center justify-between rounded-xl border border-[#7A00AA]/25 bg-[#7A00AA]/5 px-4 py-3">
+            <div className="flex items-center justify-between rounded-xl border border-[#005EFF]/25 bg-[#005EFF]/5 px-4 py-3">
               <div className="flex items-start gap-2.5">
-                <Package className="mt-0.5 h-4 w-4 shrink-0 text-[#7A00AA]" />
+                <Package className="mt-0.5 h-4 w-4 shrink-0 text-[#005EFF]" />
                 <div>
                   <p className="text-sm font-semibold text-[#282828]">Usar 1 crédito do pacote ({selectedPatient.packageCredits} disponíveis)</p>
                   <p className="text-xs text-[#282828]/60">Desconta 1 sessão do pacote e agenda automaticamente como paga.</p>
@@ -847,7 +875,7 @@ export function AppointmentDialog({
             <div className="space-y-3 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-4 py-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-start gap-2">
-                  <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-[#7A00AA]" />
+                  <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-[#005EFF]" />
                   <div>
                     <div className="flex items-center gap-1.5">
                       <p className="text-sm font-semibold text-[#282828]">Repetir agendamento</p>
@@ -873,8 +901,8 @@ export function AppointmentDialog({
                   />
                 ) : (
                   <Link
-                    href="/billing"
-                    className="text-xs font-bold text-[#7A00AA] hover:underline"
+                    href="/planos"
+                    className="text-xs font-bold text-[#005EFF] hover:underline"
                   >
                     Liberar Pro
                   </Link>
@@ -1021,6 +1049,49 @@ export function AppointmentDialog({
           </DialogFooter>
         </form>
       </DialogContent>
+
+      {isEditing && appointment && appointment.patientId && isPro && (() => {
+        const linkedPatient = patients.find((p) => p.id === appointment.patientId);
+        const startDate = new Date(appointment.date);
+        const endDate = new Date(startDate.getTime() + (appointment.durationMinutes || 50) * 60_000);
+        const startParts = getUTC3Parts(startDate);
+        const endParts = getUTC3Parts(endDate);
+        const startHHMM = `${String(startParts.hour).padStart(2, "0")}:${String(startParts.minute).padStart(2, "0")}`;
+        const endHHMM = `${String(endParts.hour).padStart(2, "0")}:${String(endParts.minute).padStart(2, "0")}`;
+
+        return (
+          <>
+            <ClinicalDocumentDialog
+              open={docDialogOpen}
+              onOpenChange={setDocDialogOpen}
+              patientId={appointment.patientId}
+              patientName={linkedPatient?.name || appointment.name}
+              appointmentId={appointment.id}
+              defaultSessionDateIso={formatDateISOKeyUTC3(startDate)}
+              defaultStartTime={startHHMM}
+              defaultEndTime={endHHMM}
+              onCreated={(doc, shareUrl, waCloud) => {
+                setCreatedDoc(doc);
+                setCreatedDocShareUrl(shareUrl);
+                setCreatedDocWaCloud(waCloud);
+                setSendDialogOpen(true);
+              }}
+            />
+
+            <DocumentSendDialog
+              open={sendDialogOpen}
+              onOpenChange={setSendDialogOpen}
+              document={createdDoc}
+              initialShareUrl={createdDocShareUrl}
+              patientName={linkedPatient?.name || appointment.name}
+              patientPhone={linkedPatient?.phone || appointment.phone}
+              patientEmail={linkedPatient?.email || null}
+              patientHasCpf={Boolean(linkedPatient?.cpf && linkedPatient.cpf.replace(/\D/g, "").length === 11)}
+              whatsappCloudConfigured={createdDocWaCloud}
+            />
+          </>
+        );
+      })()}
     </Dialog>
   );
 }

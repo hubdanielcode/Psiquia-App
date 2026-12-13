@@ -1,9 +1,13 @@
 "use server";
 
+import { logSafeError } from "@/lib/log-safe-error";
+
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
+import { canAccessProfessionalWorkspace } from "@/lib/professional-access";
+import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import {
   DIRECTORY_MODALITIES,
@@ -22,6 +26,7 @@ export interface ProfileHubDTO {
   name: string;
   email: string;
   image: string | null;
+  canAccessProfessional: boolean;
   isPro: boolean;
   bookingEnabled: boolean;
   bookingSlug: string | null;
@@ -39,6 +44,11 @@ export interface ProfileHubDTO {
   whatsappRemindersEnabled: boolean;
 }
 
+/**
+ * Reads the signed-in professional's profile hub data.
+ *
+ * @returns The profile data, or `null` when there is no session or user.
+ */
 export async function getProfileForCurrentUser(): Promise<ProfileHubDTO | null> {
   const session = await auth();
   const userId = session?.user?.id;
@@ -51,12 +61,14 @@ export async function getProfileForCurrentUser(): Promise<ProfileHubDTO | null> 
       name: true,
       email: true,
       image: true,
+      role: true,
       subscription: true,
       scheduleConfig: {
         select: {
           bookingEnabled: true,
           bookingSlug: true,
           directoryListed: true,
+          crpCode: true,
           professionalTitle: true,
           professionalRegistry: true,
           defaultBookingPriceCents: true,
@@ -86,11 +98,18 @@ export async function getProfileForCurrentUser(): Promise<ProfileHubDTO | null> 
       : "ONLINE"
   ) as DirectoryModality;
 
+  const canAccessProfessional = canAccessProfessionalWorkspace({
+    role: user.role,
+    crpCode: user.scheduleConfig?.crpCode,
+    professionalRegistry: user.scheduleConfig?.professionalRegistry,
+  });
+
   return {
     id: user.id,
     name: user.name ?? "",
     email: user.email,
     image: user.image ?? null,
+    canAccessProfessional,
     isPro: isProSubscription(user.subscription),
     bookingEnabled: Boolean(user.scheduleConfig?.bookingEnabled),
     bookingSlug: user.scheduleConfig?.bookingSlug ?? null,
@@ -109,6 +128,12 @@ export async function getProfileForCurrentUser(): Promise<ProfileHubDTO | null> 
   };
 }
 
+/**
+ * Updates the signed-in professional's display name and avatar.
+ *
+ * @param input - The validated name and avatar value.
+ * @returns The saved name and avatar on success, or a PT-BR failure message.
+ */
 export async function updateProfileAction(
   input: ProfileUpdateInput
 ): Promise<ActionResult<{ name: string; image: string | null }>> {
@@ -145,10 +170,10 @@ export async function updateProfileAction(
       },
     });
 
-    revalidatePath("/profile");
-    revalidatePath("/dashboard");
+    revalidatePath("/perfil");
+    revalidatePath("/painel");
     revalidatePath("/psicologos");
-    revalidatePath("/marketing");
+    revalidatePath("/divulgacao");
     if (updated.scheduleConfig?.bookingSlug) {
       revalidatePath(`/agendar/${updated.scheduleConfig.bookingSlug}`);
     }
@@ -162,7 +187,7 @@ export async function updateProfileAction(
       },
     };
   } catch (error) {
-    console.error("updateProfileAction error:", error);
+    logSafeError("updateProfileAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(
@@ -173,14 +198,20 @@ export async function updateProfileAction(
   }
 }
 
+/**
+ * Updates the signed-in professional's public profile details.
+ *
+ * @param input - The validated professional fields, such as title, registry, and specialties.
+ * @returns A PT-BR success or failure message.
+ */
 export async function updateProfessionalProfileAction(
   input: ProfessionalProfileUpdateInput
 ): Promise<ActionResult> {
-  const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) {
-    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) {
+    return { success: false, message: profCheck.message };
   }
+  const userId = profCheck.userId;
 
   const parsed = professionalProfileUpdateSchema.safeParse(input);
   if (!parsed.success) {
@@ -218,9 +249,9 @@ export async function updateProfessionalProfileAction(
       },
     });
 
-    revalidatePath("/profile");
+    revalidatePath("/perfil");
     revalidatePath("/psicologos");
-    revalidatePath("/marketing");
+    revalidatePath("/divulgacao");
     revalidatePath("/fiscal");
     if (updated.bookingSlug) {
       revalidatePath(`/agendar/${updated.bookingSlug}`);
@@ -231,7 +262,7 @@ export async function updateProfessionalProfileAction(
       message: "Dados profissionais atualizados com sucesso!",
     };
   } catch (error) {
-    console.error("updateProfessionalProfileAction error:", error);
+    logSafeError("updateProfessionalProfileAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(

@@ -4,6 +4,13 @@
  * Never exposes stack traces, SQL, or internal error codes to the UI.
  */
 
+/**
+ * Detects Next.js internal `NEXT_REDIRECT` control-flow errors so `catch` blocks
+ * rethrow them instead of treating navigation redirects as failures.
+ *
+ * @param error - Unknown caught value to inspect.
+ * @returns `true` if `error` is a Next.js redirect control-flow error.
+ */
 export function isNextRedirectError(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
   const digest = (error as { digest?: unknown }).digest;
@@ -30,6 +37,13 @@ function getErrorText(error: unknown): string {
   return "";
 }
 
+/**
+ * Translates a caught value to a safe PT-BR message using the known Prisma and network codes.
+ *
+ * @param error - The unknown value caught by a `catch` block.
+ * @param fallback - The context-specific PT-BR message used when no known code matches.
+ * @returns A PT-BR message that never contains the raw error, a code, or a provider payload.
+ */
 export function getFriendlyErrorMessage(
   error: unknown,
   fallback = "Ops! Algo não saiu como esperado. Tente novamente em alguns instantes."
@@ -39,7 +53,7 @@ export function getFriendlyErrorMessage(
 
   // Prisma known error codes
   if (code === "P1000") {
-    return "Não foi possível autenticar a conexão com o banco de dados. Confira as credenciais configuradas e tente novamente.";
+    return "Não conseguimos concluir a operação agora. Tente novamente em instantes.";
   }
   if (code === "P1001" || code === "P1002" || code === "P1008" || code === "P1017") {
     return "Não conseguimos nos conectar ao servidor neste momento. Aguarde alguns segundos e tente novamente.";
@@ -72,7 +86,7 @@ export function getFriendlyErrorMessage(
     raw.includes("password authentication failed") ||
     raw.includes("tenant or user not found")
   ) {
-    return "Não conseguimos acessar o banco de dados no momento. Verifique a configuração de acesso e tente novamente.";
+    return "Não conseguimos concluir a operação agora. Tente novamente em instantes.";
   }
 
   if (raw.includes("credentialssignin")) {

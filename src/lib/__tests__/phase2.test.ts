@@ -24,29 +24,16 @@ import {
 } from "../validations";
 import { buildUTC3Date } from "../date-utils";
 
-function withCryptoEnv(
-  overrides: {
-    CLINICAL_NOTES_ENCRYPTION_KEY?: string | undefined;
-    AUTH_SECRET?: string | undefined;
-  },
+function withClinicalKeyEnv(
+  value: string | undefined,
   fn: () => void
 ) {
   const prevClinical = process.env.CLINICAL_NOTES_ENCRYPTION_KEY;
-  const prevAuth = process.env.AUTH_SECRET;
 
-  if ("CLINICAL_NOTES_ENCRYPTION_KEY" in overrides) {
-    if (overrides.CLINICAL_NOTES_ENCRYPTION_KEY === undefined) {
-      delete process.env.CLINICAL_NOTES_ENCRYPTION_KEY;
-    } else {
-      process.env.CLINICAL_NOTES_ENCRYPTION_KEY = overrides.CLINICAL_NOTES_ENCRYPTION_KEY;
-    }
-  }
-  if ("AUTH_SECRET" in overrides) {
-    if (overrides.AUTH_SECRET === undefined) {
-      delete process.env.AUTH_SECRET;
-    } else {
-      process.env.AUTH_SECRET = overrides.AUTH_SECRET;
-    }
+  if (value === undefined) {
+    delete process.env.CLINICAL_NOTES_ENCRYPTION_KEY;
+  } else {
+    process.env.CLINICAL_NOTES_ENCRYPTION_KEY = value;
   }
 
   try {
@@ -54,13 +41,10 @@ function withCryptoEnv(
   } finally {
     if (prevClinical === undefined) delete process.env.CLINICAL_NOTES_ENCRYPTION_KEY;
     else process.env.CLINICAL_NOTES_ENCRYPTION_KEY = prevClinical;
-
-    if (prevAuth === undefined) delete process.env.AUTH_SECRET;
-    else process.env.AUTH_SECRET = prevAuth;
   }
 }
 
-test("resolveClinicalEncryptionKey supports 64-hex, 32-byte base64, SHA-256 fallback, and rejects empty env", () => {
+test("resolveClinicalEncryptionKey accepts 64-hex and 32-byte base64 keys and fails closed otherwise", () => {
   const rawBytes = crypto.randomBytes(32);
   const hexKey = rawBytes.toString("hex");
   const base64Key = rawBytes.toString("base64");
@@ -68,36 +52,28 @@ test("resolveClinicalEncryptionKey supports 64-hex, 32-byte base64, SHA-256 fall
   assert.deepEqual(resolveClinicalEncryptionKey(hexKey), rawBytes);
   assert.deepEqual(resolveClinicalEncryptionKey(base64Key), rawBytes);
 
-  // Arbitrary secret string hashes deterministically to 32 bytes
-  const derived1 = resolveClinicalEncryptionKey("my-clinic-passphrase");
-  const derived2 = resolveClinicalEncryptionKey("my-clinic-passphrase");
-  assert.equal(derived1.length, 32);
-  assert.deepEqual(derived1, derived2);
+  // A passphrase is not a valid AES-256 key: there is no derivation and no AUTH_SECRET fallback.
+  assert.throws(() => resolveClinicalEncryptionKey("my-clinic-passphrase"), /32 bytes/i);
 
-  // Falls back to AUTH_SECRET when dedicated key is unset; throws when both are missing
-  withCryptoEnv(
-    { CLINICAL_NOTES_ENCRYPTION_KEY: undefined, AUTH_SECRET: "fallback-auth-secret" },
-    () => {
-      assert.equal(isDedicatedClinicalKeyConfigured(), false);
-      assert.equal(resolveClinicalEncryptionKey().length, 32);
-    }
-  );
+  withClinicalKeyEnv(hexKey, () => {
+    assert.equal(isDedicatedClinicalKeyConfigured(), true);
+    assert.deepEqual(resolveClinicalEncryptionKey(), rawBytes);
+  });
 
-  withCryptoEnv(
-    { CLINICAL_NOTES_ENCRYPTION_KEY: hexKey, AUTH_SECRET: undefined },
-    () => {
-      assert.equal(isDedicatedClinicalKeyConfigured(), true);
-      assert.deepEqual(resolveClinicalEncryptionKey(), rawBytes);
-    }
-  );
-
-  withCryptoEnv(
-    { CLINICAL_NOTES_ENCRYPTION_KEY: "   ", AUTH_SECRET: undefined },
-    () => {
+  withClinicalKeyEnv(undefined, () => {
+    process.env.AUTH_SECRET = "fallback-auth-secret-must-not-be-used";
+    try {
       assert.equal(isDedicatedClinicalKeyConfigured(), false);
       assert.throws(() => resolveClinicalEncryptionKey(), /CLINICAL_NOTES_ENCRYPTION_KEY/);
+    } finally {
+      delete process.env.AUTH_SECRET;
     }
-  );
+  });
+
+  withClinicalKeyEnv("   ", () => {
+    assert.equal(isDedicatedClinicalKeyConfigured(), false);
+    assert.throws(() => resolveClinicalEncryptionKey(), /CLINICAL_NOTES_ENCRYPTION_KEY/);
+  });
 });
 
 test("AES-256-GCM clinical crypto round-trips PT-BR/empty notes and blocks tampering, wrong IV/tag, or cross-patient AAD", () => {
