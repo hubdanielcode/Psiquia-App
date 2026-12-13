@@ -31,6 +31,11 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
   serverExternalPackages: ["pg", "@prisma/adapter-pg", "bcryptjs", "stripe", "@google/genai"],
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "3mb",
+    },
+  },
   images: {
     remotePatterns: [
       {
@@ -38,6 +43,28 @@ const nextConfig: NextConfig = {
         hostname: "lh3.googleusercontent.com",
       },
     ],
+  },
+  async redirects() {
+    return [
+      { source: "/psychologists", destination: "/psicologos", permanent: true },
+      { source: "/book/:slug", destination: "/agendar/:slug", permanent: true },
+      { source: "/documents/:token", destination: "/documentos/:token", permanent: true },
+      { source: "/dashboard", destination: "/painel", permanent: true },
+      { source: "/appointments", destination: "/consultas", permanent: true },
+      { source: "/patients", destination: "/pacientes", permanent: true },
+      { source: "/profile", destination: "/perfil", permanent: true },
+      { source: "/billing", destination: "/planos", permanent: true },
+      { source: "/integrations", destination: "/integracoes", permanent: true },
+      { source: "/marketing", destination: "/divulgacao", permanent: true },
+      { source: "/auth", destination: "/entrar", permanent: true },
+      { source: "/sign-in", destination: "/entrar", permanent: true },
+      { source: "/sign-up", destination: "/entrar?modo=cadastro", permanent: true },
+      { source: "/recover-password", destination: "/recuperar-senha", permanent: true },
+      { source: "/verify-email", destination: "/verificar-email", permanent: true },
+      { source: "/terms", destination: "/termos", permanent: true },
+      { source: "/privacy", destination: "/privacidade", permanent: true },
+      { source: "/refund", destination: "/reembolso", permanent: true },
+    ];
   },
   async headers() {
     return [

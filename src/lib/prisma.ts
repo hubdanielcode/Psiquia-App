@@ -1,4 +1,6 @@
 import "server-only";
+import fs from "node:fs";
+import path from "node:path";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
@@ -21,11 +23,35 @@ function shouldUseSsl(connectionString: string): boolean {
   return /supabase\.com|supabase\.co|pooler\.supabase\.com/i.test(connectionString);
 }
 
+function resolveSupabaseCa(): string | undefined {
+  const inline = process.env.DATABASE_SSL_CA?.trim();
+  if (inline) {
+    if (inline.includes("BEGIN CERTIFICATE")) {
+      return inline.replace(/\\n/g, "\n");
+    }
+    const decoded = Buffer.from(inline, "base64").toString("utf8");
+    if (decoded.includes("BEGIN CERTIFICATE")) {
+      return decoded;
+    }
+  }
+
+  const caPath =
+    process.env.DATABASE_SSL_CA_PATH?.trim() ||
+    path.join(process.cwd(), "prisma", "prod-ca-2021.crt");
+  if (fs.existsSync(caPath)) {
+    return fs.readFileSync(caPath, "utf8");
+  }
+
+  return undefined;
+}
+
 function createPrismaClient(connectionString: string): PrismaClient {
+  const useSsl = shouldUseSsl(connectionString);
+  const ca = useSsl ? resolveSupabaseCa() : undefined;
   const pool = new Pool({
     connectionString,
     max: 10,
-    ssl: shouldUseSsl(connectionString) ? true : undefined,
+    ssl: useSsl ? { rejectUnauthorized: true, ...(ca ? { ca } : {}) } : undefined,
   });
 
   if (process.env.NODE_ENV !== "production") {
