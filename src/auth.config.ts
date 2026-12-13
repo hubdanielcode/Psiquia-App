@@ -34,7 +34,7 @@ if (googleCredentials) {
 }
 
 export const authConfig: NextAuthConfig = {
-  trustHost: process.env.AUTH_TRUST_HOST === "true",
+  trustHost: process.env.AUTH_TRUST_HOST === "true" || process.env.VERCEL === "1",
   useSecureCookies: true,
   session: {
     strategy: "jwt",
