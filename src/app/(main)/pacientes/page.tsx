@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { requireProfessionalWorkspaceAccess } from "@/lib/professional-access.server";
 import { getPatientsForCurrentUser } from "@/actions/patients";
 import { getBillingSummaryForCurrentUser } from "@/actions/billing";
 import { PatientsWorkspace } from "@/components/patients/patients-workspace";
@@ -7,10 +6,7 @@ import { PatientsWorkspace } from "@/components/patients/patients-workspace";
 export const dynamic = "force-dynamic";
 
 export default async function PatientsPage() {
-  const session = await auth();
-  if (!session?.user) {
-    redirect("/auth?mode=signin");
-  }
+  await requireProfessionalWorkspaceAccess();
 
   const [patients, billing] = await Promise.all([
     getPatientsForCurrentUser(),

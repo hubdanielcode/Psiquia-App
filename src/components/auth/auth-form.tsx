@@ -3,26 +3,35 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, Copy, Eye, EyeClosed, Loader2, Lock, Mail, User } from "lucide-react";
+import { AlertTriangle, BadgeCheck, Check, Copy, Eye, EyeClosed, Loader2, Lock, Mail, User } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { signInWithCredentialsAction, signInWithGoogleAction, signUpAction } from "@/actions/auth";
+import {
+  resendEmailVerificationAction,
+  signInWithCredentialsAction,
+  signInWithGoogleAction,
+  signUpAction,
+} from "@/actions/auth";
 import { getFriendlyErrorMessage, isNextRedirectError } from "@/lib/friendly-errors";
 import { detectInAppBrowser } from "@/lib/auth-utils";
 import { isValidEmail, isValidFullName } from "@/lib/masks-and-regex";
+import { isValidCrpCode } from "@/lib/crp-validation";
+import type { AccountRole } from "@/lib/professional-access";
+import { newPasswordSchema } from "@/lib/validations";
 import { masks } from "@/lib/masks";
 
 interface AuthFormProps {
   initialMode: "signin" | "signup";
   googleEnabled: boolean;
   initialError?: string | null;
+  nextPath?: string;
 }
 
-export function AuthForm({ initialMode, googleEnabled, initialError = null }: AuthFormProps) {
+export function AuthForm({ initialMode, googleEnabled, initialError = null, nextPath = "/painel" }: AuthFormProps) {
   const router = useRouter();
   const [mode, setMode] = React.useState<"signin" | "signup">(initialMode);
   const [isPending, setIsPending] = React.useState(false);
@@ -31,6 +40,10 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
   const [copiedLink, setCopiedLink] = React.useState(false);
 
   const [name, setName] = React.useState("");
+  const [accountType, setAccountType] = React.useState<AccountRole>(() =>
+    nextPath.startsWith("/agendar/") || nextPath.startsWith("/agendar/") ? "PATIENT" : "PROFESSIONAL",
+  );
+  const [crpCode, setCrpCode] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
@@ -38,6 +51,10 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
   const [showConfirmPassword, setShowConfirmPassword] = React.useState(false);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[] | undefined>>({});
   const [formError, setFormError] = React.useState<string | null>(initialError);
+  const [pendingVerifyEmail, setPendingVerifyEmail] = React.useState<string | null>(null);
+  const [devVerifyUrl, setDevVerifyUrl] = React.useState<string | null>(null);
+  const [needsVerifyResend, setNeedsVerifyResend] = React.useState(false);
+  const [resendingVerify, setResendingVerify] = React.useState(false);
 
   React.useEffect(() => {
     const detected = detectInAppBrowser(window.navigator.userAgent);
@@ -64,7 +81,9 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
     setShowConfirmPassword(false);
     setFieldErrors({});
     setFormError(null);
-    router.replace(`/auth?mode=${normalized}`, { scroll: false });
+    const nextQuery = nextPath && nextPath !== "/painel" ? `&proximo=${encodeURIComponent(nextPath)}` : "";
+    const modeQuery = normalized === "signup" ? "cadastro" : "entrar";
+    router.replace(`/entrar?modo=${modeQuery}${nextQuery}`, { scroll: false });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -76,8 +95,20 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
     if (mode === "signup" && !isValidFullName(name)) {
       clientErrors.name = ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."];
     }
+    if (mode === "signup" && accountType === "PROFESSIONAL" && !isValidCrpCode(crpCode)) {
+      clientErrors.crpCode = ["Informe um CRP válido no formato XX/NNNNN (ex.: 06/123456)."];
+    }
     if (!isValidEmail(email)) {
       clientErrors.email = ["Informe um endereço de e-mail válido."];
+    }
+    if (mode === "signup") {
+      const passwordCheck = newPasswordSchema.safeParse(password);
+      if (!passwordCheck.success) {
+        clientErrors.password = [passwordCheck.error.issues[0]?.message ?? "Senha inválida."];
+      }
+      if (password !== confirmPassword) {
+        clientErrors.confirmPassword = ["As senhas não coincidem."];
+      }
     }
     if (Object.keys(clientErrors).length > 0) {
       setFieldErrors(clientErrors);
@@ -88,14 +119,18 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
 
     try {
       if (mode === "signin") {
+        setNeedsVerifyResend(false);
         const res = await signInWithCredentialsAction({ email, password });
         if (!res.success) {
           setFieldErrors(res.fieldErrors ?? {});
           setFormError(res.message);
+          if (res.data?.needsEmailVerification) {
+            setNeedsVerifyResend(true);
+          }
           return;
         }
         toast.success(res.message);
-        router.push("/dashboard");
+        router.push(nextPath);
         router.refresh();
       } else {
         const res = await signUpAction({
@@ -103,6 +138,8 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
           email,
           password,
           confirmPassword,
+          accountType,
+          crpCode: accountType === "PROFESSIONAL" ? crpCode : null,
         });
         if (!res.success) {
           setFieldErrors(res.fieldErrors ?? {});
@@ -110,7 +147,18 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
           return;
         }
         toast.success(res.message);
-        router.push("/dashboard");
+        if (res.data?.requiresEmailVerification) {
+          setPendingVerifyEmail(email.trim().toLowerCase());
+          setDevVerifyUrl(res.data.devVerifyUrl ?? null);
+          return;
+        }
+        const destination =
+          nextPath !== "/painel"
+            ? nextPath
+            : accountType === "PROFESSIONAL"
+              ? "/painel"
+              : "/consultas";
+        router.push(destination);
         router.refresh();
       }
     } catch (error) {
@@ -122,12 +170,31 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
     }
   };
 
+  const handleResendVerification = async (targetEmail: string) => {
+    setResendingVerify(true);
+    try {
+      const res = await resendEmailVerificationAction({ email: targetEmail });
+      if (!res.success) {
+        toast.error(res.message);
+        return;
+      }
+      toast.success(res.message);
+      if (res.data?.devVerifyUrl) {
+        setDevVerifyUrl(res.data.devVerifyUrl);
+      }
+    } catch {
+      toast.error("Não foi possível reenviar o e-mail de confirmação agora.");
+    } finally {
+      setResendingVerify(false);
+    }
+  };
+
   const handleGoogleSignIn = async () => {
     setFormError(null);
     setIsGoogleLoading(true);
     let redirecting = false;
     try {
-      const res = await signInWithGoogleAction();
+      const res = await signInWithGoogleAction(nextPath);
       if (!res) {
         redirecting = true;
         return;
@@ -175,11 +242,11 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
         </Tabs>
 
         <div className="space-y-1">
-          <CardTitle className="text-2xl font-extrabold">{mode === "signin" ? "Bem-vindo de volta" : "Crie sua conta"}</CardTitle>
+          <CardTitle className="text-2xl font-extrabold text-[#001B5E]">{mode === "signin" ? "Que bom ver você por aqui" : "Crie sua conta no Psiquia"}</CardTitle>
           <CardDescription>
             {mode === "signin"
-              ? "Acesse sua agenda semanal e os lembretes do assistente."
-              : "Comece a organizar seus pacientes e cobranças em segundos."}
+              ? "Acesse suas consultas e documentos ou sua agenda clínica."
+              : "Escolha seu perfil de paciente ou psicólogo(a) e comece em segundos."}
           </CardDescription>
         </div>
       </CardHeader>
@@ -217,10 +284,10 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
               variant="outline"
               onClick={handleGoogleSignIn}
               disabled={isGoogleLoading || isPending}
-              className="h-11 w-full rounded-xl border-[#E5E5E5] bg-[#FFFFFF] font-semibold text-[#282828] hover:border-[#7A00AA]/40 hover:bg-[#7A00AA]/3"
+              className="h-11 w-full rounded-xl border-[#DFE6F2] bg-[#FFFFFF] font-semibold text-[#0F1D3A] hover:border-[#005EFF]/40 hover:bg-[#005EFF]/4"
             >
               {isGoogleLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin text-[#7A00AA]" />
+                <Loader2 className="h-4 w-4 animate-spin text-[#005EFF]" />
               ) : (
                 <svg
                   className="h-4 w-4"
@@ -261,38 +328,101 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
           className="space-y-4"
         >
           {mode === "signup" && (
-            <div className="space-y-1.5">
-              <Label htmlFor="name">Nome completo</Label>
-              <div className="relative">
-                <User className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
-                <Input
-                  id="name"
-                  type="text"
-                  placeholder="Dra. Camila Ferreira"
-                  value={name}
-                  onChange={(e) => {
-                    const masked = masks.name(e.target.value);
-                    setName(masked);
-                    if (fieldErrors.name && isValidFullName(masked)) {
-                      setFieldErrors((prev) => ({ ...prev, name: undefined }));
-                    }
-                  }}
-                  onBlur={() => {
-                    if (name.trim().length > 0 && !isValidFullName(name)) {
-                      setFieldErrors((prev) => ({
-                        ...prev,
-                        name: ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."],
-                      }));
-                    }
-                  }}
-                  aria-invalid={Boolean(fieldErrors.name?.[0])}
-                  className="pl-9"
-                  maxLength={100}
-                  required
-                />
+            <>
+              <div className="space-y-1.5">
+                <Label>Tipo de conta</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountType("PATIENT");
+                      setFieldErrors((prev) => ({ ...prev, crpCode: undefined }));
+                    }}
+                    className={`flex flex-col items-start rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
+                      accountType === "PATIENT"
+                        ? "border-[#0D9488] bg-[#ECFDFB]/70 ring-1 ring-[#0D9488]"
+                        : "border-[#DFE6F2] bg-white hover:border-[#0D9488]/45"
+                    }`}
+                  >
+                    <span className="text-xs font-semibold text-[#0F1D3A]">Sou Paciente</span>
+                    <span className="text-[11px] text-[#51607A]">Agendar e acompanhar consultas</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAccountType("PROFESSIONAL")}
+                    className={`flex flex-col items-start rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
+                      accountType === "PROFESSIONAL"
+                        ? "border-[#005EFF] bg-[#EBF3FF]/70 ring-1 ring-[#005EFF]"
+                        : "border-[#DFE6F2] bg-white hover:border-[#005EFF]/45"
+                    }`}
+                  >
+                    <span className="text-xs font-semibold text-[#0F1D3A]">Sou Psicólogo(a)</span>
+                    <span className="text-[11px] text-[#51607A]">Agenda clínica (exige CRP)</span>
+                  </button>
+                </div>
               </div>
-              {fieldErrors.name?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.name[0]}</p>}
-            </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="name">Nome completo</Label>
+                <div className="relative">
+                  <User className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
+                  <Input
+                    id="name"
+                    type="text"
+                    placeholder={accountType === "PROFESSIONAL" ? "Dra. Camila Ferreira" : "Seu nome e sobrenome"}
+                    value={name}
+                    onChange={(e) => {
+                      const masked = masks.name(e.target.value);
+                      setName(masked);
+                      if (fieldErrors.name && isValidFullName(masked)) {
+                        setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                      }
+                    }}
+                    onBlur={() => {
+                      if (name.trim().length > 0 && !isValidFullName(name)) {
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          name: ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."],
+                        }));
+                      }
+                    }}
+                    aria-invalid={Boolean(fieldErrors.name?.[0])}
+                    className="pl-9"
+                    maxLength={100}
+                    required
+                  />
+                </div>
+                {fieldErrors.name?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.name[0]}</p>}
+              </div>
+
+              {accountType === "PROFESSIONAL" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="crpCode">Registro CRP (obrigatório para agenda profissional)</Label>
+                  <div className="relative">
+                    <BadgeCheck className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#005EFF]" />
+                    <Input
+                      id="crpCode"
+                      type="text"
+                      placeholder="06/123456"
+                      value={crpCode}
+                      onChange={(e) => {
+                        const val = e.target.value.toUpperCase().slice(0, 16);
+                        setCrpCode(val);
+                        if (fieldErrors.crpCode && isValidCrpCode(val)) {
+                          setFieldErrors((prev) => ({ ...prev, crpCode: undefined }));
+                        }
+                      }}
+                      aria-invalid={Boolean(fieldErrors.crpCode?.[0])}
+                      className="pl-9 tabular-nums"
+                      required
+                    />
+                  </div>
+                  {fieldErrors.crpCode?.[0] && (
+                    <p className="text-xs font-medium text-[#C62828]">{fieldErrors.crpCode[0]}</p>
+                  )}
+                </div>
+              )}
+            </>
           )}
 
           <div className="space-y-1.5">
@@ -302,7 +432,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
               <Input
                 id="email"
                 type="email"
-                placeholder="voce@clinica.com.br"
+                placeholder="voce@exemplo.com.br"
                 value={email}
                 onChange={(e) => setEmail(masks.email(e.target.value))}
                 className="pl-9"
@@ -318,20 +448,20 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
               <Label htmlFor="password">Senha</Label>
               {mode === "signin" && (
                 <Link
-                  href="/recover-password"
-                  className="text-xs font-semibold text-[#7A00AA] hover:underline"
+                  href="/recuperar-senha"
+                  className="text-xs font-semibold text-[#005EFF] hover:underline"
                 >
                   Esqueceu a senha?
                 </Link>
               )}
             </div>
             <div className="relative">
-              <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#5B566E]/70" />
+              <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#51607A]/70" />
               <Input
                 id="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                placeholder="••••••••"
+                placeholder={mode === "signup" ? "Mínimo 8 caracteres, com maiúscula e número" : "••••••••"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="pl-9 pr-10"
@@ -342,7 +472,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                 aria-pressed={showPassword}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#5B566E] transition-colors hover:bg-[#EEEDF5]/70 hover:text-[#1E1B29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A00AA]/35 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#51607A] transition-colors hover:bg-[#EBF0F8]/70 hover:text-[#0F1D3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005EFF]/35 cursor-pointer"
               >
                 {showPassword ? <EyeClosed className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -354,7 +484,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
             <div className="space-y-1.5">
               <Label htmlFor="confirmPassword">Confirmar senha</Label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#5B566E]/70" />
+                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#51607A]/70" />
                 <Input
                   id="confirmPassword"
                   type={showConfirmPassword ? "text" : "password"}
@@ -370,7 +500,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
                   onClick={() => setShowConfirmPassword((prev) => !prev)}
                   aria-label={showConfirmPassword ? "Ocultar confirmação de senha" : "Mostrar confirmação de senha"}
                   aria-pressed={showConfirmPassword}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#5B566E] transition-colors hover:bg-[#EEEDF5]/70 hover:text-[#1E1B29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A00AA]/35 cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#51607A] transition-colors hover:bg-[#EBF0F8]/70 hover:text-[#0F1D3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005EFF]/35 cursor-pointer"
                 >
                   {showConfirmPassword ? <EyeClosed className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -379,8 +509,73 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
             </div>
           )}
 
+          {pendingVerifyEmail && (
+            <div className="space-y-3 rounded-xl border border-[#005EFF]/25 bg-[#F5F8FD] p-4 text-xs text-[#0F1D3A]">
+              <p className="font-semibold text-[#005EFF]">Confirme seu e-mail para liberar o acesso</p>
+              <p className="leading-relaxed text-[#51607A]">
+                Enviamos um link de confirmação para <strong>{pendingVerifyEmail}</strong>. Clique no link enviado para
+                ativar sua conta e depois faça login.
+              </p>
+              {devVerifyUrl && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900">
+                  <strong>Ambiente local:</strong>{" "}
+                  <Link href={devVerifyUrl} className="font-semibold underline">
+                    Clique aqui para confirmar agora
+                  </Link>
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={resendingVerify}
+                  onClick={() => handleResendVerification(pendingVerifyEmail)}
+                  className="h-8 rounded-lg text-xs"
+                >
+                  {resendingVerify ? "Reenviando..." : "Reenviar e-mail"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setPendingVerifyEmail(null);
+                    handleModeChange("signin");
+                  }}
+                  className="h-8 rounded-lg bg-[#005EFF] text-xs text-white hover:bg-[#004AD4]"
+                >
+                  Ir para o Login
+                </Button>
+              </div>
+            </div>
+          )}
+
           {formError && (
-            <div className="rounded-xl border border-[#C62828]/25 bg-[#C62828]/6 px-3.5 py-2.5 text-xs font-medium text-[#C62828]">{formError}</div>
+            <div className="space-y-2 rounded-xl border border-[#C62828]/25 bg-[#C62828]/6 px-3.5 py-2.5 text-xs font-medium text-[#C62828]">
+              <p>{formError}</p>
+              {needsVerifyResend && email.trim() && (
+                <div className="space-y-1.5 pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={resendingVerify}
+                    onClick={() => handleResendVerification(email.trim())}
+                    className="h-8 rounded-lg border-[#C62828]/30 bg-white text-xs font-semibold text-[#C62828] hover:bg-red-50"
+                  >
+                    {resendingVerify ? "Reenviando..." : "Reenviar e-mail de confirmação"}
+                  </Button>
+                  {devVerifyUrl && (
+                    <p className="text-[11px] text-amber-900">
+                      <strong>Ambiente local:</strong>{" "}
+                      <Link href={devVerifyUrl} className="font-semibold underline">
+                        Confirmar e-mail agora
+                      </Link>
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
           )}
 
           <Button
@@ -394,7 +589,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
                 {mode === "signin" ? "Entrando..." : "Criando conta..."}
               </>
             ) : mode === "signin" ? (
-              "Entrar na minha agenda"
+              "Entrar na minha conta"
             ) : (
               "Criar conta gratuita"
             )}
@@ -404,21 +599,21 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null }: Au
             {mode === "signup" ? "Ao criar sua conta, você concorda com nossos " : "Ao continuar, você concorda com nossos "}
             <Link
               href="/termos"
-              className="font-semibold text-[#7A00AA] hover:underline"
+              className="font-semibold text-[#005EFF] hover:underline"
             >
               Termos de Uso
             </Link>
             ,{" "}
             <Link
               href="/privacidade"
-              className="font-semibold text-[#7A00AA] hover:underline"
+              className="font-semibold text-[#005EFF] hover:underline"
             >
               Política de Privacidade
             </Link>{" "}
             e{" "}
             <Link
               href="/dpa"
-              className="font-semibold text-[#7A00AA] hover:underline"
+              className="font-semibold text-[#005EFF] hover:underline"
             >
               DPA (LGPD)
             </Link>

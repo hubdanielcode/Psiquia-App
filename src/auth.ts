@@ -1,18 +1,28 @@
-﻿import "server-only";
+import "server-only";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { authConfig, getGoogleOAuthCredentials } from "@/auth.config";
 import { signInSchema } from "@/lib/validations";
-import { applySessionClaims, isSessionClaimValid } from "@/lib/session-policy";
+import { applySessionClaims } from "@/lib/session-policy";
+import { comparePassword, DUMMY_PASSWORD_HASH, hashPassword, needsRehash } from "@/lib/password";
 
-const DUMMY_PASSWORD_HASH = "$2b$12$C6UzMDM.H6dfI/f/IKcEeO1rP5f5r5f5r5f5r5f5r5f5r5f5r5f5u";
+const prismaAdapter = PrismaAdapter(prisma);
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
-  adapter: PrismaAdapter(prisma),
+  adapter: {
+    ...prismaAdapter,
+    async linkAccount(account) {
+      // Psiquia uses JWT sessions and never calls Google with these tokens, so they must not be stored.
+      const safeAccount = { ...account };
+      delete safeAccount.access_token;
+      delete safeAccount.refresh_token;
+      delete safeAccount.id_token;
+      await prismaAdapter.linkAccount!(safeAccount);
+    },
+  },
   providers: [
     ...authConfig.providers,
     Credentials({
@@ -34,6 +44,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             id: true,
             name: true,
             email: true,
+            emailVerified: true,
             image: true,
             passwordHash: true,
             sessionVersion: true,
@@ -41,13 +52,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         });
 
         if (!user || !user.passwordHash) {
-          await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
+          await comparePassword(password, DUMMY_PASSWORD_HASH);
           return null;
         }
 
-        const isValid = await bcrypt.compare(password, user.passwordHash);
+        const isValid = await comparePassword(password, user.passwordHash);
         if (!isValid) {
           return null;
+        }
+
+        if (!user.emailVerified) {
+          return null;
+        }
+
+        if (needsRehash(user.passwordHash)) {
+          // Rehashing is not a password change, so `sessionVersion` is intentionally untouched.
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { passwordHash: await hashPassword(password) },
+          });
         }
 
         return {

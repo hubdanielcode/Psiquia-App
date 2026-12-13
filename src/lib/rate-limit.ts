@@ -42,6 +42,11 @@ function pruneExpiredBuckets(nowMs: number): void {
 /**
  * Sliding-window in-memory rate limiter for Server Actions and Route Handlers.
  * Automatically prunes expired keys to keep memory bounded.
+ *
+ * @param key - Bucket identifier scoping the limit (e.g. route + IP or user ID).
+ * @param config - Maximum request count and sliding window duration in milliseconds.
+ * @param nowMs - Current epoch timestamp in milliseconds (defaults to `Date.now()`).
+ * @returns {@link RateLimitResult} indicating whether the request is allowed, remaining quota, and retry delay.
  */
 export function checkRateLimit(key: string, config: RateLimitConfig, nowMs: number = Date.now()): RateLimitResult {
   const store = getStore();
@@ -82,21 +87,53 @@ export function resetRateLimitStore(): void {
   getStore().clear();
 }
 
+function normalizeProxyIp(raw: string | null | undefined): string | null {
+  const value = raw?.trim().replace(/^\[|\]$/g, "") ?? "";
+  if (!value) return null;
+
+  // Reject anything that is not a syntactically valid IPv4 or IPv6 literal.
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) {
+    const octets = value.split(".").map((part) => Number(part));
+    return octets.every((octet) => octet >= 0 && octet <= 255) ? value : null;
+  }
+  if (value.includes(":") && /^[0-9a-f:.]+$/i.test(value) && value.length <= 45) {
+    return value;
+  }
+  return null;
+}
+
 /**
- * Extracts a normalized client IP address from standard proxy headers (`x-forwarded-for`, `x-real-ip`).
+ * Extracts a normalized client IP address from proxy headers.
+ * Prefers `x-real-ip` and `x-vercel-forwarded-for`, falling back to the first valid IP in `x-forwarded-for`.
+ *
+ * @param headerReader - Request header reader exposing `.get(name)`.
+ * @returns Normalized IPv4/IPv6 literal, or `"unknown"` when no valid client IP is present.
  */
 export function getClientIpFromHeaders(headerReader: { get(name: string): string | null } | null | undefined): string {
   if (!headerReader) return "unknown";
+
+  const platformIp =
+    normalizeProxyIp(headerReader.get("x-real-ip")) ??
+    normalizeProxyIp(headerReader.get("x-vercel-forwarded-for"));
+  if (platformIp) return platformIp;
+
   const forwarded = headerReader.get("x-forwarded-for");
   if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+    for (const part of forwarded.split(",")) {
+      const ip = normalizeProxyIp(part);
+      if (ip) return ip;
+    }
   }
-  const realIp = headerReader.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
+
   return "unknown";
 }
 
+/**
+ * Builds the PT-BR message shown when a rate limit rejects a request.
+ *
+ * @param retryAfterSeconds - The seconds the caller must wait.
+ * @returns A PT-BR message with a rounded wait time.
+ */
 export function formatRateLimitMessage(retryAfterSeconds: number): string {
   if (retryAfterSeconds >= 60) {
     const mins = Math.ceil(retryAfterSeconds / 60);

@@ -6,7 +6,7 @@ import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
 export default function DashboardError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   React.useEffect(() => {
-    console.error("[psiquia] Erro no painel:", error);
+    console.error("[Psiquia] Erro no painel:", { name: error.name, digest: error.digest });
   }, [error]);
 
   return (

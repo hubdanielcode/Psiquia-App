@@ -4,28 +4,34 @@ import { authConfig, getGoogleOAuthCredentials } from "../../auth.config";
 import { config as middlewareConfig } from "../../middleware";
 import { resolveRouteAction } from "../route-access";
 import { isSessionClaimValid, type SessionPolicyClaims } from "../session-policy";
-import { detectInAppBrowser, getAuthErrorMessage } from "../auth-utils";
+import { detectInAppBrowser, getAuthErrorMessage, normalizeSafeNextPath } from "../auth-utils";
+import { buildEmailVerificationContent } from "../email";
+import {
+  canAccessProfessionalWorkspace,
+  hasValidProfessionalCrp,
+  normalizeAccountRole,
+} from "../professional-access";
 
-test("authConfig uses JWT session strategy and /auth sign-in and error pages", () => {
+test("authConfig uses JWT session strategy and /entrar sign-in and error pages", () => {
   assert.equal(authConfig.session?.strategy, "jwt");
-  assert.equal(authConfig.pages?.signIn, "/auth");
-  assert.equal(authConfig.pages?.error, "/auth");
+  assert.equal(authConfig.pages?.signIn, "/entrar");
+  assert.equal(authConfig.pages?.error, "/entrar");
   assert.equal(authConfig.trustHost, process.env.AUTH_TRUST_HOST === "true");
 });
 
 test("middleware matcher covers all protected and auth routes while excluding public routes", () => {
   const matcher = middlewareConfig.matcher;
   for (const requiredMatcher of [
-    "/dashboard/:path*",
-    "/billing/:path*",
-    "/patients/:path*",
+    "/painel/:path*",
+    "/consultas/:path*",
+    "/planos/:path*",
+    "/pacientes/:path*",
     "/fiscal/:path*",
-    "/integrations/:path*",
-    "/marketing/:path*",
-    "/profile/:path*",
-    "/auth",
-    "/sign-in",
-    "/sign-up",
+    "/integracoes/:path*",
+    "/divulgacao/:path*",
+    "/perfil/:path*",
+    "/entrar",
+    "/cadastro",
   ]) {
     assert.ok(
       matcher.includes(requiredMatcher),
@@ -50,19 +56,19 @@ test("middleware matcher covers all protected and auth routes while excluding pu
 });
 
 test("protected routes require a valid session and public routes stay open", () => {
-  for (const path of ["/dashboard", "/dashboard/settings", "/billing", "/patients/123", "/fiscal", "/integrations", "/marketing", "/profile"]) {
+  for (const path of ["/painel", "/painel/configuracoes", "/planos", "/pacientes/123", "/fiscal", "/integracoes", "/divulgacao", "/perfil"]) {
     assert.equal(resolveRouteAction(path, false), "redirect-to-auth", path);
     assert.equal(resolveRouteAction(path, true), "allow", path);
   }
 
-  for (const path of ["/", "/recover-password", "/agendar/dra-camila", "/psicologos", "/api/stripe/webhook", "/termos", "/privacidade", "/dpa", "/reembolso"]) {
+  for (const path of ["/", "/recuperar-senha", "/verificar-email", "/agendar/dra-camila", "/psicologos", "/api/stripe/webhook", "/termos", "/privacidade", "/dpa", "/reembolso"]) {
     assert.equal(resolveRouteAction(path, false), "allow", path);
     assert.equal(resolveRouteAction(path, true), "allow", path);
   }
 });
 
 test("auth routes redirect signed-in users and clear stale cookies otherwise", () => {
-  for (const path of ["/auth", "/sign-in", "/sign-up"]) {
+  for (const path of ["/entrar", "/cadastro"]) {
     assert.equal(resolveRouteAction(path, true), "redirect-to-dashboard", path);
     assert.equal(resolveRouteAction(path, false), "clear-stale-cookies", path);
   }
@@ -221,4 +227,52 @@ test("session callback exposes the claims the middleware validates", async () =>
   } as unknown as Parameters<typeof sessionCb>[0]);
 
   assert.equal(isSessionClaimValid(session as unknown as SessionPolicyClaims), true);
+});
+
+test("normalizeSafeNextPath allows relative booking return paths and blocks open redirects", () => {
+  assert.equal(normalizeSafeNextPath("/agendar/dra-ana"), "/agendar/dra-ana");
+  assert.equal(normalizeSafeNextPath("/agendar/dra-ana?origem=vitrine"), "/agendar/dra-ana?origem=vitrine");
+  assert.equal(normalizeSafeNextPath("https://evil.com"), "/painel");
+  assert.equal(normalizeSafeNextPath("//evil.com/phish"), "/painel");
+  assert.equal(normalizeSafeNextPath("/entrar?modo=entrar"), "/painel");
+  assert.equal(normalizeSafeNextPath(null), "/painel");
+});
+
+test("canAccessProfessionalWorkspace requires PROFESSIONAL role plus a valid CRP", () => {
+  assert.equal(normalizeAccountRole("PROFESSIONAL"), "PROFESSIONAL");
+  assert.equal(normalizeAccountRole("PATIENT"), "PATIENT");
+  assert.equal(normalizeAccountRole(null), "PATIENT");
+
+  assert.equal(hasValidProfessionalCrp({ crpCode: "06/123456" }), true);
+  assert.equal(hasValidProfessionalCrp({ professionalRegistry: "CRP 06/123456" }), true);
+  assert.equal(hasValidProfessionalCrp({ crpCode: null, professionalRegistry: null }), false);
+
+  assert.equal(
+    canAccessProfessionalWorkspace({ role: "PROFESSIONAL", crpCode: "06/123456" }),
+    true,
+  );
+  assert.equal(
+    canAccessProfessionalWorkspace({ role: "PROFESSIONAL", crpCode: null, professionalRegistry: null }),
+    false,
+  );
+  assert.equal(
+    canAccessProfessionalWorkspace({ role: "PATIENT", crpCode: "06/123456" }),
+    false,
+  );
+  assert.equal(
+    canAccessProfessionalWorkspace({ role: "PATIENT", crpCode: null }),
+    false,
+  );
+});
+
+test("buildEmailVerificationContent escapes recipient name and embeds verification link", () => {
+  const email = buildEmailVerificationContent({
+    to: "paciente@example.com",
+    recipientName: "Ana <Silva>",
+    verifyUrl: "https://psiquia.app/verify-email?token=abc123",
+  });
+  assert.ok(email.subject.includes("Confirme seu e-mail"));
+  assert.ok(email.html.includes("https://psiquia.app/verify-email?token=abc123"));
+  assert.equal(email.html.includes("<Silva>"), false);
+  assert.ok(email.text.includes("24 horas"));
 });

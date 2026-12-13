@@ -9,7 +9,7 @@ import { AnimatedMeshBackground } from "@/components/motion/motion-primitives";
  */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#F6F5FA] px-4 py-10 text-[#1E1B29]">
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#F5F8FD] px-4 py-10 text-[#0F1D3A]">
       <AnimatedMeshBackground variant="light" />
 
       <div className="relative z-10 w-full max-w-md space-y-6">
@@ -20,7 +20,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           />
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5B566E] transition-colors hover:text-[#1E1B29]"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#51607A] transition-colors hover:text-[#001B5E]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Voltar ao início

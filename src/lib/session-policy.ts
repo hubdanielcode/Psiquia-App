@@ -10,6 +10,12 @@ export const REMEMBER_TTL_SECONDS = 7 * 24 * 60 * 60;
 export const REMEMBER_MAX_LIFETIME_SECONDS = 15 * 24 * 60 * 60;
 export const RENEW_INTERVAL_SECONDS = 60 * 60;
 
+/**
+ * Selects the session window and hard lifetime for a normal or "remember me" session.
+ *
+ * @param remember - Whether the person chose "remember me".
+ * @returns The window and maximum lifetime in seconds.
+ */
 export function resolveSessionPolicy(remember: boolean): {
   windowSeconds: number;
   maxLifetimeSeconds: number;
@@ -19,6 +25,14 @@ export function resolveSessionPolicy(remember: boolean): {
     : { windowSeconds: SESSION_TTL_SECONDS, maxLifetimeSeconds: SESSION_MAX_LIFETIME_SECONDS };
 }
 
+/**
+ * Stamps or refreshes the signed session claims on a JWT.
+ * A session past its window or its hard lifetime is invalidated.
+ *
+ * @param token - The JWT claims to update.
+ * @param options - The current instant, the "remember me" choice, and whether this is a new session.
+ * @returns The updated claims, or `null` when the session must be rejected.
+ */
 export function applySessionClaims(
   token: SessionPolicyClaims,
   options: { nowMs: number; remember: boolean; isNewSession: boolean }
@@ -54,6 +68,13 @@ export function applySessionClaims(
   return token;
 }
 
+/**
+ * Checks whether the signed session claims are present and have not expired.
+ *
+ * @param token - The JWT claims to check.
+ * @param nowMs - The reference instant in epoch milliseconds.
+ * @returns `true` when the claims are complete and not expired.
+ */
 export function isSessionClaimValid(token: SessionPolicyClaims, nowMs = Date.now()): boolean {
   return (
     typeof token.sessionStartedAt === "number" &&

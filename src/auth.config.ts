@@ -43,8 +43,8 @@ export const authConfig: NextAuthConfig = {
   },
   cookies: getAuthCookieOptions(),
   pages: {
-    signIn: "/auth",
-    error: "/auth",
+    signIn: "/entrar",
+    error: "/entrar",
   },
   providers,
   callbacks: {

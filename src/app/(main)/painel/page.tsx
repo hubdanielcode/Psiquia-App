@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireProfessionalWorkspaceAccess } from "@/lib/professional-access.server";
 import { getDashboardAppointmentsForCurrentUser } from "@/actions/appointments";
 import { getBillingSummaryForCurrentUser } from "@/actions/billing";
 import { getPatientsForCurrentUser } from "@/actions/patients";
@@ -15,10 +15,7 @@ interface DashboardPageProps {
 }
 
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    redirect("/auth?mode=signin");
-  }
+  const access = await requireProfessionalWorkspaceAccess();
 
   const [
     appointmentWindow,
@@ -34,7 +31,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     getPatientsForCurrentUser(),
     getScheduleSettingsForCurrentUser(),
     prisma.clinicScheduleConfig.findUnique({
-      where: { userId: session.user.id },
+      where: { userId: access.userId },
       select: {
         pixKey: true,
         pixReceiverName: true,
@@ -46,21 +43,21 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       },
     }),
     prisma.googleCalendarIntegration.findUnique({
-      where: { userId: session.user.id },
+      where: { userId: access.userId },
       select: { syncEnabled: true, googleAccountEmail: true },
     }),
     searchParams,
   ]);
 
   if (!billing) {
-    redirect("/auth?mode=signin");
+    redirect("/entrar?modo=entrar");
   }
 
   const geminiConfigured = isServerGeminiConfigured();
 
   return (
     <DashboardWorkspace
-      userName={session.user.name || session.user.email || "Profissional"}
+      userName={access.name || access.email || "Profissional"}
       initialAppointments={appointmentWindow.appointments}
       initialHasMoreHistorical={appointmentWindow.hasMoreHistorical}
       initialBilling={billing}
@@ -72,7 +69,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         pixReceiverName:
           clinicPrefs?.pixReceiverName ??
           clinicPrefs?.clinicName ??
-          session.user.name ??
+          access.name ??
           null,
         pixCity: clinicPrefs?.pixCity ?? null,
       }}

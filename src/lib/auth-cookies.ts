@@ -14,6 +14,12 @@ const COOKIE_BASE = {
   path: "/",
 };
 
+/**
+ * Returns the hardened Auth.js cookie names and options.
+ * Security attributes are fixed and never depend on the environment.
+ *
+ * @returns The session, callback, and CSRF cookie configuration.
+ */
 export function getAuthCookieOptions() {
   return {
     sessionToken: {
@@ -31,6 +37,11 @@ export function getAuthCookieOptions() {
   };
 }
 
+/**
+ * Clears every Auth.js cookie variant, including chunked session cookies, on the given response.
+ *
+ * @param response - The response whose cookies must be expired.
+ */
 export function clearAuthCookies(response: NextResponse): void {
   const names = [
     SESSION_COOKIE_NAME,

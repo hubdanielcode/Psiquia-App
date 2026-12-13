@@ -6,14 +6,14 @@ import { ProfileHubClient } from "@/components/profile/profile-hub-client";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Meu Perfil | psiquia",
-  description: "Gerencie sua foto profissional, dados da conta e configurações do seu consultório no psiquia.",
+  title: "Meu Perfil | Psiquia",
+  description: "Gerencie sua foto profissional, dados da conta e configurações do seu consultório no Psiquia.",
 };
 
 export default async function ProfilePage() {
   const data = await getProfileForCurrentUser();
   if (!data) {
-    redirect("/auth?mode=signin");
+    redirect("/entrar?modo=entrar");
   }
 
   return <ProfileHubClient initialData={data} />;

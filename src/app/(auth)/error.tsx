@@ -6,7 +6,7 @@ import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
 export default function AuthErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   React.useEffect(() => {
-    console.error("[psiquia] Erro de autenticação:", error);
+    console.error("[Psiquia] Erro de autenticação:", { name: error.name, digest: error.digest });
   }, [error]);
 
   return (
@@ -15,7 +15,7 @@ export default function AuthErrorPage({ error, reset }: { error: Error & { diges
       title="Não foi possível concluir o acesso"
       description={getFriendlyErrorMessage(error, "Aconteceu um imprevisto ao carregar a tela de acesso. Tente novamente em alguns instantes.")}
       onRetry={() => reset()}
-      homeHref="/auth?mode=signin"
+      homeHref="/entrar?modo=entrar"
       homeLabel="Voltar para o login"
     />
   );

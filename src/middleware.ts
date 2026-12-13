@@ -13,13 +13,13 @@ export default auth((req) => {
   const action = resolveRouteAction(nextUrl.pathname, Boolean(token && isSessionClaimValid(token)));
 
   if (action === "redirect-to-auth") {
-    const response = NextResponse.redirect(new URL("/auth", nextUrl));
+    const response = NextResponse.redirect(new URL("/entrar", nextUrl));
     clearAuthCookies(response);
     return response;
   }
 
   if (action === "redirect-to-dashboard") {
-    return NextResponse.redirect(new URL("/dashboard", nextUrl));
+    return NextResponse.redirect(new URL("/painel", nextUrl));
   }
 
   // Clear stale cookies on auth routes when session is invalid/missing.
@@ -35,15 +35,17 @@ export default auth((req) => {
 
 export const config = {
   matcher: [
-    "/dashboard/:path*",
-    "/billing/:path*",
-    "/patients/:path*",
+    "/painel/:path*",
+    "/consultas/:path*",
+    "/ativar-psicologo/:path*",
+    "/planos/:path*",
+    "/pacientes/:path*",
     "/fiscal/:path*",
-    "/integrations/:path*",
-    "/marketing/:path*",
-    "/profile/:path*",
-    "/auth",
-    "/sign-in",
-    "/sign-up",
+    "/integracoes/:path*",
+    "/divulgacao/:path*",
+    "/perfil/:path*",
+    "/admin/:path*",
+    "/entrar",
+    "/cadastro",
   ],
 };

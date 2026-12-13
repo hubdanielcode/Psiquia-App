@@ -1,7 +1,5 @@
 "use server";
 
-import crypto from "crypto";
-import bcrypt from "bcryptjs";
 import { headers } from "next/headers";
 import { AuthError } from "next-auth";
 import { prisma } from "@/lib/prisma";
@@ -21,8 +19,14 @@ import {
   formatRateLimitMessage,
   getClientIpFromHeaders,
 } from "@/lib/rate-limit";
-import { sendPasswordResetEmail } from "@/lib/email";
+import { sendEmailVerificationEmail, sendPasswordResetEmail } from "@/lib/email";
 import { getAppBaseUrl } from "@/lib/stripe";
+import { comparePassword, hashPassword } from "@/lib/password";
+import { generateSecureToken, hasCredentialTokenShape, hashToken } from "@/lib/credential-tokens";
+import { logSafeError } from "@/lib/log-safe-error";
+import { normalizeSafeNextPath } from "@/lib/auth-utils";
+import { formatCrpRegistryLabel, normalizeCrpCode } from "@/lib/crp-validation";
+import { normalizeAccountRole, type AccountRole } from "@/lib/professional-access";
 
 export interface ActionResult<T = undefined> {
   success: boolean;
@@ -31,10 +35,45 @@ export interface ActionResult<T = undefined> {
   data?: T;
 }
 
+/**
+ * Signs in with e-mail and password, returning generic messages for every auth failure.
+ *
+ * @param input - The e-mail and password submitted by the form.
+ * @returns A PT-BR success or failure message.
+ */
+async function issueEmailVerificationToken(email: string, recipientName?: string | null): Promise<{
+  sent: boolean;
+  devVerifyUrl?: string;
+}> {
+  const rawToken = generateSecureToken();
+  const tokenHash = hashToken(rawToken);
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+  await prisma.emailVerificationToken.create({
+    data: {
+      email,
+      tokenHash,
+      expiresAt,
+    },
+  });
+
+  const verifyUrl = `${getAppBaseUrl()}/verificar-email?token=${encodeURIComponent(rawToken)}`;
+  const mailResult = await sendEmailVerificationEmail({
+    to: email,
+    recipientName,
+    verifyUrl,
+  });
+
+  return {
+    sent: mailResult.sent,
+    devVerifyUrl: !mailResult.sent && process.env.NODE_ENV !== "production" ? verifyUrl : undefined,
+  };
+}
+
 export async function signInWithCredentialsAction(input: {
   email: string;
   password: string;
-}): Promise<ActionResult> {
+}): Promise<ActionResult<{ needsEmailVerification?: boolean; email?: string }>> {
   const parsed = signInSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -58,6 +97,21 @@ export async function signInWithCredentialsAction(input: {
   }
 
   try {
+    const existing = await prisma.user.findUnique({
+      where: { email: parsed.data.email },
+      select: { passwordHash: true, emailVerified: true },
+    });
+    if (existing?.passwordHash && !existing.emailVerified) {
+      const passwordMatches = await comparePassword(parsed.data.password, existing.passwordHash);
+      if (passwordMatches) {
+        return {
+          success: false,
+          message: "Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada ou reenvie o link abaixo.",
+          data: { needsEmailVerification: true, email: parsed.data.email },
+        };
+      }
+    }
+
     await signIn("credentials", {
       email: parsed.data.email,
       password: parsed.data.password,
@@ -80,7 +134,7 @@ export async function signInWithCredentialsAction(input: {
         message: "Não foi possível entrar na sua conta agora. Tente novamente em instantes.",
       };
     }
-    console.error("signInWithCredentialsAction error:", error);
+    logSafeError("signInWithCredentialsAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(
@@ -91,18 +145,38 @@ export async function signInWithCredentialsAction(input: {
   }
 }
 
+/**
+ * Creates an account with a hashed password and then starts a session.
+ *
+ * @param input - The name, e-mail, and matching password fields.
+ * @returns A PT-BR success or failure message.
+ */
 export async function signUpAction(input: {
   name: string;
   email: string;
   password: string;
   confirmPassword: string;
-}): Promise<ActionResult> {
+  accountType?: AccountRole;
+  crpCode?: string | null;
+}): Promise<ActionResult<{ role: AccountRole; requiresEmailVerification: boolean; devVerifyUrl?: string }>> {
   const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) {
     return {
       success: false,
       message: "Corrija os campos destacados antes de continuar.",
       fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const role = normalizeAccountRole(input.accountType ?? "PATIENT");
+  const normalizedCrp = role === "PROFESSIONAL" ? normalizeCrpCode(input.crpCode) : null;
+  if (role === "PROFESSIONAL" && !normalizedCrp) {
+    return {
+      success: false,
+      message: "Informe um CRP válido para criar uma conta de psicólogo.",
+      fieldErrors: {
+        crpCode: ["Informe um CRP válido no formato XX/NNNNN (ex.: 06/123456)."],
+      },
     };
   }
 
@@ -131,30 +205,42 @@ export async function signUpAction(input: {
       };
     }
 
-    const passwordHash = await bcrypt.hash(password, 12);
+    const passwordHash = await hashPassword(password);
     await prisma.user.create({
       data: {
         name,
         email,
         passwordHash,
+        role,
+        ...(role === "PROFESSIONAL" && normalizedCrp
+          ? {
+              scheduleConfig: {
+                create: {
+                  crpCode: normalizedCrp,
+                  professionalRegistry: formatCrpRegistryLabel(normalizedCrp),
+                },
+              },
+            }
+          : {}),
       },
     });
 
-    await signIn("credentials", {
-      email,
-      password,
-      redirect: false,
-    });
+    const verification = await issueEmailVerificationToken(email, name);
 
     return {
       success: true,
-      message: "Conta criada com sucesso! Redirecionando...",
+      message: "Conta criada! Confirme seu e-mail pelo link enviado antes de entrar.",
+      data: {
+        role,
+        requiresEmailVerification: true,
+        devVerifyUrl: verification.devVerifyUrl,
+      },
     };
   } catch (error) {
     if (isNextRedirectError(error)) {
       throw error;
     }
-    console.error("signUpAction error:", error);
+    logSafeError("signUpAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(
@@ -165,7 +251,12 @@ export async function signUpAction(input: {
   }
 }
 
-export async function signInWithGoogleAction(): Promise<
+/**
+ * Starts the Google OAuth flow and returns the provider URL for the client to open.
+ *
+ * @returns The Google consent URL on success, or a PT-BR failure message.
+ */
+export async function signInWithGoogleAction(nextPath?: string): Promise<
   ActionResult<{ url: string }>
 > {
   if (!isGoogleAuthConfigured()) {
@@ -177,8 +268,9 @@ export async function signInWithGoogleAction(): Promise<
   }
 
   try {
+    const safeRedirect = normalizeSafeNextPath(nextPath, "/painel");
     const redirectUrl = await signIn("google", {
-      redirectTo: "/dashboard",
+      redirectTo: safeRedirect,
       redirect: false,
     });
 
@@ -199,7 +291,7 @@ export async function signInWithGoogleAction(): Promise<
     if (isNextRedirectError(error)) {
       throw error;
     }
-    console.error("signInWithGoogleAction error:", error);
+    logSafeError("signInWithGoogleAction", error);
     return {
       success: false,
       message:
@@ -208,10 +300,19 @@ export async function signInWithGoogleAction(): Promise<
   }
 }
 
+/**
+ * Ends the current session and redirects to the landing page.
+ */
 export async function signOutAction(): Promise<void> {
   await signOut({ redirectTo: "/" });
 }
 
+/**
+ * Starts a password reset without revealing whether the account exists.
+ *
+ * @param input - The e-mail address submitted by the form.
+ * @returns A generic success message, plus a development-only reset URL when e-mail is not configured.
+ */
 export async function requestPasswordResetAction(input: {
   email: string;
 }): Promise<ActionResult<{ devResetUrl?: string }>> {
@@ -250,12 +351,9 @@ export async function requestPasswordResetAction(input: {
       };
     }
 
-    const rawToken = crypto.randomBytes(32).toString("hex");
-    const tokenHash = crypto
-      .createHash("sha256")
-      .update(rawToken)
-      .digest("hex");
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    const rawToken = generateSecureToken();
+    const tokenHash = hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
     await prisma.passwordResetToken.create({
       data: {
@@ -266,7 +364,7 @@ export async function requestPasswordResetAction(input: {
     });
 
     const baseUrl = getAppBaseUrl();
-    const resetUrl = `${baseUrl}/recover-password?token=${rawToken}`;
+    const resetUrl = `${baseUrl}/recuperar-senha?token=${rawToken}`;
 
     const emailResult = await sendPasswordResetEmail({
       to: email,
@@ -274,8 +372,9 @@ export async function requestPasswordResetAction(input: {
       resetUrl,
     });
 
-    if (process.env.NODE_ENV === "production" && !emailResult.sent && emailResult.errorMessage) {
-      console.error("[auth] Password reset email delivery issue:", emailResult.errorMessage);
+    if (process.env.NODE_ENV === "production" && !emailResult.sent) {
+      // The provider message can embed the recipient address, so only the fixed context is logged.
+      console.error("[auth] Password reset email delivery failed");
     }
 
     return {
@@ -285,11 +384,11 @@ export async function requestPasswordResetAction(input: {
         : "Link de redefinição gerado com sucesso! Ele expira em 1 hora.",
       data:
         process.env.NODE_ENV !== "production" && !emailResult.sent
-          ? { devResetUrl: `/recover-password?token=${rawToken}` }
+          ? { devResetUrl: `/recuperar-senha?token=${rawToken}` }
           : undefined,
     };
   } catch (error) {
-    console.error("requestPasswordResetAction error:", error);
+    logSafeError("requestPasswordResetAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(
@@ -300,6 +399,12 @@ export async function requestPasswordResetAction(input: {
   }
 }
 
+/**
+ * Consumes a single-use reset token, stores the new password hash, and revokes other sessions.
+ *
+ * @param input - The reset token and the new password pair.
+ * @returns A PT-BR success or failure message.
+ */
 export async function resetPasswordAction(input: {
   token: string;
   password: string;
@@ -314,10 +419,27 @@ export async function resetPasswordAction(input: {
     };
   }
 
-  const tokenHash = crypto
-    .createHash("sha256")
-    .update(parsed.data.token)
-    .digest("hex");
+  const reqHeaders = await headers();
+  const ip = getClientIpFromHeaders(reqHeaders);
+  const rate = checkRateLimit(`auth:reset-confirm:${ip}`, {
+    limit: 10,
+    windowMs: 15 * 60_000,
+  });
+  if (!rate.allowed) {
+    return {
+      success: false,
+      message: formatRateLimitMessage(rate.retryAfterSeconds),
+    };
+  }
+
+  if (!hasCredentialTokenShape(parsed.data.token)) {
+    return {
+      success: false,
+      message: "Este link de recuperação é inválido ou já expirou.",
+    };
+  }
+
+  const tokenHash = hashToken(parsed.data.token);
 
   try {
     const resetRecord = await prisma.passwordResetToken.findUnique({
@@ -335,12 +457,16 @@ export async function resetPasswordAction(input: {
       };
     }
 
-    const passwordHash = await bcrypt.hash(parsed.data.password, 12);
+    const passwordHash = await hashPassword(parsed.data.password);
 
     await prisma.$transaction([
       prisma.user.update({
         where: { email: resetRecord.email },
-        data: { passwordHash },
+        data: {
+          passwordHash,
+          // Invalidates every session issued before the password change.
+          sessionVersion: { increment: 1 },
+        },
       }),
       prisma.passwordResetToken.update({
         where: { id: resetRecord.id },
@@ -353,13 +479,118 @@ export async function resetPasswordAction(input: {
       message: "Senha redefinida com sucesso! Você já pode entrar.",
     };
   } catch (error) {
-    console.error("resetPasswordAction error:", error);
+    logSafeError("resetPasswordAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(
         error,
         "Não conseguimos atualizar sua senha agora. Solicite um novo link e tente novamente."
       ),
+    };
+  }
+}
+
+/**
+ * Re-sends an email verification link for an unverified email/password account without leaking account existence.
+ */
+export async function resendEmailVerificationAction(input: {
+  email: string;
+}): Promise<ActionResult<{ devVerifyUrl?: string }>> {
+  const parsed = requestPasswordResetSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: "Informe um e-mail válido.",
+    };
+  }
+
+  const email = parsed.data.email;
+  const reqHeaders = await headers();
+  const ip = getClientIpFromHeaders(reqHeaders);
+  const rate = checkRateLimit(`auth:verify-resend:${ip}:${email}`, {
+    limit: 5,
+    windowMs: 15 * 60_000,
+  });
+  if (!rate.allowed) {
+    return {
+      success: false,
+      message: formatRateLimitMessage(rate.retryAfterSeconds),
+    };
+  }
+
+  const genericMessage =
+    "Se esta conta existir e ainda não estiver confirmada, enviamos um novo link de confirmação para o seu e-mail.";
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { email },
+      select: { name: true, emailVerified: true },
+    });
+    if (!user || user.emailVerified) {
+      return { success: true, message: genericMessage };
+    }
+
+    const verification = await issueEmailVerificationToken(email, user.name);
+    return {
+      success: true,
+      message: genericMessage,
+      data: verification.devVerifyUrl ? { devVerifyUrl: verification.devVerifyUrl } : undefined,
+    };
+  } catch (error) {
+    logSafeError("resendEmailVerificationAction", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível reenviar o e-mail de confirmação agora."),
+    };
+  }
+}
+
+/**
+ * Validates a 24-hour email verification token and marks `User.emailVerified`.
+ */
+export async function verifyEmailTokenAction(token: string): Promise<ActionResult> {
+  if (!hasCredentialTokenShape(token)) {
+    return {
+      success: false,
+      message: "Este link de confirmação é inválido ou já expirou.",
+    };
+  }
+
+  const tokenHash = hashToken(token);
+
+  try {
+    const record = await prisma.emailVerificationToken.findUnique({
+      where: { tokenHash },
+    });
+
+    if (!record || record.usedAt !== null || record.expiresAt < new Date()) {
+      return {
+        success: false,
+        message: "Este link de confirmação é inválido ou já expirou. Solicite um novo link na tela de login.",
+      };
+    }
+
+    const now = new Date();
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { email: record.email },
+        data: { emailVerified: now },
+      }),
+      prisma.emailVerificationToken.update({
+        where: { id: record.id },
+        data: { usedAt: now },
+      }),
+    ]);
+
+    return {
+      success: true,
+      message: "Seu e-mail foi confirmado com sucesso! Agora você já pode entrar na sua conta.",
+    };
+  } catch (error) {
+    logSafeError("verifyEmailTokenAction", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível confirmar seu e-mail agora."),
     };
   }
 }

@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { requestPasswordResetAction, resetPasswordAction } from "@/actions/auth";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { isValidEmail } from "@/lib/masks-and-regex";
+import { newPasswordSchema } from "@/lib/validations";
 import { masks } from "@/lib/masks";
 
 interface RecoverPasswordFormProps {
@@ -71,6 +72,20 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
     if (!token) return;
     setErrorMsg(null);
     setFieldErrors({});
+
+    const passwordCheck = newPasswordSchema.safeParse(password);
+    const clientErrors: Record<string, string[]> = {};
+    if (!passwordCheck.success) {
+      clientErrors.password = [passwordCheck.error.issues[0]?.message ?? "Senha inválida."];
+    }
+    if (password !== confirmPassword) {
+      clientErrors.confirmPassword = ["As senhas não coincidem."];
+    }
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors);
+      return;
+    }
+
     setIsPending(true);
 
     try {
@@ -85,7 +100,7 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
         return;
       }
       toast.success(res.message);
-      router.push("/auth?mode=signin");
+      router.push("/entrar?modo=entrar");
     } catch (error) {
       const msg = getFriendlyErrorMessage(
         error,
@@ -102,7 +117,7 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
     return (
       <Card className="border-[#E5E5E5] shadow-[0_12px_36px_rgba(40,40,40,0.06)]">
         <CardHeader className="space-y-1">
-          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-[#7A00AA]/10 text-[#7A00AA]">
+          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-[#005EFF]/10 text-[#005EFF]">
             <KeyRound className="h-5 w-5" />
           </div>
           <CardTitle className="text-2xl font-extrabold">Definir nova senha</CardTitle>
@@ -117,12 +132,12 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
             <div className="space-y-1.5">
               <Label htmlFor="new-password">Nova senha</Label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#5B566E]/70" />
+                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#51607A]/70" />
                 <Input
                   id="new-password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
-                  placeholder="Mínimo 6 caracteres"
+                  placeholder="Mínimo 8 caracteres, com maiúscula e número"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-9 pr-10"
@@ -133,7 +148,7 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? "Ocultar nova senha" : "Mostrar nova senha"}
                   aria-pressed={showPassword}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#5B566E] transition-colors hover:bg-[#EEEDF5]/70 hover:text-[#1E1B29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A00AA]/35 cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#51607A] transition-colors hover:bg-[#EBF0F8]/70 hover:text-[#0F1D3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005EFF]/35 cursor-pointer"
                 >
                   {showPassword ? <Eye className="h-4 w-4" /> : <EyeClosed className="h-4 w-4" />}
                 </button>
@@ -144,7 +159,7 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
             <div className="space-y-1.5">
               <Label htmlFor="confirm-new-password">Confirmar nova senha</Label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#5B566E]/70" />
+                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#51607A]/70" />
                 <Input
                   id="confirm-new-password"
                   type={showConfirmPassword ? "text" : "password"}
@@ -160,7 +175,7 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
                   onClick={() => setShowConfirmPassword((prev) => !prev)}
                   aria-label={showConfirmPassword ? "Ocultar confirmação de senha" : "Mostrar confirmação de senha"}
                   aria-pressed={showConfirmPassword}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#5B566E] transition-colors hover:bg-[#EEEDF5]/70 hover:text-[#1E1B29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A00AA]/35 cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#51607A] transition-colors hover:bg-[#EBF0F8]/70 hover:text-[#0F1D3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005EFF]/35 cursor-pointer"
                 >
                   {showConfirmPassword ? <Eye className="h-4 w-4" /> : <EyeClosed className="h-4 w-4" />}
                 </button>
@@ -195,7 +210,7 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
   return (
     <Card className="border-[#E5E5E5] shadow-[0_12px_36px_rgba(40,40,40,0.06)]">
       <CardHeader className="space-y-1">
-        <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-[#7A00AA]/10 text-[#7A00AA]">
+        <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-[#005EFF]/10 text-[#005EFF]">
           <KeyRound className="h-5 w-5" />
         </div>
         <CardTitle className="text-2xl font-extrabold">Recuperar senha</CardTitle>
@@ -230,14 +245,14 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
           )}
 
           {successMsg && (
-            <div className="space-y-3 rounded-xl border border-[#7A00AA]/25 bg-[#7A00AA]/5 p-4 text-sm text-[#282828]">
+            <div className="space-y-3 rounded-xl border border-[#005EFF]/25 bg-[#005EFF]/5 p-4 text-sm text-[#282828]">
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7A00AA]" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#005EFF]" />
                 <p className="text-xs leading-relaxed font-medium">{successMsg}</p>
               </div>
               {devResetUrl && (
                 <div className="rounded-lg border border-[#E5E5E5] bg-[#FFFFFF] p-3">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#7A00AA]">Modo Local (Sem SMTP)</p>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#005EFF]">Modo Local (Sem SMTP)</p>
                   <p className="mt-1 text-xs text-[#282828]/70">Clique abaixo para abrir o link de redefinição imediatamente:</p>
                   <Button
                     asChild
@@ -272,8 +287,8 @@ export function RecoverPasswordForm({ token }: RecoverPasswordFormProps) {
 
         <div className="pt-1 text-center">
           <Link
-            href="/auth?mode=signin"
-            className="text-xs font-semibold text-[#282828]/65 hover:text-[#7A00AA] hover:underline"
+            href="/entrar?modo=entrar"
+            className="text-xs font-semibold text-[#282828]/65 hover:text-[#005EFF] hover:underline"
           >
             Lembrou a senha? Voltar para o login
           </Link>

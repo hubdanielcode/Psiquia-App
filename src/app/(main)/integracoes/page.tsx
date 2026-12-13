@@ -1,23 +1,20 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { requireProfessionalWorkspaceAccess } from "@/lib/professional-access.server";
 import { getIntegrationsOverview } from "@/actions/integrations";
 import { IntegrationsWorkspace } from "@/components/integrations/integrations-workspace";
 
 export const metadata = {
-  title: "Integrações — WhatsApp & Google Meet | psiquia",
+  title: "Integrações — WhatsApp & Google Meet | Psiquia",
   description: "Configure lembretes automáticos via WhatsApp Cloud API e sincronização bidirecional com Google Calendar e Google Meet.",
 };
 
 export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    redirect("/auth?mode=signin");
-  }
+  await requireProfessionalWorkspaceAccess();
 
   const [overview, params] = await Promise.all([getIntegrationsOverview(), searchParams]);
 
   if (!overview) {
-    redirect("/auth?mode=signin");
+    redirect("/entrar?modo=entrar");
   }
 
   return (

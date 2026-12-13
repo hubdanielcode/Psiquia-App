@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { requireProfessionalWorkspaceAccess } from "@/lib/professional-access.server";
 import { getBillingSummaryForCurrentUser } from "@/actions/billing";
 import { BillingPanel } from "@/components/billing/billing-panel";
 
@@ -10,10 +10,7 @@ interface BillingPageProps {
 }
 
 export default async function BillingPage({ searchParams }: BillingPageProps) {
-  const session = await auth();
-  if (!session?.user) {
-    redirect("/auth?mode=signin");
-  }
+  await requireProfessionalWorkspaceAccess();
 
   const [billing, resolvedSearchParams] = await Promise.all([
     getBillingSummaryForCurrentUser(),
@@ -21,7 +18,7 @@ export default async function BillingPage({ searchParams }: BillingPageProps) {
   ]);
 
   if (!billing) {
-    redirect("/auth?mode=signin");
+    redirect("/entrar?modo=entrar");
   }
 
   return (
