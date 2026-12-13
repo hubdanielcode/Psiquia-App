@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { authConfig, getGoogleOAuthCredentials } from "../../auth.config";
 import { config as middlewareConfig } from "../../middleware";
 import { resolveRouteAction } from "../route-access";
+import { isSessionClaimValid, type SessionPolicyClaims } from "../session-policy";
 import { detectInAppBrowser, getAuthErrorMessage } from "../auth-utils";
 
 test("authConfig uses JWT session strategy and /auth sign-in and error pages", () => {
@@ -207,4 +208,17 @@ test("getGoogleOAuthCredentials trims whitespace, ignores AUTH_GOOGLE_*, and rej
     null
   );
   assert.equal(getGoogleOAuthCredentials({}), null);
+});
+
+test("session callback exposes the claims the middleware validates", async () => {
+  const sessionCb = authConfig.callbacks?.session;
+  assert.ok(sessionCb);
+  const now = Date.now();
+
+  const session = await sessionCb({
+    session: { user: {}, expires: "" },
+    token: { id: "u1", sessionStartedAt: now, sessionExpiresAt: now + 3600_000 },
+  } as unknown as Parameters<typeof sessionCb>[0]);
+
+  assert.equal(isSessionClaimValid(session as unknown as SessionPolicyClaims), true);
 });

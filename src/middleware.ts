@@ -23,7 +23,8 @@ export default auth((req) => {
   }
 
   // Clear stale cookies on auth routes when session is invalid/missing.
-  if (action === "clear-stale-cookies" && req.cookies.getAll().some((cookie) => cookie.name.includes("authjs"))) {
+  // GET only: on POST (server actions) this would race with the cookies set by the login itself.
+  if (action === "clear-stale-cookies" && req.method === "GET" && req.cookies.getAll().some((cookie) => cookie.name.includes("authjs"))) {
     const response = NextResponse.next();
     clearAuthCookies(response);
     return response;

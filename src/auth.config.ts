@@ -86,7 +86,11 @@ export const authConfig: NextAuthConfig = {
       if (session.user && token.id) {
         session.user.id = String(token.id);
       }
-      return session;
+      // The middleware reads these claims from req.auth, which is the session, not the JWT.
+      return Object.assign(session, {
+        sessionStartedAt: token.sessionStartedAt,
+        sessionExpiresAt: token.sessionExpiresAt,
+      });
     },
     authorized() {
       // Authorization decisions are handled in src/middleware.ts so we can clear invalid cookies.
