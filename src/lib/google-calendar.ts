@@ -12,24 +12,42 @@ export const googleCalendarSettingsSchema = z.object({
 
 export type GoogleCalendarSettingsInput = z.infer<typeof googleCalendarSettingsSchema>;
 
+/**
+ * Reports whether the Google OAuth client pair is present.
+ *
+ * @returns `true` when the calendar integration can start a consent flow.
+ */
 export function isGoogleCalendarOAuthConfigured(): boolean {
   return Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
 }
 
+/**
+ * Builds the Google OAuth redirect URI from the single application origin helper.
+ *
+ * @returns The absolute callback URL for the Google integration.
+ */
 export function getGoogleCalendarRedirectUri(): string {
   return `${getAppBaseUrl()}/api/integrations/google/callback`;
 }
 
 function getOAuthStateSecret(secretOverride?: string): string {
-  const secret = (secretOverride ?? process.env.AUTH_SECRET ?? process.env.GOOGLE_CLIENT_SECRET ?? "").trim();
+  const secret = (secretOverride ?? process.env.GOOGLE_OAUTH_STATE_SECRET ?? "").trim();
   if (!secret) {
-    throw new Error("AUTH_SECRET is required to sign Google Calendar OAuth state.");
+    throw new Error("GOOGLE_OAUTH_STATE_SECRET is required to sign Google Calendar OAuth state.");
   }
   return secret;
 }
 
+
+
 /**
  * Generates an HMAC-SHA256 signed OAuth `state` token bound to userId with a 10-minute TTL.
+ *
+ * @param userId - The professional the consent belongs to.
+ * @param nowMs - The signing instant in epoch milliseconds.
+ * @param secretOverride - An explicit signing secret, used by tests.
+ * @returns The base64url payload and signature.
+ * @throws {Error} When no dedicated OAuth state secret is configured.
  */
 export function createSignedOAuthState(userId: string, nowMs: number = Date.now(), secretOverride?: string): string {
   const payload = Buffer.from(JSON.stringify({ uid: userId, iat: nowMs }), "utf8").toString("base64url");
@@ -40,7 +58,13 @@ export function createSignedOAuthState(userId: string, nowMs: number = Date.now(
 }
 
 /**
- * Verifies a signed Google OAuth `state` token and returns the bound `userId`, or null if invalid/expired.
+ * Verifies a signed Google OAuth `state` token using constant-time HMAC comparison.
+ *
+ * @param state - Signed `state` query parameter returned by Google OAuth.
+ * @param nowMs - Current epoch timestamp in milliseconds for TTL validation.
+ * @param ttlMs - Maximum allowed token age in milliseconds (defaults to 10 minutes).
+ * @param secretOverride - Optional HMAC secret override for deterministic tests.
+ * @returns Bound `userId` when valid and unexpired, or `null` otherwise.
  */
 export function verifySignedOAuthState(
   state: string | null | undefined,
@@ -80,6 +104,14 @@ export function verifySignedOAuthState(
   }
 }
 
+/**
+ * Builds the Google consent URL for the calendar scope.
+ *
+ * @param state - A signed state token minted for the professional.
+ * @param clientIdOverride - An explicit client ID, used by tests.
+ * @param redirectUriOverride - An explicit redirect URI, used by tests.
+ * @returns The absolute Google authorization URL.
+ */
 export function buildGoogleCalendarAuthUrl(state: string, clientIdOverride?: string, redirectUriOverride?: string): string {
   const clientId = clientIdOverride ?? process.env.GOOGLE_CLIENT_ID?.trim() ?? "";
   const redirectUri = redirectUriOverride ?? getGoogleCalendarRedirectUri();
@@ -107,6 +139,13 @@ export interface EncryptedGoogleTokenPair {
 
 /**
  * Encrypts Google OAuth access & refresh tokens with AES-256-GCM bound to userId.
+ *
+ * @param userId - The professional the tokens belong to, bound as additional authenticated data.
+ * @param accessToken - The plaintext access token.
+ * @param refreshToken - The plaintext refresh token.
+ * @param keyOverride - An explicit encryption key, used by tests.
+ * @returns The ciphertext, IV, and auth tag for each token.
+ * @throws {Error} When the encryption key is missing or invalid.
  */
 export function encryptGoogleTokens(userId: string, accessToken: string, refreshToken: string, keyOverride?: string): EncryptedGoogleTokenPair {
   const aad = `google-calendar-oauth:${userId}`;
@@ -122,6 +161,15 @@ export function encryptGoogleTokens(userId: string, accessToken: string, refresh
   };
 }
 
+/**
+ * Decrypts the stored Google OAuth tokens, verifying they belong to `userId`.
+ *
+ * @param userId - The professional the tokens must belong to.
+ * @param row - The stored ciphertext, IV, and auth tag for each token.
+ * @param keyOverride - An explicit encryption key, used by tests.
+ * @returns The plaintext access and refresh tokens.
+ * @throws {Error} When the ciphertext, tag, or bound user does not match.
+ */
 export function decryptGoogleTokens(
   userId: string,
   row: EncryptedGoogleTokenPair,
@@ -188,8 +236,12 @@ export interface GoogleEventWritePayload {
 }
 
 /**
- * Formats an appointment into a Google Calendar v3 Event payload (UTC-3 / America/Sao_Paulo)
+ * Formats an appointment into a Google Calendar v3 Event payload (UTC-3 / `America/Sao_Paulo`)
  * with optional automatic Google Meet link creation.
+ *
+ * @param appt - Appointment details including date, duration, payment status, and optional patient contact info.
+ * @param options - Conference creation toggle and optional deterministic `requestId`.
+ * @returns Google Calendar v3 event write payload.
  */
 export function buildGoogleEventBody(
   appt: {
@@ -214,7 +266,7 @@ export function buildGoogleEventBody(
   const descriptionLines = [`Paciente: ${appt.name}`, `Pagamento: ${appt.isPaid ? "Pago" : "Pendente"}`];
   if (appt.phone) descriptionLines.push(`WhatsApp: ${appt.phone}`);
   if (appt.notes) descriptionLines.push(`Observações: ${appt.notes}`);
-  descriptionLines.push("Sincronizado via psiquia.");
+  descriptionLines.push("Sincronizado via Psiquia.");
 
   const cleanPatientEmail = appt.patientEmail?.trim().toLowerCase();
   const hasValidPatientEmail = Boolean(cleanPatientEmail && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanPatientEmail));
@@ -259,6 +311,9 @@ export function buildGoogleEventBody(
 
 /**
  * Extracts the Google Meet video link from a Google Calendar v3 Event resource.
+ *
+ * @param event - Google Calendar event resource, or null/undefined.
+ * @returns Trimmed Google Meet URL, or `null` if none is attached.
  */
 export function extractGoogleMeetLink(event: GoogleCalendarEventResource | null | undefined): string | null {
   if (!event) return null;
@@ -285,8 +340,10 @@ export interface MappedGoogleEvent {
 }
 
 /**
- * Normalizes a Google Calendar v3 event into psiquia appointment fields.
- * Returns null for events without an ID or non-cancelled all-day events lacking `start.dateTime`.
+ * Normalizes a Google Calendar v3 event into Psiquia appointment fields.
+ *
+ * @param event - Google Calendar event resource returned by the Calendar API.
+ * @returns Normalized {@link MappedGoogleEvent}, or `null` for events without an ID or non-cancelled all-day events.
  */
 export function mapGoogleEventTopsiquiaFields(event: GoogleCalendarEventResource): MappedGoogleEvent | null {
   if (!event.id) return null;

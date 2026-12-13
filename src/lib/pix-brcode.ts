@@ -18,6 +18,11 @@ export interface PixSettingsDTO {
 
 /**
  * Removes accents and non-ASCII printable characters for EMVCo Pix BR Code fields.
+ *
+ * @param raw - Raw text to sanitize, or null/undefined.
+ * @param maxLength - Maximum allowed character length for the EMVCo field.
+ * @param fallback - Fallback ASCII string used when the sanitized input is empty.
+ * @returns Uppercase ASCII string truncated to `maxLength`.
  */
 export function sanitizePixAscii(raw: string | null | undefined, maxLength: number, fallback: string): string {
   const cleaned = (raw ?? "")
@@ -41,7 +46,10 @@ function emvField(id: string, value: string): string {
 }
 
 /**
- * Computes CRC-16/CCITT-FALSE (polynomial 0x1021, initial value 0xFFFF) per Banco Central BR Code spec.
+ * Computes CRC-16/CCITT-FALSE (polynomial `0x1021`, initial value `0xFFFF`) per Banco Central BR Code spec.
+ *
+ * @param payload - UTF-8 EMVCo payload string up to and including `"6304"`.
+ * @returns 4-character uppercase hexadecimal CRC checksum.
  */
 export function computeCrc16Ccitt(payload: string): string {
   let crc = 0xffff;
@@ -62,12 +70,11 @@ export function computeCrc16Ccitt(payload: string): string {
 }
 
 /**
- * Validates common Brazilian Pix key formats:
- * - CPF (11 digits, Modulo-11 valid)
- * - CNPJ (14 digits)
- * - E-mail
- * - Phone (+55 + 10/11 digits)
- * - Random EVP key (UUID v4 format)
+ * Validates common Brazilian Pix key formats (Modulo-11 CPF, 14-digit CNPJ, e-mail,
+ * international phone `+55...`, or UUID v4 random EVP key).
+ *
+ * @param raw - Candidate Pix key string, or null/undefined.
+ * @returns `true` if the value matches a valid Pix key format.
  */
 export function isValidPixKey(raw: string | null | undefined): boolean {
   const value = (raw ?? "").trim();
@@ -102,6 +109,9 @@ export function isValidPixKey(raw: string | null | undefined): boolean {
 
 /**
  * Normalizes a Pix key for EMVCo payload (strips formatting from CPF/CNPJ/phone while preserving email/UUID).
+ *
+ * @param raw - Valid Pix key string to normalize.
+ * @returns Normalized Pix key string ready for EMVCo encoding.
  */
 export function normalizePixKey(raw: string): string {
   const trimmed = raw.trim();
@@ -139,15 +149,18 @@ export const pixSettingsSchema = z
   }));
 
 /**
- * Generates a Banco Central EMVCo-compliant static Pix BR Code ("Pix Copia e Cola") string,
+ * Generates a Banco Central EMVCo-compliant static Pix BR Code (*Pix Copia e Cola*) string,
  * optionally embedding an exact BRL amount (`amountCents`) and alphanumeric transaction ID (`txid`).
+ *
+ * @param input - Pix key, receiver metadata, and optional amount, description, and transaction ID.
+ * @returns Complete EMVCo Pix BR Code string with CRC-16 checksum, or `null` if `pixKey` is empty.
  */
 export function generatePixBrCode(input: PixBrCodeInput): string | null {
   const rawKey = input.pixKey?.trim();
   if (!rawKey) return null;
 
   const normalizedKey = normalizePixKey(rawKey);
-  const merchantName = sanitizePixAscii(input.receiverName, 25, "psiquia CLINICA");
+  const merchantName = sanitizePixAscii(input.receiverName, 25, "Psiquia CLINICA");
   const merchantCity = sanitizePixAscii(input.city, 15, "SAO PAULO");
 
   // Tag 26: Merchant Account Information (GUI + Key + optional Description)

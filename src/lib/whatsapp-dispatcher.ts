@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
 import { normalizeBrazilWhatsAppPhone } from "@/lib/assistant-utils";
+import { logSafeError } from "@/lib/log-safe-error";
 import {
   buildMetaWhatsAppPayload,
   isAppointmentDueForReminder,
@@ -21,6 +22,9 @@ export interface ReminderDispatchSummary {
  * Scans eligible Pro clinics with `whatsappRemindersEnabled = true` and dispatches
  * automatic Meta WhatsApp Cloud API reminders for upcoming appointments within the
  * configured lead window (default 24h), recording every attempt in `whatsapp_reminder_logs`.
+ *
+ * @param options - Optional `userId` filter (for manual single-user dispatch) and reference `now` instant.
+ * @returns {@link ReminderDispatchSummary} containing sent, failed, skipped, and configuration counters.
  */
 export async function dispatchDueWhatsAppReminders(options?: {
   userId?: string;
@@ -34,10 +38,22 @@ export async function dispatchDueWhatsAppReminders(options?: {
       whatsappRemindersEnabled: true,
       ...(options?.userId ? { userId: options.userId } : {}),
     },
-    include: {
+    select: {
+      userId: true,
+      clinicName: true,
+      whatsappLeadHours: true,
+      whatsappTemplateName: true,
+      whatsappNeutralCopy: true,
+      whatsappVideoCallsEnabled: true,
+      defaultWhatsappCallLink: true,
       user: {
-        include: {
-          subscription: true,
+        select: {
+          subscription: {
+            select: {
+              status: true,
+              currentPeriodEnd: true,
+            },
+          },
         },
       },
     },
@@ -60,24 +76,46 @@ export async function dispatchDueWhatsAppReminders(options?: {
       now.getTime() + (leadHours + 1) * 60 * 60 * 1000
     );
 
-    const candidates = await prisma.appointment.findMany({
-      where: {
-        userId: cfg.userId,
-        reminderSentAt: null,
-        confirmationStatus: "PENDING",
-        date: {
-          gt: now,
-          lte: windowEnd,
+    let candidates: Array<{
+      id: string;
+      userId: string;
+      name: string;
+      phone: string | null;
+      date: Date;
+      reminderSentAt: Date | null;
+      whatsappCallLink: string | null;
+      patient: { phone: string | null } | null;
+    }>;
+    try {
+      candidates = await prisma.appointment.findMany({
+        where: {
+          userId: cfg.userId,
+          reminderSentAt: null,
+          confirmationStatus: "PENDING",
+          date: {
+            gt: now,
+            lte: windowEnd,
+          },
         },
-      },
-      include: {
-        patient: {
-          select: { phone: true },
+        select: {
+          id: true,
+          userId: true,
+          name: true,
+          phone: true,
+          date: true,
+          reminderSentAt: true,
+          whatsappCallLink: true,
+          patient: {
+            select: { phone: true },
+          },
         },
-      },
-      orderBy: { date: "asc" },
-      take: 100,
-    });
+        orderBy: { date: "asc" },
+        take: 100,
+      });
+    } catch (error) {
+      logSafeError("dispatchDueWhatsAppReminders.loadCandidates", error);
+      continue;
+    }
 
     for (const appt of candidates) {
       if (
@@ -95,56 +133,61 @@ export async function dispatchDueWhatsAppReminders(options?: {
 
       eligibleAppointments += 1;
 
-      const { payload, bodyPreview } = buildMetaWhatsAppPayload({
-        phoneE164,
-        patientName: appt.name,
-        date: appt.date,
-        clinicName: cfg.clinicName,
-        templateName: cfg.whatsappTemplateName,
-        neutralCopy: cfg.whatsappNeutralCopy,
-        whatsappCallLink:
-          appt.whatsappCallLink ??
-          (cfg.whatsappVideoCallsEnabled ? cfg.defaultWhatsappCallLink : null),
-      });
+      try {
+        const { payload, bodyPreview } = buildMetaWhatsAppPayload({
+          phoneE164,
+          patientName: appt.name,
+          date: appt.date,
+          clinicName: cfg.clinicName,
+          templateName: cfg.whatsappTemplateName,
+          neutralCopy: cfg.whatsappNeutralCopy,
+          whatsappCallLink:
+            appt.whatsappCallLink ??
+            (cfg.whatsappVideoCallsEnabled ? cfg.defaultWhatsappCallLink : null),
+        });
 
-      const sendResult = await sendMetaWhatsAppMessage(payload);
+        const sendResult = await sendMetaWhatsAppMessage(payload);
 
-      if (sendResult.ok) {
-        sentCount += 1;
-        await prisma.$transaction([
-          prisma.whatsAppReminderLog.create({
+        if (sendResult.ok) {
+          sentCount += 1;
+          await prisma.$transaction([
+            prisma.whatsAppReminderLog.create({
+              data: {
+                userId: cfg.userId,
+                appointmentId: appt.id,
+                phoneE164,
+                providerMessageId: sendResult.providerMessageId,
+                status: "SENT",
+                direction: "OUTBOUND",
+                bodyPreview,
+                sentAt: now,
+              },
+            }),
+            prisma.appointment.update({
+              where: { id: appt.id },
+              data: {
+                confirmationStatus: "REMINDER_SENT",
+                reminderSentAt: now,
+              },
+            }),
+          ]);
+        } else {
+          failedCount += 1;
+          await prisma.whatsAppReminderLog.create({
             data: {
               userId: cfg.userId,
               appointmentId: appt.id,
               phoneE164,
-              providerMessageId: sendResult.providerMessageId,
-              status: "SENT",
+              status: "FAILED",
               direction: "OUTBOUND",
               bodyPreview,
-              sentAt: now,
+              errorMessage: sendResult.errorCode,
             },
-          }),
-          prisma.appointment.update({
-            where: { id: appt.id },
-            data: {
-              confirmationStatus: "REMINDER_SENT",
-              reminderSentAt: now,
-            },
-          }),
-        ]);
-      } else {
+          });
+        }
+      } catch (error) {
         failedCount += 1;
-        await prisma.whatsAppReminderLog.create({
-          data: {
-            userId: cfg.userId,
-            appointmentId: appt.id,
-            phoneE164,
-            status: "FAILED",
-            direction: "OUTBOUND",
-            bodyPreview,
-            errorMessage: sendResult.errorMessage,
-          },
-        });
+        logSafeError("dispatchDueWhatsAppReminders.sendReminder", error);
       }
     }
   }

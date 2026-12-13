@@ -88,6 +88,9 @@ function escapeCsvCell(value: string | number | boolean | null | undefined): str
 
 /**
  * Formats a full account backup payload as pretty-printed UTF-8 JSON (anti-lock-in guarantee).
+ *
+ * @param payload - Aggregated account export data including patients, appointments, and decrypted clinical notes.
+ * @returns Pretty-printed UTF-8 JSON string of the backup payload.
  */
 export function buildAccountExportJson(payload: FullAccountExportPayload): string {
   return JSON.stringify(payload, null, 2);
@@ -96,6 +99,9 @@ export function buildAccountExportJson(payload: FullAccountExportPayload): strin
 /**
  * Formats all patients, appointments, and decrypted clinical notes into a single
  * UTF-8 BOM semicolon-delimited CSV compatible with Excel PT-BR and Google Sheets.
+ *
+ * @param payload - Aggregated account export data to flatten into CSV rows.
+ * @returns UTF-8 BOM semicolon-delimited CSV string with CRLF line endings.
  */
 export function buildAccountExportCsv(payload: FullAccountExportPayload): string {
   const lines: string[] = [];

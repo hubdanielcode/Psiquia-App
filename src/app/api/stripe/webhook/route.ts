@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
+import { prisma } from "@/lib/prisma";
 import { getStripe, syncSubscriptionFromStripe } from "@/lib/stripe";
+import { syncConnectAccountToDb } from "@/lib/stripe-connect.server";
+import { pushAppointmentToGoogleCalendar } from "@/lib/google-calendar-sync";
+import { logSafeError } from "@/lib/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,12 +40,20 @@ function extractSubscriptionIdFromInvoice(invoice: Stripe.Invoice): string | nul
   return null;
 }
 
+/**
+ * Receives and verifies Stripe billing webhooks (`stripe-signature`), updating local subscription state.
+ * Returns `400` on missing/invalid signatures, `500` on transient processing failures so Stripe retries,
+ * and `200` for handled or irrelevant events.
+ *
+ * @param request - Incoming Stripe webhook HTTP request.
+ * @returns JSON response acknowledging receipt or returning an `{ error }` status.
+ */
 export async function POST(request: Request) {
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
   if (!webhookSecret || !process.env.STRIPE_SECRET_KEY?.trim()) {
     console.error("[stripe-webhook] Missing STRIPE_WEBHOOK_SECRET or STRIPE_SECRET_KEY");
     return NextResponse.json(
-      { error: "Webhook do Stripe não configurado." },
+      { error: "Serviço de pagamentos indisponível." },
       { status: 500 }
     );
   }
@@ -61,7 +73,7 @@ export async function POST(request: Request) {
   try {
     event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
   } catch (err) {
-    console.error("[stripe-webhook] Signature verification failed:", err);
+    logSafeError("stripeWebhook.verifySignature", err);
     return NextResponse.json(
       { error: "Assinatura do webhook inválida." },
       { status: 400 }
@@ -81,6 +93,92 @@ export async function POST(request: Request) {
           const fallbackUserId =
             session.client_reference_id ?? session.metadata?.userId ?? undefined;
           await syncSubscriptionFromStripe(stripeSub, fallbackUserId);
+        } else if (
+          session.mode === "payment" &&
+          session.metadata?.kind === "marketplace_booking" &&
+          session.metadata?.appointmentId
+        ) {
+          const appointmentId = session.metadata.appointmentId;
+          const leadId = session.metadata.leadId;
+          const professionalUserId = session.metadata.professionalUserId;
+          const paymentIntentId =
+            typeof session.payment_intent === "string"
+              ? session.payment_intent
+              : session.payment_intent?.id ?? null;
+
+          const existingAppt = await prisma.appointment.findUnique({
+            where: { id: appointmentId },
+          });
+
+          if (existingAppt && !existingAppt.isPaid) {
+            const confirmed = await prisma.appointment.update({
+              where: { id: appointmentId },
+              data: {
+                isPaid: true,
+                confirmationStatus: "CONFIRMED",
+                confirmedAt: new Date(),
+                paymentHoldExpiresAt: null,
+                ...(paymentIntentId ? { stripePaymentIntentId: paymentIntentId } : {}),
+              },
+            });
+
+            if (leadId) {
+              await prisma.acquisitionLead.updateMany({
+                where: { id: leadId },
+                data: {
+                  status: "PAID",
+                  ...(paymentIntentId ? { stripePaymentIntentId: paymentIntentId } : {}),
+                },
+              });
+            }
+
+            if (professionalUserId) {
+              await pushAppointmentToGoogleCalendar(professionalUserId, confirmed).catch((err) => {
+                logSafeError("stripeWebhook.marketplaceGoogleSync", err);
+              });
+            }
+          }
+        }
+        break;
+      }
+
+      case "checkout.session.expired": {
+        const session = event.data.object as Stripe.Checkout.Session;
+        if (session.metadata?.kind === "marketplace_booking") {
+          const appointmentId = session.metadata.appointmentId;
+          const leadId = session.metadata.leadId;
+          if (leadId) {
+            await prisma.acquisitionLead.updateMany({
+              where: { id: leadId, status: "PENDING_PAYMENT" },
+              data: { status: "CANCELLED" },
+            });
+          }
+          if (appointmentId) {
+            await prisma.appointment.deleteMany({
+              where: { id: appointmentId, confirmationStatus: "AWAITING_PAYMENT", isPaid: false },
+            });
+          }
+        }
+        break;
+      }
+
+      case "account.updated": {
+        const account = event.data.object as Stripe.Account;
+        await syncConnectAccountToDb(account);
+        break;
+      }
+
+      case "charge.refunded": {
+        const charge = event.data.object as Stripe.Charge;
+        const paymentIntentId =
+          typeof charge.payment_intent === "string"
+            ? charge.payment_intent
+            : charge.payment_intent?.id ?? null;
+        if (paymentIntentId) {
+          await prisma.acquisitionLead.updateMany({
+            where: { stripePaymentIntentId: paymentIntentId },
+            data: { status: "REFUNDED" },
+          });
         }
         break;
       }
@@ -110,7 +208,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ received: true });
   } catch (error) {
-    console.error(`[stripe-webhook] Error handling event ${event.type}:`, error);
+    logSafeError(`stripeWebhook.handleEvent.${event.type}`, error);
     return NextResponse.json(
       { error: "Erro ao processar evento do Stripe." },
       { status: 500 }

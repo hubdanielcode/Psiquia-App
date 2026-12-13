@@ -1,8 +1,11 @@
 "use server";
 
+import { logSafeError } from "@/lib/log-safe-error";
+
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { isProSubscription } from "@/lib/billing";
 import { getAppBaseUrl } from "@/lib/stripe";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
@@ -14,6 +17,7 @@ import {
   type ConfirmationStatus,
 } from "@/lib/whatsapp-cloud";
 import { dispatchDueWhatsAppReminders, type ReminderDispatchSummary } from "@/lib/whatsapp-dispatcher";
+import { whatsappErrorText } from "@/lib/whatsapp-errors";
 import { googleCalendarSettingsSchema, isGoogleCalendarOAuthConfigured } from "@/lib/google-calendar";
 import { syncGoogleCalendarTwoWay, type GoogleTwoWaySyncSummary } from "@/lib/google-calendar-sync";
 import type { ActionResult } from "@/actions/auth";
@@ -59,10 +63,15 @@ export interface IntegrationsOverviewDTO {
 }
 
 async function requireUserId(): Promise<string | null> {
-  const session = await auth();
-  return session?.user?.id ?? null;
+  const check = await requireProfessionalActionContext();
+  return check.ok ? check.userId : null;
 }
 
+/**
+ * Loads the integrations overview, including WhatsApp settings, recent logs, and Google sync state.
+ *
+ * @returns The overview, or `null` when there is no session.
+ */
 export async function getIntegrationsOverview(): Promise<IntegrationsOverviewDTO | null> {
   const userId = await requireUserId();
   if (!userId) return null;
@@ -107,7 +116,7 @@ export async function getIntegrationsOverview(): Promise<IntegrationsOverviewDTO
         status: row.status,
         direction: row.direction,
         bodyPreview: row.bodyPreview,
-        errorMessage: row.errorMessage,
+        errorMessage: whatsappErrorText(row.errorMessage),
         createdAt: row.created_at.toISOString(),
       })),
     },
@@ -124,6 +133,12 @@ export async function getIntegrationsOverview(): Promise<IntegrationsOverviewDTO
   };
 }
 
+/**
+ * Saves the WhatsApp reminder automation settings for a Pro professional.
+ *
+ * @param input - The enablement flags, lead hours, template, and call-link defaults.
+ * @returns The saved settings on success, or a PT-BR failure message.
+ */
 export async function updateWhatsAppAutomationSettingsAction(input: {
   whatsappRemindersEnabled: boolean;
   whatsappLeadHours: number;
@@ -162,7 +177,7 @@ export async function updateWhatsAppAutomationSettingsAction(input: {
     if (!isProSubscription(subscription) && parsed.data.whatsappRemindersEnabled) {
       return {
         success: false,
-        message: "Lembretes automáticos no WhatsApp são exclusivos do psiquia Pro.",
+        message: "Lembretes automáticos no WhatsApp são exclusivos do Psiquia Pro.",
       };
     }
 
@@ -187,8 +202,8 @@ export async function updateWhatsAppAutomationSettingsAction(input: {
       },
     });
 
-    revalidatePath("/integrations");
-    revalidatePath("/dashboard");
+    revalidatePath("/integracoes");
+    revalidatePath("/painel");
 
     return {
       success: true,
@@ -209,7 +224,7 @@ export async function updateWhatsAppAutomationSettingsAction(input: {
       },
     };
   } catch (error) {
-    console.error("updateWhatsAppAutomationSettingsAction error:", error);
+    logSafeError("updateWhatsAppAutomationSettingsAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível salvar as configurações de WhatsApp."),
@@ -217,6 +232,11 @@ export async function updateWhatsAppAutomationSettingsAction(input: {
   }
 }
 
+/**
+ * Dispatches the due WhatsApp reminders for the signed-in professional immediately.
+ *
+ * @returns The dispatch counters on success, or a PT-BR failure message.
+ */
 export async function runWhatsAppRemindersNowAction(): Promise<ActionResult<ReminderDispatchSummary>> {
   const userId = await requireUserId();
   if (!userId) {
@@ -230,7 +250,7 @@ export async function runWhatsAppRemindersNowAction(): Promise<ActionResult<Remi
     if (!isProSubscription(subscription)) {
       return {
         success: false,
-        message: "Disparo automático de lembretes é exclusivo do psiquia Pro.",
+        message: "Disparo automático de lembretes é exclusivo do Psiquia Pro.",
       };
     }
 
@@ -242,8 +262,8 @@ export async function runWhatsAppRemindersNowAction(): Promise<ActionResult<Remi
     }
 
     const summary = await dispatchDueWhatsAppReminders({ userId });
-    revalidatePath("/integrations");
-    revalidatePath("/dashboard");
+    revalidatePath("/integracoes");
+    revalidatePath("/painel");
 
     if (summary.eligibleAppointments === 0) {
       return {
@@ -262,7 +282,7 @@ export async function runWhatsAppRemindersNowAction(): Promise<ActionResult<Remi
       data: summary,
     };
   } catch (error) {
-    console.error("runWhatsAppRemindersNowAction error:", error);
+    logSafeError("runWhatsAppRemindersNowAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível enviar os lembretes agora. Tente novamente em instantes."),
@@ -270,6 +290,12 @@ export async function runWhatsAppRemindersNowAction(): Promise<ActionResult<Remi
   }
 }
 
+/**
+ * Saves the Google Calendar sync preferences for the signed-in professional.
+ *
+ * @param input - Whether sync and automatic Meet links are enabled.
+ * @returns The saved preferences on success, or a PT-BR failure message.
+ */
 export async function updateGoogleCalendarSettingsAction(input: {
   syncEnabled: boolean;
   autoCreateMeetLinks: boolean;
@@ -306,7 +332,7 @@ export async function updateGoogleCalendarSettingsAction(input: {
       },
     });
 
-    revalidatePath("/integrations");
+    revalidatePath("/integracoes");
     return {
       success: true,
       message: "Preferências do Google Calendar e Meet salvas.",
@@ -316,7 +342,7 @@ export async function updateGoogleCalendarSettingsAction(input: {
       },
     };
   } catch (error) {
-    console.error("updateGoogleCalendarSettingsAction error:", error);
+    logSafeError("updateGoogleCalendarSettingsAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível salvar as preferências do Google Calendar."),
@@ -324,6 +350,11 @@ export async function updateGoogleCalendarSettingsAction(input: {
   }
 }
 
+/**
+ * Runs a two-way Google Calendar sync for the signed-in professional now.
+ *
+ * @returns The sync counters on success, or a PT-BR failure message.
+ */
 export async function syncGoogleCalendarNowAction(): Promise<ActionResult<GoogleTwoWaySyncSummary>> {
   const userId = await requireUserId();
   if (!userId) {
@@ -332,8 +363,8 @@ export async function syncGoogleCalendarNowAction(): Promise<ActionResult<Google
 
   try {
     const summary = await syncGoogleCalendarTwoWay(userId);
-    revalidatePath("/integrations");
-    revalidatePath("/dashboard");
+    revalidatePath("/integracoes");
+    revalidatePath("/painel");
 
     return {
       success: true,
@@ -341,7 +372,7 @@ export async function syncGoogleCalendarNowAction(): Promise<ActionResult<Google
       data: summary,
     };
   } catch (error) {
-    console.error("syncGoogleCalendarNowAction error:", error);
+    logSafeError("syncGoogleCalendarNowAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível sincronizar com o Google Calendar agora."),
@@ -349,6 +380,11 @@ export async function syncGoogleCalendarNowAction(): Promise<ActionResult<Google
   }
 }
 
+/**
+ * Removes the stored Google Calendar integration for the signed-in professional.
+ *
+ * @returns A PT-BR success or failure message.
+ */
 export async function disconnectGoogleCalendarAction(): Promise<ActionResult<null>> {
   const userId = await requireUserId();
   if (!userId) {
@@ -360,14 +396,14 @@ export async function disconnectGoogleCalendarAction(): Promise<ActionResult<nul
       where: { userId },
     });
 
-    revalidatePath("/integrations");
+    revalidatePath("/integracoes");
     return {
       success: true,
       message: "Google Calendar desconectado com sucesso.",
       data: null,
     };
   } catch (error) {
-    console.error("disconnectGoogleCalendarAction error:", error);
+    logSafeError("disconnectGoogleCalendarAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível desconectar o Google Calendar."),
@@ -375,6 +411,13 @@ export async function disconnectGoogleCalendarAction(): Promise<ActionResult<nul
   }
 }
 
+/**
+ * Updates the confirmation status of an owned appointment.
+ *
+ * @param appointmentId - The appointment to update.
+ * @param status - The new confirmation status.
+ * @returns The saved status on success, or a PT-BR failure message.
+ */
 export async function updateAppointmentConfirmationStatusAction(
   appointmentId: string,
   status: ConfirmationStatus,
@@ -405,14 +448,14 @@ export async function updateAppointmentConfirmationStatusAction(
       },
     });
 
-    revalidatePath("/dashboard");
+    revalidatePath("/painel");
     return {
       success: true,
       message: "Status de confirmação atualizado.",
       data: { confirmationStatus: parsed.data },
     };
   } catch (error) {
-    console.error("updateAppointmentConfirmationStatusAction error:", error);
+    logSafeError("updateAppointmentConfirmationStatusAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível atualizar o status de confirmação."),

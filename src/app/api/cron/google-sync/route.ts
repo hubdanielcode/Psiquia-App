@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
 import { verifyCronSecret } from "@/lib/whatsapp-cloud";
 import { syncGoogleCalendarTwoWay } from "@/lib/google-calendar-sync";
+import { logSafeError } from "@/lib/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,38 +11,45 @@ export const dynamic = "force-dynamic";
 async function handleGoogleSyncCron(request: Request) {
   const cronSecret = process.env.CRON_SECRET?.trim();
   if (!cronSecret) {
-    return NextResponse.json(
-      { error: "CRON_SECRET não configurado no servidor." },
-      { status: 500 }
-    );
+    console.error("cron/google-sync: missing CRON_SECRET");
+    return NextResponse.json({ error: "Não foi possível iniciar a sincronização agora." }, { status: 500 });
   }
 
   if (!verifyCronSecret(request.headers.get("authorization"), cronSecret)) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
-  const activeIntegrations = await prisma.googleCalendarIntegration.findMany({
-    where: { syncEnabled: true },
-    include: {
-      user: { include: { subscription: true } },
-    },
-  });
-
   let syncedAccounts = 0;
   let failedAccounts = 0;
 
-  for (const integration of activeIntegrations) {
-    if (!isProSubscription(integration.user.subscription)) continue;
-    try {
-      await syncGoogleCalendarTwoWay(integration.userId);
-      syncedAccounts += 1;
-    } catch (error) {
-      failedAccounts += 1;
-      console.warn(
-        `[cron/google-sync] Failed for user ${integration.userId}:`,
-        error instanceof Error ? error.message : error
-      );
+  try {
+    const activeIntegrations = await prisma.googleCalendarIntegration.findMany({
+      where: { syncEnabled: true },
+      select: {
+        userId: true,
+        user: {
+          select: {
+            subscription: {
+              select: { status: true, currentPeriodEnd: true },
+            },
+          },
+        },
+      },
+    });
+
+    for (const integration of activeIntegrations) {
+      if (!isProSubscription(integration.user.subscription)) continue;
+      try {
+        await syncGoogleCalendarTwoWay(integration.userId);
+        syncedAccounts += 1;
+      } catch (error) {
+        failedAccounts += 1;
+        logSafeError("cron/google-sync item", error);
+      }
     }
+  } catch (error) {
+    logSafeError("cron/google-sync", error);
+    return NextResponse.json({ error: "Não foi possível iniciar a sincronização agora." }, { status: 500 });
   }
 
   return NextResponse.json({
@@ -51,10 +59,22 @@ async function handleGoogleSyncCron(request: Request) {
   });
 }
 
+/**
+ * Runs the scheduled two-way Google Calendar sync across active Pro integrations (`GET`).
+ *
+ * @param request - Incoming cron HTTP request authenticated via `Authorization: Bearer <CRON_SECRET>`.
+ * @returns JSON response with `syncedAccounts` and `failedAccounts` counters, or an `{ error }` status.
+ */
 export async function GET(request: Request) {
   return handleGoogleSyncCron(request);
 }
 
+/**
+ * Runs the scheduled two-way Google Calendar sync across active Pro integrations (`POST`).
+ *
+ * @param request - Incoming cron HTTP request authenticated via `Authorization: Bearer <CRON_SECRET>`.
+ * @returns JSON response with `syncedAccounts` and `failedAccounts` counters, or an `{ error }` status.
+ */
 export async function POST(request: Request) {
   return handleGoogleSyncCron(request);
 }

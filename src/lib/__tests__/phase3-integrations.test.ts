@@ -198,7 +198,7 @@ test("buildMetaWhatsAppPayload supports template and text modes and extractMetaW
   assert.equal(extracted.statusUpdates.length, 2);
   assert.equal(extracted.statusUpdates[0].status, "DELIVERED");
   assert.equal(extracted.statusUpdates[1].status, "FAILED");
-  assert.equal(extracted.statusUpdates[1].errorMessage, "Recipient phone not on WhatsApp");
+  assert.equal(extracted.statusUpdates[1].errorCode, "PROVIDER_REJECTED");
 });
 
 test("Google Calendar OAuth state signing and AES-256-GCM token encryption reject tampering and cross-user decryption", () => {

@@ -6,10 +6,18 @@ import { formatBRL } from "@/lib/assistant-utils";
 import { formatDateDDMMYY, formatDateISOKeyUTC3, formatHourUTC3 } from "@/lib/date-utils";
 import { buildAccountExportCsv, buildAccountExportJson, type FullAccountExportPayload } from "@/lib/account-export";
 import { checkRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
+import { logSafeError } from "@/lib/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/**
+ * Exports a full LGPD anti-lock-in backup of the authenticated user's patients,
+ * appointments, decrypted clinical notes, and schedule settings as JSON or CSV.
+ *
+ * @param request - Incoming HTTP request with optional `?format=json|csv` query param.
+ * @returns Downloadable backup file response, or a JSON `{ error }` response (`401`/`404`/`429`/`500`).
+ */
 export async function GET(request: Request) {
   const session = await auth();
   const userId = session?.user?.id;
@@ -22,13 +30,17 @@ export async function GET(request: Request) {
     windowMs: 15 * 60_000,
   });
   if (!rate.allowed) {
-    return NextResponse.json({ error: formatRateLimitMessage(rate.retryAfterSeconds) }, { status: 429 });
+    return NextResponse.json(
+      { error: formatRateLimitMessage(rate.retryAfterSeconds) },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } },
+    );
   }
 
   const { searchParams } = new URL(request.url);
   const format = searchParams.get("format") === "csv" ? "csv" : "json";
 
-  const [user, config, patients, appointments, clinicalNotes, blockedSlots] = await Promise.all([
+  try {
+    const [user, config, patients, appointments, clinicalNotes, blockedSlots] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: { name: true, email: true },
@@ -173,4 +185,11 @@ export async function GET(request: Request) {
       "Cache-Control": "no-store",
     },
   });
+  } catch (error) {
+    logSafeError("export/account", error);
+    return NextResponse.json(
+      { error: "Não foi possível exportar os dados da sua conta agora. Tente novamente em instantes." },
+      { status: 500 },
+    );
+  }
 }

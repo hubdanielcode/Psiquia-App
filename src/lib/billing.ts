@@ -38,7 +38,7 @@ export const BILLING_PLANS = {
   },
   PRO: {
     tier: "PRO" as const,
-    name: "psiquia Pro",
+    name: "Psiquia Pro",
     description: "Para profissionais que querem agenda sem limites e assistente inteligente.",
     monthly: {
       interval: "monthly" as const,
@@ -61,7 +61,7 @@ export const BILLING_PLANS = {
     features: [
       "Agendamentos ilimitados e séries recorrentes (semanal/quinzenal)",
       "Assistente Virtual com Copiloto IA (Gemini) e WhatsApp em 1 clique",
-      "Link público de agendamento online (/agendar/seu-nome)",
+      "Link público de agendamento online (/book/seu-nome)",
       "Prontuário Simplificado criptografado (AES-256-GCM • LGPD/CFP)",
       "Resumo financeiro em R$, Recibos em PDF e Exportação Receita Saúde",
       "Lembretes automáticos no WhatsApp (Meta API) e Google Calendar / Meet",
@@ -90,12 +90,26 @@ const STRIPE_STATUS_MAP: Record<string, SubscriptionStatus> = {
   paused: "INACTIVE",
 };
 
+/**
+ * Maps a raw Stripe subscription status to the internal status enum.
+ *
+ * @param stripeStatus - The status reported by Stripe, possibly empty.
+ * @returns The internal status; unknown or missing values become `INACTIVE`.
+ */
 export function normalizeStripeStatus(stripeStatus: string | null | undefined): SubscriptionStatus {
   if (!stripeStatus) return "INACTIVE";
   const normalized = stripeStatus.trim().toLowerCase();
   return STRIPE_STATUS_MAP[normalized] ?? "INACTIVE";
 }
 
+/**
+ * Decides whether a subscription currently grants Psiquia Pro.
+ * A 24-hour grace window keeps Pro active while a webhook catches up with Stripe.
+ *
+ * @param subscription - The subscription status and optional period end.
+ * @param now - The reference instant, passed explicitly for deterministic tests.
+ * @returns `true` when the status is `ACTIVE` or `TRIALING` and not past the grace window.
+ */
 export function isProSubscription(
   subscription:
     | {
@@ -127,6 +141,13 @@ export function isProSubscription(
   return true;
 }
 
+/**
+ * Resolves the billing interval from a Stripe price ID by comparing it with the configured IDs.
+ *
+ * @param priceId - The price ID reported by Stripe.
+ * @param env - The configured monthly and yearly price IDs.
+ * @returns `"monthly"`, `"yearly"`, or `null` when the ID matches neither.
+ */
 export function resolveIntervalFromPriceId(
   priceId: string | null | undefined,
   env: {
@@ -144,16 +165,37 @@ export function resolveIntervalFromPriceId(
   return null;
 }
 
+/**
+ * Decides whether the plan still allows another appointment.
+ *
+ * @param isPro - Whether the professional has Psiquia Pro.
+ * @param currentAppointmentCount - The number of appointments already stored.
+ * @returns `true` for Pro, or while the Free limit has not been reached.
+ */
 export function canCreateAppointment(isPro: boolean, currentAppointmentCount: number): boolean {
   if (isPro) return true;
   return currentAppointmentCount < FREE_APPOINTMENT_LIMIT;
 }
 
+/**
+ * Counts the appointments left on the Free plan.
+ *
+ * @param isPro - Whether the professional has Psiquia Pro.
+ * @param currentAppointmentCount - The number of appointments already stored.
+ * @returns The remaining count, never negative, or `null` for Pro.
+ */
 export function getRemainingFreeAppointments(isPro: boolean, currentAppointmentCount: number): number | null {
   if (isPro) return null;
   return Math.max(0, FREE_APPOINTMENT_LIMIT - Math.max(0, currentAppointmentCount));
 }
 
+/**
+ * Translates an internal subscription status to a PT-BR label for the interface.
+ *
+ * @param status - The internal subscription status.
+ * @param cancelAtPeriodEnd - Whether a cancellation is already scheduled.
+ * @returns The PT-BR label shown next to the plan.
+ */
 export function formatSubscriptionStatusLabel(status: SubscriptionStatus, cancelAtPeriodEnd = false): string {
   if (cancelAtPeriodEnd && (status === "ACTIVE" || status === "TRIALING")) {
     return "Cancelamento agendado";

@@ -1,8 +1,11 @@
 "use server";
 
+import { logSafeError } from "@/lib/log-safe-error";
+
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import {
   FREE_APPOINTMENT_LIMIT,
   canCreateAppointment,
@@ -39,6 +42,12 @@ function parseStoredStatus(value: string | null | undefined): SubscriptionStatus
   }
 }
 
+/**
+ * Builds the billing summary for a user, used by server components and the Stripe sync.
+ *
+ * @param userId - The professional whose subscription and appointment count are read.
+ * @returns The plan, status, limits, and feature access.
+ */
 export async function getBillingSummaryForUserId(userId: string): Promise<BillingSummaryDTO> {
   const [subscription, appointmentCount] = await Promise.all([
     prisma.subscription.findUnique({ where: { userId } }),
@@ -65,6 +74,11 @@ export async function getBillingSummaryForUserId(userId: string): Promise<Billin
   };
 }
 
+/**
+ * Reads the billing summary for the signed-in professional.
+ *
+ * @returns The billing summary, or `null` when there is no session.
+ */
 export async function getBillingSummaryForCurrentUser(): Promise<BillingSummaryDTO | null> {
   const session = await auth();
   const userId = session?.user?.id;
@@ -73,12 +87,18 @@ export async function getBillingSummaryForCurrentUser(): Promise<BillingSummaryD
   return getBillingSummaryForUserId(userId);
 }
 
+/**
+ * Creates a Stripe Checkout session for the selected billing interval.
+ *
+ * @param input - The monthly or yearly interval chosen by the professional.
+ * @returns The Checkout URL on success, or a PT-BR failure message.
+ */
 export async function createCheckoutSessionAction(input: { interval: BillingInterval }): Promise<ActionResult<{ url: string }>> {
-  const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) {
-    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) {
+    return { success: false, message: profCheck.message };
   }
+  const userId = profCheck.userId;
 
   const parsed = checkoutPlanSchema.safeParse(input);
   if (!parsed.success) {
@@ -122,7 +142,7 @@ export async function createCheckoutSessionAction(input: { interval: BillingInte
     if (user.subscription?.stripeCustomerId && isProSubscription(user.subscription)) {
       const portal = await stripe.billingPortal.sessions.create({
         customer: user.subscription.stripeCustomerId,
-        return_url: `${baseUrl}/billing`,
+        return_url: `${baseUrl}/planos`,
       });
       return {
         success: true,
@@ -179,8 +199,8 @@ export async function createCheckoutSessionAction(input: { interval: BillingInte
           interval: parsed.data.interval,
         },
       },
-      success_url: `${baseUrl}/dashboard?billing=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${baseUrl}/billing?billing=canceled`,
+      success_url: `${baseUrl}/painel?billing=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${baseUrl}/planos?billing=canceled`,
     });
 
     if (!checkoutSession.url) {
@@ -196,7 +216,7 @@ export async function createCheckoutSessionAction(input: { interval: BillingInte
       data: { url: checkoutSession.url },
     };
   } catch (error) {
-    console.error("createCheckoutSessionAction error:", error);
+    logSafeError("createCheckoutSessionAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível iniciar o pagamento com o Stripe agora. Tente novamente em instantes."),
@@ -204,12 +224,17 @@ export async function createCheckoutSessionAction(input: { interval: BillingInte
   }
 }
 
+/**
+ * Creates a Stripe billing portal session so the professional can manage their subscription.
+ *
+ * @returns The portal URL on success, or a PT-BR failure message.
+ */
 export async function createBillingPortalSessionAction(): Promise<ActionResult<{ url: string }>> {
-  const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) {
-    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) {
+    return { success: false, message: profCheck.message };
   }
+  const userId = profCheck.userId;
 
   if (!process.env.STRIPE_SECRET_KEY?.trim()) {
     return {
@@ -235,7 +260,7 @@ export async function createBillingPortalSessionAction(): Promise<ActionResult<{
 
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: subscription.stripeCustomerId,
-      return_url: `${baseUrl}/billing`,
+      return_url: `${baseUrl}/planos`,
     });
 
     return {
@@ -244,7 +269,7 @@ export async function createBillingPortalSessionAction(): Promise<ActionResult<{
       data: { url: portalSession.url },
     };
   } catch (error) {
-    console.error("createBillingPortalSessionAction error:", error);
+    logSafeError("createBillingPortalSessionAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível abrir o portal do Stripe agora. Tente novamente em instantes."),
@@ -252,6 +277,12 @@ export async function createBillingPortalSessionAction(): Promise<ActionResult<{
   }
 }
 
+/**
+ * Confirms a Stripe Checkout session and mirrors its subscription locally after payment.
+ *
+ * @param sessionId - The Stripe Checkout session ID returned to the success page.
+ * @returns The refreshed billing summary on success, or a PT-BR failure message.
+ */
 export async function syncCheckoutSessionAction(sessionId: string): Promise<ActionResult<BillingSummaryDTO>> {
   const session = await auth();
   const userId = session?.user?.id;
@@ -296,17 +327,17 @@ export async function syncCheckoutSessionAction(sessionId: string): Promise<Acti
       await syncSubscriptionFromStripe(stripeSub, userId);
     }
 
-    revalidatePath("/dashboard");
-    revalidatePath("/billing");
+    revalidatePath("/painel");
+    revalidatePath("/planos");
 
     const updated = await getBillingSummaryForUserId(userId);
     return {
       success: true,
-      message: updated.isPro ? "Assinatura psiquia Pro ativada com sucesso!" : "Status da assinatura atualizado.",
+      message: updated.isPro ? "Assinatura Psiquia Pro ativada com sucesso!" : "Status da assinatura atualizado.",
       data: updated,
     };
   } catch (error) {
-    console.error("syncCheckoutSessionAction error:", error);
+    logSafeError("syncCheckoutSessionAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(

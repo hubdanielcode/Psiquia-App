@@ -3,6 +3,7 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
+import { logSafeError } from "@/lib/log-safe-error";
 import type { BookingAndFiscalProfileDTO } from "@/actions/booking";
 
 export interface FiscalPaidAppointmentDTO {
@@ -23,24 +24,38 @@ export interface FiscalPageDataDTO {
   paidAppointments: FiscalPaidAppointmentDTO[];
 }
 
+/**
+ * Loads the fiscal page data for the signed-in professional: plan, fiscal profile, and paid sessions.
+ * Unexpected database failures are logged and rethrown so the route error boundary renders them.
+ *
+ * @returns The fiscal page data, or `null` when there is no session.
+ * @throws {Error} When the database read fails.
+ */
 export async function getFiscalPageDataForCurrentUser(): Promise<FiscalPageDataDTO | null> {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) return null;
 
-  const [subscription, configRow, paidRows] = await Promise.all([
-    prisma.subscription.findUnique({ where: { userId } }),
-    prisma.clinicScheduleConfig.findUnique({ where: { userId } }),
-    prisma.appointment.findMany({
-      where: { userId, isPaid: true },
-      orderBy: { date: "desc" },
-      include: {
-        patient: {
-          select: { cpf: true },
-        },
-      },
-    }),
-  ]);
+  const [subscription, configRow, paidRows] = await (async () => {
+    try {
+      return await Promise.all([
+        prisma.subscription.findUnique({ where: { userId } }),
+        prisma.clinicScheduleConfig.findUnique({ where: { userId } }),
+        prisma.appointment.findMany({
+          where: { userId, isPaid: true },
+          orderBy: { date: "desc" },
+          include: {
+            patient: {
+              select: { cpf: true },
+            },
+          },
+        }),
+      ]);
+    } catch (error) {
+      logSafeError("getFiscalPageDataForCurrentUser", error);
+      throw error;
+    }
+  })();
 
   const isPro = isProSubscription(subscription);
 

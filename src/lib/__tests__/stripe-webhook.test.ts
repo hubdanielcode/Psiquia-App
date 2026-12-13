@@ -81,7 +81,8 @@ test("stripe webhook returns 500 when Stripe secrets are not configured", async 
         const res = await POST(req);
         assert.equal(res.status, 500);
         const body = (await res.json()) as { error?: string };
-        assert.ok(body.error?.includes("não configurado"));
+        assert.equal(body.error, "Serviço de pagamentos indisponível.");
+        assert.ok(!body.error?.includes("STRIPE_"));
       }
     )
   );

@@ -43,7 +43,7 @@ export function PricingSection({
         <div
           role="group"
           aria-label="Período de cobrança"
-          className="relative inline-flex items-center rounded-full border border-[#E4E2EE] bg-[#EEEDF5] p-1"
+          className="relative inline-flex items-center rounded-full border border-[#DFE6F2] bg-[#EBF0F8] p-1"
         >
           {(["monthly", "yearly"] as const).map((option) => {
             const active = interval === option;
@@ -54,7 +54,7 @@ export function PricingSection({
                 aria-pressed={active}
                 onClick={() => setInterval(option)}
                 className={`relative z-10 inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                  active ? "text-[#1E1B29]" : "text-[#5B566E] hover:text-[#1E1B29]"
+                  active ? "text-[#0F1D3A]" : "text-[#51607A] hover:text-[#0F1D3A]"
                 }`}
               >
                 {active && (
@@ -79,25 +79,25 @@ export function PricingSection({
       {/* Balanced 2-Column Plans Grid */}
       <div className="mx-auto grid max-w-4xl grid-cols-1 items-stretch gap-6 md:grid-cols-2">
         {/* Free Tier Card */}
-        <div className="flex h-full flex-col justify-between rounded-2xl border border-[#E4E2EE] bg-[#FFFFFF] p-7 shadow-var(--shadow-sm) transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-var(--shadow-md)">
+        <div className="flex h-full flex-col justify-between rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] p-7 shadow-[var(--shadow-sm)] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)]">
           <div>
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-lg font-semibold tracking-[-0.02em] text-[#1E1B29]">{BILLING_PLANS.FREE.name}</h3>
+              <h3 className="text-lg font-semibold tracking-[-0.02em] text-[#0F1D3A]">{BILLING_PLANS.FREE.name}</h3>
               {mode === "billing" && !isPro && <Badge variant="secondary">Plano atual</Badge>}
             </div>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#5B566E]">{BILLING_PLANS.FREE.description}</p>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#51607A]">{BILLING_PLANS.FREE.description}</p>
 
             <div className="mt-6 flex items-baseline gap-1">
-              <span className="text-4xl font-bold tracking-[-0.03em] text-[#1E1B29] tabular-nums">{BILLING_PLANS.FREE.priceLabel}</span>
-              <span className="text-sm text-[#5B566E]">{BILLING_PLANS.FREE.periodLabel}</span>
+              <span className="text-4xl font-bold tracking-[-0.03em] text-[#001B5E] tabular-nums">{BILLING_PLANS.FREE.priceLabel}</span>
+              <span className="text-sm text-[#51607A]">{BILLING_PLANS.FREE.periodLabel}</span>
             </div>
-            <p className="mt-1.5 text-xs text-[#5B566E]">Sem cartão de crédito. Ideal para começar hoje.</p>
+            <p className="mt-1.5 text-xs text-[#51607A]">Sem cartão de crédito. Ideal para começar hoje.</p>
 
-            <ul className="mt-6 space-y-3 border-t border-[#E4E2EE] pt-6">
+            <ul className="mt-6 space-y-3 border-t border-[#DFE6F2] pt-6">
               {BILLING_PLANS.FREE.features.map((feature) => (
                 <li
                   key={feature}
-                  className="flex items-start gap-2.5 text-sm text-[#1E1B29]/85"
+                  className="flex items-start gap-2.5 text-sm text-[#0F1D3A]/85"
                 >
                   <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#ECFDFB] text-[#0D9488]">
                     <Check
@@ -119,7 +119,7 @@ export function PricingSection({
                 size="lg"
                 className="w-full"
               >
-                <Link href={isAuthenticated ? "/dashboard" : "/auth?mode=signup"}>{isAuthenticated ? "Abrir minha agenda" : "Começar grátis"}</Link>
+                <Link href={isAuthenticated ? "/painel" : "/entrar?modo=cadastro"}>{isAuthenticated ? "Abrir minha agenda" : "Começar grátis"}</Link>
               </Button>
             ) : (
               <Button
@@ -129,20 +129,20 @@ export function PricingSection({
                 disabled
                 className="w-full"
               >
-                {isPro ? "Incluído no psiquia Pro" : "Seu plano atual"}
+                {isPro ? "Incluído no Psiquia Pro" : "Seu plano atual"}
               </Button>
             )}
-            <p className="text-center text-[11px] text-[#5B566E]">Evolua para o Pro quando sua agenda crescer.</p>
+            <p className="text-center text-[11px] text-[#51607A]">Evolua para o Pro quando sua agenda crescer.</p>
           </div>
         </div>
 
         {/* Pro Tier Card — Gradient Border & Primary Brand Emphasis */}
-        <div className="rounded-[17.5px] bg-linear-to-br from-[#7A00AA] via-[#9D4EDD]/55 to-[#0D9488]/65 p-[1.5px] shadow-[0_14px_36px_-10px_rgba(122,0,170,0.22)] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_20px_44px_-10px_rgba(122,0,170,0.28)]">
+        <div className="rounded-[17.5px] bg-linear-to-br from-[#005EFF] via-[#0096FF]/65 to-[#0D9488]/65 p-[1.5px] shadow-[0_14px_36px_-10px_rgba(0,94,255,0.22)] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_20px_44px_-10px_rgba(0,94,255,0.28)]">
           <div className="flex h-full flex-col justify-between rounded-2xl bg-[#FFFFFF] p-7">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <h3 className="flex items-center gap-2 text-lg font-semibold tracking-[-0.02em] text-[#1E1B29]">
-                  <Crown className="h-4 w-4 text-[#7A00AA]" />
+                <h3 className="flex items-center gap-2 text-lg font-semibold tracking-[-0.02em] text-[#0F1D3A]">
+                  <Crown className="h-4 w-4 text-[#005EFF]" />
                   {BILLING_PLANS.PRO.name}
                 </h3>
                 <Badge
@@ -153,30 +153,30 @@ export function PricingSection({
                   {isPro && mode === "billing" ? "Ativo" : "Recomendado"}
                 </Badge>
               </div>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#5B566E]">{BILLING_PLANS.PRO.description}</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#51607A]">{BILLING_PLANS.PRO.description}</p>
 
               <div className="mt-6">
                 <div className="flex items-baseline gap-1.5">
                   <AnimatedPriceValue
                     value={selectedPro.priceLabel}
-                    className="text-4xl font-bold tracking-[-0.03em] text-[#1E1B29]"
+                    className="text-4xl font-bold tracking-[-0.03em] text-[#001B5E]"
                   />
-                  <span className="text-sm text-[#5B566E]">{selectedPro.periodLabel}</span>
+                  <span className="text-sm text-[#51607A]">{selectedPro.periodLabel}</span>
                 </div>
                 {interval === "yearly" ? (
                   <p className="mt-1.5 text-xs font-medium text-[#0F766E]">
                     Equivale a {BILLING_PLANS.PRO.yearly.monthlyEquivalentLabel} · {BILLING_PLANS.PRO.yearly.savingsBadge}
                   </p>
                 ) : (
-                  <p className="mt-1.5 text-xs text-[#5B566E]">Ou economize 1 mês escolhendo o plano anual.</p>
+                  <p className="mt-1.5 text-xs text-[#51607A]">Ou economize 1 mês escolhendo o plano anual.</p>
                 )}
               </div>
 
-              <ul className="mt-6 space-y-3 border-t border-[#E4E2EE] pt-6">
+              <ul className="mt-6 space-y-3 border-t border-[#DFE6F2] pt-6">
                 {BILLING_PLANS.PRO.features.map((feature) => (
                   <li
                     key={feature}
-                    className="flex items-start gap-2.5 text-sm text-[#1E1B29]"
+                    className="flex items-start gap-2.5 text-sm text-[#0F1D3A]"
                   >
                     <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#ECFDFB] text-[#0D9488]">
                       <Check
@@ -197,8 +197,8 @@ export function PricingSection({
                   size="lg"
                   className="w-full"
                 >
-                  <Link href={isAuthenticated ? "/billing" : "/auth?mode=signup"}>
-                    Assinar psiquia Pro
+                  <Link href={isAuthenticated ? "/planos" : "/entrar?modo=cadastro"}>
+                    Assinar Psiquia Pro
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>
@@ -209,7 +209,7 @@ export function PricingSection({
                   variant="outline"
                   disabled={isBusy}
                   onClick={() => onOpenPortal?.()}
-                  className="w-full border-[#7A00AA]/30 text-[#7A00AA] hover:bg-[#F3E8FA] hover:text-[#7A00AA]"
+                  className="w-full border-[#005EFF]/30 text-[#005EFF] hover:bg-[#EBF3FF] hover:text-[#004AD4]"
                 >
                   {portalBusy ? (
                     <>
@@ -241,11 +241,11 @@ export function PricingSection({
                   )}
                 </Button>
               )}
-              <p className="text-center text-[11px] leading-relaxed text-[#5B566E]">
+              <p className="text-center text-[11px] leading-relaxed text-[#51607A]">
                 Renovação automática via Stripe · Cancele quando quiser · Garantia de 7 dias (CDC).{" "}
                 <Link
                   href="/reembolso"
-                  className="font-medium text-[#7A00AA] hover:underline"
+                  className="font-medium text-[#005EFF] hover:underline"
                 >
                   Ver regras
                 </Link>

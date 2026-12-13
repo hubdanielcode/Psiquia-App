@@ -16,6 +16,8 @@ import {
   mapGoogleEventTopsiquiaFields,
   type GoogleCalendarEventResource,
 } from "@/lib/google-calendar";
+import { classifyGoogleSyncError } from "@/lib/google-sync-errors";
+import { logSafeError } from "@/lib/log-safe-error";
 
 const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 const GOOGLE_USERINFO_ENDPOINT = "https://www.googleapis.com/oauth2/v2/userinfo";
@@ -30,7 +32,11 @@ export interface GoogleTokenExchangeResult {
 }
 
 /**
- * Exchanges an OAuth 2.0 authorization code for access + refresh tokens and fetches account email.
+ * Exchanges a Google OAuth 2.0 authorization code for access and refresh tokens and fetches the account email.
+ *
+ * @param code - Authorization code returned by Google's OAuth callback.
+ * @returns Token pair, expiry timestamp, account email, and granted scopes.
+ * @throws {Error} When Google OAuth env vars are missing or the token exchange fails.
  */
 export async function exchangeGoogleAuthCode(code: string): Promise<GoogleTokenExchangeResult> {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -100,39 +106,7 @@ async function getValidGoogleAccessToken(integration: {
   refreshTokenAuthTag: string;
   tokenExpiresAt: Date;
 }): Promise<string> {
-  let accessToken: string;
-  let refreshToken: string;
-
-  try {
-    const decrypted = decryptGoogleTokens(integration.userId, integration);
-    accessToken = decrypted.accessToken;
-    refreshToken = decrypted.refreshToken;
-  } catch (primaryErr) {
-    // Seamless migration if tokens were encrypted with AUTH_SECRET before CLINICAL_NOTES_ENCRYPTION_KEY was added
-    const legacySecret = process.env.AUTH_SECRET?.trim();
-    const dedicatedKey = process.env.CLINICAL_NOTES_ENCRYPTION_KEY?.trim();
-    if (legacySecret && dedicatedKey) {
-      const migrated = decryptGoogleTokens(integration.userId, integration, legacySecret);
-      accessToken = migrated.accessToken;
-      refreshToken = migrated.refreshToken;
-
-      const reEncrypted = encryptGoogleTokens(integration.userId, accessToken, refreshToken);
-      await prisma.googleCalendarIntegration.update({
-        where: { id: integration.id },
-        data: {
-          encryptedAccessToken: reEncrypted.encryptedAccessToken,
-          accessTokenIv: reEncrypted.accessTokenIv,
-          accessTokenAuthTag: reEncrypted.accessTokenAuthTag,
-          encryptedRefreshToken: reEncrypted.encryptedRefreshToken,
-          refreshTokenIv: reEncrypted.refreshTokenIv,
-          refreshTokenAuthTag: reEncrypted.refreshTokenAuthTag,
-          lastSyncError: null,
-        },
-      });
-    } else {
-      throw primaryErr;
-    }
-  }
+  const { accessToken, refreshToken } = decryptGoogleTokens(integration.userId, integration);
 
   const fiveMinutesMs = 5 * 60_000;
   if (integration.tokenExpiresAt.getTime() > Date.now() + fiveMinutesMs) {
@@ -164,7 +138,9 @@ async function getValidGoogleAccessToken(integration: {
   } | null;
 
   if (!res.ok || !json?.access_token) {
-    throw new Error(json?.error_description ?? "Token do Google Calendar expirado. Reconecte sua conta em Integrações.");
+    const tokenError = new Error("Google Calendar token refresh failed.");
+    (tokenError as Error & { status?: number }).status = res.status;
+    throw tokenError;
   }
 
   const newExpiresAt = new Date(Date.now() + Number(json.expires_in ?? 3600) * 1000);
@@ -185,9 +161,13 @@ async function getValidGoogleAccessToken(integration: {
 }
 
 /**
- * Outbound sync: pushes a created or updated psiquia appointment to Google Calendar
- * and persists the resulting `googleEventId` + `meetLink` back onto the appointment.
- * Fails gracefully (logs error on integration) so local booking is never blocked.
+ * Outbound sync: pushes a created or updated Psiquia appointment to Google Calendar
+ * and persists the resulting `googleEventId` and `meetLink` back onto the appointment.
+ * Fails gracefully by recording a safe error code on the integration so local booking is never blocked.
+ *
+ * @param userId - Authenticated professional's user ID.
+ * @param appointment - Appointment details to create or patch in Google Calendar.
+ * @returns Updated `{ googleEventId, meetLink }` (or the existing values if sync is disabled or fails).
  */
 export async function pushAppointmentToGoogleCalendar(
   userId: string,
@@ -257,8 +237,9 @@ export async function pushAppointmentToGoogleCalendar(
     });
 
     if (!res.ok) {
-      const errText = await res.text().catch(() => `HTTP ${res.status}`);
-      throw new Error(`Google Calendar API (${res.status}): ${errText.slice(0, 200)}`);
+      const apiError = new Error("Google Calendar event write failed.");
+      (apiError as Error & { status?: number }).status = res.status;
+      throw apiError;
     }
 
     const event = (await res.json()) as GoogleCalendarEventResource;
@@ -299,14 +280,12 @@ export async function pushAppointmentToGoogleCalendar(
       meetLink: nextMeetLink,
     };
   } catch (error) {
-    const msg = error instanceof Error ? error.message : "Erro ao sincronizar evento.";
-    console.warn("[google-calendar] pushAppointmentToGoogleCalendar error:", msg);
-    await prisma.googleCalendarIntegration
-      .update({
-        where: { id: integration.id },
-        data: { lastSyncError: msg.slice(0, 400) },
-      })
-      .catch(() => {});
+    logSafeError("pushAppointmentToGoogleCalendar", error);
+    const errorCode = classifyGoogleSyncError(error);
+    await prisma.googleCalendarIntegration.update({
+      where: { id: integration.id },
+      data: { lastSyncError: errorCode },
+    });
     return {
       googleEventId: appointment.googleEventId,
       meetLink: appointment.meetLink,
@@ -315,7 +294,10 @@ export async function pushAppointmentToGoogleCalendar(
 }
 
 /**
- * Deletes a previously synced event from Google Calendar when deleted in psiquia.
+ * Deletes a previously synced event from Google Calendar when deleted in Psiquia.
+ *
+ * @param userId - Authenticated professional's user ID.
+ * @param googleEventId - Google Calendar event ID to remove, or null/undefined to no-op.
  */
 export async function deleteAppointmentFromGoogleCalendar(userId: string, googleEventId: string | null | undefined): Promise<void> {
   if (!googleEventId) return;
@@ -340,10 +322,12 @@ export async function deleteAppointmentFromGoogleCalendar(userId: string, google
 
     // 204/200/404/410 are all safe terminal outcomes for deletion
     if (!res.ok && res.status !== 404 && res.status !== 410) {
-      throw new Error(`HTTP ${res.status}`);
+      const deleteError = new Error("Google Calendar event delete failed.");
+      (deleteError as Error & { status?: number }).status = res.status;
+      throw deleteError;
     }
   } catch (error) {
-    console.warn("[google-calendar] deleteAppointmentFromGoogleCalendar warning:", error instanceof Error ? error.message : error);
+    logSafeError("deleteAppointmentFromGoogleCalendar", error);
   }
 }
 
@@ -356,11 +340,13 @@ export interface GoogleTwoWaySyncSummary {
 }
 
 /**
- * Full two-way incremental sync between psiquia and the clinician's Google Calendar:
- * 1. Pulls incremental Google Calendar changes using `syncToken` (or recent window on first sync / 410 reset).
- * 2. Updates existing linked appointments, marks remotely cancelled events as CANCELLED,
- *    and imports new timed Google events that pass psiquia's schedule availability & overlap guards.
- * 3. Pushes upcoming local psiquia appointments that do not yet have a `googleEventId`.
+ * Runs a full two-way incremental sync between Psiquia and the clinician's Google Calendar:
+ * pulls incremental changes using `syncToken`, updates or imports timed events within
+ * schedule guards, and pushes upcoming local appointments missing a `googleEventId`.
+ *
+ * @param userId - Authenticated professional's user ID.
+ * @returns {@link GoogleTwoWaySyncSummary} with imported, updated, cancelled, pushed, and skipped counts.
+ * @throws {Error} When Google Calendar is not connected, the subscription is not Pro, or Google API sync fails.
  */
 export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTwoWaySyncSummary> {
   const [integration, subscription, scheduleRow, blockRows] = await Promise.all([
@@ -374,7 +360,7 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
     throw new Error("Google Calendar não está conectado.");
   }
   if (!isProSubscription(subscription)) {
-    throw new Error("A sincronização com Google Calendar é exclusiva do psiquia Pro.");
+    throw new Error("A sincronização com Google Calendar é exclusiva do Psiquia Pro.");
   }
 
   const scheduleConfig: ScheduleConfigDTO = scheduleRow
@@ -431,8 +417,9 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
       }
 
       if (!res.ok) {
-        const txt = await res.text().catch(() => `HTTP ${res.status}`);
-        throw new Error(`Erro ao consultar Google Calendar: ${txt.slice(0, 200)}`);
+        const listError = new Error("Google Calendar event list failed.");
+        (listError as Error & { status?: number }).status = res.status;
+        throw listError;
       }
 
       const json = (await res.json()) as {
@@ -588,7 +575,7 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
       }
     }
 
-    // Outbound catch-up: push upcoming local psiquia appointments missing googleEventId
+    // Outbound catch-up: push upcoming local Psiquia appointments missing googleEventId
     const now = new Date();
     const unsyncedUpcoming = existingAppointments.filter(
       (a) => !a.googleEventId && a.date.getTime() >= now.getTime() - 24 * 60 * 60 * 1000 && a.confirmationStatus !== "CANCELLED",
@@ -618,10 +605,9 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
       skippedCount,
     };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Erro na sincronização com Google Calendar.";
     await prisma.googleCalendarIntegration.update({
       where: { id: integration.id },
-      data: { lastSyncError: message.slice(0, 400) },
+      data: { lastSyncError: classifyGoogleSyncError(error) },
     });
     throw error;
   }

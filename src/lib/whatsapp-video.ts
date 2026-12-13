@@ -11,7 +11,10 @@ export interface WhatsAppVideoSettingsDTO {
 
 /**
  * Validates and normalizes a WhatsApp Call Link (strictly `https://call.whatsapp.com/video/...`
- * or `https://call.whatsapp.com/voice/...`). Rejects non-HTTPS or foreign hosts.
+ * or `https://call.whatsapp.com/voice/...`), rejecting non-HTTPS or foreign hosts.
+ *
+ * @param raw - Candidate WhatsApp Call URL, or null/undefined.
+ * @returns Normalized HTTPS call link without trailing slash, or `null` if invalid.
  */
 export function normalizeWhatsAppCallLink(
   raw: string | null | undefined
@@ -32,6 +35,12 @@ export function normalizeWhatsAppCallLink(
   }
 }
 
+/**
+ * Checks whether a value is a valid WhatsApp call link.
+ *
+ * @param raw - The candidate link.
+ * @returns `true` when it normalizes to a `call.whatsapp.com` URL.
+ */
 export function isValidWhatsAppCallLink(
   raw: string | null | undefined
 ): boolean {
@@ -42,6 +51,9 @@ export function isValidWhatsAppCallLink(
  * Resolves the best 1-click launch URL for a WhatsApp Video Call appointment:
  * - If a valid `https://call.whatsapp.com/video/...` link is attached (or clinic default), opens that room directly.
  * - Otherwise, opens the patient's direct WhatsApp chat (or WhatsApp contact picker if phone is omitted) with a ready message.
+ *
+ * @param params - The explicit link, clinic default, feature switch, phone, name, and copy options.
+ * @returns The launch URL and its mode, or `null` when no link or phone is available.
  */
 export function buildWhatsAppVideoCallLaunchUrl(params: {
   whatsappCallLink?: string | null;
@@ -84,6 +96,9 @@ export function buildWhatsAppVideoCallLaunchUrl(params: {
 
 /**
  * Builds a 1-click `wa.me` share link to send a Google Meet link directly to the patient via WhatsApp.
+ *
+ * @param params - Meet URL, patient name, session date, optional phone, and neutral-copy flag.
+ * @returns `https://wa.me/...` deep link prefilled with the PT-BR invite message.
  */
 export function buildGoogleMeetInviteUrl(params: {
   meetLink: string;
@@ -111,8 +126,12 @@ export function buildGoogleMeetInviteUrl(params: {
 
 /**
  * Appends `?authuser=<hostEmail>` to a Google Meet URL for the psychologist's own "Entrar" button,
- * ensuring Chrome opens the room using the organizer's Google account instead of defaulting to `authuser=0`.
- * Never use this URL when sharing with patients — share the clean `meetLink` instead.
+ * ensuring Chrome opens the room using the organizer's Google account instead of `authuser=0`.
+ * Never share the returned URL with patients — share the clean `meetLink` instead.
+ *
+ * @param meetLink - Clean Google Meet URL.
+ * @param hostEmail - Organizer's connected Google email address, or null/undefined.
+ * @returns Host-scoped Google Meet URL, or the original `meetLink` if email is absent or URL is non-Meet.
  */
 export function buildGoogleMeetHostUrl(
   meetLink: string,
@@ -135,6 +154,9 @@ export function buildGoogleMeetHostUrl(
 
 /**
  * Builds a 1-click `wa.me` share link to send a WhatsApp Call Link directly to the patient.
+ *
+ * @param params - Validated WhatsApp call link, patient name, session date, optional phone, and neutral-copy flag.
+ * @returns `https://wa.me/...` deep link prefilled with the PT-BR invite message.
  */
 export function buildWhatsAppCallInviteUrl(params: {
   whatsappCallLink: string;

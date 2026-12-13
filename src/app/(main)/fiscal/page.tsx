@@ -1,19 +1,16 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { requireProfessionalWorkspaceAccess } from "@/lib/professional-access.server";
 import { getFiscalPageDataForCurrentUser } from "@/actions/fiscal";
 import { FiscalWorkspace } from "@/components/fiscal/fiscal-workspace";
 
 export const dynamic = "force-dynamic";
 
 export default async function FiscalPage() {
-  const session = await auth();
-  if (!session?.user) {
-    redirect("/auth?mode=signin");
-  }
+  await requireProfessionalWorkspaceAccess();
 
   const data = await getFiscalPageDataForCurrentUser();
   if (!data) {
-    redirect("/auth?mode=signin");
+    redirect("/entrar?modo=entrar");
   }
 
   return <FiscalWorkspace data={data} />;

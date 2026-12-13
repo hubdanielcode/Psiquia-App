@@ -61,7 +61,9 @@ function under1000ToPTBR(n: number): string {
 
 /**
  * Converts integer BRL centavos into Portuguese words for official Brazilian receipts.
- * Example: 20000 -> "duzentos reais", 25050 -> "duzentos e cinquenta reais e cinquenta centavos"
+ *
+ * @param cents - Monetary value in integer BRL centavos (negatives are clamped to `0`).
+ * @returns PT-BR written-out currency string (e.g. `"duzentos reais"`).
  */
 export function brlCentsToWordsPTBR(cents: number): string {
   const safe = Math.max(0, Math.round(cents));
@@ -114,6 +116,10 @@ function escapeCsvCell(value: string): string {
 
 /**
  * Builds a UTF-8 BOM semicolon-delimited CSV tailored to Brazil's Receita Saúde / Carnê-Leão workflow.
+ *
+ * @param entries - Paid session receipt entries to export.
+ * @param professional - Issuing professional's fiscal profile (name, CPF, registry).
+ * @returns UTF-8 BOM semicolon-delimited CSV string with CRLF line endings.
  */
 export function buildReceitaSaudeCsv(entries: ReceitaSaudeEntry[], professional: ProfessionalFiscalProfile): string {
   const header = [
@@ -188,8 +194,11 @@ function wrapLines(text: string, maxChars: number): string[] {
 }
 
 /**
- * Generates a clean, standards-compliant PDF 1.4 Receipt (Recibo de Prestação de Serviços)
+ * Generates a clean, standards-compliant PDF 1.4 Receipt (*Recibo de Prestação de Serviços*)
  * with zero external runtime dependencies.
+ *
+ * @param data - Receipt metadata, patient/professional details, session date, and amount in centavos.
+ * @returns Binary PDF 1.4 document buffer.
  */
 export function generateReceiptPdfBytes(data: ReceiptData): Buffer {
   const amountFormatted = formatBRL(data.priceCents);
@@ -205,8 +214,8 @@ export function generateReceiptPdfBytes(data: ReceiptData): Buffer {
 
   const ops: string[] = [];
 
-  // Header brand bar (#7A00AA -> 0.478 0.000 0.667)
-  ops.push("0.478 0.000 0.667 rg");
+  // Header brand bar (#005EFF -> 0.000 0.369 1.000)
+  ops.push("0.000 0.369 1.000 rg");
   ops.push("48 756 499 44 re f");
 
   // Header title in white
@@ -229,7 +238,7 @@ export function generateReceiptPdfBytes(data: ReceiptData): Buffer {
 
   // Value highlight box
   ops.push("0.96 0.93 0.98 rg 48 622 499 42 re f");
-  ops.push("0.478 0.000 0.667 rg");
+  ops.push("0.000 0.369 1.000 rg");
   ops.push("BT /F1 10 Tf 64 648 Td (VALOR RECEBIDO) Tj ET");
   ops.push(`BT /F2 16 Tf 64 630 Td (${encodePdfText(amountFormatted)}) Tj ET`);
 
@@ -266,7 +275,7 @@ export function generateReceiptPdfBytes(data: ReceiptData): Buffer {
   // Footer
   ops.push("0.45 0.45 0.45 rg");
   ops.push(
-    `BT /F1 8 Tf 48 48 Td (${encodePdfText("Documento emitido via psiquia Pro — Conferir dados antes do lançamento no Receita Saúde / Carnê-Leão.")}) Tj ET`,
+    `BT /F1 8 Tf 48 48 Td (${encodePdfText("Documento emitido via Psiquia Pro — Conferir dados antes do lançamento no Receita Saúde / Carnê-Leão.")}) Tj ET`,
   );
 
   const streamContent = ops.join("\n") + "\n";

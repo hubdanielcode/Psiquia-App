@@ -143,7 +143,7 @@ test("formatSubscriptionStatusLabel returns PT-BR labels for every status and ca
   assert.ok(BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("assistente virtual")));
   assert.ok(BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("gemini")));
   assert.ok(BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("whatsapp")));
-  assert.ok(BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("/agendar/")));
+  assert.ok(BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("/book/")));
   assert.ok(BILLING_PLANS.PRO.features.some((f) => f.includes("AES-256-GCM")));
   assert.ok(BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("receita saúde")));
   assert.ok(BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("google calendar")));

@@ -4,6 +4,12 @@ import { isProSubscription, normalizeStripeStatus, resolveIntervalFromPriceId, t
 
 let stripeSingleton: Stripe | null = null;
 
+/**
+ * Returns the singleton Stripe client built from the configured secret key.
+ *
+ * @returns The Stripe client.
+ * @throws {Error} When `STRIPE_SECRET_KEY` is not configured.
+ */
 export function getStripe(): Stripe {
   const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
   if (!secretKey) {
@@ -13,7 +19,7 @@ export function getStripe(): Stripe {
   if (!stripeSingleton) {
     stripeSingleton = new Stripe(secretKey, {
       appInfo: {
-        name: "psiquia SaaS",
+        name: "Psiquia SaaS",
         version: "1.0.0",
       },
     });
@@ -22,12 +28,23 @@ export function getStripe(): Stripe {
   return stripeSingleton;
 }
 
+/**
+ * Reads the configured Stripe price ID for a billing interval.
+ *
+ * @param interval - The billing interval to resolve.
+ * @returns The trimmed price ID, or `null` when it is unset.
+ */
 export function getStripePriceId(interval: BillingInterval): string | null {
   const raw = interval === "yearly" ? process.env.STRIPE_PRICE_ID_PRO_YEARLY : process.env.STRIPE_PRICE_ID_PRO_MONTHLY;
   const trimmed = raw?.trim();
   return trimmed && trimmed.length > 0 ? trimmed : null;
 }
 
+/**
+ * Reports whether the Stripe secret key and at least one price ID are present.
+ *
+ * @returns `true` when checkout can be offered.
+ */
 export function isStripeConfigured(): boolean {
   return Boolean(process.env.STRIPE_SECRET_KEY?.trim() && (getStripePriceId("monthly") || getStripePriceId("yearly")));
 }
@@ -39,6 +56,11 @@ function normalizeVercelHost(rawHost: string | undefined): string | null {
   return `https://${trimmed}`;
 }
 
+/**
+ * Builds the application origin used by Stripe return URLs.
+ *
+ * @returns The configured origin without a trailing slash.
+ */
 export function getAppBaseUrl(): string {
   const raw =
     process.env.NEXT_PUBLIC_APP_URL?.trim() ||
@@ -82,6 +104,13 @@ function inferIntervalFromStripeSubscription(stripeSub: Stripe.Subscription, pri
   return null;
 }
 
+/**
+ * Mirrors a Stripe subscription into the local subscription row for the matching user.
+ *
+ * @param stripeSub - The subscription object delivered by Stripe.
+ * @param fallbackUserId - The local user to use when the customer is not linked yet.
+ * @throws {Error} When the local database write fails.
+ */
 export async function syncSubscriptionFromStripe(stripeSub: Stripe.Subscription, fallbackUserId?: string): Promise<void> {
   const stripeCustomerId = extractCustomerId(stripeSub.customer);
   const priceId = stripeSub.items?.data?.[0]?.price?.id ?? null;
@@ -103,7 +132,7 @@ export async function syncSubscriptionFromStripe(stripeSub: Stripe.Subscription,
   }
 
   if (!userId) {
-    console.warn(`[stripe] Skipping subscription sync for ${stripeSub.id}: unable to resolve userId for customer ${stripeCustomerId}`);
+    console.warn("[stripe] Skipping subscription sync: unable to resolve a local user for the Stripe customer.");
     return;
   }
 

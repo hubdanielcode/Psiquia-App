@@ -76,14 +76,14 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#7A00AA] hover:underline"
+            href="/painel"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#005EFF] hover:underline"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Voltar para a Agenda
           </Link>
           <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-[#282828] sm:text-3xl">Plano e Cobrança</h1>
-          <p className="mt-1 text-sm text-[#282828]/65">Gerencie sua assinatura do psiquia com pagamentos seguros via Stripe.</p>
+          <p className="mt-1 text-sm text-[#282828]/65">Gerencie sua assinatura do Psiquia com pagamentos seguros via Stripe.</p>
         </div>
 
         {billing.hasStripeCustomer && (
@@ -92,7 +92,7 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
             variant="outline"
             disabled={portalBusy}
             onClick={handleOpenPortal}
-            className="h-11 rounded-xl border-[#E5E5E5] px-4 hover:border-[#7A00AA]/40 hover:text-[#7A00AA]"
+            className="h-11 rounded-xl border-[#E5E5E5] px-4 hover:border-[#005EFF]/40 hover:text-[#005EFF]"
           >
             {portalBusy ? (
               <>
@@ -101,7 +101,7 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
               </>
             ) : (
               <>
-                <CreditCard className="h-4 w-4 text-[#7A00AA]" />
+                <CreditCard className="h-4 w-4 text-[#005EFF]" />
                 Portal do Cliente Stripe
                 <ExternalLink className="h-3.5 w-3.5" />
               </>
@@ -137,7 +137,7 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
             <div className="flex items-center gap-2.5">
               <div
                 className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                  billing.isPro ? "bg-[#7A00AA] text-[#FFFFFF]" : "bg-[#282828]/8 text-[#282828]"
+                  billing.isPro ? "bg-[#005EFF] text-[#FFFFFF]" : "bg-[#282828]/8 text-[#282828]"
                 }`}
               >
                 {billing.isPro ? <Crown className="h-5 w-5" /> : <CalendarDays className="h-5 w-5" />}
@@ -145,7 +145,7 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#282828]/55">Seu plano atual</p>
                 <h2 className="text-lg font-extrabold text-[#282828]">
-                  {billing.isPro ? `psiquia Pro (${billing.interval === "yearly" ? "Anual" : "Mensal"})` : "Plano Gratuito"}
+                  {billing.isPro ? `Psiquia Pro (${billing.interval === "yearly" ? "Anual" : "Mensal"})` : "Plano Gratuito"}
                 </h2>
               </div>
             </div>
@@ -165,7 +165,7 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#E5E5E5]/70">
               <div
                 className={`h-full rounded-full transition-all ${
-                  billing.isPro ? "bg-[#7A00AA]" : usagePercent >= 100 ? "bg-[#C62828]" : "bg-[#7A00AA]"
+                  billing.isPro ? "bg-[#005EFF]" : usagePercent >= 100 ? "bg-[#C62828]" : "bg-[#005EFF]"
                 }`}
                 style={{ width: `${usagePercent}%` }}
               />
@@ -187,14 +187,14 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
 
         <div className="flex flex-col justify-between rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-5">
           <div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#7A00AA]/10 text-[#7A00AA]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#005EFF]/10 text-[#005EFF]">
               <Sparkles className="h-5 w-5" />
             </div>
             <h3 className="mt-3 text-sm font-extrabold text-[#282828]">Assistente Virtual</h3>
             <p className="mt-1 text-xs leading-relaxed text-[#282828]/65">
               {billing.canUseAssistant
                 ? "Desbloqueado na sua conta! Acesse lembretes de sessões e cobranças direto na agenda."
-                : "Exclusivo do plano psiquia Pro. Receba lembretes de sessões e cobre pacientes com 1 clique."}
+                : "Exclusivo do plano Psiquia Pro. Receba lembretes de sessões e cobre pacientes com 1 clique."}
             </p>
           </div>
           <div className="mt-4">
@@ -227,34 +227,34 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
       {/* Security & Legal Footer Note */}
       <div className="space-y-2.5 border-t border-[#E5E5E5] pt-6 text-center">
         <div className="flex items-center justify-center gap-2 text-xs text-[#282828]/55">
-          <ShieldCheck className="h-4 w-4 text-[#7A00AA]" />
+          <ShieldCheck className="h-4 w-4 text-[#005EFF]" />
           <span>Seus dados de pagamento são processados exclusivamente pelo Stripe com criptografia de ponta a ponta.</span>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-[#282828]/60">
           <Link
             href="/termos"
-            className="hover:text-[#7A00AA] hover:underline"
+            className="hover:text-[#005EFF] hover:underline"
           >
             Termos de Uso
           </Link>
           <span>•</span>
           <Link
             href="/reembolso"
-            className="hover:text-[#7A00AA] hover:underline"
+            className="hover:text-[#005EFF] hover:underline"
           >
             Reembolso e Cancelamento (CDC 7 dias)
           </Link>
           <span>•</span>
           <Link
             href="/privacidade"
-            className="hover:text-[#7A00AA] hover:underline"
+            className="hover:text-[#005EFF] hover:underline"
           >
             Privacidade e Cookies
           </Link>
           <span>•</span>
           <Link
             href="/dpa"
-            className="hover:text-[#7A00AA] hover:underline"
+            className="hover:text-[#005EFF] hover:underline"
           >
             DPA (LGPD)
           </Link>

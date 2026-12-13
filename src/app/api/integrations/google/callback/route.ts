@@ -11,10 +11,18 @@ import {
   syncGoogleCalendarTwoWay,
 } from "@/lib/google-calendar-sync";
 import { getAppBaseUrl } from "@/lib/stripe";
+import { logSafeError } from "@/lib/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/**
+ * Handles the Google Calendar OAuth 2.0 callback, verifies the signed `state` token,
+ * encrypts and persists the OAuth tokens, and triggers an initial two-way sync.
+ *
+ * @param request - Incoming OAuth callback request with `code`, `state`, or `error` query params.
+ * @returns Redirect response to `/integracoes` with a fixed status query code (never raw error text).
+ */
 export async function GET(request: Request) {
   const baseUrl = getAppBaseUrl();
   const { searchParams } = new URL(request.url);
@@ -23,25 +31,25 @@ export async function GET(request: Request) {
   const errorParam = searchParams.get("error");
 
   if (errorParam) {
-    return NextResponse.redirect(`${baseUrl}/integrations?google=cancelled`);
+    return NextResponse.redirect(`${baseUrl}/integracoes?google=cancelled`);
   }
 
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) {
-    return NextResponse.redirect(`${baseUrl}/auth?mode=signin`);
+    return NextResponse.redirect(`${baseUrl}/entrar?modo=entrar`);
   }
 
   const verifiedUserId = verifySignedOAuthState(state);
   if (!verifiedUserId || verifiedUserId !== userId || !code) {
-    return NextResponse.redirect(`${baseUrl}/integrations?google=invalid_state`);
+    return NextResponse.redirect(`${baseUrl}/integracoes?google=invalid_state`);
   }
 
   const subscription = await prisma.subscription.findUnique({
     where: { userId },
   });
   if (!isProSubscription(subscription)) {
-    return NextResponse.redirect(`${baseUrl}/integrations?google=pro_required`);
+    return NextResponse.redirect(`${baseUrl}/integracoes?google=pro_required`);
   }
 
   try {
@@ -54,7 +62,7 @@ export async function GET(request: Request) {
     );
     if (!hasCalendarScope) {
       return NextResponse.redirect(
-        `${baseUrl}/integrations?google=missing_calendar_scope`
+        `${baseUrl}/integracoes?google=missing_calendar_scope`
       );
     }
 
@@ -67,7 +75,7 @@ export async function GET(request: Request) {
       (existing ? "" : "");
 
     if (!exchanged.refreshToken && !existing) {
-      return NextResponse.redirect(`${baseUrl}/integrations?google=missing_refresh`);
+      return NextResponse.redirect(`${baseUrl}/integracoes?google=missing_refresh`);
     }
 
     const encrypted = encryptGoogleTokens(
@@ -117,12 +125,12 @@ export async function GET(request: Request) {
 
     // Best-effort initial two-way sync right after connecting
     await syncGoogleCalendarTwoWay(userId).catch((err) => {
-      console.warn("[google-calendar] initial sync warning:", err);
+      logSafeError("googleCallback.initialSync", err);
     });
 
-    return NextResponse.redirect(`${baseUrl}/integrations?google=connected`);
+    return NextResponse.redirect(`${baseUrl}/integracoes?google=connected`);
   } catch (error) {
-    console.error("[google-calendar] OAuth callback error:", error);
-    return NextResponse.redirect(`${baseUrl}/integrations?google=error`);
+    logSafeError("googleCallback.exchangeTokens", error);
+    return NextResponse.redirect(`${baseUrl}/integracoes?google=error`);
   }
 }

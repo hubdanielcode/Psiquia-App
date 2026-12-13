@@ -4,6 +4,7 @@ import { formatDateDDMMYY, formatHourUTC3 } from "./date-utils";
 import { normalizeBrazilWhatsAppPhone } from "./assistant-utils";
 import { CONFIRMATION_STATUSES, type ConfirmationStatus, normalizeConfirmationStatus, formatConfirmationStatusLabel } from "./confirmation-status";
 import { isValidWhatsAppCallLink, normalizeWhatsAppCallLink } from "./whatsapp-video";
+import { classifyMetaSendError, type WhatsAppErrorCode } from "./whatsapp-errors";
 
 export {
   CONFIRMATION_STATUSES,
@@ -56,16 +57,31 @@ export type WhatsAppSettingsInput = z.infer<typeof whatsappSettingsSchema>;
 
 export const confirmationStatusSchema = z.enum(CONFIRMATION_STATUSES);
 
+/**
+ * Reports whether the WhatsApp Cloud API send credentials are present.
+ *
+ * @returns `true` when reminders can be sent through Meta.
+ */
 export function isWhatsAppCloudConfigured(): boolean {
   return Boolean(process.env.WHATSAPP_CLOUD_ACCESS_TOKEN?.trim() && process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID?.trim());
 }
 
+/**
+ * Reports whether the WhatsApp webhook verification pair is present.
+ *
+ * @returns `true` when the Meta webhook can verify its handshake and signatures.
+ */
 export function isWhatsAppWebhookConfigured(): boolean {
   return Boolean(process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim() && process.env.WHATSAPP_APP_SECRET?.trim());
 }
 
 /**
  * Constant-time verification of Meta's `X-Hub-Signature-256` webhook header.
+ *
+ * @param rawBody - Exact raw UTF-8 request body received from Meta.
+ * @param signatureHeader - Value of the `X-Hub-Signature-256` header (`sha256=<hex>`).
+ * @param appSecret - Meta App Secret used to compute the expected HMAC-SHA256 digest.
+ * @returns `true` if the signature matches in constant time.
  */
 export function verifyMetaWebhookSignature(
   rawBody: string,
@@ -90,6 +106,10 @@ export function verifyMetaWebhookSignature(
 
 /**
  * Constant-time verification of `Authorization: Bearer <CRON_SECRET>` headers.
+ *
+ * @param authHeader - Incoming `Authorization` header value.
+ * @param expectedSecret - Configured `CRON_SECRET` value.
+ * @returns `true` if the bearer token matches `expectedSecret` in constant time.
  */
 export function verifyCronSecret(authHeader: string | null | undefined, expectedSecret: string | null | undefined): boolean {
   if (!authHeader || !expectedSecret?.trim()) return false;
@@ -104,11 +124,14 @@ export function verifyCronSecret(authHeader: string | null | undefined, expected
 }
 
 /**
- * Determines whether an appointment should receive an automated reminder right now.
- * Sends when:
- * - No reminder was sent yet (`alreadySentAt == null`)
- * - Appointment is at least 15 minutes in the future
- * - Appointment starts within `leadHours` (+ 15 min scheduler jitter buffer) from `now`
+ * Determines whether an appointment should receive an automated reminder right now
+ * (unsent, at least 15 minutes in the future, and within `leadHours` + 15 min jitter).
+ *
+ * @param appointmentDate - Scheduled appointment instant.
+ * @param now - Current reference instant.
+ * @param leadHours - Configured reminder lead window in hours (defaults to `24`).
+ * @param alreadySentAt - Timestamp of a prior reminder, if any.
+ * @returns `true` if the appointment is due for an automated reminder.
  */
 export function isAppointmentDueForReminder(
   appointmentDate: Date,
@@ -125,6 +148,9 @@ export function isAppointmentDueForReminder(
 
 /**
  * Parses a patient's inbound WhatsApp reply into a confirmation status transition.
+ *
+ * @param rawText - Raw inbound message text from the patient.
+ * @returns `"CONFIRMED"`, `"CANCELLED"`, `"RESCHEDULE_REQUESTED"`, or `null` if unrecognized.
  */
 export function parsePatientConfirmationReply(
   rawText: string | null | undefined,
@@ -189,6 +215,9 @@ export function parsePatientConfirmationReply(
 
 /**
  * Formats the automated PT-BR reminder text (UTC-3) with quick numeric reply options.
+ *
+ * @param params - Patient name, appointment date, optional clinic name, neutral-copy toggle, and video call link.
+ * @returns Formatted PT-BR reminder message body.
  */
 export function buildAutomatedReminderText(params: {
   patientName: string;
@@ -251,6 +280,9 @@ export interface MetaWhatsAppPayload {
 /**
  * Builds the Meta WhatsApp Cloud API v22 message payload.
  * Uses a Meta-approved template when `templateName` is provided, otherwise sends plain text.
+ *
+ * @param params - Recipient E.164 phone, patient name, date, and optional clinic/template/privacy/video settings.
+ * @returns Object containing the Meta API `payload` and human-readable `bodyPreview`.
  */
 export function buildMetaWhatsAppPayload(params: {
   phoneE164: string;
@@ -321,12 +353,15 @@ export interface ParsedMetaInboundMessage {
 export interface ParsedMetaStatusUpdate {
   providerMessageId: string;
   status: "SENT" | "DELIVERED" | "READ" | "FAILED";
-  errorMessage: string | null;
+  errorCode: WhatsAppErrorCode | null;
 }
 
 /**
  * Extracts normalized inbound patient messages and outbound delivery status updates
  * from a Meta WhatsApp Cloud API webhook JSON payload.
+ *
+ * @param payload - Parsed JSON payload from Meta's webhook POST request.
+ * @returns Object with `inboundMessages` and `statusUpdates` arrays.
  */
 export function extractMetaWebhookEvents(payload: unknown): {
   inboundMessages: ParsedMetaInboundMessage[];
@@ -405,12 +440,11 @@ export function extractMetaWebhookEvents(payload: unknown): {
           const upper = s.status.trim().toUpperCase();
           if (upper === "SENT" || upper === "DELIVERED" || upper === "READ" || upper === "FAILED") {
             const firstErr = Array.isArray(s.errors) ? s.errors[0] : undefined;
-            const errorMessage =
-              typeof firstErr?.message === "string" ? firstErr.message : typeof firstErr?.title === "string" ? firstErr.title : null;
+            const hasError = Boolean(firstErr);
             statusUpdates.push({
               providerMessageId: s.id,
               status: upper,
-              errorMessage,
+              errorCode: hasError ? "PROVIDER_REJECTED" : null,
             });
           }
         }
@@ -424,11 +458,15 @@ export function extractMetaWebhookEvents(payload: unknown): {
 export interface SendMetaWhatsAppResult {
   ok: boolean;
   providerMessageId: string | null;
-  errorMessage: string | null;
+  errorCode: WhatsAppErrorCode | null;
 }
 
 /**
  * Dispatches a message through Meta's WhatsApp Cloud API (Graph API v22.0).
+ *
+ * @param payload - Meta WhatsApp Cloud API message payload.
+ * @param configOverride - Optional credential and API version overrides for tests.
+ * @returns {@link SendMetaWhatsAppResult} with delivery status, `providerMessageId`, and safe `errorCode`.
  */
 export async function sendMetaWhatsAppMessage(
   payload: MetaWhatsAppPayload,
@@ -446,7 +484,7 @@ export async function sendMetaWhatsAppMessage(
     return {
       ok: false,
       providerMessageId: null,
-      errorMessage: "WhatsApp Cloud API não configurada (WHATSAPP_CLOUD_ACCESS_TOKEN / WHATSAPP_CLOUD_PHONE_NUMBER_ID).",
+      errorCode: "WHATSAPP_NOT_CONFIGURED",
     };
   }
 
@@ -463,27 +501,55 @@ export async function sendMetaWhatsAppMessage(
 
     const json = (await res.json().catch(() => null)) as {
       messages?: Array<{ id?: string }>;
-      error?: { message?: string };
     } | null;
 
     if (!res.ok) {
       return {
         ok: false,
         providerMessageId: null,
-        errorMessage: json?.error?.message ?? `Erro Meta API (HTTP ${res.status}).`,
+        errorCode: classifyMetaSendError(res.status),
       };
     }
 
     return {
       ok: true,
       providerMessageId: json?.messages?.[0]?.id ?? null,
-      errorMessage: null,
+      errorCode: null,
     };
   } catch (error) {
     return {
       ok: false,
       providerMessageId: null,
-      errorMessage: error instanceof Error ? error.message : "Falha ao contatar Meta API.",
+      errorCode: classifyMetaSendError(null, error),
     };
   }
+}
+
+/**
+ * Dispatches a plain-text WhatsApp Cloud API message carrying a secure clinical document link.
+ */
+export async function sendWhatsAppDocumentMessage(
+  params: {
+    phoneE164: string;
+    body: string;
+  },
+  configOverride?: {
+    accessToken?: string;
+    phoneNumberId?: string;
+    apiVersion?: string;
+  },
+): Promise<SendMetaWhatsAppResult> {
+  return sendMetaWhatsAppMessage(
+    {
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      to: params.phoneE164,
+      type: "text",
+      text: {
+        preview_url: false,
+        body: params.body,
+      },
+    },
+    configOverride,
+  );
 }

@@ -109,6 +109,7 @@ test("WhatsApp webhook POST enforces app secret, HMAC-SHA256 signature, JSON par
       received: true,
       updatedStatuses: 0,
       processedReplies: 0,
+      failedEvents: 0,
     });
   });
 });
@@ -144,13 +145,13 @@ test("Cron endpoints (WhatsApp reminders & Google Calendar sync) fail closed on 
   });
 });
 
-test("PWA manifest exposes required psiquia standalone metadata and icons", () => {
+test("PWA manifest exposes required Psiquia standalone metadata and icons", () => {
   const data = manifest();
-  assert.equal(data.short_name, "psiquia");
-  assert.equal(data.start_url, "/dashboard");
+  assert.equal(data.short_name, "Psiquia");
+  assert.equal(data.start_url, "/painel");
   assert.equal(data.display, "standalone");
   assert.equal(data.lang, "pt-BR");
-  assert.equal(data.theme_color, "#7A00AA");
+  assert.equal(data.theme_color, "#005EFF");
   assert.ok(Array.isArray(data.icons) && data.icons.length >= 2);
   assert.ok(data.icons.some((i) => i.sizes === "192x192"));
   assert.ok(data.icons.some((i) => i.sizes === "512x512"));
