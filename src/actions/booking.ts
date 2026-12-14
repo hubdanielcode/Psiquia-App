@@ -6,9 +6,15 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { isProSubscription } from "@/lib/billing";
-import { checkRateLimit, formatRateLimitMessage, getClientIpFromHeaders } from "@/lib/rate-limit";
+import { checkDistributedRateLimit, formatRateLimitMessage, getClientIpFromHeaders } from "@/lib/rate-limit";
 import { pixSettingsSchema } from "@/lib/pix-brcode";
-import { DEFAULT_SCHEDULE_CONFIG, getSlotBlockReason, type BlockedSlotDTO, type ScheduleConfigDTO } from "@/lib/clinic-utils";
+import {
+  checkScheduleAvailabilityForDate,
+  DEFAULT_SCHEDULE_CONFIG,
+  generateScheduleSlots,
+  type BlockedSlotDTO,
+  type ScheduleConfigDTO,
+} from "@/lib/clinic-utils";
 import { computePublicAvailableSlots, doesSlotOverlapBooked, normalizeBookingSlug, type PublicAvailableDay } from "@/lib/booking-utils";
 import { addDaysUTC3, formatDateISOKeyUTC3, formatHourLabel, getUTC3Parts } from "@/lib/date-utils";
 import { normalizeBrazilWhatsAppPhone } from "@/lib/assistant-utils";
@@ -242,7 +248,7 @@ export async function getPublicBookingPageData(rawSlug: string): Promise<PublicB
 
   const reqHeaders = await headers();
   const ip = getClientIpFromHeaders(reqHeaders);
-  const rate = checkRateLimit(`public-booking-page:${ip}:${slug}`, {
+  const rate = await checkDistributedRateLimit(`public-booking-page:${ip}:${slug}`, {
     limit: 60,
     windowMs: 15 * 60_000,
   });
@@ -339,7 +345,7 @@ export async function recordPublicProfileView(slug: string): Promise<void> {
 
   const reqHeaders = await headers();
   const ip = getClientIpFromHeaders(reqHeaders);
-  const rate = checkRateLimit(`public-profile-view:${ip}:${normalized}`, {
+  const rate = await checkDistributedRateLimit(`public-profile-view:${ip}:${normalized}`, {
     limit: 30,
     windowMs: 60 * 60_000,
   });
@@ -410,7 +416,7 @@ export async function createPublicBookingAction(input: {
 
   const reqHeaders = await headers();
   const ip = getClientIpFromHeaders(reqHeaders);
-  const rate = checkRateLimit(`public-booking:${ip}:${parsed.data.slug}`, {
+  const rate = await checkDistributedRateLimit(`public-booking:${ip}:${parsed.data.slug}`, {
     limit: 10,
     windowMs: 15 * 60_000,
   });
@@ -473,155 +479,200 @@ export async function createPublicBookingAction(input: {
       endMinutes: b.endMinutes,
     }));
 
-    const blockReason = getSlotBlockReason(targetIsoKey, targetParts.dayOfWeek, startMinutes, slotDuration, scheduleConfig, blockedSlots);
+    const availabilityError = checkScheduleAvailabilityForDate(targetDate, slotDuration, scheduleConfig, blockedSlots);
+    const validGridSlots = generateScheduleSlots(scheduleConfig);
+    const isAlignedToGrid = validGridSlots.some((s) => s.hour * 60 + s.minute === startMinutes);
 
-    if (blockReason) {
+    if (availabilityError || !isAlignedToGrid) {
       return {
         success: false,
         message: "Este horário não está disponível para agendamento online.",
       };
     }
 
-    // Re-verify no overlapping appointment exists on the same UTC-3 day
+    const acquisitionSource = normalizeAcquisitionSource(input.source, "DIRECT_LINK");
+    const normalizedPhone = normalizeBrazilWhatsAppPhone(parsed.data.phone) ?? parsed.data.phone;
+    const normalizedEmail = bookingUser.email.trim().toLowerCase();
+    const sessionPriceCents = configRow.defaultBookingPriceCents ?? 0;
+    const professionalName = configRow.clinicName || configRow.user.name || "Profissional";
+    const hourLabel = formatHourLabel(parsed.data.hour, parsed.data.minute);
+
     const dayStart = addDaysUTC3(targetDate, -1);
     const dayEnd = addDaysUTC3(targetDate, 1);
-    const nearby = await prisma.appointment.findMany({
-      where: {
-        userId,
-        date: { gte: dayStart, lte: dayEnd },
-      },
-      select: {
-        date: true,
-        durationMinutes: true,
-        confirmationStatus: true,
-        paymentHoldExpiresAt: true,
-      },
-    });
 
-    const now = new Date();
-    const sameDayBooked = nearby
-      .filter((a) => isActiveAppointmentSlotOccupant(a, now) && formatDateISOKeyUTC3(a.date) === targetIsoKey)
-      .map((a) => {
-        const p = getUTC3Parts(a.date);
-        const s = p.hour * 60 + p.minute;
-        return { startMinutes: s, endMinutes: s + Math.max(15, a.durationMinutes) };
+    // Serialize concurrent bookings for the same clinician using a transaction-scoped advisory lock.
+    const bookingTx = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
+
+      const nearby = await tx.appointment.findMany({
+        where: {
+          userId,
+          date: { gte: dayStart, lte: dayEnd },
+        },
+        select: {
+          date: true,
+          durationMinutes: true,
+          confirmationStatus: true,
+          paymentHoldExpiresAt: true,
+        },
       });
 
-    if (doesSlotOverlapBooked(startMinutes, slotDuration, sameDayBooked)) {
+      const now = new Date();
+      const sameDayBooked = nearby
+        .filter((a) => isActiveAppointmentSlotOccupant(a, now) && formatDateISOKeyUTC3(a.date) === targetIsoKey)
+        .map((a) => {
+          const p = getUTC3Parts(a.date);
+          const s = p.hour * 60 + p.minute;
+          return { startMinutes: s, endMinutes: s + Math.max(15, a.durationMinutes) };
+        });
+
+      if (doesSlotOverlapBooked(startMinutes, slotDuration, sameDayBooked)) {
+        return { conflict: true as const };
+      }
+
+      // Security: Only auto-link to an existing Patient when the stored email already matches
+      // the authenticated caller's email. Never overwrite an empty email via user-supplied phone/CPF.
+      let matchedPatient = await tx.patient.findFirst({
+        where: {
+          userId,
+          email: { equals: normalizedEmail, mode: "insensitive" },
+        },
+        select: { id: true, cpf: true, phone: true, email: true },
+      });
+
+      const isBrandNewPatient = !matchedPatient;
+
+      if (!matchedPatient) {
+        matchedPatient = await tx.patient.create({
+          data: {
+            userId,
+            name: verifiedFullName,
+            email: bookingUser.email,
+            phone: normalizedPhone,
+            cpf: parsed.data.cpf,
+            defaultPriceCents: configRow.defaultBookingPriceCents,
+            acquisitionSource,
+          },
+          select: { id: true, cpf: true, phone: true, email: true },
+        });
+      }
+
+      const requiresMarketplacePayment = shouldRequireMarketplaceCheckout({
+        acquisitionSource,
+        isBrandNewPatient,
+        commissionOptIn: configRow.commissionOptIn,
+        sessionPriceCents,
+        stripeConnectReady: isStripeConnectReady(configRow),
+        stripeSecretConfigured: Boolean(process.env.STRIPE_SECRET_KEY?.trim()),
+      });
+
+      if (requiresMarketplacePayment && configRow.stripeConnectAccountId) {
+        const split = calculateMarketplaceSplitCents(sessionPriceCents, DEFAULT_COMMISSION_PERCENT);
+        if (!split) {
+          return { invalidPrice: true as const };
+        }
+
+        const holdExpiresAt = new Date(Date.now() + BOOKING_HOLD_MINUTES * 60_000);
+        const created = await tx.appointment.create({
+          data: {
+            userId,
+            patientId: matchedPatient.id,
+            bookedByUserId: bookingUserId,
+            name: parsed.data.name,
+            phone: normalizedPhone,
+            date: targetDate,
+            durationMinutes: slotDuration,
+            priceCents: sessionPriceCents,
+            isPaid: false,
+            confirmationStatus: "AWAITING_PAYMENT",
+            paymentHoldExpiresAt: holdExpiresAt,
+            acquisitionSource,
+            whatsappCallLink:
+              configRow.whatsappVideoCallsEnabled && configRow.defaultWhatsappCallLink
+                ? configRow.defaultWhatsappCallLink
+                : null,
+            notes: parsed.data.notes ? `[Agendamento Vitrine] ${parsed.data.notes}` : "[Agendamento Vitrine]",
+          },
+        });
+
+        const lead = await tx.acquisitionLead.create({
+          data: {
+            userId,
+            patientId: matchedPatient.id,
+            appointmentId: created.id,
+            source: "MARKETPLACE",
+            sessionPriceCents,
+            commissionPercent: split.commissionPercent,
+            commissionCents: split.platformFeeCents,
+            stripeApplicationFeeCents: split.platformFeeCents,
+            status: "PENDING_PAYMENT",
+          },
+        });
+
+        return {
+          conflict: false as const,
+          mode: "marketplace_checkout" as const,
+          created,
+          lead,
+          split,
+        };
+      }
+
+      const created = await tx.appointment.create({
+        data: {
+          userId,
+          patientId: matchedPatient.id,
+          bookedByUserId: bookingUserId,
+          name: parsed.data.name,
+          phone: normalizedPhone,
+          date: targetDate,
+          durationMinutes: slotDuration,
+          priceCents: configRow.defaultBookingPriceCents,
+          isPaid: false,
+          acquisitionSource,
+          whatsappCallLink: configRow.whatsappVideoCallsEnabled && configRow.defaultWhatsappCallLink ? configRow.defaultWhatsappCallLink : null,
+          notes: parsed.data.notes ? `[Agendamento Online] ${parsed.data.notes}` : "[Agendamento Online]",
+        },
+      });
+
+      if (acquisitionSource === "MARKETPLACE" && isBrandNewPatient && configRow.commissionOptIn && sessionPriceCents > 0) {
+        await tx.acquisitionLead.create({
+          data: {
+            userId,
+            patientId: matchedPatient.id,
+            appointmentId: created.id,
+            source: "MARKETPLACE",
+            sessionPriceCents,
+            commissionPercent: DEFAULT_COMMISSION_PERCENT,
+            commissionCents: calculateLeadCommissionCents(sessionPriceCents, DEFAULT_COMMISSION_PERCENT),
+            status: "BOOKED",
+          },
+        });
+      }
+
+      return {
+        conflict: false as const,
+        mode: "direct" as const,
+        created,
+      };
+    });
+
+    if ("conflict" in bookingTx && bookingTx.conflict) {
       return {
         success: false,
         message: "Ops! Esse horário acabou de ser reservado. Escolha outro horário livre.",
       };
     }
 
-    const acquisitionSource = normalizeAcquisitionSource(input.source, "DIRECT_LINK");
-
-    // Match or create normalized Patient profile automatically (indexed DB lookup first)
-    const normalizedPhone = normalizeBrazilWhatsAppPhone(parsed.data.phone);
-    const normalizedEmail = bookingUser.email.trim().toLowerCase();
-
-    let matchedPatient = await prisma.patient.findFirst({
-      where: {
-        userId,
-        OR: [
-          { email: { equals: normalizedEmail, mode: "insensitive" } },
-          ...(parsed.data.cpf ? [{ cpf: parsed.data.cpf }] : []),
-          { phone: parsed.data.phone },
-        ],
-      },
-      select: { id: true, cpf: true, phone: true, email: true },
-    });
-
-    if (!matchedPatient && normalizedPhone) {
-      const phoneCandidates = await prisma.patient.findMany({
-        where: { userId, phone: { not: null } },
-        select: { id: true, cpf: true, phone: true, email: true },
-      });
-      matchedPatient =
-        phoneCandidates.find((p) => p.phone && normalizeBrazilWhatsAppPhone(p.phone) === normalizedPhone) ?? null;
+    if ("invalidPrice" in bookingTx && bookingTx.invalidPrice) {
+      return {
+        success: false,
+        message: "Valor da sessão inválido para pagamento online.",
+      };
     }
 
-    const isBrandNewPatient = !matchedPatient;
-
-    if (!matchedPatient) {
-      matchedPatient = await prisma.patient.create({
-        data: {
-          userId,
-          name: verifiedFullName,
-          email: bookingUser.email,
-          phone: parsed.data.phone,
-          cpf: parsed.data.cpf,
-          defaultPriceCents: configRow.defaultBookingPriceCents,
-          acquisitionSource,
-        },
-        select: { id: true, cpf: true, phone: true, email: true },
-      });
-    } else if (!matchedPatient.email) {
-      await prisma.patient.update({
-        where: { id: matchedPatient.id },
-        data: { email: bookingUser.email },
-      });
-    }
-
-    const sessionPriceCents = configRow.defaultBookingPriceCents ?? 0;
-    const requiresMarketplacePayment = shouldRequireMarketplaceCheckout({
-      acquisitionSource,
-      isBrandNewPatient,
-      commissionOptIn: configRow.commissionOptIn,
-      sessionPriceCents,
-      stripeConnectReady: isStripeConnectReady(configRow),
-      stripeSecretConfigured: Boolean(process.env.STRIPE_SECRET_KEY?.trim()),
-    });
-
-    const professionalName = configRow.clinicName || configRow.user.name || "Profissional";
-    const hourLabel = formatHourLabel(parsed.data.hour, parsed.data.minute);
-
-    if (requiresMarketplacePayment && configRow.stripeConnectAccountId) {
-      const split = calculateMarketplaceSplitCents(sessionPriceCents, DEFAULT_COMMISSION_PERCENT);
-      if (!split) {
-        return {
-          success: false,
-          message: "Valor da sessão inválido para pagamento online.",
-        };
-      }
-
-      const holdExpiresAt = new Date(Date.now() + BOOKING_HOLD_MINUTES * 60_000);
-      const created = await prisma.appointment.create({
-        data: {
-          userId,
-          patientId: matchedPatient.id,
-          bookedByUserId: bookingUserId,
-          name: parsed.data.name,
-          phone: parsed.data.phone,
-          date: targetDate,
-          durationMinutes: slotDuration,
-          priceCents: sessionPriceCents,
-          isPaid: false,
-          confirmationStatus: "AWAITING_PAYMENT",
-          paymentHoldExpiresAt: holdExpiresAt,
-          acquisitionSource,
-          whatsappCallLink:
-            configRow.whatsappVideoCallsEnabled && configRow.defaultWhatsappCallLink
-              ? configRow.defaultWhatsappCallLink
-              : null,
-          notes: parsed.data.notes ? `[Agendamento Vitrine] ${parsed.data.notes}` : "[Agendamento Vitrine]",
-        },
-      });
-
-      const lead = await prisma.acquisitionLead.create({
-        data: {
-          userId,
-          patientId: matchedPatient.id,
-          appointmentId: created.id,
-          source: "MARKETPLACE",
-          sessionPriceCents,
-          commissionPercent: split.commissionPercent,
-          commissionCents: split.platformFeeCents,
-          stripeApplicationFeeCents: split.platformFeeCents,
-          status: "PENDING_PAYMENT",
-        },
-      });
-
+    if (bookingTx.mode === "marketplace_checkout" && configRow.stripeConnectAccountId) {
+      const { created, lead, split } = bookingTx;
       try {
         const checkout = await createMarketplaceBookingCheckoutSession({
           slug: parsed.data.slug,
@@ -671,40 +722,7 @@ export async function createPublicBookingAction(input: {
       }
     }
 
-    const created = await prisma.appointment.create({
-      data: {
-        userId,
-        patientId: matchedPatient.id,
-        bookedByUserId: bookingUserId,
-        name: parsed.data.name,
-        phone: parsed.data.phone,
-        date: targetDate,
-        durationMinutes: slotDuration,
-        priceCents: configRow.defaultBookingPriceCents,
-        isPaid: false,
-        acquisitionSource,
-        whatsappCallLink: configRow.whatsappVideoCallsEnabled && configRow.defaultWhatsappCallLink ? configRow.defaultWhatsappCallLink : null,
-        notes: parsed.data.notes ? `[Agendamento Online] ${parsed.data.notes}` : "[Agendamento Online]",
-      },
-    });
-
-    // Zero-risk 20% commission tracking: ONLY for brand-new patients acquired via /psychologists
-    // when the professional explicitly opted into performance commission.
-    if (acquisitionSource === "MARKETPLACE" && isBrandNewPatient && configRow.commissionOptIn && sessionPriceCents > 0) {
-      await prisma.acquisitionLead.create({
-        data: {
-          userId,
-          patientId: matchedPatient.id,
-          appointmentId: created.id,
-          source: "MARKETPLACE",
-          sessionPriceCents,
-          commissionPercent: DEFAULT_COMMISSION_PERCENT,
-          commissionCents: calculateLeadCommissionCents(sessionPriceCents, DEFAULT_COMMISSION_PERCENT),
-          status: "BOOKED",
-        },
-      });
-    }
-
+    const created = bookingTx.created;
     await pushAppointmentToGoogleCalendar(userId, created);
 
     revalidatePath("/painel");

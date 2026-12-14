@@ -80,20 +80,30 @@ export async function getPatientsForCurrentUser(): Promise<PatientDTO[]> {
   const userId = await requireUserId();
   if (!userId) return [];
 
-  const rows = await prisma.patient.findMany({
-    where: { userId },
-    orderBy: { name: "asc" },
-    include: {
-      appointments: {
-        select: { isPaid: true },
+  const [rows, unpaidGrouped] = await Promise.all([
+    prisma.patient.findMany({
+      where: { userId },
+      orderBy: { name: "asc" },
+      include: {
+        _count: { select: { appointments: true } },
       },
-    },
-  });
+    }),
+    prisma.appointment.groupBy({
+      by: ["patientId"],
+      where: { userId, isPaid: false, patientId: { not: null } },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const unpaidMap = new Map<string, number>();
+  for (const entry of unpaidGrouped) {
+    if (entry.patientId) unpaidMap.set(entry.patientId, entry._count._all);
+  }
 
   return rows.map((row) =>
     serializePatient(row, {
-      appointmentCount: row.appointments.length,
-      unpaidCount: row.appointments.filter((a) => !a.isPaid).length,
+      appointmentCount: row._count.appointments,
+      unpaidCount: unpaidMap.get(row.id) ?? 0,
     })
   );
 }
@@ -337,28 +347,39 @@ export async function addPatientPackageAction(
   }
 
   try {
-    const existing = await prisma.patient.findFirst({
-      where: { id, userId },
-      include: { appointments: { select: { isPaid: true } } },
+    const result = await prisma.$transaction(async (tx) => {
+      const existing = await tx.patient.findFirst({
+        where: { id, userId },
+        select: { id: true, packageCredits: true, packageTotal: true },
+      });
+
+      if (!existing) return null;
+
+      // Atomic credit increment avoids lost updates under concurrent session debits.
+      const incremented = await tx.patient.update({
+        where: { id: existing.id },
+        data: {
+          packageCredits: { increment: sessionsToAdd },
+          packageTotal:
+            existing.packageCredits === 0
+              ? sessionsToAdd
+              : { increment: sessionsToAdd },
+        },
+      });
+
+      const [appointmentCount, unpaidCount] = await Promise.all([
+        tx.appointment.count({ where: { userId, patientId: existing.id } }),
+        tx.appointment.count({ where: { userId, patientId: existing.id, isPaid: false } }),
+      ]);
+
+      return { updated: incremented, appointmentCount, unpaidCount };
     });
 
-    if (!existing) {
+    if (!result) {
       return { success: false, message: "Paciente não encontrado." };
     }
 
-    const nextCredits = existing.packageCredits + sessionsToAdd;
-    const nextTotal =
-      existing.packageCredits === 0
-        ? sessionsToAdd
-        : Math.max(existing.packageTotal + sessionsToAdd, nextCredits);
-
-    const updated = await prisma.patient.update({
-      where: { id: existing.id },
-      data: {
-        packageCredits: nextCredits,
-        packageTotal: nextTotal,
-      },
-    });
+    const { updated, appointmentCount, unpaidCount } = result;
 
     revalidatePath("/pacientes");
     revalidatePath("/painel");
@@ -366,8 +387,8 @@ export async function addPatientPackageAction(
       success: true,
       message: `Pacote de +${sessionsToAdd} ${sessionsToAdd === 1 ? "sessão" : "sessões"} adicionado para ${updated.name}!`,
       data: serializePatient(updated, {
-        appointmentCount: existing.appointments.length,
-        unpaidCount: existing.appointments.filter((a) => !a.isPaid).length,
+        appointmentCount,
+        unpaidCount,
       }),
     };
   } catch (error) {

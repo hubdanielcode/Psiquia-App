@@ -48,6 +48,10 @@ function parseStoredStatus(value: string | null | undefined): SubscriptionStatus
  * @param userId - The professional whose subscription and appointment count are read.
  * @returns The plan, status, limits, and feature access.
  */
+function isRealStripeCustomerId(id?: string | null): id is string {
+  return Boolean(id && id.startsWith("cus_"));
+}
+
 export async function getBillingSummaryForUserId(userId: string): Promise<BillingSummaryDTO> {
   const [subscription, appointmentCount] = await Promise.all([
     prisma.subscription.findUnique({ where: { userId } }),
@@ -69,7 +73,7 @@ export async function getBillingSummaryForUserId(userId: string): Promise<Billin
     appointmentLimit: isPro ? null : FREE_APPOINTMENT_LIMIT,
     canCreateAppointment: canCreateAppointment(isPro, appointmentCount),
     canUseAssistant: isPro,
-    hasStripeCustomer: Boolean(subscription?.stripeCustomerId),
+    hasStripeCustomer: isRealStripeCustomerId(subscription?.stripeCustomerId),
     stripeConfigured: isStripeConfigured(),
   };
 }
@@ -138,8 +142,8 @@ export async function createCheckoutSessionAction(input: { interval: BillingInte
     const stripe = getStripe();
     const baseUrl = getAppBaseUrl();
 
-    // Prevent double-subscribing: active Pro subscribers manage/switch plans via Stripe Customer Portal
-    if (user.subscription?.stripeCustomerId && isProSubscription(user.subscription)) {
+    // Prevent double-subscribing: active Pro subscribers with a real Stripe customer manage/switch plans via Stripe Customer Portal
+    if (isRealStripeCustomerId(user.subscription?.stripeCustomerId) && isProSubscription(user.subscription)) {
       const portal = await stripe.billingPortal.sessions.create({
         customer: user.subscription.stripeCustomerId,
         return_url: `${baseUrl}/planos`,
@@ -151,16 +155,21 @@ export async function createCheckoutSessionAction(input: { interval: BillingInte
       };
     }
 
-    let stripeCustomerId = user.subscription?.stripeCustomerId ?? null;
+    let stripeCustomerId = isRealStripeCustomerId(user.subscription?.stripeCustomerId)
+      ? user.subscription.stripeCustomerId
+      : null;
 
     if (!stripeCustomerId) {
-      const customer = await stripe.customers.create({
-        email: user.email,
-        name: user.name ?? undefined,
-        metadata: {
-          userId: user.id,
+      const customer = await stripe.customers.create(
+        {
+          email: user.email,
+          name: user.name ?? undefined,
+          metadata: {
+            userId: user.id,
+          },
         },
-      });
+        { idempotencyKey: `psiquia-stripe-customer-${user.id}` },
+      );
       stripeCustomerId = customer.id;
 
       await prisma.subscription.upsert({
@@ -248,7 +257,7 @@ export async function createBillingPortalSessionAction(): Promise<ActionResult<{
       where: { userId },
     });
 
-    if (!subscription?.stripeCustomerId) {
+    if (!isRealStripeCustomerId(subscription?.stripeCustomerId)) {
       return {
         success: false,
         message: "Nenhuma assinatura Stripe encontrada para esta conta.",

@@ -92,6 +92,7 @@ export const rawCopilotResponseSchema = z.object({
       patientName: z.string().nullable().optional(),
       dateFormatted: z.string().nullable().optional(),
       hour: z.number().int().nullable().optional(),
+      minute: z.number().int().min(0).max(59).nullable().optional(),
       isPaid: z.boolean().nullable().optional(),
       priceCents: z.number().int().nullable().optional(),
       phone: z.string().nullable().optional(),
@@ -191,7 +192,7 @@ export function sanitizeCopilotProposedActionWithReason(
         name: rawAction.name ?? rawAction.patientName ?? "",
         dateFormatted: rawAction.dateFormatted ?? "",
         hour: rawAction.hour ?? -1,
-        minute: 0,
+        minute: rawAction.minute ?? 0,
         durationMinutes: scheduleGuard.config.slotDurationMinutes,
         isPaid: Boolean(rawAction.isPaid),
         priceCents: rawAction.priceCents ?? null,
@@ -286,12 +287,16 @@ export function sanitizeCopilotProposedActionWithReason(
     if (!target) return { action: null, blockedReason: null };
 
     if (scheduleGuard) {
+      const targetDuration =
+        typeof target.durationMinutes === "number" && target.durationMinutes > 0
+          ? target.durationMinutes
+          : scheduleGuard.config.slotDurationMinutes;
       const check = flexibleAppointmentInputSchema.safeParse({
         name: target.name,
         dateFormatted: rawAction.dateFormatted ?? "",
         hour: rawAction.hour ?? -1,
-        minute: 0,
-        durationMinutes: scheduleGuard.config.slotDurationMinutes,
+        minute: rawAction.minute ?? 0,
+        durationMinutes: targetDuration,
         priceCents: target.priceCents,
         phone: target.phone,
         notes: target.notes,

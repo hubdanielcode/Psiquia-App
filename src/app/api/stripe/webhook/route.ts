@@ -98,6 +98,10 @@ export async function POST(request: Request) {
           session.metadata?.kind === "marketplace_booking" &&
           session.metadata?.appointmentId
         ) {
+          if (session.payment_status !== "paid") {
+            break;
+          }
+
           const appointmentId = session.metadata.appointmentId;
           const leadId = session.metadata.leadId;
           const professionalUserId = session.metadata.professionalUserId;
@@ -106,13 +110,24 @@ export async function POST(request: Request) {
               ? session.payment_intent
               : session.payment_intent?.id ?? null;
 
-          const existingAppt = await prisma.appointment.findUnique({
-            where: { id: appointmentId },
-          });
-
-          if (existingAppt && !existingAppt.isPaid) {
-            const confirmed = await prisma.appointment.update({
+          const txResult = await prisma.$transaction(async (tx) => {
+            const existingAppt = await tx.appointment.findUnique({
               where: { id: appointmentId },
+            });
+
+            if (!existingAppt) {
+              return { status: "missing" as const };
+            }
+
+            if (
+              (existingAppt.stripeCheckoutSessionId && existingAppt.stripeCheckoutSessionId !== session.id) ||
+              (professionalUserId && existingAppt.userId !== professionalUserId)
+            ) {
+              return { status: "mismatch" as const };
+            }
+
+            const updated = await tx.appointment.updateMany({
+              where: { id: appointmentId, isPaid: false },
               data: {
                 isPaid: true,
                 confirmationStatus: "CONFIRMED",
@@ -122,8 +137,12 @@ export async function POST(request: Request) {
               },
             });
 
+            if (updated.count !== 1) {
+              return { status: "already_paid" as const };
+            }
+
             if (leadId) {
-              await prisma.acquisitionLead.updateMany({
+              await tx.acquisitionLead.updateMany({
                 where: { id: leadId },
                 data: {
                   status: "PAID",
@@ -132,11 +151,32 @@ export async function POST(request: Request) {
               });
             }
 
-            if (professionalUserId) {
-              await pushAppointmentToGoogleCalendar(professionalUserId, confirmed).catch((err) => {
-                logSafeError("stripeWebhook.marketplaceGoogleSync", err);
-              });
+            const confirmed = await tx.appointment.findUnique({ where: { id: appointmentId } });
+            return { status: "confirmed" as const, confirmed };
+          });
+
+          if (txResult.status === "missing") {
+            console.error("[stripeWebhook] Paid marketplace checkout arrived after hold deletion; issuing auto-refund", {
+              appointmentId,
+              sessionId: session.id,
+            });
+            if (paymentIntentId) {
+              await stripe.refunds
+                .create(
+                  {
+                    payment_intent: paymentIntentId,
+                    reason: "requested_by_customer",
+                    refund_application_fee: true,
+                    reverse_transfer: true,
+                  },
+                  { idempotencyKey: `psiquia-expired-refund-${session.id}` },
+                )
+                .catch((err) => logSafeError("stripeWebhook.autoRefundMissingAppt", err));
             }
+          } else if (txResult.status === "confirmed" && txResult.confirmed && professionalUserId) {
+            await pushAppointmentToGoogleCalendar(professionalUserId, txResult.confirmed).catch((err) => {
+              logSafeError("stripeWebhook.marketplaceGoogleSync", err);
+            });
           }
         }
         break;

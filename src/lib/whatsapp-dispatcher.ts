@@ -38,6 +38,8 @@ export async function dispatchDueWhatsAppReminders(options?: {
       whatsappRemindersEnabled: true,
       ...(options?.userId ? { userId: options.userId } : {}),
     },
+    take: options?.userId ? 1 : 50,
+    orderBy: { updated_at: "asc" },
     select: {
       userId: true,
       clinicName: true,
@@ -134,6 +136,33 @@ export async function dispatchDueWhatsAppReminders(options?: {
       eligibleAppointments += 1;
 
       try {
+        // Cap retries per appointment so persistent Meta/recipient failures never loop forever.
+        const priorFailures = await prisma.whatsAppReminderLog.count({
+          where: {
+            appointmentId: appt.id,
+            direction: "OUTBOUND",
+            status: "FAILED",
+          },
+        });
+        if (priorFailures >= 3) {
+          continue;
+        }
+
+        // Atomically claim the appointment before calling Meta to prevent duplicate sends across concurrent crons.
+        const claim = await prisma.appointment.updateMany({
+          where: {
+            id: appt.id,
+            reminderSentAt: null,
+            confirmationStatus: "PENDING",
+          },
+          data: {
+            confirmationStatus: "REMINDER_SENDING",
+          },
+        });
+        if (claim.count !== 1) {
+          continue;
+        }
+
         const { payload, bodyPreview } = buildMetaWhatsAppPayload({
           phoneE164,
           patientName: appt.name,
@@ -173,20 +202,32 @@ export async function dispatchDueWhatsAppReminders(options?: {
           ]);
         } else {
           failedCount += 1;
-          await prisma.whatsAppReminderLog.create({
-            data: {
-              userId: cfg.userId,
-              appointmentId: appt.id,
-              phoneE164,
-              status: "FAILED",
-              direction: "OUTBOUND",
-              bodyPreview,
-              errorMessage: sendResult.errorCode,
-            },
-          });
+          await prisma.$transaction([
+            prisma.whatsAppReminderLog.create({
+              data: {
+                userId: cfg.userId,
+                appointmentId: appt.id,
+                phoneE164,
+                status: "FAILED",
+                direction: "OUTBOUND",
+                bodyPreview,
+                errorMessage: sendResult.errorCode,
+              },
+            }),
+            prisma.appointment.updateMany({
+              where: { id: appt.id, confirmationStatus: "REMINDER_SENDING" },
+              data: { confirmationStatus: "PENDING" },
+            }),
+          ]);
         }
       } catch (error) {
         failedCount += 1;
+        await prisma.appointment
+          .updateMany({
+            where: { id: appt.id, confirmationStatus: "REMINDER_SENDING" },
+            data: { confirmationStatus: "PENDING" },
+          })
+          .catch(() => null);
         logSafeError("dispatchDueWhatsAppReminders.sendReminder", error);
       }
     }

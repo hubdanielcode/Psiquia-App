@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { isProSubscription } from "@/lib/billing";
+import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
 import { addDaysUTC3, formatDateDDMMYY, formatHourUTC3, getUTC3Parts } from "@/lib/date-utils";
 import { computeFinancialSummary, formatBRL } from "@/lib/assistant-utils";
 import { computeProactiveCopilotInsights } from "@/lib/copilot-insights";
@@ -131,12 +132,27 @@ export async function askAssistantCopilotAction(input: { message: string; histor
     };
   }
 
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    return {
+      success: false,
+      message: "Configure GEMINI_API_KEY no arquivo .env para ativar o chat inteligente com Gemini.",
+    };
+  }
+
+  const subscription = await prisma.subscription.findUnique({ where: { userId } });
+  if (!isProSubscription(subscription)) {
+    return {
+      success: false,
+      message: "O Copiloto IA é exclusivo para assinantes do Psiquia Pro.",
+    };
+  }
+
   const now = new Date();
   const recentWindowStart = addDaysUTC3(now, -60);
   const churnWindowStart = addDaysUTC3(now, -180);
 
-  const [subscription, recentAndUpcoming, olderUnpaid, churnHistory, scheduleRow, blockRows] = await Promise.all([
-    prisma.subscription.findUnique({ where: { userId } }),
+  const [recentAndUpcoming, olderUnpaid, churnHistory, scheduleRow, blockRows] = await Promise.all([
     prisma.appointment.findMany({
       where: {
         userId,
@@ -171,30 +187,38 @@ export async function askAssistantCopilotAction(input: { message: string; histor
       orderBy: { date: "desc" },
       take: 400,
     }),
-    prisma.clinicScheduleConfig.findUnique({ where: { userId } }),
+    prisma.clinicScheduleConfig.findUnique({
+      where: { userId },
+      select: {
+        workStartMinutes: true,
+        workEndMinutes: true,
+        slotDurationMinutes: true,
+        workingDays: true,
+        whatsappNeutralCopy: true,
+        bookingEnabled: true,
+        bookingSlug: true,
+        clinicName: true,
+        professionalTitle: true,
+        professionalRegistry: true,
+        approach: true,
+        specialties: true,
+        city: true,
+        state: true,
+        modality: true,
+      },
+    }),
     prisma.blockedSlot.findMany({ where: { userId } }),
   ]);
 
-  // Deduplicate recent/upcoming + older unpaid so financial totals and current/future bookings are always complete
+  // Deduplicate recent/upcoming + older unpaid and exclude expired unpaid checkout holds
   const apptMap = new Map<string, (typeof recentAndUpcoming)[number]>();
-  for (const a of olderUnpaid) apptMap.set(a.id, a);
-  for (const a of recentAndUpcoming) apptMap.set(a.id, a);
+  for (const a of olderUnpaid) {
+    if (isActiveAppointmentSlotOccupant(a, now)) apptMap.set(a.id, a);
+  }
+  for (const a of recentAndUpcoming) {
+    if (isActiveAppointmentSlotOccupant(a, now)) apptMap.set(a.id, a);
+  }
   const appointments = Array.from(apptMap.values()).sort((a, b) => a.date.getTime() - b.date.getTime());
-
-  if (!isProSubscription(subscription)) {
-    return {
-      success: false,
-      message: "O Copiloto IA é exclusivo para assinantes do Psiquia Pro.",
-    };
-  }
-
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) {
-    return {
-      success: false,
-      message: "Configure GEMINI_API_KEY no arquivo .env para ativar o chat inteligente com Gemini.",
-    };
-  }
 
   const nowParts = getUTC3Parts(now);
   const finance = computeFinancialSummary(appointments, now);

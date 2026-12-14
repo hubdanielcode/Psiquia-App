@@ -27,20 +27,23 @@ export async function ensureExpressConnectAccount(params: {
   }
 
   const stripe = getStripe();
-  const account = await stripe.accounts.create({
-    type: "express",
-    country: "BR",
-    email: params.email,
-    capabilities: {
-      card_payments: { requested: true },
-      transfers: { requested: true },
+  const account = await stripe.accounts.create(
+    {
+      type: "express",
+      country: "BR",
+      email: params.email,
+      capabilities: {
+        card_payments: { requested: true },
+        transfers: { requested: true },
+      },
+      business_type: "individual",
+      metadata: {
+        userId: params.userId,
+        platform: "Psiquia",
+      },
     },
-    business_type: "individual",
-    metadata: {
-      userId: params.userId,
-      platform: "Psiquia",
-    },
-  });
+    { idempotencyKey: `psiquia-connect-express-${params.userId}` },
+  );
 
   await prisma.clinicScheduleConfig.upsert({
     where: { userId: params.userId },

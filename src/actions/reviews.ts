@@ -186,27 +186,38 @@ export async function getPublicReviewsByBookingSlug(
       return { averageRating: null, reviewCount: 0, reviews: [] };
     }
 
-    const rows = await prisma.professionalReview.findMany({
-      where: { professionalUserId: config.userId },
-      select: {
-        id: true,
-        rating: true,
-        comment: true,
-        sessionOccurred: true,
-        created_at: true,
-        reviewer: {
-          select: { name: true, image: true },
+    const [rows, aggregate] = await Promise.all([
+      prisma.professionalReview.findMany({
+        where: { professionalUserId: config.userId },
+        select: {
+          id: true,
+          rating: true,
+          comment: true,
+          sessionOccurred: true,
+          created_at: true,
+          reviewer: {
+            select: { name: true, image: true },
+          },
         },
-      },
-      orderBy: { created_at: "desc" },
-      take: 30,
-    });
+        orderBy: { created_at: "desc" },
+        take: 30,
+      }),
+      prisma.professionalReview.aggregate({
+        where: { professionalUserId: config.userId },
+        _avg: { rating: true },
+        _count: { rating: true },
+      }),
+    ]);
 
-    const stats = computeReviewStats(rows.map((r) => r.rating));
+    const reviewCount = aggregate._count.rating;
+    const averageRating =
+      reviewCount > 0 && typeof aggregate._avg.rating === "number"
+        ? Math.round(aggregate._avg.rating * 10) / 10
+        : null;
 
     return {
-      averageRating: stats.averageRating,
-      reviewCount: stats.reviewCount,
+      averageRating,
+      reviewCount,
       reviews: rows.map((row) => ({
         id: row.id,
         reviewerLabel: formatReviewerPublicName(row.reviewer.name),

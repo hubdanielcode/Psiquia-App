@@ -24,6 +24,7 @@ import { googleSyncErrorText } from "@/lib/google-sync-errors";
 import { normalizeConfirmationStatus, type ConfirmationStatus } from "@/lib/whatsapp-cloud";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { calculateLeadCommissionCents } from "@/lib/directory-utils";
+import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
 import type { ActionResult } from "@/actions/auth";
 
 const CONFLICT_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -93,15 +94,21 @@ async function requireUserId(): Promise<string | null> {
   return check.ok ? check.userId : null;
 }
 
-async function syncAcquisitionLeadPaymentStatus(userId: string, appointmentId: string, isPaid: boolean, priceCents: number | null): Promise<void> {
-  const lead = await prisma.acquisitionLead.findFirst({
+async function syncAcquisitionLeadPaymentStatus(
+  userId: string,
+  appointmentId: string,
+  isPaid: boolean,
+  priceCents: number | null,
+  db: Pick<typeof prisma, "acquisitionLead"> = prisma,
+): Promise<void> {
+  const lead = await db.acquisitionLead.findFirst({
     where: { userId, appointmentId },
   });
   if (!lead) return;
 
   if (isPaid && lead.status === "BOOKED") {
     const effectivePrice = typeof priceCents === "number" && priceCents > 0 ? priceCents : lead.sessionPriceCents;
-    await prisma.acquisitionLead.update({
+    await db.acquisitionLead.update({
       where: { id: lead.id },
       data: {
         status: "COMPLETED",
@@ -110,19 +117,23 @@ async function syncAcquisitionLeadPaymentStatus(userId: string, appointmentId: s
       },
     });
   } else if (!isPaid && lead.status === "COMPLETED") {
-    await prisma.acquisitionLead.update({
+    await db.acquisitionLead.update({
       where: { id: lead.id },
       data: { status: "BOOKED" },
     });
   }
 }
 
-async function handleAcquisitionLeadsOnAppointmentDelete(userId: string, appointmentIds: string[]): Promise<void> {
+async function handleAcquisitionLeadsOnAppointmentDelete(
+  userId: string,
+  appointmentIds: string[],
+  db: Pick<typeof prisma, "acquisitionLead"> = prisma,
+): Promise<void> {
   if (appointmentIds.length === 0) return;
 
   // Only BOOKED (unpaid) leads transition to NO_SHOW_WAIVED for the audit trail.
   // COMPLETED, INVOICED, and PAID leads remain intact (appointmentId becomes null via onDelete: SetNull).
-  await prisma.acquisitionLead.updateMany({
+  await db.acquisitionLead.updateMany({
     where: {
       userId,
       appointmentId: { in: appointmentIds },
@@ -140,7 +151,17 @@ async function loadUserScheduleGuard(userId: string): Promise<{
   defaultWhatsappCallLink: string | null;
 }> {
   const [scheduleRow, blockRows] = await Promise.all([
-    prisma.clinicScheduleConfig.findUnique({ where: { userId } }),
+    prisma.clinicScheduleConfig.findUnique({
+      where: { userId },
+      select: {
+        workStartMinutes: true,
+        workEndMinutes: true,
+        slotDurationMinutes: true,
+        workingDays: true,
+        whatsappVideoCallsEnabled: true,
+        defaultWhatsappCallLink: true,
+      },
+    }),
     prisma.blockedSlot.findMany({ where: { userId } }),
   ]);
 
@@ -312,21 +333,16 @@ export async function createAppointmentAction(input: {
   }
 
   try {
-    const [subscription, currentCount, scheduleGuard] = await Promise.all([
+    const [subscription, scheduleGuard] = await Promise.all([
       prisma.subscription.findUnique({ where: { userId } }),
-      prisma.appointment.count({ where: { userId } }),
       loadUserScheduleGuard(userId),
     ]);
 
     const isPro = isProSubscription(subscription);
-    if (!canCreateAppointment(isPro, currentCount)) {
-      return {
-        success: false,
-        message: `Você atingiu o limite de ${FREE_APPOINTMENT_LIMIT} agendamentos do plano Gratuito. Faça upgrade para o Psiquia Pro para criar agendamentos ilimitados.`,
-      };
-    }
-
-    const effectiveDuration = input.durationMinutes ?? scheduleGuard.config.slotDurationMinutes;
+    const effectiveDuration =
+      input.durationMinutes !== undefined
+        ? parsed.data.durationMinutes
+        : scheduleGuard.config.slotDurationMinutes;
     const availabilityError = checkScheduleAvailabilityForDate(parsed.data.date, effectiveDuration, scheduleGuard.config, scheduleGuard.blockedSlots);
     if (availabilityError) {
       return {
@@ -335,54 +351,69 @@ export async function createAppointmentAction(input: {
       };
     }
 
-    const nearbyAppointments = await prisma.appointment.findMany({
-      where: {
-        userId,
-        date: {
-          gte: new Date(parsed.data.date.getTime() - CONFLICT_WINDOW_MS),
-          lte: new Date(parsed.data.date.getTime() + CONFLICT_WINDOW_MS),
-        },
-      },
-      select: { id: true, name: true, date: true, durationMinutes: true },
-    });
+    const txResult = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
 
-    const conflict = findOverlappingAppointment(parsed.data.date, effectiveDuration, nearbyAppointments);
-    if (conflict) {
-      return {
-        success: false,
-        message: formatAppointmentConflictMessage(conflict),
-      };
-    }
-
-    let validPatientId: string | null = null;
-    let shouldDebitPackage = false;
-
-    if (parsed.data.patientId) {
-      const patient = await prisma.patient.findFirst({
-        where: { id: parsed.data.patientId, userId },
-      });
-      if (patient) {
-        validPatientId = patient.id;
-        if (parsed.data.usePackageCredit && patient.packageCredits > 0) {
-          shouldDebitPackage = true;
+      if (!isPro) {
+        const currentCount = await tx.appointment.count({ where: { userId } });
+        if (!canCreateAppointment(false, currentCount)) {
+          return {
+            error: `Você atingiu o limite de ${FREE_APPOINTMENT_LIMIT} agendamentos do plano Gratuito. Faça upgrade para o Psiquia Pro para criar agendamentos ilimitados.`,
+          };
         }
       }
-    }
 
-    const created = await prisma.$transaction(async (tx) => {
-      if (shouldDebitPackage && validPatientId) {
-        await tx.patient.update({
-          where: { id: validPatientId },
-          data: { packageCredits: { decrement: 1 } },
-        });
+      const nearbyAppointments = await tx.appointment.findMany({
+        where: {
+          userId,
+          date: {
+            gte: new Date(parsed.data.date.getTime() - CONFLICT_WINDOW_MS),
+            lte: new Date(parsed.data.date.getTime() + CONFLICT_WINDOW_MS),
+          },
+        },
+        select: {
+          id: true,
+          name: true,
+          date: true,
+          durationMinutes: true,
+          confirmationStatus: true,
+          paymentHoldExpiresAt: true,
+        },
+      });
+
+      const now = new Date();
+      const activeNearby = nearbyAppointments.filter((a) => isActiveAppointmentSlotOccupant(a, now));
+      const conflict = findOverlappingAppointment(parsed.data.date, effectiveDuration, activeNearby);
+      if (conflict) {
+        return { error: formatAppointmentConflictMessage(conflict) };
       }
 
-      return tx.appointment.create({
+      let validPatientId: string | null = null;
+      let debitedPackage = false;
+
+      if (parsed.data.patientId) {
+        const patient = await tx.patient.findFirst({
+          where: { id: parsed.data.patientId, userId },
+          select: { id: true },
+        });
+        if (patient) {
+          validPatientId = patient.id;
+          if (parsed.data.usePackageCredit) {
+            const debited = await tx.patient.updateMany({
+              where: { id: validPatientId, userId, packageCredits: { gt: 0 } },
+              data: { packageCredits: { decrement: 1 } },
+            });
+            debitedPackage = debited.count === 1;
+          }
+        }
+      }
+
+      const created = await tx.appointment.create({
         data: {
           name: parsed.data.name,
           date: parsed.data.date,
           durationMinutes: effectiveDuration,
-          isPaid: shouldDebitPackage ? true : parsed.data.isPaid,
+          isPaid: debitedPackage ? true : parsed.data.isPaid,
           priceCents: parsed.data.priceCents,
           phone: parsed.data.phone,
           notes: parsed.data.notes,
@@ -391,7 +422,15 @@ export async function createAppointmentAction(input: {
           patientId: validPatientId,
         },
       });
+
+      return { created, debitedPackage };
     });
+
+    if ("error" in txResult) {
+      return { success: false, message: txResult.error ?? "Não foi possível salvar o agendamento." };
+    }
+
+    const { created, debitedPackage: shouldDebitPackage } = txResult;
 
     const synced = await pushAppointmentToGoogleCalendar(userId, created);
 
@@ -472,20 +511,12 @@ export async function createAppointmentSeriesAction(input: {
       if (patient) validPatientId = patient.id;
     }
 
-    const effectiveDuration = input.durationMinutes ?? scheduleGuard.config.slotDurationMinutes;
+    const effectiveDuration =
+      input.durationMinutes !== undefined
+        ? parsed.data.durationMinutes
+        : scheduleGuard.config.slotDurationMinutes;
     const { frequency, occurrences } = parsed.data.recurrence;
     const dates = generateRecurrenceDates(parsed.data.date, frequency, occurrences);
-
-    const existingInRange = await prisma.appointment.findMany({
-      where: {
-        userId,
-        date: {
-          gte: new Date(dates[0].getTime() - CONFLICT_WINDOW_MS),
-          lte: new Date(dates[dates.length - 1].getTime() + CONFLICT_WINDOW_MS),
-        },
-      },
-      select: { id: true, name: true, date: true, durationMinutes: true },
-    });
 
     for (const occurrenceDate of dates) {
       const availabilityError = checkScheduleAvailabilityForDate(occurrenceDate, effectiveDuration, scheduleGuard.config, scheduleGuard.blockedSlots);
@@ -495,17 +526,41 @@ export async function createAppointmentSeriesAction(input: {
           message: `Não foi possível criar a série: em ${formatDateDDMMYY(occurrenceDate)} — ${availabilityError}`,
         };
       }
-
-      const conflict = findOverlappingAppointment(occurrenceDate, effectiveDuration, existingInRange);
-      if (conflict) {
-        return {
-          success: false,
-          message: `Não foi possível criar a série: em ${formatDateDDMMYY(occurrenceDate)} — ${formatAppointmentConflictMessage(conflict)}`,
-        };
-      }
     }
 
-    const createdRows = await prisma.$transaction(async (tx) => {
+    const seriesTx = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
+
+      const existingInRange = await tx.appointment.findMany({
+        where: {
+          userId,
+          date: {
+            gte: new Date(dates[0].getTime() - CONFLICT_WINDOW_MS),
+            lte: new Date(dates[dates.length - 1].getTime() + CONFLICT_WINDOW_MS),
+          },
+        },
+        select: {
+          id: true,
+          name: true,
+          date: true,
+          durationMinutes: true,
+          confirmationStatus: true,
+          paymentHoldExpiresAt: true,
+        },
+      });
+
+      const now = new Date();
+      const activeExisting = existingInRange.filter((a) => isActiveAppointmentSlotOccupant(a, now));
+
+      for (const occurrenceDate of dates) {
+        const conflict = findOverlappingAppointment(occurrenceDate, effectiveDuration, activeExisting);
+        if (conflict) {
+          return {
+            error: `Não foi possível criar a série: em ${formatDateDDMMYY(occurrenceDate)} — ${formatAppointmentConflictMessage(conflict)}`,
+          };
+        }
+      }
+
       const series = await tx.appointmentSeries.create({
         data: {
           userId,
@@ -535,8 +590,14 @@ export async function createAppointmentSeriesAction(input: {
         });
         results.push(row);
       }
-      return results;
+      return { createdRows: results };
     });
+
+    if ("error" in seriesTx) {
+      return { success: false, message: seriesTx.error ?? "Não foi possível criar a série." };
+    }
+
+    const createdRows = seriesTx.createdRows;
 
     const syncedRows = await Promise.all(
       createdRows.map(async (row) => {
@@ -614,24 +675,12 @@ export async function updateAppointmentAction(
       return { success: false, message: "Agendamento não encontrado." };
     }
 
-    const effectiveDuration = input.durationMinutes ?? existing.durationMinutes;
+    const effectiveDuration =
+      input.durationMinutes !== undefined ? parsed.data.durationMinutes : existing.durationMinutes;
     const slotChanged = parsed.data.date.getTime() !== existing.date.getTime() || effectiveDuration !== existing.durationMinutes;
 
     if (slotChanged) {
-      const [scheduleGuard, nearbyAppointments] = await Promise.all([
-        loadUserScheduleGuard(userId),
-        prisma.appointment.findMany({
-          where: {
-            userId,
-            date: {
-              gte: new Date(parsed.data.date.getTime() - CONFLICT_WINDOW_MS),
-              lte: new Date(parsed.data.date.getTime() + CONFLICT_WINDOW_MS),
-            },
-          },
-          select: { id: true, name: true, date: true, durationMinutes: true },
-        }),
-      ]);
-
+      const scheduleGuard = await loadUserScheduleGuard(userId);
       const availabilityError = checkScheduleAvailabilityForDate(
         parsed.data.date,
         effectiveDuration,
@@ -642,14 +691,6 @@ export async function updateAppointmentAction(
         return {
           success: false,
           message: availabilityError,
-        };
-      }
-
-      const conflict = findOverlappingAppointment(parsed.data.date, effectiveDuration, nearbyAppointments, existing.id);
-      if (conflict) {
-        return {
-          success: false,
-          message: formatAppointmentConflictMessage(conflict),
         };
       }
     }
@@ -666,22 +707,58 @@ export async function updateAppointmentAction(
       }
     }
 
-    const updated = await prisma.appointment.update({
-      where: { id: existing.id },
-      data: {
-        name: parsed.data.name,
-        date: parsed.data.date,
-        durationMinutes: effectiveDuration,
-        isPaid: parsed.data.isPaid,
-        priceCents: parsed.data.priceCents,
-        phone: parsed.data.phone,
-        notes: parsed.data.notes,
-        ...(input.whatsappCallLink !== undefined ? { whatsappCallLink: parsed.data.whatsappCallLink } : {}),
-        patientId: validPatientId,
-      },
+    const updateTx = await prisma.$transaction(async (tx) => {
+      if (slotChanged) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
+        const nearbyAppointments = await tx.appointment.findMany({
+          where: {
+            userId,
+            date: {
+              gte: new Date(parsed.data.date.getTime() - CONFLICT_WINDOW_MS),
+              lte: new Date(parsed.data.date.getTime() + CONFLICT_WINDOW_MS),
+            },
+          },
+          select: {
+            id: true,
+            name: true,
+            date: true,
+            durationMinutes: true,
+            confirmationStatus: true,
+            paymentHoldExpiresAt: true,
+          },
+        });
+        const now = new Date();
+        const activeNearby = nearbyAppointments.filter((a) => isActiveAppointmentSlotOccupant(a, now));
+        const conflict = findOverlappingAppointment(parsed.data.date, effectiveDuration, activeNearby, existing.id);
+        if (conflict) {
+          return { error: formatAppointmentConflictMessage(conflict) };
+        }
+      }
+
+      const updated = await tx.appointment.update({
+        where: { id: existing.id },
+        data: {
+          name: parsed.data.name,
+          date: parsed.data.date,
+          durationMinutes: effectiveDuration,
+          isPaid: parsed.data.isPaid,
+          priceCents: parsed.data.priceCents,
+          phone: parsed.data.phone,
+          notes: parsed.data.notes,
+          ...(input.whatsappCallLink !== undefined ? { whatsappCallLink: parsed.data.whatsappCallLink } : {}),
+          patientId: validPatientId,
+        },
+      });
+
+      await syncAcquisitionLeadPaymentStatus(userId, updated.id, updated.isPaid, updated.priceCents, tx);
+      return { updated };
     });
 
-    await syncAcquisitionLeadPaymentStatus(userId, updated.id, updated.isPaid, updated.priceCents);
+    if ("error" in updateTx) {
+      return { success: false, message: updateTx.error ?? "Não foi possível atualizar o agendamento." };
+    }
+
+    const updated = updateTx.updated;
 
     const synced = await pushAppointmentToGoogleCalendar(userId, updated);
 
@@ -728,12 +805,14 @@ export async function toggleAppointmentPaidAction(id: string, isPaid: boolean): 
       return { success: false, message: "Agendamento não encontrado." };
     }
 
-    const updated = await prisma.appointment.update({
-      where: { id: existing.id },
-      data: { isPaid },
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.appointment.update({
+        where: { id: existing.id },
+        data: { isPaid },
+      });
+      await syncAcquisitionLeadPaymentStatus(userId, row.id, row.isPaid, row.priceCents, tx);
+      return row;
     });
-
-    await syncAcquisitionLeadPaymentStatus(userId, updated.id, updated.isPaid, updated.priceCents);
 
     revalidatePath("/painel");
     revalidatePath("/pacientes");
@@ -785,13 +864,14 @@ export async function deleteAppointmentAction(id: string, scope: "single" | "fut
       });
       const deletedIds = targets.map((t) => t.id);
 
-      await handleAcquisitionLeadsOnAppointmentDelete(userId, deletedIds);
-
-      await prisma.appointment.deleteMany({
-        where: {
-          userId,
-          id: { in: deletedIds },
-        },
+      await prisma.$transaction(async (tx) => {
+        await handleAcquisitionLeadsOnAppointmentDelete(userId, deletedIds, tx);
+        await tx.appointment.deleteMany({
+          where: {
+            userId,
+            id: { in: deletedIds },
+          },
+        });
       });
 
       await Promise.all(targets.filter((t) => Boolean(t.googleEventId)).map((t) => deleteAppointmentFromGoogleCalendar(userId, t.googleEventId)));
@@ -807,10 +887,11 @@ export async function deleteAppointmentAction(id: string, scope: "single" | "fut
       };
     }
 
-    await handleAcquisitionLeadsOnAppointmentDelete(userId, [existing.id]);
-
-    await prisma.appointment.delete({
-      where: { id: existing.id },
+    await prisma.$transaction(async (tx) => {
+      await handleAcquisitionLeadsOnAppointmentDelete(userId, [existing.id], tx);
+      await tx.appointment.delete({
+        where: { id: existing.id },
+      });
     });
 
     if (existing.googleEventId) {

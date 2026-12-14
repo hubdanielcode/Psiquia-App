@@ -25,6 +25,8 @@ async function handleGoogleSyncCron(request: Request) {
   try {
     const activeIntegrations = await prisma.googleCalendarIntegration.findMany({
       where: { syncEnabled: true },
+      orderBy: { lastSyncedAt: "asc" },
+      take: 20,
       select: {
         userId: true,
         user: {

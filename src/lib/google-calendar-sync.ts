@@ -116,7 +116,9 @@ async function getValidGoogleAccessToken(integration: {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret || !refreshToken) {
-    return accessToken;
+    const authErr = new Error("Google OAuth refresh token missing; reconnection required.");
+    (authErr as Error & { status?: number }).status = 401;
+    throw authErr;
   }
 
   const res = await fetch(GOOGLE_TOKEN_ENDPOINT, {
@@ -388,12 +390,15 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
   let allEvents: GoogleCalendarEventResource[] = [];
   let nextSyncToken: string | null = activeSyncToken;
 
+  const MAX_GOOGLE_PAGES = 10;
   const fetchListPage = async (useSyncToken: string | null) => {
     const events: GoogleCalendarEventResource[] = [];
     let pageToken: string | undefined;
     let finalSyncToken: string | null = null;
+    let pagesFetched = 0;
 
     do {
+      pagesFetched += 1;
       const url = new URL(`${GOOGLE_CALENDAR_API_BASE}/calendars/${calendarPath}/events`);
       url.searchParams.set("singleEvents", "true");
       url.searchParams.set("maxResults", "100");
@@ -435,7 +440,7 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
       if (json.nextSyncToken) {
         finalSyncToken = json.nextSyncToken;
       }
-    } while (pageToken);
+    } while (pageToken && pagesFetched < MAX_GOOGLE_PAGES);
 
     return { resetRequired: false as const, events, syncToken: finalSyncToken };
   };
@@ -450,8 +455,18 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
     allEvents = pageResult.events;
     nextSyncToken = pageResult.syncToken ?? nextSyncToken;
 
+    const syncWindowStart = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const syncWindowEnd = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+    const incomingGoogleIds = allEvents.map((e) => e.id).filter((id): id is string => Boolean(id));
+
     const existingAppointments = await prisma.appointment.findMany({
-      where: { userId },
+      where: {
+        userId,
+        OR: [
+          { date: { gte: syncWindowStart, lte: syncWindowEnd } },
+          ...(incomingGoogleIds.length > 0 ? [{ googleEventId: { in: incomingGoogleIds } }] : []),
+        ],
+      },
       select: {
         id: true,
         name: true,
@@ -466,6 +481,15 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
       },
     });
 
+    const byGoogleEventId = new Map<string, (typeof existingAppointments)[number]>();
+    const byAppointmentId = new Map<string, (typeof existingAppointments)[number]>();
+    for (const appt of existingAppointments) {
+      byAppointmentId.set(appt.id, appt);
+      if (appt.googleEventId) {
+        byGoogleEventId.set(appt.googleEventId, appt);
+      }
+    }
+
     let importedCount = 0;
     let updatedCount = 0;
     let cancelledCount = 0;
@@ -479,9 +503,9 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
         continue;
       }
 
-      const matched = existingAppointments.find(
-        (a) => a.googleEventId === mapped.googleEventId || (mapped.psiquiaAppointmentId !== null && a.id === mapped.psiquiaAppointmentId),
-      );
+      const matched =
+        byGoogleEventId.get(mapped.googleEventId) ??
+        (mapped.psiquiaAppointmentId ? byAppointmentId.get(mapped.psiquiaAppointmentId) : undefined);
 
       if (mapped.cancelled) {
         if (matched && matched.confirmationStatus !== "CANCELLED") {

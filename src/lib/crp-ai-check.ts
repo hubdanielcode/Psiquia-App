@@ -151,7 +151,7 @@ export async function runCrpDocumentAiPreCheck(params: {
         const latencyMs = Date.now() - startedAt;
         const text = interaction.output_text?.trim() ?? "";
 
-        void recordAiUsageLog({
+        await recordAiUsageLog({
           userId: params.userId ?? null,
           feature: "CRP_CHECK",
           model: candidateModel,
@@ -169,10 +169,11 @@ export async function runCrpDocumentAiPreCheck(params: {
         const latencyMs = Date.now() - startedAt;
         const isTransient = isTransientGeminiError(modelError);
 
-        void recordAiUsageLog({
+        await recordAiUsageLog({
           userId: params.userId ?? null,
           feature: "CRP_CHECK",
           model: candidateModel,
+          usage: undefined,
           latencyMs,
           success: false,
           errorCode: isTransient ? "TRANSIENT_ERROR" : "GEMINI_ERROR",
