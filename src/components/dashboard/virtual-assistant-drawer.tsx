@@ -436,17 +436,29 @@ export function VirtualAssistantDrawer({
 
               {chatMessages.length === 0 ? (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#005EFF]/20 bg-[#005EFF]/4 p-4">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#005EFF]">Copiloto IA • Gemini</p>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#282828]">
-                      Pergunte sobre seus horários livres, faturamento do mês ou peça para <strong>agendar</strong>, <strong>reagendar</strong> ou{" "}
-                      <strong>redigir cobranças no WhatsApp</strong>. Toda alteração na agenda pede sua confirmação antes de salvar.
-                    </p>
-                  </div>
+                  <div className="grid grid-cols-1 auto-rows-fr gap-4">
+                    <div className="flex h-full flex-col justify-between gap-3 rounded-2xl border border-[#005EFF]/20 bg-[#005EFF]/4 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#005EFF]">
+                          <Sparkles className="h-3.5 w-3.5" />
+                          Copiloto IA • Gemini
+                        </span>
+                        <Badge
+                          variant="blueSoft"
+                          className="text-[10px]"
+                        >
+                          Ultra
+                        </Badge>
+                      </div>
+                      <p className="text-xs leading-relaxed text-[#282828]">
+                        Pergunte sobre seus horários livres, faturamento do mês ou peça para <strong>agendar</strong>, <strong>reagendar</strong> ou{" "}
+                        <strong>redigir cobranças no WhatsApp</strong>. Toda alteração na agenda pede sua confirmação antes de salvar.
+                      </p>
+                    </div>
 
-                  {/* Proactive Insights: Patient Drop-Off & Gap-Filling */}
-                  {(proactiveInsights.churnRisks.length > 0 || proactiveInsights.gapSuggestions.length > 0) && (
-                    <div className="rounded-2xl border border-[#99F6E4] bg-[#ECFDFB]/65 p-4 space-y-3">
+                    {/* Proactive Insights: Patient Drop-Off & Gap-Filling */}
+                    {(proactiveInsights.churnRisks.length > 0 || proactiveInsights.gapSuggestions.length > 0) && (
+                      <div className="flex h-full flex-col justify-between gap-3 rounded-2xl border border-[#99F6E4] bg-[#ECFDFB]/65 p-4">
                       <div className="flex items-center justify-between gap-2">
                         <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0F766E]">
                           <Sparkles className="h-3.5 w-3.5" />
@@ -522,8 +534,9 @@ export function VirtualAssistantDrawer({
                           </div>
                         </div>
                       )}
-                    </div>
-                  )}
+                      </div>
+                    )}
+                  </div>
 
                   <div className="space-y-2">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-[#282828]/55">Sugestões rápidas</p>
