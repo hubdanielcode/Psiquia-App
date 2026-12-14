@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { requireProfessionalWorkspaceAccess } from "@/lib/professional-access.server";
-import { getFiscalPageDataForCurrentUser } from "@/actions/fiscal";
-import { FiscalWorkspace } from "@/components/fiscal/fiscal-workspace";
+import { getFiscalPageDataForCurrentUser } from "@/actions/tax";
+import { FiscalWorkspace } from "@/components/tax/tax-workspace";
 
 export const dynamic = "force-dynamic";
 

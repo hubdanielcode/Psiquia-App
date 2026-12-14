@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
 import { canAccessProfessionalWorkspace } from "@/lib/professional-access";
-import { generateReceiptPdfBytes } from "@/lib/fiscal-utils";
+import { generateReceiptPdfBytes } from "@/lib/tax-utils";
 import { checkDistributedRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/log-safe-error";
 

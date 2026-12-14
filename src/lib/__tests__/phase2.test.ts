@@ -16,7 +16,7 @@ import {
   brlCentsToWordsPTBR,
   buildReceitaSaudeCsv,
   generateReceiptPdfBytes,
-} from "../fiscal-utils";
+} from "../tax-utils";
 import {
   bookingAndFiscalProfileSchema,
   clinicalNoteInputSchema,

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildAccountExportCsv, type FullAccountExportPayload } from "../account-export";
-import { buildReceitaSaudeCsv } from "../fiscal-utils";
+import { buildReceitaSaudeCsv } from "../tax-utils";
 import { decryptClinicalText, encryptClinicalText } from "../clinical-crypto";
 import {
   checkDistributedRateLimit,

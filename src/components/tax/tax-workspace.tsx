@@ -29,12 +29,12 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { updateBookingAndFiscalProfileAction, type BookingAndFiscalProfileDTO } from "@/actions/booking";
-import type { FiscalPageDataDTO } from "@/actions/fiscal";
+import type { FiscalPageDataDTO } from "@/actions/tax";
 import { formatBRL, formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
 import { formatCPF, isValidCPF } from "@/lib/clinic-utils";
 import { isValidProfessionalRegistry, isValidSpecialtyTitle } from "@/lib/masks-and-regex";
 import { masks } from "@/lib/masks";
-import { buildReceitaSaudeCsv } from "@/lib/fiscal-utils";
+import { buildReceitaSaudeCsv } from "@/lib/tax-utils";
 import { formatDateDDMMYY, formatHourUTC3, getUTC3Parts } from "@/lib/date-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
@@ -265,7 +265,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
               <div className="space-y-1.5">
                 <Label htmlFor="booking-slug">Seu link personalizado</Label>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#282828]/55">/book/</span>
+                  <span className="text-xs font-semibold text-[#282828]/55">/agendar/</span>
                   <Input
                     id="booking-slug"
                     value={bookingSlug}
