@@ -438,7 +438,7 @@ export function VirtualAssistantDrawer({
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#005EFF]/20 bg-[#005EFF]/4 p-4">
                     <p className="text-xs font-bold uppercase tracking-wider text-[#005EFF]">Copiloto IA • Gemini</p>
-                    <p className="mt-1.5 text-sm leading-relaxed text-[#282828]">
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#282828]">
                       Pergunte sobre seus horários livres, faturamento do mês ou peça para <strong>agendar</strong>, <strong>reagendar</strong> ou{" "}
                       <strong>redigir cobranças no WhatsApp</strong>. Toda alteração na agenda pede sua confirmação antes de salvar.
                     </p>
