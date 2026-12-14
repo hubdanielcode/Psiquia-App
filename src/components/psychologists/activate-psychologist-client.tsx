@@ -64,52 +64,52 @@ export function ActivatePsychologistClient() {
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-10 sm:px-6">
       <Link
         href="/psicologos"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A00AA] hover:underline"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#005EFF] hover:underline"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         Voltar para Psicólogos
       </Link>
 
-      <div className="rounded-2xl border border-[#E4E2EE] bg-white p-6 shadow-xs sm:p-8 space-y-6">
+      <div className="rounded-2xl border border-[#DFE6F2] bg-white p-6 shadow-xs sm:p-8 space-y-6">
         <div className="space-y-2">
-          <Badge variant="purpleSoft" className="gap-1 font-medium">
-            <ShieldCheck className="h-3.5 w-3.5" />
+          <Badge variant="blueSoft" className="gap-1 font-medium">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#005EFF]" />
             Área do Psicólogo
           </Badge>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#1E1B29]">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#0F1D3A]">
             Ativar conta profissional no Psiquia
           </h1>
-          <p className="text-sm leading-relaxed text-[#5B566E]">
+          <p className="text-sm leading-relaxed text-[#51607A]">
             A agenda clínica do Psiquia é exclusiva para psicólogos com registro ativo no Conselho Regional de
             Psicologia. Informe seu <strong>CRP</strong> e <strong>CPF</strong> abaixo para liberar seu consultório digital.
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-[#E4E2EE] bg-[#FAF9FC] p-3.5 space-y-1">
-            <Calendar className="h-4 w-4 text-[#7A00AA]" />
-            <p className="text-xs font-semibold text-[#1E1B29]">Agenda online</p>
-            <p className="text-[11px] text-[#5B566E]">Horários, bloqueios e link de agendamento.</p>
+          <div className="rounded-xl border border-[#DFE6F2] bg-[#F5F8FD] p-3.5 space-y-1">
+            <Calendar className="h-4 w-4 text-[#005EFF]" />
+            <p className="text-xs font-semibold text-[#0F1D3A]">Agenda online</p>
+            <p className="text-[11px] text-[#51607A]">Horários, bloqueios e link de agendamento.</p>
           </div>
-          <div className="rounded-xl border border-[#E4E2EE] bg-[#FAF9FC] p-3.5 space-y-1">
-            <Users className="h-4 w-4 text-[#7A00AA]" />
-            <p className="text-xs font-semibold text-[#1E1B29]">Pacientes e Prontuário</p>
-            <p className="text-[11px] text-[#5B566E]">Cadastro completo e evolução criptografada.</p>
+          <div className="rounded-xl border border-[#DFE6F2] bg-[#F5F8FD] p-3.5 space-y-1">
+            <Users className="h-4 w-4 text-[#005EFF]" />
+            <p className="text-xs font-semibold text-[#0F1D3A]">Pacientes e Prontuário</p>
+            <p className="text-[11px] text-[#51607A]">Cadastro completo e evolução criptografada.</p>
           </div>
-          <div className="rounded-xl border border-[#E4E2EE] bg-[#FAF9FC] p-3.5 space-y-1">
-            <FileText className="h-4 w-4 text-[#7A00AA]" />
-            <p className="text-xs font-semibold text-[#1E1B29]">Documentos CFP</p>
-            <p className="text-[11px] text-[#5B566E]">Laudos, atestados, encaminhamentos e declarações.</p>
+          <div className="rounded-xl border border-[#DFE6F2] bg-[#F5F8FD] p-3.5 space-y-1">
+            <FileText className="h-4 w-4 text-[#005EFF]" />
+            <p className="text-xs font-semibold text-[#0F1D3A]">Documentos CFP</p>
+            <p className="text-[11px] text-[#51607A]">Laudos, atestados, encaminhamentos e declarações.</p>
           </div>
         </div>
 
-        <form onSubmit={handleActivate} className="space-y-4 border-t border-[#E4E2EE] pt-5">
+        <form onSubmit={handleActivate} className="space-y-4 border-t border-[#DFE6F2] pt-5">
           <div className="space-y-1.5">
-            <Label htmlFor="activate-crp" className="text-xs font-semibold text-[#1E1B29]">
+            <Label htmlFor="activate-crp" className="text-xs font-semibold text-[#0F1D3A]">
               Número do CRP (formato XX/NNNNN)
             </Label>
             <div className="relative">
-              <BadgeCheck className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#7A00AA]" />
+              <BadgeCheck className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#005EFF]" />
               <Input
                 id="activate-crp"
                 value={crpCode}
@@ -126,7 +126,7 @@ export function ActivatePsychologistClient() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="activate-cpf" className="text-xs font-semibold text-[#1E1B29]">
+            <Label htmlFor="activate-cpf" className="text-xs font-semibold text-[#0F1D3A]">
               CPF (obrigatório para cadastro profissional)
             </Label>
             <Input
@@ -147,7 +147,7 @@ export function ActivatePsychologistClient() {
           <Button
             type="submit"
             disabled={activating}
-            className="h-10 w-full gap-2 rounded-xl bg-[#7A00AA] font-semibold text-white hover:bg-[#620089] sm:w-auto sm:px-6"
+            className="h-10 w-full gap-2 rounded-xl bg-[#005EFF] font-semibold text-white hover:bg-[#004AD4] sm:w-auto sm:px-6"
           >
             {activating && <Loader2 className="h-4 w-4 animate-spin" />}
             <span>Ativar minha agenda profissional</span>
