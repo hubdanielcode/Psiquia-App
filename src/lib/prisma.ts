@@ -45,20 +45,30 @@ function resolveSupabaseCa(): string | undefined {
   return undefined;
 }
 
+function resolvePoolMax(): number {
+  const parsed = Number(process.env.DATABASE_POOL_MAX);
+  if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 20) {
+    return parsed;
+  }
+  return process.env.NODE_ENV === "production" ? 5 : 10;
+}
+
 function createPrismaClient(connectionString: string): PrismaClient {
   const useSsl = shouldUseSsl(connectionString);
   const ca = useSsl ? resolveSupabaseCa() : undefined;
   const pool = new Pool({
     connectionString,
-    max: 10,
+    max: resolvePoolMax(),
+    idleTimeoutMillis: 20_000,
+    connectionTimeoutMillis: 10_000,
     ssl: useSsl ? { rejectUnauthorized: true, ...(ca ? { ca } : {}) } : undefined,
   });
 
-  if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.pgPool?.end().catch(() => undefined);
-    globalForPrisma.pgPool = pool;
-    globalForPrisma.prismaConnectionString = connectionString;
+  if (globalForPrisma.pgPool && globalForPrisma.prismaConnectionString !== connectionString) {
+    globalForPrisma.pgPool.end().catch(() => undefined);
   }
+  globalForPrisma.pgPool = pool;
+  globalForPrisma.prismaConnectionString = connectionString;
 
   const adapter = new PrismaPg(pool);
 
@@ -75,6 +85,5 @@ export const prisma =
     ? globalForPrisma.prisma
     : createPrismaClient(currentUrl);
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
-}
+// Cache singleton across warm serverless invocations as well as dev HMR.
+globalForPrisma.prisma = prisma;

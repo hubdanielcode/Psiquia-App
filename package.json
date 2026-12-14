@@ -10,8 +10,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "tsx --require ./test-setup.cjs --test src/lib/__tests__/*.test.ts",
-    "test:vitest": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "tsx --require ./test-setup.cjs --test --experimental-test-coverage src/lib/__tests__/*.test.ts",
     "db:push": "prisma db push",
     "db:generate": "prisma generate"
   },

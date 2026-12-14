@@ -21,6 +21,7 @@ model User {
 
   accounts                  Account[]
   appointments              Appointment[]
+  bookedAppointments        Appointment[] @relation("BookedByUser")
   patients                  Patient[]
   clinicalNotes             ClinicalNote[]
   clinicalDocuments         ClinicalDocument[]
@@ -111,6 +112,7 @@ model Appointment {
   updated_at         DateTime  @updatedAt @db.Timestamptz(6)
 
   user              User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookedByUser      User?                 @relation("BookedByUser", fields: [bookedByUserId], references: [id], onDelete: SetNull)
   patient           Patient?              @relation(fields: [patientId], references: [id], onDelete: SetNull)
   series            AppointmentSeries?    @relation(fields: [seriesId], references: [id], onDelete: SetNull)
   clinicalNotes     ClinicalNote[]
@@ -119,8 +121,9 @@ model Appointment {
   acquisitionLead   AcquisitionLead?
   review            ProfessionalReview?
 
+  @@unique([userId, googleEventId])
   @@index([userId, date])
-  @@index([userId, googleEventId])
+  @@index([userId, isPaid])
   @@index([patientId])
   @@index([bookedByUserId, date])
   @@index([seriesId])
@@ -150,6 +153,9 @@ model Patient {
   acquisitionLeads  AcquisitionLead[]
 
   @@index([userId, name])
+  @@index([userId, email])
+  @@index([userId, cpf])
+  @@index([userId, phone])
   @@map("patients")
 }
 
@@ -206,6 +212,8 @@ model ClinicScheduleConfig {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([directoryListed, bookingEnabled])
+  @@index([whatsappRemindersEnabled])
+  @@index([crpVerificationStatus])
   @@map("clinic_schedule_configs")
 }
 
@@ -228,6 +236,7 @@ model ClinicalNote {
   appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
 
   @@index([userId, patientId, sessionDate])
+  @@index([appointmentId])
   @@map("clinical_notes")
 }
 
@@ -313,6 +322,7 @@ model AppointmentSeries {
   appointments Appointment[]
 
   @@index([userId])
+  @@index([patientId])
   @@map("appointment_series")
 }
 
@@ -356,6 +366,8 @@ model WhatsAppReminderLog {
   @@index([userId, created_at])
   @@index([appointmentId])
   @@index([phoneE164, created_at])
+  @@index([status, created_at])
+  @@index([created_at])
   @@map("whatsapp_reminder_logs")
 }
 
@@ -381,6 +393,7 @@ model GoogleCalendarIntegration {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([syncEnabled, lastSyncedAt])
   @@map("google_calendar_integrations")
 }
 
@@ -405,6 +418,8 @@ model AcquisitionLead {
 
   @@index([userId, status])
   @@index([userId, created_at])
+  @@index([patientId])
+  @@index([created_at])
   @@map("acquisition_leads")
 }
 
