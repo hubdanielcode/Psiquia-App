@@ -735,6 +735,8 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                                     <Crown className="mr-1 h-3 w-3" />
                                     Pro {u.interval === "yearly" ? "Anual" : "Mensal"}
                                   </Badge>
+                                ) : u.role === "PATIENT" ? (
+                                  <span className="text-xs text-[#51607A]">Gratuito (Paciente)</span>
                                 ) : (
                                   <Badge
                                     variant="secondary"
@@ -787,20 +789,22 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                             <TableCell className="text-xs tabular-nums text-[#51607A]">{formatDateDDMMYY(new Date(u.createdAtIso))}</TableCell>
                             <TableCell className="text-right">
                               <div className="flex justify-end gap-1.5">
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={isBusy}
-                                  onClick={() => {
-                                    setCourtesyTier(u.isUltra ? "ULTRA" : u.isPro ? "PRO" : "ULTRA");
-                                    setProModalUser(u);
-                                  }}
-                                  className="h-8 gap-1 rounded-lg px-2.5 text-[11px] font-semibold"
-                                >
-                                  {u.isUltra ? <Zap className="h-3 w-3 text-indigo-600" /> : <Crown className="h-3 w-3 text-[#005EFF]" />}
-                                  {u.isPro ? "Gerenciar Plano" : "Conceder Plano"}
-                                </Button>
+                                {(u.role === "PROFESSIONAL" || u.isPro) && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={isBusy}
+                                    onClick={() => {
+                                      setCourtesyTier(u.isUltra ? "ULTRA" : u.isPro ? "PRO" : "ULTRA");
+                                      setProModalUser(u);
+                                    }}
+                                    className="h-8 gap-1 rounded-lg px-2.5 text-[11px] font-semibold"
+                                  >
+                                    {u.isUltra ? <Zap className="h-3 w-3 text-indigo-600" /> : <Crown className="h-3 w-3 text-[#005EFF]" />}
+                                    {u.isPro ? "Gerenciar Plano" : "Conceder Plano"}
+                                  </Button>
+                                )}
 
                                 {(u.directoryListed || u.crpVerificationStatus === "VERIFIED") && (
                                   <Button

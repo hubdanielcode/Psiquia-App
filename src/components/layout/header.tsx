@@ -41,6 +41,16 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
   const { toggleOpen, pendingCount } = useAssistantDrawer();
   const { isDiscreet, toggleDiscreet } = usePrivacyMode();
 
+  const isLoggedInPatient = Boolean(user && !canAccessProfessional);
+  const visibleNavLinks = isLoggedInPatient
+    ? [
+        { href: "/psicologos", label: "Encontrar Psicólogo" },
+        { href: "/consultas", label: "Minhas Consultas" },
+      ]
+    : user && canAccessProfessional
+      ? NAV_LINKS.map((link) => (link.href === "/#planos" ? { href: "/planos", label: "Planos" } : link))
+      : NAV_LINKS;
+
   const initials = getUserInitials(user?.name, user?.email, "P");
 
   return (
@@ -63,7 +73,7 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
                 align="start"
                 className="w-56 landscape:hidden md:hidden"
               >
-                {NAV_LINKS.map((link) => (
+                {visibleNavLinks.map((link) => (
                   <DropdownMenuItem
                     key={link.href}
                     asChild
@@ -97,7 +107,7 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
 
           {!isDashboard && (
             <nav className="hidden items-center gap-3 landscape:flex md:flex md:gap-6">
-              {NAV_LINKS.map((link) => (
+              {visibleNavLinks.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}

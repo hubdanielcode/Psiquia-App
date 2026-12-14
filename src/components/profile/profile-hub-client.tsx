@@ -285,6 +285,24 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
         </p>
       </div>
 
+      {!isProfessional && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#005EFF]/25 bg-[#EBF3FF]/55 p-4">
+          <div className="space-y-0.5">
+            <p className="text-sm font-semibold text-[#0F1D3A]">É psicólogo(a) e quer usar o consultório digital?</p>
+            <p className="text-xs text-[#51607A]">
+              Informe seu CRP e CPF para ativar sua agenda profissional, pacientes e prontuário criptografado.
+            </p>
+          </div>
+          <Button
+            asChild
+            size="sm"
+            className="rounded-xl bg-[#005EFF] font-semibold text-white hover:bg-[#004AD4]"
+          >
+            <Link href="/ativar-psicologo">Ativar conta de psicólogo</Link>
+          </Button>
+        </div>
+      )}
+
       {/* Profile Photo & Basic Details */}
       <Card className="rounded-2xl border-[#DFE6F2] shadow-xs">
         <CardHeader className="pb-4">

@@ -17,7 +17,7 @@ import {
   Users,
   Video,
 } from "lucide-react";
-import { auth } from "@/auth";
+import { getCurrentUserAccessContext } from "@/lib/professional-access.server";
 import { getPublicDirectoryProfessionals } from "@/actions/directory";
 import type { DirectoryProfessionalCardDTO } from "@/lib/directory-utils";
 import { Button } from "@/components/ui/button";
@@ -175,13 +175,14 @@ const PSYCHOLOGIST_FEATURES = [
 ] as const;
 
 export default async function LandingPage() {
-  const [session, featuredProfessionals] = await Promise.all([
-    auth(),
+  const [access, featuredProfessionals] = await Promise.all([
+    getCurrentUserAccessContext(),
     getPublicDirectoryProfessionals()
       .then((list): DirectoryProfessionalCardDTO[] => list.slice(0, 2))
       .catch((): DirectoryProfessionalCardDTO[] => []),
   ]);
-  const isAuthenticated = Boolean(session?.user);
+  const isAuthenticated = Boolean(access);
+  const isLoggedInPatient = Boolean(access && !access.canAccessProfessional);
 
   return (
     <div className="flex flex-col bg-[#F5F8FD] text-[#0F1D3A]">
@@ -508,33 +509,35 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* Pricing Section */}
-      <section
-        id="planos"
-        className="bg-[#F5F8FD] py-20"
-      >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <FadeInView className="mx-auto mb-12 max-w-2xl text-center">
-            <Badge
-              variant="teal"
-              className="mb-3 px-3 py-1 text-xs font-semibold"
-            >
-              <Check className="h-3 w-3" />
-              Para pacientes, o Psiquia é 100% gratuito
-            </Badge>
-            <h2 className="text-3xl font-bold tracking-tight text-[#001B5E]">Planos transparentes para psicólogos</h2>
-            <p className="mt-3 text-sm leading-relaxed text-[#51607A] sm:text-base">
-              Comece gratuitamente com até 25 agendamentos ou libere agenda ilimitada, prontuário criptografado e Assistente Virtual com o Psiquia
-              Pro.
-            </p>
-          </FadeInView>
+      {/* Pricing Section — shown only to public visitors and psychologists */}
+      {!isLoggedInPatient && (
+        <section
+          id="planos"
+          className="bg-[#F5F8FD] py-20"
+        >
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <FadeInView className="mx-auto mb-12 max-w-2xl text-center">
+              <Badge
+                variant="teal"
+                className="mb-3 px-3 py-1 text-xs font-semibold"
+              >
+                <Check className="h-3 w-3" />
+                Para pacientes, o Psiquia é 100% gratuito
+              </Badge>
+              <h2 className="text-3xl font-bold tracking-tight text-[#001B5E]">Planos transparentes para psicólogos</h2>
+              <p className="mt-3 text-sm leading-relaxed text-[#51607A] sm:text-base">
+                Comece gratuitamente com até 25 agendamentos ou libere agenda ilimitada, prontuário criptografado, Copiloto IA e automações no
+                Psiquia Pro e Ultra.
+              </p>
+            </FadeInView>
 
-          <PricingSection
-            mode="landing"
-            isAuthenticated={isAuthenticated}
-          />
-        </div>
-      </section>
+            <PricingSection
+              mode="landing"
+              isAuthenticated={isAuthenticated}
+            />
+          </div>
+        </section>
+      )}
 
       {/* Integrated Deep Navy Contrast Final CTA Section */}
       <section

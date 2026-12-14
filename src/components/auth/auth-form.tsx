@@ -200,7 +200,9 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
     setIsGoogleLoading(true);
     let redirecting = false;
     try {
-      const res = await signInWithGoogleAction(nextPath);
+      const googleNextPath =
+        mode === "signup" && accountType === "PROFESSIONAL" ? "/ativar-psicologo" : nextPath;
+      const res = await signInWithGoogleAction(googleNextPath);
       if (!res) {
         redirecting = true;
         return;

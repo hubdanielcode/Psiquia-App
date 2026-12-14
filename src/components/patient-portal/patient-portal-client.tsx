@@ -19,11 +19,17 @@ import { canReviewAppointment, REVIEW_MAX_COMMENT_LENGTH, type AppointmentReview
 
 interface PatientPortalClientProps {
   userName: string;
+  canAccessProfessional?: boolean;
   appointments: PatientPortalAppointmentDTO[];
   documents: PatientPortalDocumentDTO[];
 }
 
-export function PatientPortalClient({ userName, appointments, documents }: PatientPortalClientProps) {
+export function PatientPortalClient({
+  userName,
+  canAccessProfessional = false,
+  appointments,
+  documents,
+}: PatientPortalClientProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<"appointments" | "documents">("appointments");
   const [reviewsByAppointment, setReviewsByAppointment] = React.useState<Record<string, AppointmentReviewDTO>>(() => {
@@ -110,6 +116,22 @@ export function PatientPortalClient({ userName, appointments, documents }: Patie
           </Link>
         </Button>
       </div>
+
+      {!canAccessProfessional && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#005EFF]/20 bg-[#EBF3FF]/50 px-4 py-3">
+          <p className="text-xs text-[#0F1D3A]">
+            <strong className="font-semibold">É psicólogo(a)?</strong> Informe seu CRP e CPF para ativar sua agenda clínica e sair do modo paciente.
+          </p>
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-xl border-[#005EFF]/35 bg-white text-xs font-semibold text-[#005EFF] hover:bg-[#EBF3FF]"
+          >
+            <Link href="/ativar-psicologo">Ativar conta de psicólogo</Link>
+          </Button>
+        </div>
+      )}
 
       <Tabs
         value={activeTab}

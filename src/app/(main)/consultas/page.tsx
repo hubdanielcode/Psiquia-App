@@ -22,6 +22,7 @@ export default async function PatientAppointmentsPage() {
   return (
     <PatientPortalClient
       userName={access.name || "Paciente"}
+      canAccessProfessional={access.canAccessProfessional}
       appointments={appointments}
       documents={documents}
     />
