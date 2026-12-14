@@ -31,6 +31,7 @@ import {
   adminRevokeUserSessionsAction,
   adminToggleDirectoryListingAction,
   adminUpdateLeadStatusAction,
+  adminUpdateUserRoleAction,
   adminUpdateUserSubscriptionAction,
   type AdminHubDataDTO,
   type AdminLeadRowDTO,
@@ -98,6 +99,9 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
   const [proModalUser, setProModalUser] = React.useState<AdminUserRowDTO | null>(null);
   const [courtesyTier, setCourtesyTier] = React.useState<"PRO" | "ULTRA">("ULTRA");
   const [proDurationDays, setProDurationDays] = React.useState<30 | 90 | 365>(365);
+  const [roleModalUser, setRoleModalUser] = React.useState<AdminUserRowDTO | null>(null);
+  const [selectedRole, setSelectedRole] = React.useState<"PROFESSIONAL" | "PATIENT">("PROFESSIONAL");
+  const [roleCrpInput, setRoleCrpInput] = React.useState("");
   const [busyUserId, setBusyUserId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -178,6 +182,42 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
       toast.success(res.message);
     } catch {
       toast.error("Não foi possível atualizar a assinatura agora.");
+    } finally {
+      setBusyUserId(null);
+    }
+  };
+
+  const handleUpdateUserRole = async () => {
+    if (!roleModalUser) return;
+    setBusyUserId(roleModalUser.id);
+    try {
+      const res = await adminUpdateUserRoleAction({
+        userId: roleModalUser.id,
+        role: selectedRole,
+        crpCode: selectedRole === "PROFESSIONAL" ? roleCrpInput.trim() || null : null,
+      });
+      if (!res.success || !res.data) {
+        toast.error(res.message);
+        return;
+      }
+      const nextRole = res.data.role;
+      const nextCrp = res.data.crpCode;
+      setUsers((prev) =>
+        prev.map((row) =>
+          row.id === roleModalUser.id
+            ? {
+                ...row,
+                role: nextRole,
+                crpCode: nextCrp ?? row.crpCode,
+                directoryListed: nextRole === "PATIENT" ? false : row.directoryListed,
+              }
+            : row,
+        ),
+      );
+      setRoleModalUser(null);
+      toast.success(res.message);
+    } catch {
+      toast.error("Não foi possível alterar o perfil do usuário agora.");
     } finally {
       setBusyUserId(null);
     }
@@ -660,15 +700,26 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                             <TableCell>
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="font-medium text-[#0F1D3A]">{u.name}</span>
-                                {u.role === "PROFESSIONAL" ? (
-                                  <Badge className="rounded-full border border-[#005EFF]/20 bg-[#EBF3FF] px-2 py-0 text-[10px] font-semibold text-[#005EFF] hover:bg-[#EBF3FF]">
-                                    Psicólogo
-                                  </Badge>
-                                ) : (
-                                  <Badge className="rounded-full border border-[#0D9488]/25 bg-[#ECFDFB] px-2 py-0 text-[10px] font-semibold text-[#0F766E] hover:bg-[#ECFDFB]">
-                                    Paciente
-                                  </Badge>
-                                )}
+                                <button
+                                  type="button"
+                                  title="Clique para alterar entre Psicólogo e Paciente"
+                                  onClick={() => {
+                                    setSelectedRole(u.role);
+                                    setRoleCrpInput(u.crpCode ?? "");
+                                    setRoleModalUser(u);
+                                  }}
+                                  className="cursor-pointer transition-opacity hover:opacity-80"
+                                >
+                                  {u.role === "PROFESSIONAL" ? (
+                                    <Badge className="rounded-full border border-[#005EFF]/20 bg-[#EBF3FF] px-2 py-0 text-[10px] font-semibold text-[#005EFF] hover:bg-[#EBF3FF]">
+                                      Psicólogo
+                                    </Badge>
+                                  ) : (
+                                    <Badge className="rounded-full border border-[#0D9488]/25 bg-[#ECFDFB] px-2 py-0 text-[10px] font-semibold text-[#0F766E] hover:bg-[#ECFDFB]">
+                                      Paciente
+                                    </Badge>
+                                  )}
+                                </button>
                               </div>
                               <div className="text-[11px] text-[#51607A]">{u.email}</div>
                             </TableCell>
@@ -1127,6 +1178,95 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                 </Button>
               )}
             </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Switch User Role (Psicólogo / Paciente) Modal */}
+      <Dialog
+        open={Boolean(roleModalUser)}
+        onOpenChange={(open) => !open && setRoleModalUser(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Alterar Perfil do Usuário</DialogTitle>
+            <DialogDescription>{roleModalUser ? `${roleModalUser.name} (${roleModalUser.email})` : ""}</DialogDescription>
+          </DialogHeader>
+
+          {roleModalUser && (
+            <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#0F1D3A]">Tag / tipo de conta</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRole("PROFESSIONAL")}
+                    className={`flex flex-col items-start rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-all cursor-pointer ${
+                      selectedRole === "PROFESSIONAL"
+                        ? "border-[#005EFF] bg-[#EBF3FF]/70 text-[#005EFF] ring-1 ring-[#005EFF]"
+                        : "border-[#DFE6F2] bg-white text-[#0F1D3A] hover:border-[#005EFF]/40"
+                    }`}
+                  >
+                    <span>Psicólogo</span>
+                    <span className="mt-0.5 text-[10px] font-normal text-[#51607A]">Acessa agenda, pacientes e prontuário</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRole("PATIENT")}
+                    className={`flex flex-col items-start rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-all cursor-pointer ${
+                      selectedRole === "PATIENT"
+                        ? "border-[#0D9488] bg-[#ECFDFB] text-[#0F766E] ring-1 ring-[#0D9488]"
+                        : "border-[#DFE6F2] bg-white text-[#0F1D3A] hover:border-[#0D9488]/40"
+                    }`}
+                  >
+                    <span>Paciente</span>
+                    <span className="mt-0.5 text-[10px] font-normal text-[#51607A]">Acessa apenas Portal do Paciente</span>
+                  </button>
+                </div>
+              </div>
+
+              {selectedRole === "PROFESSIONAL" && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-[#0F1D3A]">
+                    CRP {roleModalUser.crpCode ? "(atual preenchido — edite se quiser)" : "(obrigatório para liberar agenda)"}
+                  </label>
+                  <Input
+                    value={roleCrpInput}
+                    onChange={(e) => setRoleCrpInput(e.target.value.toUpperCase().slice(0, 16))}
+                    placeholder="06/123456"
+                    className="rounded-xl text-xs tabular-nums"
+                  />
+                </div>
+              )}
+
+              {selectedRole === "PATIENT" && roleModalUser.directoryListed && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  Ao alterar para Paciente, este perfil também será removido automaticamente da Vitrine pública.
+                </div>
+              )}
+            </div>
+          )}
+
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setRoleModalUser(null)}
+              className="rounded-xl text-xs"
+            >
+              Cancelar
+            </Button>
+            {roleModalUser && (
+              <Button
+                type="button"
+                disabled={busyUserId === roleModalUser.id}
+                onClick={handleUpdateUserRole}
+                className="gap-1.5 rounded-xl bg-[#005EFF] text-xs font-semibold text-white hover:bg-[#004AD4]"
+              >
+                {busyUserId === roleModalUser.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Salvar perfil ({selectedRole === "PROFESSIONAL" ? "Psicólogo" : "Paciente"})
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

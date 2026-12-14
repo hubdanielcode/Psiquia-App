@@ -10,15 +10,18 @@ import {
   adminSubscriptionOverrideSchema,
   adminToggleDirectorySchema,
   adminUpdateLeadStatusSchema,
+  adminUpdateUserRoleSchema,
   type AdminRevokeSessionInput,
   type AdminSubscriptionOverrideInput,
   type AdminToggleDirectoryInput,
   type AdminUpdateLeadStatusInput,
+  type AdminUpdateUserRoleInput,
 } from "@/lib/admin-validations";
+import { formatCrpRegistryLabel, normalizeCrpCode } from "@/lib/crp-validation";
 import type { PlatformAnalyticsInput } from "@/lib/analytics-utils";
 import { resolveUsdToBrlRate } from "@/lib/ai-pricing";
 import { isProSubscription, resolveActivePlan } from "@/lib/billing";
-import { canAccessProfessionalWorkspace, type AccountRole } from "@/lib/professional-access";
+import { canAccessProfessionalWorkspace, hasValidProfessionalCrp, type AccountRole } from "@/lib/professional-access";
 import { addDaysUTC3 } from "@/lib/date-utils";
 import type { LeadStatus } from "@/lib/directory-utils";
 import { isServerGeminiConfigured } from "@/lib/gemini-env";
@@ -506,6 +509,132 @@ export async function adminUpdateUserSubscriptionAction(
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível atualizar a assinatura agora."),
+    };
+  }
+}
+
+/**
+ * Switches a user's account role between `PATIENT` and `PROFESSIONAL` from `/admin`.
+ * When promoting to `PROFESSIONAL`, ensures a valid Brazilian CRP code is present so
+ * `canAccessProfessionalWorkspace` unlocks immediately.
+ */
+export async function adminUpdateUserRoleAction(
+  input: AdminUpdateUserRoleInput
+): Promise<ActionResult<{ role: AccountRole; crpCode: string | null }>> {
+  const admin = await requireAdminSession();
+  if (!admin) {
+    return { success: false, message: "Acesso restrito a administradores." };
+  }
+
+  const parsed = adminUpdateUserRoleSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: parsed.error.issues[0]?.message ?? "Dados inválidos.",
+    };
+  }
+
+  try {
+    const targetUser = await prisma.user.findUnique({
+      where: { id: parsed.data.userId },
+      select: {
+        id: true,
+        scheduleConfig: {
+          select: {
+            crpCode: true,
+            professionalRegistry: true,
+          },
+        },
+      },
+    });
+
+    if (!targetUser) {
+      return { success: false, message: "Usuário não encontrado." };
+    }
+
+    if (parsed.data.role === "PROFESSIONAL") {
+      const providedCrp = parsed.data.crpCode ? normalizeCrpCode(parsed.data.crpCode) : null;
+      if (parsed.data.crpCode && parsed.data.crpCode.trim().length > 0 && !providedCrp) {
+        return {
+          success: false,
+          message: "Informe um CRP válido no formato XX/NNNNN (ex.: 06/123456).",
+        };
+      }
+
+      const existingValid = hasValidProfessionalCrp(targetUser.scheduleConfig);
+      const effectiveCrp = providedCrp ?? targetUser.scheduleConfig?.crpCode ?? null;
+
+      if (!providedCrp && !existingValid) {
+        return {
+          success: false,
+          message: "Para definir o perfil como Psicólogo, informe um CRP válido (ex.: 06/123456).",
+        };
+      }
+
+      await prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: parsed.data.userId },
+          data: { role: "PROFESSIONAL" },
+        });
+        if (providedCrp) {
+          const registryLabel = formatCrpRegistryLabel(providedCrp);
+          await tx.clinicScheduleConfig.upsert({
+            where: { userId: parsed.data.userId },
+            create: {
+              userId: parsed.data.userId,
+              crpCode: providedCrp,
+              professionalRegistry: registryLabel,
+            },
+            update: {
+              crpCode: providedCrp,
+              professionalRegistry: registryLabel,
+            },
+          });
+        }
+      });
+
+      revalidatePath("/admin");
+      revalidatePath("/painel");
+      revalidatePath("/consultas");
+      revalidatePath("/perfil");
+      revalidatePath("/psicologos");
+
+      return {
+        success: true,
+        message: "Perfil atualizado para Psicólogo com sucesso.",
+        data: { role: "PROFESSIONAL", crpCode: effectiveCrp },
+      };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: parsed.data.userId },
+        data: { role: "PATIENT" },
+      });
+      if (targetUser.scheduleConfig) {
+        await tx.clinicScheduleConfig.update({
+          where: { userId: parsed.data.userId },
+          data: { directoryListed: false },
+        });
+      }
+    });
+
+    revalidatePath("/admin");
+    revalidatePath("/painel");
+    revalidatePath("/consultas");
+    revalidatePath("/perfil");
+    revalidatePath("/psicologos");
+
+    return {
+      success: true,
+      message: "Perfil atualizado para Paciente com sucesso.",
+      data: { role: "PATIENT", crpCode: targetUser.scheduleConfig?.crpCode ?? null },
+    };
+  } catch (error) {
+    logSafeError("adminUpdateUserRoleAction", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível alterar o perfil do usuário agora."),
     };
   }
 }

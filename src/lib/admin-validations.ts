@@ -27,6 +27,16 @@ export const adminToggleDirectorySchema = z.object({
 
 export type AdminToggleDirectoryInput = z.infer<typeof adminToggleDirectorySchema>;
 
+export const adminUpdateUserRoleSchema = z.object({
+  userId: z.string().uuid("Identificador de usuário inválido."),
+  role: z.enum(["PATIENT", "PROFESSIONAL"], {
+    errorMap: () => ({ message: "Selecione um perfil válido (Paciente ou Psicólogo)." }),
+  }),
+  crpCode: z.string().trim().max(24).optional().nullable(),
+});
+
+export type AdminUpdateUserRoleInput = z.infer<typeof adminUpdateUserRoleSchema>;
+
 export const adminUpdateLeadStatusSchema = z.object({
   leadId: z.string().uuid("Identificador do lead inválido."),
   status: z.enum(LEAD_STATUSES, {

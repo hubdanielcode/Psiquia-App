@@ -15,6 +15,7 @@ import {
   adminRevokeSessionSchema,
   adminSubscriptionOverrideSchema,
   adminUpdateLeadStatusSchema,
+  adminUpdateUserRoleSchema,
   buildAdminLeadsCsv,
   sanitizeAdminCsvCell,
 } from "../admin-validations";
@@ -204,6 +205,21 @@ describe("admin-validations", () => {
         userId: validUuid,
         action: "GRANT_ULTRA",
         durationDays: 365,
+      }).success,
+      true
+    );
+    assert.equal(
+      adminUpdateUserRoleSchema.safeParse({
+        userId: validUuid,
+        role: "PROFESSIONAL",
+        crpCode: "06/123456",
+      }).success,
+      true
+    );
+    assert.equal(
+      adminUpdateUserRoleSchema.safeParse({
+        userId: validUuid,
+        role: "PATIENT",
       }).success,
       true
     );
