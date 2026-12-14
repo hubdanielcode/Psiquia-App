@@ -15,16 +15,16 @@ const buttonVariants = cva(
         destructive:
           "bg-[#C62828] text-[#FFFFFF] hover:bg-[#AD2020]",
         outline:
-          "border border-[#DFE6F2] bg-[#FFFFFF] text-[#0F1D3A] shadow-[var(--shadow-sm)] hover:border-[#C2D1E8] hover:bg-[#F5F8FD]",
+          "border border-[#DFE6F2] bg-[#FFFFFF] text-[#0F1D3A] shadow-[var(--shadow-sm)] hover:border-[#C2D1E8] hover:bg-[#F5F8FD] dark:border-[#243047] dark:bg-[#111827] dark:text-[#F1F5F9] dark:hover:border-[#3B5075] dark:hover:bg-[#1A2335]",
         secondary:
-          "bg-[#EBF0F8] text-[#0F1D3A] hover:bg-[#DFE6F2]",
+          "bg-[#EBF0F8] text-[#0F1D3A] hover:bg-[#DFE6F2] dark:bg-[#1A2335] dark:text-[#F1F5F9] dark:hover:bg-[#243047]",
         ghost:
-          "text-[#51607A] hover:bg-[#EBF0F8]/80 hover:text-[#0F1D3A]",
+          "text-[#51607A] hover:bg-[#EBF0F8]/80 hover:text-[#0F1D3A] dark:text-[#94A3B8] dark:hover:bg-[#1A2335] dark:hover:text-[#F1F5F9]",
         purpleGhost:
-          "text-[#005EFF] hover:bg-[#EBF3FF]",
+          "text-[#005EFF] hover:bg-[#EBF3FF] dark:text-[#60A5FA] dark:hover:bg-[#3B82F6]/15",
         blueGhost:
-          "text-[#005EFF] hover:bg-[#EBF3FF]",
-        link: "text-[#005EFF] underline-offset-4 hover:underline",
+          "text-[#005EFF] hover:bg-[#EBF3FF] dark:text-[#60A5FA] dark:hover:bg-[#3B82F6]/15",
+        link: "text-[#005EFF] underline-offset-4 hover:underline dark:text-[#60A5FA]",
       },
       size: {
         default: "h-10 px-4 py-2",
