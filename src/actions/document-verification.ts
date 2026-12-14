@@ -11,10 +11,13 @@ import {
   normalizeSha256Hex,
   verifySha256Match,
 } from "@/lib/clinical-documents-security";
-import { renderStoredClinicalDocumentPdfWithIntegrity } from "@/lib/clinical-documents-pdf.server";
+import {
+  computeStoredClinicalDocumentFingerprint,
+  renderStoredClinicalDocumentPdfWithIntegrity,
+} from "@/lib/clinical-documents-pdf.server";
 import { formatCrpRegistryLabel } from "@/lib/crp-validation";
 import { formatDateDDMMYY, getUTC3Parts } from "@/lib/date-utils";
-import { checkRateLimit, formatRateLimitMessage, getClientIpFromHeaders } from "@/lib/rate-limit";
+import { checkDistributedRateLimit, formatRateLimitMessage, getClientIpFromHeaders } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/log-safe-error";
 import type { ActionResult } from "@/actions/auth";
 
@@ -89,7 +92,7 @@ export async function lookupPublicDocumentVerificationAction(
 
   const reqHeaders = await headers();
   const ip = getClientIpFromHeaders(reqHeaders);
-  const rate = checkRateLimit(`doc-verify-lookup:${ip}`, {
+  const rate = await checkDistributedRateLimit(`doc-verify-lookup:${ip}`, {
     limit: 30,
     windowMs: 15 * 60_000,
   });
@@ -110,7 +113,7 @@ export async function lookupPublicDocumentVerificationAction(
     }
 
     const configRow = doc.user.scheduleConfig;
-    const rendered = renderStoredClinicalDocumentPdfWithIntegrity(
+    const { shortFingerprint } = computeStoredClinicalDocumentFingerprint(
       doc,
       configRow,
       doc.user.name ?? "Psicólogo(a)",
@@ -140,7 +143,7 @@ export async function lookupPublicDocumentVerificationAction(
         professionalRegistry: registry,
         issuedAtFormatted: formatDateTimeUTC3(doc.issuedAt),
         revokedAtFormatted: doc.revokedAt ? formatDateTimeUTC3(doc.revokedAt) : null,
-        shortFingerprint: rendered.shortFingerprint,
+        shortFingerprint,
       },
     };
   } catch (error) {
@@ -178,7 +181,7 @@ export async function verifyClinicalDocumentPdfHashAction(input: {
 
   const reqHeaders = await headers();
   const ip = getClientIpFromHeaders(reqHeaders);
-  const rate = checkRateLimit(`doc-verify-hash:${ip}`, {
+  const rate = await checkDistributedRateLimit(`doc-verify-hash:${ip}`, {
     limit: 20,
     windowMs: 15 * 60_000,
   });

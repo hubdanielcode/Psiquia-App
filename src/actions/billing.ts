@@ -161,8 +161,12 @@ export async function createCheckoutSessionAction(input: {
     const stripe = getStripe();
     const baseUrl = getAppBaseUrl();
 
-    // Prevent double-subscribing: active Pro subscribers with a real Stripe customer manage/switch plans via Stripe Customer Portal
-    if (isRealStripeCustomerId(user.subscription?.stripeCustomerId) && isProSubscription(user.subscription)) {
+    // Prevent double-subscribing: active Stripe-managed subscribers switch plans via Stripe Customer Portal
+    if (
+      isRealStripeCustomerId(user.subscription?.stripeCustomerId) &&
+      Boolean(user.subscription?.stripeSubscriptionId) &&
+      isProSubscription(user.subscription)
+    ) {
       const portal = await stripe.billingPortal.sessions.create({
         customer: user.subscription.stripeCustomerId,
         return_url: `${baseUrl}/planos`,

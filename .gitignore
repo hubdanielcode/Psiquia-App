@@ -30,3 +30,7 @@ next-env.d.ts
 
 # prisma generated client
 /src/generated/prisma
+
+# local editor / extension files
+.vscode/
+.github/instructions/postman-*.instructions.md

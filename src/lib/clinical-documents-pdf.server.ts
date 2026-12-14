@@ -51,6 +51,50 @@ export interface RenderedClinicalDocumentWithIntegrity {
 }
 
 /**
+ * Computes only the canonical SHA-256 content fingerprint for a stored encrypted `ClinicalDocument`,
+ * avoiding QR Code and PDF byte generation when only public verification metadata is needed.
+ */
+export function computeStoredClinicalDocumentFingerprint(
+  doc: StoredClinicalDocumentForPdf,
+  configRow: StoredClinicConfigForPdf | null,
+  fallbackProfessionalName: string,
+): { contentFingerprint: string; shortFingerprint: string } {
+  const decryptedJson = decryptClinicalText(
+    {
+      encryptedContent: doc.encryptedPayload,
+      iv: doc.iv,
+      authTag: doc.authTag,
+    },
+    `clinical-doc:${doc.userId}:${doc.patientId}`,
+  );
+  const payload = JSON.parse(decryptedJson) as ClinicalDocumentPayload;
+
+  const registry = configRow?.crpCode
+    ? formatCrpRegistryLabel(configRow.crpCode)
+    : configRow?.professionalRegistry ?? null;
+  const professionalName = configRow?.clinicName || fallbackProfessionalName || "Psicólogo(a)";
+
+  const contentFingerprint = computeClinicalDocumentFingerprint({
+    documentCode: doc.documentCode,
+    documentType: doc.documentType,
+    title: doc.title,
+    professionalName,
+    professionalRegistry: registry,
+    professionalCpf: configRow?.professionalCpf ?? null,
+    patientName: doc.patient.name,
+    patientCpf: doc.patient.cpf ?? null,
+    sessionDate: doc.sessionDate,
+    issuedAt: doc.issuedAt,
+    payload,
+  });
+
+  return {
+    contentFingerprint,
+    shortFingerprint: formatShortFingerprint(contentFingerprint),
+  };
+}
+
+/**
  * Single server-side source of truth that decrypts an encrypted `ClinicalDocument`,
  * embeds its scannable QR Code + SHA-256 authenticity seal, and returns both the PDF
  * buffer and its cryptographic integrity hashes.
