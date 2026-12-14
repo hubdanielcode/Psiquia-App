@@ -1,5 +1,7 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { getPublicBookingPageData, recordPublicProfileView } from "@/actions/booking";
@@ -10,6 +12,8 @@ import { getAppBaseUrl } from "@/lib/stripe";
 
 export const dynamic = "force-dynamic";
 
+const getCachedPublicBookingPageData = cache((slug: string) => getPublicBookingPageData(slug));
+
 interface PublicBookingPageProps {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ origem?: string; src?: string; pagamento?: string; payment?: string }>;
@@ -17,7 +21,7 @@ interface PublicBookingPageProps {
 
 export async function generateMetadata({ params }: PublicBookingPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const data = await getPublicBookingPageData(slug);
+  const data = await getCachedPublicBookingPageData(slug);
 
   if (!data) {
     return {
@@ -54,7 +58,7 @@ export async function generateMetadata({ params }: PublicBookingPageProps): Prom
 export default async function PublicBookingPage({ params, searchParams }: PublicBookingPageProps) {
   const [{ slug }, sp, session] = await Promise.all([params, searchParams, auth()]);
   const [data, bookingUser, reviewsSummary] = await Promise.all([
-    getPublicBookingPageData(slug),
+    getCachedPublicBookingPageData(slug),
     session?.user?.id
       ? prisma.user.findUnique({
           where: { id: session.user.id },
@@ -77,7 +81,7 @@ export default async function PublicBookingPage({ params, searchParams }: Public
       : rawPayment === "cancelado" || rawPayment === "cancelled"
         ? "cancelled"
         : null;
-  await recordPublicProfileView(data.slug);
+  after(() => recordPublicProfileView(data.slug));
 
   const jsonLd = buildProfessionalJsonLd({
     displayName: data.displayName,

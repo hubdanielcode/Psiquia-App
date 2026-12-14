@@ -107,10 +107,19 @@ export function VirtualAssistantDrawer({
   const [isThinking, setIsThinking] = React.useState(false);
   const [executingActionMsgId, setExecutingActionMsgId] = React.useState<string | null>(null);
   const chatEndRef = React.useRef<HTMLDivElement | null>(null);
+  const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => {
+    if (!open) return;
+    setNow(new Date());
     const interval = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(interval);
+  }, [open]);
+
+  React.useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
   }, []);
 
   React.useEffect(() => {
@@ -165,7 +174,8 @@ export function VirtualAssistantDrawer({
       await navigator.clipboard.writeText(text);
       setCopiedId(key);
       toast.success(successLabel);
-      setTimeout(() => setCopiedId(null), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedId(null), 2000);
     } catch {
       toast.error("Não foi possível copiar para a área de transferência.");
     }
@@ -426,7 +436,7 @@ export function VirtualAssistantDrawer({
 
               {chatMessages.length === 0 ? (
                 <div className="space-y-4">
-                  <div className="rounded-2xl border border-[#005EFF]/20 bg-[#005EFF]/4 p-4">
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#005EFF]/20 bg-[#005EFF]/4 p-4">
                     <p className="text-xs font-bold uppercase tracking-wider text-[#005EFF]">Copiloto IA • Gemini</p>
                     <p className="mt-1.5 text-sm leading-relaxed text-[#282828]">
                       Pergunte sobre seus horários livres, faturamento do mês ou peça para <strong>agendar</strong>, <strong>reagendar</strong> ou{" "}
@@ -541,7 +551,7 @@ export function VirtualAssistantDrawer({
                       className={`flex flex-col gap-2 ${msg.role === "user" ? "items-end" : "items-start"}`}
                     >
                       <div
-                        className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap selection:text-[#FFFFFF] ${
+                        className={`discreet-blur max-w-[90%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap selection:text-[#FFFFFF] ${
                           msg.role === "user"
                             ? "bg-[#005EFF] text-[#FFFFFF] selection:bg-[#07163B]"
                             : "border border-[#DFE6F2] bg-[#FFFFFF] text-[#0F1D3A] selection:bg-[#005EFF]"
@@ -582,8 +592,8 @@ export function VirtualAssistantDrawer({
                           <div className="text-xs text-[#282828] space-y-0.5">
                             {msg.proposedAction.type === "create_appointment" && (
                               <>
-                                <p className="font-bold">{msg.proposedAction.name}</p>
-                                <p className="text-[#282828]/70">
+                                <p className="discreet-blur font-bold">{msg.proposedAction.name}</p>
+                                <p className="discreet-blur text-[#282828]/70">
                                   {msg.proposedAction.dateFormatted} às {formatHourLabel(msg.proposedAction.hour)}
                                   {typeof msg.proposedAction.priceCents === "number" && msg.proposedAction.priceCents > 0
                                     ? ` • ${formatBRL(msg.proposedAction.priceCents)}`
@@ -594,7 +604,7 @@ export function VirtualAssistantDrawer({
                             )}
                             {msg.proposedAction.type === "reschedule_appointment" && (
                               <>
-                                <p className="font-bold">{msg.proposedAction.patientName}</p>
+                                <p className="discreet-blur font-bold">{msg.proposedAction.patientName}</p>
                                 <p className="text-[#282828]/70">
                                   Novo horário: {msg.proposedAction.newDateFormatted} às {formatHourLabel(msg.proposedAction.newHour)}
                                 </p>
@@ -602,7 +612,7 @@ export function VirtualAssistantDrawer({
                             )}
                             {msg.proposedAction.type === "mark_paid" && (
                               <p>
-                                agendar sessão de <strong>{msg.proposedAction.patientName}</strong> como paga.
+                                Marcar sessão de <strong className="discreet-blur">{msg.proposedAction.patientName}</strong> como paga.
                               </p>
                             )}
                           </div>
@@ -649,10 +659,10 @@ export function VirtualAssistantDrawer({
                           <div className="flex items-center justify-between">
                             <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">
                               <MessageCircle className="h-3.5 w-3.5" />
-                              WhatsApp • {msg.whatsappDraft.patientName}
+                              WhatsApp • <span className="discreet-blur">{msg.whatsappDraft.patientName}</span>
                             </span>
                           </div>
-                          <p className="rounded-lg bg-[#FFFFFF] p-2.5 text-xs leading-relaxed text-[#282828] border border-emerald-100">
+                          <p className="discreet-blur rounded-lg bg-[#FFFFFF] p-2.5 text-xs leading-relaxed text-[#282828] border border-emerald-100">
                             {msg.whatsappDraft.message}
                           </p>
                           <div className="flex items-center gap-2">
@@ -761,9 +771,9 @@ export function VirtualAssistantDrawer({
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-2xl bg-[#282828] px-4 py-3.5 text-[#FFFFFF]">
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#005EFF]/20 bg-[#005EFF]/4 p-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FFFFFF]/65">Total pendente geral</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#282828]/80">Total pendente geral</p>
                 <p className="discreet-blur mt-0.5 text-xl font-extrabold tabular-nums">{formatBRL(finance.totalPendingCents)}</p>
               </div>
               <Badge

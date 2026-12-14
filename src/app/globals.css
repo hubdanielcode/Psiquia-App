@@ -170,3 +170,18 @@ html[data-discreet="true"] .discreet-blur {
   filter: blur(6px);
   user-select: none;
 }
+
+/* Mobile & installed PWA (standalone) refinements */
+@media (max-width: 768px) {
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: none;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

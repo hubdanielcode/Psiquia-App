@@ -211,7 +211,7 @@ export default async function LandingPage() {
 
             {/* Dual-Audience Entry Cards */}
             <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
-              <div className="flex flex-col justify-between rounded-2xl border border-[#0D9488]/30 bg-white/95 p-4 shadow-var(--shadow-sm) transition-all hover:border-[#0D9488]/55 hover:shadow-var(--shadow-md)">
+              <div className="flex flex-col justify-between rounded-2xl border border-[#0D9488]/30 bg-white/95 p-4 shadow-(--shadow-sm) transition-all hover:border-[#0D9488]/55 hover:shadow-(--shadow-md)">
                 <div className="space-y-1">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0F766E]">
                     <HeartHandshake className="h-3.5 w-3.5" />
@@ -233,7 +233,7 @@ export default async function LandingPage() {
                 </Button>
               </div>
 
-              <div className="flex flex-col justify-between rounded-2xl border border-[#005EFF]/25 bg-white/95 p-4 shadow-var(--shadow-sm) transition-all hover:border-[#005EFF]/50 hover:shadow-var(--shadow-md)">
+              <div className="flex flex-col justify-between rounded-2xl border border-[#005EFF]/25 bg-white/95 p-4 shadow-(--shadow-sm) transition-all hover:border-[#005EFF]/50 hover:shadow-(--shadow-md)">
                 <div className="space-y-1">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#005EFF]">
                     <CalendarClock className="h-3.5 w-3.5" />
@@ -310,7 +310,7 @@ export default async function LandingPage() {
 
               return (
                 <StaggerItem key={item.id}>
-                  <div className="h-full rounded-2xl border border-[#DFE6F2] bg-[#F5F8FD]/60 p-6 transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#C2D1E8] hover:bg-white hover:shadow-var(--shadow-md)">
+                  <div className="h-full rounded-2xl border border-[#DFE6F2] bg-[#F5F8FD]/60 p-6 transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#C2D1E8] hover:bg-white hover:shadow-(--shadow-md)">
                     <div className={`flex h-10 w-10 items-center justify-center rounded-[10px] ${iconBoxClass}`}>
                       <Icon className="h-5 w-5" />
                     </div>
@@ -401,7 +401,7 @@ export default async function LandingPage() {
               <StaggerItem key={feature.id}>
                 <div
                   id={feature.id === "assistente" ? "assistente" : undefined}
-                  className="h-full rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] p-6 shadow-var(--shadow-sm) transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#C2D1E8] hover:shadow-var(--shadow-md)"
+                  className="h-full rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] p-6 shadow-(--shadow-sm) transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#C2D1E8] hover:shadow-(--shadow-md)"
                 >
                   <div className={`flex h-10 w-10 items-center justify-center rounded-[10px] ${iconBoxClass}`}>
                     <Icon className="h-5 w-5" />
@@ -439,7 +439,7 @@ export default async function LandingPage() {
           <StaggerGroup className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
             {TESTIMONIALS.map((item) => (
               <StaggerItem key={item.author}>
-                <figure className="flex h-full flex-col justify-between rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] p-5 shadow-var(--shadow-sm)">
+                <figure className="flex h-full flex-col justify-between rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] p-5 shadow-(--shadow-sm)">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <Badge
@@ -493,7 +493,7 @@ export default async function LandingPage() {
 
               return (
                 <StaggerItem key={pillar.title}>
-                  <div className="flex h-full flex-col rounded-2xl border border-[#DFE6F2] bg-[#F5F8FD]/60 p-5 shadow-var(--shadow-sm)">
+                  <div className="flex h-full flex-col rounded-2xl border border-[#DFE6F2] bg-[#F5F8FD]/60 p-5 shadow-(--shadow-sm)">
                     <div className={`flex h-10 w-10 items-center justify-center rounded-[10px] ${iconBoxClass}`}>
                       <Icon className="h-5 w-5" />
                     </div>

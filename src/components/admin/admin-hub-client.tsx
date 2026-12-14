@@ -35,14 +35,25 @@ import {
   type AdminLeadRowDTO,
   type AdminUserRowDTO,
 } from "@/actions/admin";
+import dynamic from "next/dynamic";
 import { AdminCrpQueueClient } from "@/components/admin/admin-crp-queue-client";
 import {
-  AnalyticsAreaChart,
-  AnalyticsBarChart,
-  AnalyticsDonutChart,
   AnalyticsKpiCard,
   AnalyticsRangeSelector,
 } from "@/components/analytics/analytics-charts";
+
+const AnalyticsAreaChart = dynamic(
+  () => import("@/components/analytics/analytics-charts").then((m) => m.AnalyticsAreaChart),
+  { ssr: false },
+);
+const AnalyticsBarChart = dynamic(
+  () => import("@/components/analytics/analytics-charts").then((m) => m.AnalyticsBarChart),
+  { ssr: false },
+);
+const AnalyticsDonutChart = dynamic(
+  () => import("@/components/analytics/analytics-charts").then((m) => m.AnalyticsDonutChart),
+  { ssr: false },
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -67,7 +78,6 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
   const [activeTab, setActiveTab] = React.useState("overview");
   const [range, setRange] = React.useState<AnalyticsRange>("30d");
   const [usdRateInput, setUsdRateInput] = React.useState(initialData.defaultUsdToBrlRate.toFixed(2));
-  const [refreshing, setRefreshing] = React.useState(false);
 
   // Local mutable state for optimistic admin actions
   const [users, setUsers] = React.useState<AdminUserRowDTO[]>(initialData.users);
@@ -123,10 +133,12 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
     return leads.filter((l) => l.status === leadStatusFilter);
   }, [leads, leadStatusFilter]);
 
+  const [isRefreshing, startRefreshTransition] = React.useTransition();
+
   const handleRefresh = () => {
-    setRefreshing(true);
-    router.refresh();
-    window.setTimeout(() => setRefreshing(false), 600);
+    startRefreshTransition(() => {
+      router.refresh();
+    });
   };
 
   const handleSubscriptionAction = async (user: AdminUserRowDTO, action: "GRANT_PRO" | "REVOKE_PRO") => {
@@ -261,7 +273,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
             onClick={handleRefresh}
             className="h-9 gap-1.5 rounded-xl border-[#DFE6F2] bg-white text-xs font-semibold"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
             Atualizar
           </Button>
         </div>

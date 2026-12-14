@@ -114,14 +114,17 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return patients;
+    const digits = q.replace(/\D/g, "");
     return patients.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
         (p.phone && p.phone.toLowerCase().includes(q)) ||
-        (p.cpf && p.cpf.includes(q.replace(/\D/g, ""))) ||
+        (digits.length > 0 && p.cpf && p.cpf.includes(digits)) ||
         (p.email && p.email.toLowerCase().includes(q)),
     );
   }, [patients, search]);
+
+  const historyReqIdRef = React.useRef(0);
 
   const openCreate = () => {
     setEditing(null);
@@ -160,13 +163,19 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
     if (!isValidFullName(name)) {
       clientErrors.name = ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."];
     }
-    if (phone.trim().length > 0 && !isValidPhoneBR(phone)) {
+    if (!phone.trim()) {
+      clientErrors.phone = ["O WhatsApp do paciente é obrigatório."];
+    } else if (!isValidPhoneBR(phone)) {
       clientErrors.phone = ["Informe um WhatsApp válido com DDD (ex: (00) 90000-0000)."];
     }
-    if (cpf.trim().length > 0 && !isValidCPF(cpf)) {
+    if (!cpf.trim()) {
+      clientErrors.cpf = ["O CPF do paciente é obrigatório."];
+    } else if (!isValidCPF(cpf)) {
       clientErrors.cpf = ["CPF inválido. Confira os 11 dígitos."];
     }
-    if (email.trim().length > 0 && !isValidEmail(email)) {
+    if (!email.trim()) {
+      clientErrors.email = ["O e-mail do paciente é obrigatório."];
+    } else if (!isValidEmail(email)) {
       clientErrors.email = ["Informe um e-mail válido."];
     }
 
@@ -186,9 +195,9 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
     try {
       const payload = {
         name,
-        phone: phone.trim() || null,
-        email: email.trim() || null,
-        cpf: cpf.trim() || null,
+        phone: phone.trim(),
+        email: email.trim(),
+        cpf: cpf.trim(),
         defaultPriceCents: parsedPrice.cents,
         packageCredits: creditsNum,
         packageTotal: editing ? Math.max(editing.packageTotal, creditsNum) : creditsNum,
@@ -251,6 +260,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
   };
 
   const handleOpenHistory = async (patient: PatientDTO, initialTab: "sessions" | "notes" | "documents" = "sessions") => {
+    const reqId = ++historyReqIdRef.current;
     setSheetTab(initialTab);
     setHistoryOpen(true);
     setHistoryLoading(true);
@@ -268,6 +278,9 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
         isPro ? listClinicalDocumentsForPatientAction(patient.id) : Promise.resolve(null),
       ]);
 
+      // Ignore stale responses if the clinician closed or switched to another patient mid-flight.
+      if (reqId !== historyReqIdRef.current) return;
+
       if (!historyRes.success || !historyRes.data) {
         toast.error(historyRes.message);
         setHistoryOpen(false);
@@ -282,10 +295,13 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
         setWhatsappCloudConfigured(docsRes.data.whatsappCloudConfigured);
       }
     } catch (error) {
+      if (reqId !== historyReqIdRef.current) return;
       toast.error(getFriendlyErrorMessage(error, "Erro ao carregar histórico."));
       setHistoryOpen(false);
     } finally {
-      setHistoryLoading(false);
+      if (reqId === historyReqIdRef.current) {
+        setHistoryLoading(false);
+      }
     }
   };
 
@@ -604,7 +620,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
             className="space-y-4 pt-1"
           >
             <div className="space-y-1.5">
-              <Label htmlFor="p-name">Nome completo</Label>
+              <Label htmlFor="p-name">Nome completo *</Label>
               <div className="relative">
                 <User className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
                 <Input
@@ -637,30 +653,40 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="p-phone">WhatsApp (opcional)</Label>
+                <Label htmlFor="p-phone">WhatsApp *</Label>
                 <Input
                   id="p-phone"
                   type="tel"
                   inputMode="tel"
                   value={phone}
-                  onChange={(e) => setPhone(masks.phoneNumber(e.target.value))}
+                  onChange={(e) => {
+                    setPhone(masks.phoneNumber(e.target.value));
+                    if (fieldErrors.phone) setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                  }}
+                  aria-invalid={Boolean(fieldErrors.phone?.[0])}
                   placeholder="(00) 90000-0000"
                   maxLength={15}
                   className="tabular-nums"
+                  required
                 />
                 {fieldErrors.phone?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.phone[0]}</p>}
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="p-cpf">CPF (opcional — para recibos)</Label>
+                <Label htmlFor="p-cpf">CPF *</Label>
                 <Input
                   id="p-cpf"
                   inputMode="numeric"
                   value={cpf}
-                  onChange={(e) => setCpf(masks.cpf(e.target.value))}
+                  onChange={(e) => {
+                    setCpf(masks.cpf(e.target.value));
+                    if (fieldErrors.cpf) setFieldErrors((prev) => ({ ...prev, cpf: undefined }));
+                  }}
+                  aria-invalid={Boolean(fieldErrors.cpf?.[0])}
                   placeholder="000.000.000-00"
                   maxLength={14}
                   className="tabular-nums"
+                  required
                 />
                 {fieldErrors.cpf?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.cpf[0]}</p>}
               </div>
@@ -700,14 +726,19 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="p-email">E-mail (opcional)</Label>
+              <Label htmlFor="p-email">E-mail *</Label>
               <Input
                 id="p-email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(masks.email(e.target.value))}
+                onChange={(e) => {
+                  setEmail(masks.email(e.target.value));
+                  if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                }}
+                aria-invalid={Boolean(fieldErrors.email?.[0])}
                 placeholder="paciente@email.com"
                 maxLength={120}
+                required
               />
               {fieldErrors.email?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.email[0]}</p>}
             </div>
@@ -764,11 +795,14 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
       {/* Patient Session History & Encrypted Prontuário Sheet */}
       <Sheet
         open={historyOpen}
-        onOpenChange={setHistoryOpen}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) historyReqIdRef.current += 1;
+          setHistoryOpen(nextOpen);
+        }}
       >
         <SheetContent className="p-0 sm:max-w-lg">
           <SheetHeader className="bg-[#FFFFFF] pb-3">
-            <SheetTitle>{historyData?.patient.name ?? "Prontuário do Paciente"}</SheetTitle>
+            <SheetTitle className="discreet-blur">{historyData?.patient.name ?? "Prontuário do Paciente"}</SheetTitle>
             <SheetDescription>Histórico de sessões e evoluções clínicas criptografadas (LGPD / CFP)</SheetDescription>
 
             <Tabs
@@ -817,24 +851,6 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                 <div className="space-y-2.5">
                   {historyData.appointments.map((appt) => {
                     const dateObj = new Date(appt.date);
-                    const handleRevokeDocument = async (documentId: string) => {
-                      setRevokingDocId(documentId);
-                      try {
-                        const res = await revokeClinicalDocumentAction(documentId);
-                        if (!res.success) {
-                          toast.error(res.message);
-                          return;
-                        }
-                        toast.success(res.message);
-                        setClinicalDocs((prev) =>
-                          prev.map((d) => (d.id === documentId ? { ...d, status: "REVOKED", revokedAt: new Date().toISOString() } : d)),
-                        );
-                      } catch (error) {
-                        toast.error(getFriendlyErrorMessage(error, "Erro ao revogar documento."));
-                      } finally {
-                        setRevokingDocId(null);
-                      }
-                    };
 
                     return (
                       <div
@@ -847,7 +863,9 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                           </p>
                           <p className="text-xs text-[#282828]/60">
                             {appt.durationMinutes} min
-                            {typeof appt.priceCents === "number" && appt.priceCents > 0 ? ` • ${formatBRL(appt.priceCents)}` : ""}
+                            {typeof appt.priceCents === "number" && appt.priceCents > 0 ? (
+                              <span className="discreet-blur">{` • ${formatBRL(appt.priceCents)}`}</span>
+                            ) : null}
                           </p>
                         </div>
                         <Badge
@@ -1111,7 +1129,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <p className="text-sm font-semibold text-[#0F1D3A]">{note.title}</p>
+                            <p className="discreet-blur text-sm font-semibold text-[#0F1D3A]">{note.title}</p>
                             <p className="text-[11px] font-semibold text-[#005EFF] tabular-nums">{formatDateDDMMYY(new Date(note.sessionDate))}</p>
                           </div>
                           <Button
@@ -1125,7 +1143,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
-                        <p className="whitespace-pre-wrap text-xs leading-relaxed text-[#282828]/85">{note.content}</p>
+                        <p className="discreet-blur whitespace-pre-wrap text-xs leading-relaxed text-[#282828]/85">{note.content}</p>
                       </div>
                     ))}
                   </div>

@@ -29,6 +29,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CityCombobox } from "@/components/ui/city-combobox";
+import { isValidBrazilCity } from "@/lib/brazil-cities";
 import { formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
 import { BRAZIL_UF_LIST, DIRECTORY_APPROACHES, DIRECTORY_SPECIALTIES, type DirectoryModality } from "@/lib/directory-utils";
 import { masks } from "@/lib/masks";
@@ -563,13 +565,12 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
                 >
                   Cidade
                 </Label>
-                <Input
+                <CityCombobox
                   id="prof-city"
                   value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  placeholder="Ex: São Paulo, Belo Horizonte, Salvador"
-                  className="h-10 rounded-xl"
-                  maxLength={60}
+                  onChange={setCity}
+                  uf={state === "NONE" ? null : state}
+                  placeholder="Escolha ou digite a cidade"
                 />
               </div>
 
@@ -577,7 +578,12 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
                 <Label className="text-xs font-semibold text-[#0F1D3A]">Estado</Label>
                 <Select
                   value={state}
-                  onValueChange={setState}
+                  onValueChange={(nextUf) => {
+                    setState(nextUf);
+                    if (nextUf !== "NONE" && city && !isValidBrazilCity(city, nextUf)) {
+                      setCity("");
+                    }
+                  }}
                 >
                   <SelectTrigger className="h-10 w-full rounded-xl">
                     <div className="flex min-w-0 items-center gap-2">

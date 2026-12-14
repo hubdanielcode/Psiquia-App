@@ -27,6 +27,8 @@ interface DirectoryPageProps {
     modality?: string;
     estado?: string;
     state?: string;
+    cidade?: string;
+    city?: string;
   }>;
 }
 
@@ -51,6 +53,7 @@ export default async function PublicDirectoryPage({ searchParams }: DirectoryPag
         initialSpecialty={params.especialidade ?? params.specialty ?? "ALL"}
         initialModality={params.modalidade ?? params.modality ?? "ALL"}
         initialState={params.estado ?? params.state ?? "ALL"}
+        initialCity={params.cidade ?? params.city ?? ""}
         joinDirectoryHref={joinDirectoryHref}
       />
     </div>

@@ -136,13 +136,13 @@ export function PatientPortalClient({ userName, appointments, documents }: Patie
 
       {activeTab === "documents" ? (
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#7A00AA]">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#005EFF]">
             Laudos, Atestados, Encaminhamentos e Declarações ({documents.length})
           </h2>
 
           {documents.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#E4E2EE] bg-white p-8 text-center">
-              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#7A00AA]/10 text-[#7A00AA]">
+              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#005EFF]/10 text-[#005EFF]">
                 <FileText className="h-5 w-5" />
               </div>
               <h3 className="mt-3 text-base font-semibold text-[#1E1B29]">Nenhum documento disponível ainda</h3>
@@ -183,7 +183,7 @@ export function PatientPortalClient({ userName, appointments, documents }: Patie
                     <Button
                       asChild
                       size="sm"
-                      className="h-9 shrink-0 gap-1.5 rounded-xl bg-[#7A00AA] px-4 text-xs font-semibold text-white hover:bg-[#620089]"
+                      className="h-9 shrink-0 gap-1.5 rounded-xl bg-[#005EFF] px-4 text-xs font-semibold text-white hover:bg-[#004BCE]"
                     >
                       <a
                         href={`/api/patient/documents/${doc.id}/pdf`}
@@ -203,11 +203,11 @@ export function PatientPortalClient({ userName, appointments, documents }: Patie
       ) : (
         <>
           <section className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#7A00AA]">Próximas sessões ({upcoming.length})</h2>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#005EFF]">Próximas sessões ({upcoming.length})</h2>
 
             {upcoming.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[#E4E2EE] bg-white p-8 text-center">
-                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#7A00AA]/10 text-[#7A00AA]">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#005EFF]/10 text-[#005EFF]">
                   <Calendar className="h-5 w-5" />
                 </div>
                 <h3 className="mt-3 text-base font-semibold text-[#1E1B29]">Nenhuma sessão futura agendada</h3>
@@ -220,7 +220,8 @@ export function PatientPortalClient({ userName, appointments, documents }: Patie
                 {upcoming.map((appt) => {
                   const dateObj = new Date(appt.date);
                   const status = normalizeConfirmationStatus(appt.confirmationStatus);
-                  const callLink = appt.meetLink || appt.whatsappCallLink;
+                  const rawCallLink = appt.meetLink || appt.whatsappCallLink;
+                  const callLink = rawCallLink && /^https:\/\//i.test(rawCallLink.trim()) ? rawCallLink.trim() : null;
 
                   return (
                     <div
@@ -240,7 +241,7 @@ export function PatientPortalClient({ userName, appointments, documents }: Patie
                           )}
                         </div>
                         <p className="flex items-center gap-2 text-xs text-[#5B566E] tabular-nums">
-                          <CalendarClock className="h-3.5 w-3.5 text-[#7A00AA]" />
+                          <CalendarClock className="h-3.5 w-3.5 text-[#005EFF]" />
                           <span>
                             {formatDateDDMMYY(dateObj)} às {formatHourUTC3(dateObj)} • {appt.durationMinutes} min
                           </span>
@@ -258,7 +259,7 @@ export function PatientPortalClient({ userName, appointments, documents }: Patie
                           <Button
                             asChild
                             size="sm"
-                            className="h-8 gap-1.5 rounded-lg bg-[#7A00AA] text-xs text-white hover:bg-[#620089]"
+                            className="h-8 gap-1.5 rounded-lg bg-[#005EFF] text-xs text-white hover:bg-[#004BCE]"
                           >
                             <a
                               href={callLink}
@@ -303,7 +304,7 @@ export function PatientPortalClient({ userName, appointments, documents }: Patie
                   return (
                     <div
                       key={appt.id}
-                      className="rounded-xl border border-[#DFE6F2] bg-white px-4 py-3.5 text-sm shadow-var(--shadow-sm)"
+                      className="rounded-xl border border-[#DFE6F2] bg-white px-4 py-3.5 text-sm shadow-(--shadow-sm)"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>

@@ -285,9 +285,22 @@ export const patientInputSchema = z
       .min(3, "Informe nome e sobrenome do paciente.")
       .max(120, "O nome deve ter no máximo 120 caracteres.")
       .regex(REGEX.FULL_NAME, "Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."),
-    phone: z.string().trim().max(30, "O WhatsApp deve ter no máximo 30 caracteres.").optional().nullable(),
-    email: z.string().trim().toLowerCase().max(120, "E-mail muito longo.").optional().nullable(),
-    cpf: z.string().trim().max(20).optional().nullable(),
+    phone: z
+      .string({ required_error: "O WhatsApp do paciente é obrigatório." })
+      .trim()
+      .min(1, "O WhatsApp do paciente é obrigatório.")
+      .max(30, "O WhatsApp deve ter no máximo 30 caracteres."),
+    email: z
+      .string({ required_error: "O e-mail do paciente é obrigatório." })
+      .trim()
+      .toLowerCase()
+      .min(1, "O e-mail do paciente é obrigatório.")
+      .max(120, "E-mail muito longo."),
+    cpf: z
+      .string({ required_error: "O CPF do paciente é obrigatório." })
+      .trim()
+      .min(1, "O CPF do paciente é obrigatório.")
+      .max(20, "CPF inválido."),
     defaultPriceCents: z
       .number()
       .int()
@@ -306,21 +319,21 @@ export const patientInputSchema = z
       .nullable(),
   })
   .superRefine((data, ctx) => {
-    if (data.phone && data.phone.length > 0 && !normalizeBrazilWhatsAppPhone(data.phone)) {
+    if (!normalizeBrazilWhatsAppPhone(data.phone)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["phone"],
         message: "Informe um WhatsApp válido com DDD (ex: (00) 90000-0000).",
       });
     }
-    if (data.email && data.email.length > 0 && !isValidEmail(data.email)) {
+    if (!isValidEmail(data.email)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["email"],
         message: "Informe um e-mail válido.",
       });
     }
-    if (data.cpf && data.cpf.length > 0 && !isValidCPF(data.cpf)) {
+    if (!isValidCPF(data.cpf)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["cpf"],
@@ -330,9 +343,9 @@ export const patientInputSchema = z
   })
   .transform((data) => ({
     name: data.name,
-    phone: data.phone && data.phone.length > 0 ? data.phone : null,
-    email: data.email && data.email.length > 0 ? data.email : null,
-    cpf: data.cpf && data.cpf.length > 0 ? cleanCPF(data.cpf) : null,
+    phone: data.phone,
+    email: data.email,
+    cpf: cleanCPF(data.cpf),
     defaultPriceCents: typeof data.defaultPriceCents === "number" ? data.defaultPriceCents : null,
     packageCredits: data.packageCredits,
     packageTotal: Math.max(data.packageTotal, data.packageCredits),

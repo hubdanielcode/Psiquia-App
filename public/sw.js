@@ -1,5 +1,15 @@
-const CACHE_NAME = "psiquia-pwa-v3";
-const SHELL_ASSETS = ["/manifest.webmanifest", "/icons/psiquia-icon.png", "/icons/icon-192.svg", "/icons/icon-512.svg"];
+const CACHE_NAME = "psiquia-pwa-v4";
+const OFFLINE_URL = "/offline";
+const SHELL_ASSETS = [
+  OFFLINE_URL,
+  "/manifest.webmanifest",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/icon-maskable-512.png",
+  "/icons/apple-touch-icon.png",
+  "/icons/psiquia-icon.png",
+  "/icons/icon-192.svg",
+];
 
 const IS_LOCALHOST = self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1";
 
@@ -61,13 +71,17 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (!IS_LOCALHOST && response.ok && url.pathname.startsWith("/painel")) {
+          if (!IS_LOCALHOST && response.ok && (url.pathname.startsWith("/painel") || url.pathname.startsWith("/consultas"))) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
           return response;
         })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match("/painel"))),
+        .catch(() =>
+          caches
+            .match(request)
+            .then((cached) => cached || caches.match(OFFLINE_URL)),
+        ),
     );
   }
 });

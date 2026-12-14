@@ -81,7 +81,7 @@ export function WeeklyScheduleGrid({
         initial={{ opacity: 0, y: prefersReduced ? 0 : 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease: MOTION_EASE_OUT }}
-        className="flex flex-col items-center justify-center rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] px-6 py-16 text-center shadow-var(--shadow-sm)"
+        className="flex flex-col items-center justify-center rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] px-6 py-16 text-center shadow-(--shadow-sm)"
       >
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#99F6E4] bg-[#ECFDFB] text-[#0F766E]">
           <CalendarPlus className="h-6 w-6" />
@@ -105,7 +105,7 @@ export function WeeklyScheduleGrid({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] shadow-var(--shadow-sm)">
+    <div className="relative overflow-hidden rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] shadow-(--shadow-sm)">
       <div className="overflow-x-auto">
         <div className="min-w-210">
           {/* Header Row: Time + 7 Days of the Week */}
@@ -197,7 +197,7 @@ export function WeeklyScheduleGrid({
                             aria-label={`Agendar em ${day.weekdayFull} às ${slot.label}`}
                             className="flex h-full min-h-15.5 w-full items-center justify-center rounded-[10px] border border-transparent opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus:opacity-100 focus:outline-none cursor-pointer"
                           >
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-[#DFE6F2] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#0F1D3A] shadow-var(--shadow-sm) transition-colors hover:border-[#005EFF]/35 hover:text-[#005EFF]">
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-[#DFE6F2] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#0F1D3A] shadow-(--shadow-sm) transition-colors hover:border-[#005EFF]/35 hover:text-[#005EFF]">
                               <Plus className="h-3 w-3 text-[#005EFF]" />
                               Agendar
                             </span>
@@ -223,7 +223,7 @@ export function WeeklyScheduleGrid({
                                 }}
                                 onClick={() => onSelectAppointment(appt)}
                                 className={cn(
-                                  "w-full rounded-[10px] border border-[#DFE6F2] bg-[#FFFFFF] p-2 text-left shadow-var(--shadow-sm) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-[#C2D1E8] hover:shadow-var(--shadow-md)active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#005EFF]/35 cursor-pointer",
+                                  "w-full rounded-[10px] border border-[#DFE6F2] bg-[#FFFFFF] p-2 text-left shadow-(--shadow-sm) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-[#C2D1E8] hover:shadow-(--shadow-md) active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#005EFF]/35 cursor-pointer",
                                   appt.isPaid ? "border-l-[3px] border-l-[#0D9488]" : "border-l-[3px] border-l-amber-500",
                                 )}
                               >

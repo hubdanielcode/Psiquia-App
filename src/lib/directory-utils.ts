@@ -274,6 +274,7 @@ export interface ClientDirectoryFilterState {
   specialty?: string;
   modality?: string;
   state?: string;
+  city?: string;
 }
 
 function normalizeSearchText(value: string | null | undefined): string {
@@ -304,6 +305,7 @@ export function filterDirectoryProfessionals(
   const cleanSpecialty = normalizeSearchText(filters.specialty);
   const cleanModality = filters.modality?.trim().toUpperCase() ?? "";
   const cleanState = filters.state?.trim().toUpperCase() ?? "";
+  const cleanCity = normalizeSearchText(filters.city);
 
   return professionals.filter((pro) => {
     if (cleanSpecialty && cleanSpecialty !== "all") {
@@ -327,6 +329,12 @@ export function filterDirectoryProfessionals(
 
     if (cleanState && cleanState !== "ALL") {
       if ((pro.state ?? "").trim().toUpperCase() !== cleanState) {
+        return false;
+      }
+    }
+
+    if (cleanCity && cleanCity !== "all") {
+      if (normalizeSearchText(pro.city) !== cleanCity) {
         return false;
       }
     }

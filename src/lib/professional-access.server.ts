@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -23,7 +24,7 @@ export interface CurrentUserAccessContext {
 /**
  * Reads the current authenticated user's account role and CRP status.
  */
-export async function getCurrentUserAccessContext(): Promise<CurrentUserAccessContext | null> {
+export const getCurrentUserAccessContext = cache(async (): Promise<CurrentUserAccessContext | null> => {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) return null;
@@ -65,7 +66,7 @@ export async function getCurrentUserAccessContext(): Promise<CurrentUserAccessCo
     canAccessProfessional,
     crpCode: user.scheduleConfig?.crpCode ?? null,
   };
-}
+});
 
 /**
  * Enforces professional access (role = PROFESSIONAL + valid CRP) on clinic workspace routes.

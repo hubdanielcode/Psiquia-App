@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { CityCombobox } from "@/components/ui/city-combobox";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -424,12 +425,11 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="pix-city">Cidade</Label>
-                      <Input
+                      <CityCombobox
                         id="pix-city"
                         value={pixCity}
-                        onChange={(e) => setPixCity(e.target.value)}
-                        placeholder="São Paulo"
-                        maxLength={40}
+                        onChange={setPixCity}
+                        placeholder="Escolha ou digite a cidade"
                       />
                     </div>
                   </div>

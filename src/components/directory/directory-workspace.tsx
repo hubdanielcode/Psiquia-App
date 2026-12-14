@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CityCombobox } from "@/components/ui/city-combobox";
+import { isValidBrazilCity } from "@/lib/brazil-cities";
 import { formatBRL } from "@/lib/assistant-utils";
 import {
   BRAZIL_UF_LIST,
@@ -24,6 +26,7 @@ interface DirectoryWorkspaceProps {
   initialSpecialty: string;
   initialModality: string;
   initialState: string;
+  initialCity?: string;
   joinDirectoryHref?: string;
 }
 
@@ -47,12 +50,14 @@ export function DirectoryWorkspace({
   initialSpecialty,
   initialModality,
   initialState,
+  initialCity = "",
   joinDirectoryHref = "/entrar?modo=cadastro",
 }: DirectoryWorkspaceProps) {
   const [q, setQ] = React.useState(initialQ);
   const [specialty, setSpecialty] = React.useState(() => normalizeSpecialty(initialSpecialty));
   const [modality, setModality] = React.useState(() => normalizeModality(initialModality));
   const [state, setState] = React.useState(() => normalizeState(initialState));
+  const [city, setCity] = React.useState(initialCity);
 
   const filteredProfessionals = React.useMemo(
     () =>
@@ -61,11 +66,12 @@ export function DirectoryWorkspace({
         specialty,
         modality,
         state,
+        city,
       }),
-    [professionals, q, specialty, modality, state],
+    [professionals, q, specialty, modality, state, city],
   );
 
-  const hasActiveFilters = Boolean(q.trim()) || specialty !== "ALL" || modality !== "ALL" || state !== "ALL";
+  const hasActiveFilters = Boolean(q.trim()) || specialty !== "ALL" || modality !== "ALL" || state !== "ALL" || Boolean(city.trim());
 
   // Keep the URL shareable without triggering slow server round-trips on every keystroke
   React.useEffect(() => {
@@ -75,19 +81,21 @@ export function DirectoryWorkspace({
     if (specialty !== "ALL") params.set("especialidade", specialty);
     if (modality !== "ALL") params.set("modalidade", modality);
     if (state !== "ALL") params.set("estado", state);
+    if (city.trim()) params.set("cidade", city.trim());
 
     const qs = params.toString();
     const nextUrl = qs ? `/psicologos?${qs}` : "/psicologos";
     if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
       window.history.replaceState(null, "", nextUrl);
     }
-  }, [q, specialty, modality, state]);
+  }, [q, specialty, modality, state, city]);
 
   const handleReset = () => {
     setQ("");
     setSpecialty("ALL");
     setModality("ALL");
     setState("ALL");
+    setCity("");
   };
 
   return (
@@ -118,19 +126,19 @@ export function DirectoryWorkspace({
               className="rounded-2xl border border-[#DFE6F2] bg-white p-4 shadow-[0_8px_28px_rgba(0,27,94,0.05)] sm:p-5"
             >
               <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-                <div className="relative md:col-span-5">
+                <div className="relative md:col-span-4">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#51607A]/70" />
                   <Input
                     type="search"
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
-                    placeholder="Buscar por nome, cidade, abordagem ou tema..."
+                    placeholder="Buscar por nome, abordagem ou tema..."
                     className="h-10 pl-9"
                     maxLength={80}
                   />
                 </div>
 
-                <div className="md:col-span-3">
+                <div className="md:col-span-2">
                   <Select
                     value={specialty}
                     onValueChange={setSpecialty}
@@ -177,7 +185,12 @@ export function DirectoryWorkspace({
                 <div className="md:col-span-2">
                   <Select
                     value={state}
-                    onValueChange={setState}
+                    onValueChange={(nextUf) => {
+                      setState(nextUf);
+                      if (nextUf !== "ALL" && city && !isValidBrazilCity(city, nextUf)) {
+                        setCity("");
+                      }
+                    }}
                   >
                     <SelectTrigger className="h-10 w-full">
                       <div className="flex min-w-0 items-center gap-2">
@@ -197,6 +210,16 @@ export function DirectoryWorkspace({
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+
+                <div className="md:col-span-2">
+                  <CityCombobox
+                    value={city}
+                    onChange={setCity}
+                    uf={state === "ALL" ? null : state}
+                    placeholder={state === "ALL" ? "Cidade" : `Cidade (${state})`}
+                    emptyLabel={state === "ALL" ? "Todas as cidades" : `Todas em ${state}`}
+                  />
                 </div>
               </div>
 

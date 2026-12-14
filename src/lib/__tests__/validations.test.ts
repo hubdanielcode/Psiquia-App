@@ -483,6 +483,21 @@ test("patientInputSchema validates CPF, phone, email, and normalizes packageTota
     assert.equal(valid.data.notes, null);
   }
 
+  // Missing required fields (phone, email, cpf) fail with field-specific errors
+  const missingRequired = patientInputSchema.safeParse({
+    name: "Ana Paula Costa",
+    phone: "",
+    email: "",
+    cpf: "",
+  });
+  assert.equal(missingRequired.success, false);
+  if (!missingRequired.success) {
+    const errs = missingRequired.error.flatten().fieldErrors;
+    assert.ok(errs.phone?.length);
+    assert.ok(errs.email?.length);
+    assert.ok(errs.cpf?.length);
+  }
+
   // Invalid CPF, email, phone, and short name fail with field-specific errors
   const invalid = patientInputSchema.safeParse({
     name: "A",

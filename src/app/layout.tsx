@@ -1,13 +1,23 @@
 import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "sonner";
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
 import { MotionProvider } from "@/components/motion/motion-primitives";
 import { CookieConsentProvider } from "@/components/legal/cookie-consent-provider";
 import { PrivacyModeProvider } from "@/components/layout/privacy-mode-context";
 import { PwaRegister } from "@/components/pwa/pwa-register";
+import { PwaInstallBanner } from "@/components/pwa/pwa-install-banner";
 import "./globals.css";
 
 export const viewport: Viewport = {
   themeColor: "#005EFF",
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
@@ -16,11 +26,12 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
-      { url: "/icons/psiquia-icon.png", type: "image/png", sizes: "192x192" },
+      { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icons/icon-512.png", type: "image/png", sizes: "512x512" },
       { url: "/icons/icon-192.svg", type: "image/svg+xml" },
     ],
-    shortcut: "/icons/psiquia-icon.png",
-    apple: "/icons/psiquia-icon.png",
+    shortcut: "/icons/icon-192.png",
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: {
     capable: true,
@@ -38,27 +49,14 @@ export default function RootLayout({
     <html
       lang="pt-BR"
       data-scroll-behavior="smooth"
+      className={plusJakartaSans.variable}
     >
-      <head>
-        <link
-          rel="preconnect"
-          href="https://fonts.googleapis.com"
-        />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin=""
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body className="min-h-screen bg-var(--surface-canvas) text-var(--text) font-sans">
+      <body className="min-h-screen bg-(--surface-canvas) text-(--text) font-sans">
         <MotionProvider>
           <PrivacyModeProvider>
             <CookieConsentProvider>
               <PwaRegister />
+              <PwaInstallBanner />
               {children}
             </CookieConsentProvider>
           </PrivacyModeProvider>

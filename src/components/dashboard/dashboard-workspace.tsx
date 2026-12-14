@@ -28,11 +28,22 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MOTION_EASE_OUT, StaggerGroup, StaggerItem } from "@/components/motion/motion-primitives";
 import { useAssistantDrawer } from "@/components/layout/assistant-context";
+import dynamic from "next/dynamic";
 import { WeeklyScheduleGrid } from "@/components/dashboard/weekly-schedule-grid";
 import { AppointmentsTable } from "@/components/dashboard/appointments-table";
-import { AppointmentDialog } from "@/components/dashboard/appointment-dialog";
-import { ScheduleSettingsDialog } from "@/components/dashboard/schedule-settings-dialog";
-import { VirtualAssistantDrawer } from "@/components/dashboard/virtual-assistant-drawer";
+
+const AppointmentDialog = dynamic(
+  () => import("@/components/dashboard/appointment-dialog").then((m) => m.AppointmentDialog),
+  { ssr: false },
+);
+const ScheduleSettingsDialog = dynamic(
+  () => import("@/components/dashboard/schedule-settings-dialog").then((m) => m.ScheduleSettingsDialog),
+  { ssr: false },
+);
+const VirtualAssistantDrawer = dynamic(
+  () => import("@/components/dashboard/virtual-assistant-drawer").then((m) => m.VirtualAssistantDrawer),
+  { ssr: false },
+);
 import { addDaysUTC3, describeRelativeTimeUTC3, formatDateDDMMYY, formatDateISOKeyUTC3, getWeekDaysUTC3 } from "@/lib/date-utils";
 import { DEFAULT_SCHEDULE_CONFIG, type BlockedSlotDTO, type ScheduleConfigDTO } from "@/lib/clinic-utils";
 import type { PatientDTO } from "@/actions/patients";
@@ -424,19 +435,19 @@ export function DashboardWorkspace({
                 <Link
                   href="/planos"
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                    appointments.length >= FREE_APPOINTMENT_LIMIT
+                    Math.max(billing.appointmentCount, appointments.length) >= FREE_APPOINTMENT_LIMIT
                       ? "border-[#C62828]/30 bg-[#C62828]/8 text-[#C62828] hover:bg-[#C62828]/12"
                       : "border-[#DFE6F2] bg-[#FFFFFF] text-[#51607A] hover:border-[#C2D1E8] hover:text-[#0F1D3A]"
                   }`}
                 >
                   <span>
-                    Plano Gratuito · {appointments.length}/{FREE_APPOINTMENT_LIMIT}
+                    Plano Gratuito · {Math.max(billing.appointmentCount, appointments.length)}/{FREE_APPOINTMENT_LIMIT}
                   </span>
                   <span className="font-semibold text-[#005EFF]">Upgrade</span>
                 </Link>
               )}
             </div>
-            <h1 className="mt-1 text-2xl font-bold tracking-2xl text-[#0F1D3A] sm:text-3xl">Olá, {userName.split(" ")[0]}</h1>
+            <h1 className="mt-1 text-2xl font-bold tracking-[-0.02em] text-[#0F1D3A] sm:text-3xl">Olá, {userName.split(" ")[0]}</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -488,7 +499,7 @@ export function DashboardWorkspace({
         {/* 3 Layered Metric Cards with Supporting Colors (Neutral, Teal, Amber/Teal) */}
         <StaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <StaggerItem>
-            <div className="flex h-full items-center justify-between rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] p-5 shadow-var(--shadow-sm) transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-var(--shadow-md)">
+            <div className="flex h-full items-center justify-between rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] p-5 shadow-(--shadow-sm) transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-(--shadow-md)">
               <div>
                 <p className="text-xs font-medium text-[#51607A]">Sessões nesta semana</p>
                 <p className="mt-1.5 text-2xl font-bold tracking-[-0.02em] tabular-nums text-[#0F1D3A]">{weekAppointmentsCount}</p>
@@ -500,12 +511,12 @@ export function DashboardWorkspace({
           </StaggerItem>
 
           <StaggerItem>
-            <div className="flex h-full items-center justify-between rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] p-5 shadow-var(--shadow-sm) transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-var(--shadow-md)">
+            <div className="flex h-full items-center justify-between rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] p-5 shadow-(--shadow-sm) transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-(--shadow-md)">
               <div className="min-w-0 pr-2">
                 <p className="text-xs font-medium text-[#51607A]">Próximo atendimento</p>
                 {nextUpcoming ? (
                   <>
-                    <p className="mt-1 truncate text-base font-semibold text-[#0F1D3A]">{nextUpcoming.name}</p>
+                    <p className="discreet-blur mt-1 truncate text-base font-semibold text-[#0F1D3A]">{nextUpcoming.name}</p>
                     <p className="mt-0.5 text-xs font-medium text-[#0F766E]">{describeRelativeTimeUTC3(new Date(nextUpcoming.date))}</p>
                   </>
                 ) : (
@@ -522,7 +533,7 @@ export function DashboardWorkspace({
             <button
               type="button"
               onClick={() => setIsOpen(true)}
-              className="flex h-full w-full items-center justify-between rounded-2xll border border-[#DFE6F2] bg-[#FFFFFF] p-5 text-left shadow-var(--shadow-sm) transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#C2D1E8] hover:shadow-var(--shadow-md) active:scale-[0.99] cursor-pointer"
+              className="flex h-full w-full items-center justify-between rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] p-5 text-left shadow-(--shadow-sm) transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-[#C2D1E8] hover:shadow-(--shadow-md) active:scale-[0.99] cursor-pointer"
             >
               <div>
                 <p className="text-xs font-medium text-[#51607A]">Pagamentos a cobrar</p>
@@ -551,7 +562,7 @@ export function DashboardWorkspace({
           <>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
-                <div className="inline-flex items-center rounded-[10px] border border-[#DFE6F2] bg-[#FFFFFF] p-0.5 shadow-var(--shadow-sm)">
+                <div className="inline-flex items-center rounded-[10px] border border-[#DFE6F2] bg-[#FFFFFF] p-0.5 shadow-(--shadow-sm)">
                   <Button
                     type="button"
                     variant="ghost"
@@ -614,7 +625,7 @@ export function DashboardWorkspace({
                         <motion.span
                           layoutId="dashboard-view-pill"
                           transition={{ duration: 0.2, ease: MOTION_EASE_OUT }}
-                          className="absolute inset-0 -z-10 rounded-[8px] bg-[#FFFFFF] shadow-var(--shadow-sm)"
+                          className="absolute inset-0 -z-10 rounded-[8px] bg-[#FFFFFF] shadow-(--shadow-sm)"
                         />
                       )}
                       <Icon className="h-3.5 w-3.5" />

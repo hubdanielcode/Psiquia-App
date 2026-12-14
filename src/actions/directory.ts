@@ -40,6 +40,7 @@ export interface DirectorySearchFilters {
   approach?: string;
   modality?: string;
   state?: string;
+  city?: string;
   maxPriceReais?: number;
 }
 
@@ -71,6 +72,11 @@ export async function getPublicDirectoryProfessionals(
     crpCode: { not: null },
     crpDocumentData: { not: null },
     crpVerificationStatus: "VERIFIED",
+    user: {
+      subscription: {
+        status: { in: ["ACTIVE", "TRIALING"] },
+      },
+    },
   };
 
   const cleanSpecialty = filters.specialty?.trim();
@@ -101,6 +107,11 @@ export async function getPublicDirectoryProfessionals(
   const cleanState = filters.state?.trim().toUpperCase();
   if (cleanState && cleanState !== "ALL" && cleanState.length === 2) {
     where.state = cleanState;
+  }
+
+  const cleanCity = filters.city?.trim();
+  if (cleanCity && cleanCity.toUpperCase() !== "ALL") {
+    where.city = { equals: cleanCity, mode: "insensitive" };
   }
 
   if (

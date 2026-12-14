@@ -36,7 +36,7 @@ export function AppointmentsTable({
 }: AppointmentsTableProps) {
   if (appointments.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] px-6 py-16 text-center shadow-var(--shadow-sm)">
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] px-6 py-16 text-center shadow-(--shadow-sm)">
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#99F6E4] bg-[#ECFDFB] text-[#0F766E]">
           <CalendarPlus className="h-6 w-6" />
         </div>
@@ -59,7 +59,7 @@ export function AppointmentsTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] shadow-var(--shadow-sm)">
+    <div className="overflow-hidden rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] shadow-(--shadow-sm)">
       <Table>
         <TableHeader>
           <TableRow className="bg-[#F5F8FD]/60 hover:bg-[#F5F8FD]/60">
