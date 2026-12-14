@@ -210,6 +210,12 @@ export function VirtualAssistantDrawer({
     },
   });
 
+  const {
+    status: voiceStatus,
+    startRecording: startVoiceRecording,
+    cancelRecording: cancelVoiceRecording,
+  } = voiceRecorder;
+
   const handleStopAndSendVoice = async () => {
     const captured = await voiceRecorder.stopAndCapture();
     if (captured) {
@@ -217,29 +223,45 @@ export function VirtualAssistantDrawer({
     }
   };
 
-  // Stop microphone immediately if the drawer is closed or user switches tabs
+  // Stop microphone immediately if the drawer is closed or user switches away from Copilot tab
   React.useEffect(() => {
     if (!open || activeTab !== "copilot") {
-      if (voiceRecorder.status === "recording" || voiceRecorder.status === "requesting") {
-        voiceRecorder.cancelRecording();
+      if (voiceStatus === "recording" || voiceStatus === "requesting") {
+        cancelVoiceRecording();
       }
     }
-  }, [open, activeTab, voiceRecorder]);
+  }, [open, activeTab, voiceStatus, cancelVoiceRecording]);
 
   // Auto-start voice capture when triggered from the Dashboard quick voice button
   React.useEffect(() => {
     if (!open || !autoStartVoice) return;
+    if (!isPro) {
+      consumeAutoStartVoice();
+      return;
+    }
+    if (activeTab !== "copilot") {
+      setActiveTab("copilot");
+      return;
+    }
     consumeAutoStartVoice();
-    if (!isPro) return;
-    setActiveTab("copilot");
     if (!geminiConfigured) {
       toast.error("Configure GEMINI_API_KEY para usar o agendamento por voz com IA.");
       return;
     }
-    if (!isThinking && voiceRecorder.status === "idle") {
-      void voiceRecorder.startRecording();
+    if (!isThinking && voiceStatus === "idle") {
+      void startVoiceRecording();
     }
-  }, [open, autoStartVoice, consumeAutoStartVoice, isPro, geminiConfigured, isThinking, voiceRecorder]);
+  }, [
+    open,
+    autoStartVoice,
+    activeTab,
+    consumeAutoStartVoice,
+    isPro,
+    geminiConfigured,
+    isThinking,
+    voiceStatus,
+    startVoiceRecording,
+  ]);
 
   React.useEffect(() => {
     if (!open) return;

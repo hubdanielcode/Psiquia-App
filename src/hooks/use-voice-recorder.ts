@@ -174,6 +174,19 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
+      // Guard against drawer close / unmount while the browser permission dialog was open
+      if (cancelledRef.current) {
+        for (const track of stream.getTracks()) {
+          try {
+            track.stop();
+          } catch {
+            // Ignore track stop errors
+          }
+        }
+        setStatus("idle");
+        return false;
+      }
+
       streamRef.current = stream;
 
       const preferredMime = pickPreferredRecorderMimeType(
@@ -193,6 +206,17 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
         if (event.data && event.data.size > 0) {
           chunksRef.current.push(event.data);
         }
+      };
+
+      recorder.onerror = () => {
+        const resolvePending = stopResolverRef.current;
+        stopResolverRef.current = null;
+        chunksRef.current = [];
+        releaseResources();
+        setElapsedSeconds(0);
+        setStatus("idle");
+        onErrorRef.current?.("A gravação foi interrompida pelo dispositivo de áudio. Tente novamente.");
+        resolvePending?.(null);
       };
 
       recorder.onstop = async () => {
@@ -266,8 +290,9 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
           analyser.fftSize = 256;
           source.connect(analyser);
           const data = new Uint8Array(analyser.frequencyBinCount);
+          let lastLevelCommitAt = 0;
 
-          const tickLevel = () => {
+          const tickLevel = (nowTs: number) => {
             if (!audioCtxRef.current) return;
             analyser.getByteTimeDomainData(data);
             let sumSquares = 0;
@@ -280,10 +305,13 @@ export function useVoiceRecorder(options: UseVoiceRecorderOptions = {}) {
             if (scaled > peakLevelRef.current) {
               peakLevelRef.current = scaled;
             }
-            if (peakLevelRef.current >= 0.04) {
-              setIsSilentWarning(false);
+            if (nowTs - lastLevelCommitAt >= 75) {
+              lastLevelCommitAt = nowTs;
+              if (peakLevelRef.current >= 0.04) {
+                setIsSilentWarning(false);
+              }
+              setAudioLevel(scaled);
             }
-            setAudioLevel(scaled);
             rafRef.current = requestAnimationFrame(tickLevel);
           };
           rafRef.current = requestAnimationFrame(tickLevel);
