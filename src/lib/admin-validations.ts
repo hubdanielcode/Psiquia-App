@@ -8,7 +8,7 @@ import { formatDateDDMMYY } from "./date-utils";
 
 export const adminSubscriptionOverrideSchema = z.object({
   userId: z.string().uuid("Identificador de usuário inválido."),
-  action: z.enum(["GRANT_PRO", "REVOKE_PRO"]),
+  action: z.enum(["GRANT_PRO", "GRANT_ULTRA", "REVOKE_PRO"]),
   durationDays: z.union([z.literal(30), z.literal(90), z.literal(365)]).optional().default(365),
 });
 

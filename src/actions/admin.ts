@@ -17,7 +17,8 @@ import {
 } from "@/lib/admin-validations";
 import type { PlatformAnalyticsInput } from "@/lib/analytics-utils";
 import { resolveUsdToBrlRate } from "@/lib/ai-pricing";
-import { isProSubscription } from "@/lib/billing";
+import { isProSubscription, resolveActivePlan } from "@/lib/billing";
+import { canAccessProfessionalWorkspace, type AccountRole } from "@/lib/professional-access";
 import { addDaysUTC3 } from "@/lib/date-utils";
 import type { LeadStatus } from "@/lib/directory-utils";
 import { isServerGeminiConfigured } from "@/lib/gemini-env";
@@ -31,11 +32,13 @@ export interface AdminUserRowDTO {
   id: string;
   name: string;
   email: string;
+  role: AccountRole;
   createdAtIso: string;
   plan: string;
   subscriptionStatus: string;
   interval: string | null;
   isPro: boolean;
+  isUltra: boolean;
   isStripeManaged: boolean;
   currentPeriodEndIso: string | null;
   crpCode: string | null;
@@ -133,6 +136,7 @@ export async function getAdminHubDataForCurrentUser(): Promise<AdminHubDataDTO |
         id: true,
         name: true,
         email: true,
+        role: true,
         created_at: true,
         subscription: {
           select: {
@@ -146,6 +150,7 @@ export async function getAdminHubDataForCurrentUser(): Promise<AdminHubDataDTO |
         scheduleConfig: {
           select: {
             crpCode: true,
+            professionalRegistry: true,
             crpVerificationStatus: true,
             directoryListed: true,
             bookingSlug: true,
@@ -275,17 +280,26 @@ export async function getAdminHubDataForCurrentUser(): Promise<AdminHubDataDTO |
 
   const users: AdminUserRowDTO[] = usersRaw.map((u) => {
     const sub = u.subscription;
-    const isPro = isProSubscription(sub, now);
+    const activePlan = resolveActivePlan(sub, now);
+    const isPro = activePlan !== "FREE";
+    const isUltra = activePlan === "ULTRA";
+    const isPsychologist = canAccessProfessionalWorkspace({
+      role: u.role,
+      crpCode: u.scheduleConfig?.crpCode,
+      professionalRegistry: u.scheduleConfig?.professionalRegistry,
+    });
     const aiStats = userAiSummary.get(u.id);
     return {
       id: u.id,
       name: u.name?.trim() || "Sem nome",
       email: u.email,
+      role: isPsychologist ? "PROFESSIONAL" : "PATIENT",
       createdAtIso: u.created_at.toISOString(),
-      plan: sub?.plan ?? "FREE",
+      plan: activePlan,
       subscriptionStatus: sub?.status ?? "INACTIVE",
       interval: sub?.interval ?? null,
       isPro,
+      isUltra,
       isStripeManaged: Boolean(sub?.stripeSubscriptionId),
       currentPeriodEndIso: sub?.currentPeriodEnd ? sub.currentPeriodEnd.toISOString() : null,
       crpCode: u.scheduleConfig?.crpCode ?? null,
@@ -439,21 +453,22 @@ export async function adminUpdateUserSubscriptionAction(
       };
     }
 
-    if (parsed.data.action === "GRANT_PRO") {
+    if (parsed.data.action === "GRANT_PRO" || parsed.data.action === "GRANT_ULTRA") {
+      const targetPlan = parsed.data.action === "GRANT_ULTRA" ? "ULTRA" : "PRO";
       const periodEnd = addDaysUTC3(new Date(), parsed.data.durationDays);
       await prisma.subscription.upsert({
         where: { userId: parsed.data.userId },
         create: {
           userId: parsed.data.userId,
           stripeCustomerId: `admin_override_${parsed.data.userId}`,
-          plan: "PRO",
+          plan: targetPlan,
           interval: parsed.data.durationDays >= 365 ? "yearly" : "monthly",
           status: "ACTIVE",
           currentPeriodEnd: periodEnd,
           cancelAtPeriodEnd: false,
         },
         update: {
-          plan: "PRO",
+          plan: targetPlan,
           interval: parsed.data.durationDays >= 365 ? "yearly" : "monthly",
           status: "ACTIVE",
           currentPeriodEnd: periodEnd,
@@ -475,13 +490,16 @@ export async function adminUpdateUserSubscriptionAction(
     revalidatePath("/admin");
     revalidatePath("/painel");
     revalidatePath("/planos");
+    revalidatePath("/integracoes");
 
     return {
       success: true,
       message:
-        parsed.data.action === "GRANT_PRO"
-          ? `Acesso Psiquia Pro concedido por ${parsed.data.durationDays} dias.`
-          : "Acesso Psiquia Pro revogado com sucesso.",
+        parsed.data.action === "GRANT_ULTRA"
+          ? `Acesso Psiquia Ultra (cortesia) concedido por ${parsed.data.durationDays} dias.`
+          : parsed.data.action === "GRANT_PRO"
+            ? `Acesso Psiquia Pro (cortesia) concedido por ${parsed.data.durationDays} dias.`
+            : "Acesso cortesia revogado com sucesso.",
     };
   } catch (error) {
     logSafeError("adminUpdateUserSubscriptionAction", error);

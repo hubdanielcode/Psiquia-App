@@ -24,6 +24,7 @@ import {
   Users,
   Wallet,
   XCircle,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -85,7 +86,8 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
 
   // User filters
   const [userSearch, setUserSearch] = React.useState("");
-  const [planFilter, setPlanFilter] = React.useState<"ALL" | "PRO" | "FREE">("ALL");
+  const [roleFilter, setRoleFilter] = React.useState<"ALL" | "PROFESSIONAL" | "PATIENT">("ALL");
+  const [planFilter, setPlanFilter] = React.useState<"ALL" | "ULTRA" | "PRO" | "FREE">("ALL");
   const [crpFilter, setCrpFilter] = React.useState<string>("ALL");
 
   // Lead filter
@@ -94,6 +96,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
 
   // User action modal state
   const [proModalUser, setProModalUser] = React.useState<AdminUserRowDTO | null>(null);
+  const [courtesyTier, setCourtesyTier] = React.useState<"PRO" | "ULTRA">("ULTRA");
   const [proDurationDays, setProDurationDays] = React.useState<30 | 90 | 365>(365);
   const [busyUserId, setBusyUserId] = React.useState<string | null>(null);
 
@@ -117,7 +120,9 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
   const filteredUsers = React.useMemo(() => {
     const q = userSearch.trim().toLowerCase();
     return users.filter((u) => {
-      if (planFilter === "PRO" && !u.isPro) return false;
+      if (roleFilter !== "ALL" && u.role !== roleFilter) return false;
+      if (planFilter === "ULTRA" && !u.isUltra) return false;
+      if (planFilter === "PRO" && (!u.isPro || u.isUltra)) return false;
       if (planFilter === "FREE" && u.isPro) return false;
       if (crpFilter !== "ALL" && u.crpVerificationStatus !== crpFilter) return false;
       if (q) {
@@ -126,7 +131,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
       }
       return true;
     });
-  }, [users, userSearch, planFilter, crpFilter]);
+  }, [users, userSearch, roleFilter, planFilter, crpFilter]);
 
   const filteredLeads = React.useMemo(() => {
     if (leadStatusFilter === "ALL") return leads;
@@ -141,7 +146,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
     });
   };
 
-  const handleSubscriptionAction = async (user: AdminUserRowDTO, action: "GRANT_PRO" | "REVOKE_PRO") => {
+  const handleSubscriptionAction = async (user: AdminUserRowDTO, action: "GRANT_PRO" | "GRANT_ULTRA" | "REVOKE_PRO") => {
     setBusyUserId(user.id);
     try {
       const res = await adminUpdateUserSubscriptionAction({
@@ -153,15 +158,18 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
         toast.error(res.message);
         return;
       }
+      const isGrant = action === "GRANT_PRO" || action === "GRANT_ULTRA";
+      const nextPlan = action === "GRANT_ULTRA" ? "ULTRA" : action === "GRANT_PRO" ? "PRO" : "FREE";
       setUsers((prev) =>
         prev.map((row) =>
           row.id === user.id
             ? {
                 ...row,
-                isPro: action === "GRANT_PRO",
-                plan: action === "GRANT_PRO" ? "PRO" : "FREE",
-                subscriptionStatus: action === "GRANT_PRO" ? "ACTIVE" : "CANCELED",
-                interval: action === "GRANT_PRO" ? (proDurationDays >= 365 ? "yearly" : "monthly") : row.interval,
+                isPro: isGrant,
+                isUltra: action === "GRANT_ULTRA",
+                plan: nextPlan,
+                subscriptionStatus: isGrant ? "ACTIVE" : "CANCELED",
+                interval: isGrant ? (proDurationDays >= 365 ? "yearly" : "monthly") : row.interval,
               }
             : row,
         ),
@@ -567,7 +575,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                 <div>
                   <CardTitle className="text-base font-bold text-[#0F1D3A]">Usuários & Assinaturas</CardTitle>
                   <CardDescription className="text-xs text-[#51607A]">
-                    Gerencie acessos Psiquia Pro, visibilidade na Vitrine pública e revogação de sessões.
+                    Gerencie perfis (Psicólogo / Paciente), cortesias Psiquia Pro e Ultra, Vitrine pública e sessões.
                   </CardDescription>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -577,18 +585,32 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                       value={userSearch}
                       onChange={(e) => setUserSearch(e.target.value)}
                       placeholder="Buscar nome, e-mail ou CRP..."
-                      className="h-9 w-56 rounded-xl pl-8 text-xs"
+                      className="h-9 w-52 rounded-xl pl-8 text-xs"
                     />
                   </div>
                   <Select
+                    value={roleFilter}
+                    onValueChange={(v) => setRoleFilter(v as "ALL" | "PROFESSIONAL" | "PATIENT")}
+                  >
+                    <SelectTrigger className="h-9 w-36 rounded-xl text-xs">
+                      <SelectValue placeholder="Perfil" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">Todos os perfis</SelectItem>
+                      <SelectItem value="PROFESSIONAL">Psicólogos</SelectItem>
+                      <SelectItem value="PATIENT">Pacientes</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select
                     value={planFilter}
-                    onValueChange={(v) => setPlanFilter(v as "ALL" | "PRO" | "FREE")}
+                    onValueChange={(v) => setPlanFilter(v as "ALL" | "ULTRA" | "PRO" | "FREE")}
                   >
                     <SelectTrigger className="h-9 w-36 rounded-xl text-xs">
                       <SelectValue placeholder="Plano" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">Todos os planos</SelectItem>
+                      <SelectItem value="ULTRA">Apenas Ultra</SelectItem>
                       <SelectItem value="PRO">Apenas Pro</SelectItem>
                       <SelectItem value="FREE">Apenas Gratuito</SelectItem>
                     </SelectContent>
@@ -621,7 +643,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Profissional</TableHead>
+                        <TableHead>Usuário</TableHead>
                         <TableHead>Plano</TableHead>
                         <TableHead>CRP / Vitrine</TableHead>
                         <TableHead className="text-right">Agenda / IA</TableHead>
@@ -636,12 +658,28 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                         return (
                           <TableRow key={u.id}>
                             <TableCell>
-                              <div className="font-medium text-[#0F1D3A]">{u.name}</div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-medium text-[#0F1D3A]">{u.name}</span>
+                                {u.role === "PROFESSIONAL" ? (
+                                  <Badge className="rounded-full border border-[#005EFF]/20 bg-[#EBF3FF] px-2 py-0 text-[10px] font-semibold text-[#005EFF] hover:bg-[#EBF3FF]">
+                                    Psicólogo
+                                  </Badge>
+                                ) : (
+                                  <Badge className="rounded-full border border-[#0D9488]/25 bg-[#ECFDFB] px-2 py-0 text-[10px] font-semibold text-[#0F766E] hover:bg-[#ECFDFB]">
+                                    Paciente
+                                  </Badge>
+                                )}
+                              </div>
                               <div className="text-[11px] text-[#51607A]">{u.email}</div>
                             </TableCell>
                             <TableCell>
                               <div className="flex flex-wrap items-center gap-1.5">
-                                {u.isPro ? (
+                                {u.isUltra ? (
+                                  <Badge className="rounded-full bg-indigo-600 text-white hover:bg-indigo-600">
+                                    <Zap className="mr-1 h-3 w-3" />
+                                    Ultra {u.interval === "yearly" ? "Anual" : "Mensal"}
+                                  </Badge>
+                                ) : u.isPro ? (
                                   <Badge className="rounded-full bg-[#EBF3FF] text-[#005EFF] hover:bg-[#EBF3FF]">
                                     <Crown className="mr-1 h-3 w-3" />
                                     Pro {u.interval === "yearly" ? "Anual" : "Mensal"}
@@ -703,11 +741,14 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                                   size="sm"
                                   variant="outline"
                                   disabled={isBusy}
-                                  onClick={() => setProModalUser(u)}
+                                  onClick={() => {
+                                    setCourtesyTier(u.isUltra ? "ULTRA" : u.isPro ? "PRO" : "ULTRA");
+                                    setProModalUser(u);
+                                  }}
                                   className="h-8 gap-1 rounded-lg px-2.5 text-[11px] font-semibold"
                                 >
-                                  <Crown className="h-3 w-3 text-[#005EFF]" />
-                                  {u.isPro ? "Gerenciar Pro" : "Conceder Pro"}
+                                  {u.isUltra ? <Zap className="h-3 w-3 text-indigo-600" /> : <Crown className="h-3 w-3 text-[#005EFF]" />}
+                                  {u.isPro ? "Gerenciar Plano" : "Conceder Plano"}
                                 </Button>
 
                                 {(u.directoryListed || u.crpVerificationStatus === "VERIFIED") && (
@@ -961,14 +1002,14 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
         </TabsContent>
       </Tabs>
 
-      {/* Grant / Revoke Pro Modal */}
+      {/* Grant / Revoke Pro & Ultra Courtesy Modal */}
       <Dialog
         open={Boolean(proModalUser)}
         onOpenChange={(open) => !open && setProModalUser(null)}
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Gerenciar Acesso Psiquia Pro</DialogTitle>
+            <DialogTitle>Gerenciar Plano Cortesia</DialogTitle>
             <DialogDescription>{proModalUser ? `${proModalUser.name} (${proModalUser.email})` : ""}</DialogDescription>
           </DialogHeader>
 
@@ -979,6 +1020,42 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                   Este usuário possui assinatura vinculada ao Stripe. Para cancelar cobranças recorrentes, use o painel do Stripe.
                 </div>
               )}
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#0F1D3A]">Plano a conceder</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCourtesyTier("PRO")}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-all cursor-pointer ${
+                      courtesyTier === "PRO"
+                        ? "border-[#005EFF] bg-[#EBF3FF]/70 text-[#005EFF] ring-1 ring-[#005EFF]"
+                        : "border-[#DFE6F2] bg-white text-[#0F1D3A] hover:border-[#005EFF]/40"
+                    }`}
+                  >
+                    <Crown className="h-4 w-4 shrink-0" />
+                    <div>
+                      <div>Psiquia Pro</div>
+                      <div className="text-[10px] font-normal text-[#51607A]">Consultório + Prontuário</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCourtesyTier("ULTRA")}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-all cursor-pointer ${
+                      courtesyTier === "ULTRA"
+                        ? "border-indigo-600 bg-indigo-50/80 text-indigo-700 ring-1 ring-indigo-600"
+                        : "border-[#DFE6F2] bg-white text-[#0F1D3A] hover:border-indigo-400"
+                    }`}
+                  >
+                    <Zap className="h-4 w-4 shrink-0" />
+                    <div>
+                      <div>Psiquia Ultra</div>
+                      <div className="text-[10px] font-normal text-[#51607A]">Tudo + IA + WhatsApp + Meet</div>
+                    </div>
+                  </button>
+                </div>
+              </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#0F1D3A]">Duração do acesso cortesia / manual</label>
@@ -1008,7 +1085,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                 onClick={() => handleSubscriptionAction(proModalUser, "REVOKE_PRO")}
                 className="rounded-xl border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50"
               >
-                Revogar Pro
+                Revogar cortesia
               </Button>
             ) : (
               <span />
@@ -1027,11 +1104,26 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                 <Button
                   type="button"
                   disabled={busyUserId === proModalUser.id}
-                  onClick={() => handleSubscriptionAction(proModalUser, "GRANT_PRO")}
-                  className="gap-1.5 rounded-xl bg-[#005EFF] text-xs font-semibold text-white hover:bg-[#004AD4]"
+                  onClick={() =>
+                    handleSubscriptionAction(
+                      proModalUser,
+                      courtesyTier === "ULTRA" ? "GRANT_ULTRA" : "GRANT_PRO",
+                    )
+                  }
+                  className={`gap-1.5 rounded-xl text-xs font-semibold text-white ${
+                    courtesyTier === "ULTRA"
+                      ? "bg-indigo-600 hover:bg-indigo-700"
+                      : "bg-[#005EFF] hover:bg-[#004AD4]"
+                  }`}
                 >
-                  {busyUserId === proModalUser.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Crown className="h-3.5 w-3.5" />}
-                  Conceder Pro ({proDurationDays}d)
+                  {busyUserId === proModalUser.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : courtesyTier === "ULTRA" ? (
+                    <Zap className="h-3.5 w-3.5" />
+                  ) : (
+                    <Crown className="h-3.5 w-3.5" />
+                  )}
+                  Conceder {courtesyTier === "ULTRA" ? "Ultra" : "Pro"} ({proDurationDays}d)
                 </Button>
               )}
             </div>

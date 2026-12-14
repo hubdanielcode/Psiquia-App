@@ -200,6 +200,14 @@ describe("admin-validations", () => {
       true
     );
     assert.equal(
+      adminSubscriptionOverrideSchema.safeParse({
+        userId: validUuid,
+        action: "GRANT_ULTRA",
+        durationDays: 365,
+      }).success,
+      true
+    );
+    assert.equal(
       adminRevokeSessionSchema.safeParse({ userId: "not-a-uuid" }).success,
       false
     );
