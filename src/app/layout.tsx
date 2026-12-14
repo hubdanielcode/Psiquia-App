@@ -11,6 +11,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 import { MotionProvider } from "@/components/motion/motion-primitives";
 import { CookieConsentProvider } from "@/components/legal/cookie-consent-provider";
 import { PrivacyModeProvider } from "@/components/layout/privacy-mode-context";
+import { ThemeProvider } from "@/components/layout/theme-context";
 import { PwaRegister } from "@/components/pwa/pwa-register";
 import { PwaInstallBanner } from "@/components/pwa/pwa-install-banner";
 import "./globals.css";
@@ -40,6 +41,8 @@ export const metadata: Metadata = {
   },
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var k="psiquia_theme";var s=window.localStorage.getItem(k);var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;if(d){r.classList.add("dark");r.dataset.theme="dark";r.style.colorScheme="dark";}else{r.classList.remove("dark");r.dataset.theme="light";r.style.colorScheme="light";}}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -49,29 +52,35 @@ export default function RootLayout({
     <html
       lang="pt-BR"
       data-scroll-behavior="smooth"
+      suppressHydrationWarning
       className={plusJakartaSans.variable}
     >
-      <body className="min-h-screen bg-(--surface-canvas) text-(--text) font-sans">
-        <MotionProvider>
-          <PrivacyModeProvider>
-            <CookieConsentProvider>
-              <PwaRegister />
-              <PwaInstallBanner />
-              {children}
-            </CookieConsentProvider>
-          </PrivacyModeProvider>
-          <Toaster
-            position="top-right"
-            toastOptions={{
-              style: {
-                background: "#FFFFFF",
-                color: "#0F1D3A",
-                border: "1px solid #DFE6F2",
-                boxShadow: "0 6px 18px -4px rgba(0, 27, 94, 0.08), 0 2px 6px -2px rgba(0, 27, 94, 0.04)",
-              },
-            }}
-          />
-        </MotionProvider>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-screen bg-(--surface-canvas) text-(--text) font-sans transition-colors duration-200">
+        <ThemeProvider>
+          <MotionProvider>
+            <PrivacyModeProvider>
+              <CookieConsentProvider>
+                <PwaRegister />
+                <PwaInstallBanner />
+                {children}
+              </CookieConsentProvider>
+            </PrivacyModeProvider>
+            <Toaster
+              position="top-right"
+              toastOptions={{
+                style: {
+                  background: "var(--surface)",
+                  color: "var(--text)",
+                  border: "1px solid var(--border)",
+                  boxShadow: "var(--shadow-md)",
+                },
+              }}
+            />
+          </MotionProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

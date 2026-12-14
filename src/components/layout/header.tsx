@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, CalendarDays, Eye, EyeOff, LogOut, Menu, ShieldCheck, Sparkles, User, Users } from "lucide-react";
+import { Bell, CalendarDays, Eye, EyeOff, LogOut, Menu, Moon, ShieldCheck, Sparkles, Sun, User, Users } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { useAssistantDrawer } from "@/components/layout/assistant-context";
 import { usePrivacyMode } from "@/components/layout/privacy-mode-context";
+import { useTheme } from "@/components/layout/theme-context";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -40,6 +41,7 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
   const isDashboard = pathname?.startsWith("/painel");
   const { toggleOpen, pendingCount } = useAssistantDrawer();
   const { isDiscreet, toggleDiscreet } = usePrivacyMode();
+  const { isDark, toggleTheme } = useTheme();
 
   const isLoggedInPatient = Boolean(user && !canAccessProfessional);
   const visibleNavLinks = isLoggedInPatient
@@ -121,6 +123,19 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
         </div>
 
         <div className="flex items-center gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={toggleTheme}
+            title={isDark ? "Mudar para tema claro" : "Mudar para tema escuro"}
+            aria-label={isDark ? "Mudar para tema claro" : "Mudar para tema escuro"}
+            aria-pressed={isDark}
+            className="h-9 w-9 shrink-0 rounded-[10px] p-0"
+          >
+            {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-[#51607A]" />}
+          </Button>
+
           {user ? (
             <>
               {canAccessProfessional && (

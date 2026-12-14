@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -83,6 +85,174 @@
   /* Spacing Scale */
   --space-card: 1.5rem;
   --space-section: 5rem;
+}
+
+/* Psiquia Deep Navy Dark Theme — preserves brand Blue & Teal accents */
+html.dark {
+  --primary: #2f7dff;
+  --primary-hover: #1a6aff;
+  --primary-navy: #e8f0ff;
+  --primary-soft: rgba(47, 125, 255, 0.16);
+  --primary-foreground: #ffffff;
+
+  --accent: #14b8a6;
+  --accent-foreground: #5eead4;
+  --accent-soft: rgba(20, 184, 166, 0.16);
+  --accent-border: rgba(45, 212, 191, 0.35);
+
+  --surface-canvas: #071124;
+  --surface: #0d1a33;
+  --surface-2: #142442;
+  --surface-dark: #050c1a;
+
+  --background: var(--surface-canvas);
+  --foreground: #edf3ff;
+  --text: #edf3ff;
+  --muted-text: #9bb0d3;
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--text);
+  --muted: var(--surface-2);
+  --muted-foreground: var(--muted-text);
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #1e3357;
+  --input: #27406b;
+  --ring: #3b82f6;
+
+  --shadow-sm: 0 1px 2px rgba(2, 6, 18, 0.45), 0 1px 3px rgba(2, 6, 18, 0.35);
+  --shadow-md: 0 8px 22px -4px rgba(2, 6, 18, 0.55), 0 2px 8px -2px rgba(2, 6, 18, 0.4);
+  --shadow-lg: 0 20px 46px -10px rgba(2, 6, 18, 0.65), 0 8px 18px -4px rgba(2, 6, 18, 0.45);
+}
+
+/* Global cohesive dark-mode surface, ink, and border harmonization */
+html.dark .bg-white,
+html.dark [class*="bg-[#FFFFFF]"],
+html.dark [class*="bg-[#ffffff]"] {
+  background-color: var(--surface);
+}
+
+html.dark [class*="bg-white/"],
+html.dark [class*="bg-[#FFFFFF]/"] {
+  background-color: rgba(13, 26, 51, 0.9);
+}
+
+html.dark [class*="bg-[#F5F8FD]"],
+html.dark [class*="bg-[#FAF9FC]"] {
+  background-color: var(--surface-canvas);
+}
+
+html.dark [class*="bg-[#F5F8FD]/"] {
+  background-color: rgba(20, 36, 66, 0.55);
+}
+
+html.dark [class*="bg-[#EBF0F8]"],
+html.dark [class*="bg-[#E5E5E5]"] {
+  background-color: var(--surface-2);
+}
+
+html.dark [class*="bg-[#EBF3FF]"] {
+  background-color: rgba(47, 125, 255, 0.16);
+}
+
+html.dark [class*="bg-[#ECFDFB]"] {
+  background-color: rgba(20, 184, 166, 0.16);
+}
+
+html.dark .bg-amber-50,
+html.dark [class*="bg-amber-50/"] {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+html.dark .bg-emerald-50,
+html.dark [class*="bg-emerald-50/"] {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+
+html.dark .bg-red-50,
+html.dark [class*="bg-red-50/"] {
+  background-color: rgba(239, 68, 68, 0.14);
+}
+
+html.dark .bg-indigo-50,
+html.dark [class*="bg-indigo-50/"] {
+  background-color: rgba(99, 102, 241, 0.16);
+}
+
+html.dark [class*="text-[#0F1D3A]"],
+html.dark [class*="text-[#001B5E]"],
+html.dark [class*="text-[#282828]"],
+html.dark [class*="text-[#1E1B29]"] {
+  color: var(--text);
+}
+
+html.dark [class*="text-[#51607A]"],
+html.dark [class*="text-[#5B566E]"] {
+  color: var(--muted-text);
+}
+
+html.dark [class*="text-[#005EFF]"] {
+  color: #60a5fa;
+}
+
+html.dark [class*="text-[#0F766E]"] {
+  color: #5eead4;
+}
+
+html.dark .text-amber-950,
+html.dark .text-amber-900,
+html.dark .text-amber-800,
+html.dark [class*="text-amber-900/"] {
+  color: #fcd34d;
+}
+
+html.dark .text-red-800,
+html.dark .text-red-700 {
+  color: #fca5a5;
+}
+
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #6ee7b7;
+}
+
+html.dark .text-indigo-700 {
+  color: #a5b4fc;
+}
+
+html.dark [class*="border-[#DFE6F2]"],
+html.dark [class*="border-[#E5E5E5]"],
+html.dark [class*="border-[#E4E2EE]"] {
+  border-color: var(--border);
+}
+
+html.dark [class*="border-[#99F6E4]"] {
+  border-color: rgba(45, 212, 191, 0.35);
+}
+
+html.dark .border-amber-200,
+html.dark [class*="border-amber-300"] {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+html.dark .border-red-200,
+html.dark .border-red-300 {
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+html.dark .border-indigo-200 {
+  border-color: rgba(99, 102, 241, 0.35);
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #27406b;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #3b5d96;
 }
 
 @layer base {

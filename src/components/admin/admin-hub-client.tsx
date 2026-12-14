@@ -128,7 +128,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
       if (planFilter === "ULTRA" && !u.isUltra) return false;
       if (planFilter === "PRO" && (!u.isPro || u.isUltra)) return false;
       if (planFilter === "FREE" && u.isPro) return false;
-      if (crpFilter !== "ALL" && u.crpVerificationStatus !== crpFilter) return false;
+      if (crpFilter !== "ALL" && (u.role !== "PROFESSIONAL" || u.crpVerificationStatus !== crpFilter)) return false;
       if (q) {
         const hay = `${u.name} ${u.email} ${u.crpCode ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -765,26 +765,36 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                               </div>
                             </TableCell>
                             <TableCell>
-                              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                                <Badge
-                                  variant="outline"
-                                  className="rounded-full text-[10px]"
-                                >
-                                  {formatCrpVerificationStatusLabel(u.crpVerificationStatus as "UNSUBMITTED" | "SUBMITTED" | "VERIFIED" | "REJECTED")}
-                                </Badge>
-                                {u.directoryListed ? (
-                                  <Badge className="rounded-full bg-[#ECFDFB] text-[10px] text-[#0F766E] hover:bg-[#ECFDFB]">Na Vitrine</Badge>
-                                ) : null}
-                              </div>
+                              {u.role === "PATIENT" ? (
+                                <span className="text-xs text-[#51607A]">—</span>
+                              ) : (
+                                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                  <Badge
+                                    variant="outline"
+                                    className="rounded-full text-[10px]"
+                                  >
+                                    {formatCrpVerificationStatusLabel(u.crpVerificationStatus as "UNSUBMITTED" | "SUBMITTED" | "VERIFIED" | "REJECTED")}
+                                  </Badge>
+                                  {u.directoryListed ? (
+                                    <Badge className="rounded-full bg-[#ECFDFB] text-[10px] text-[#0F766E] hover:bg-[#ECFDFB]">Na Vitrine</Badge>
+                                  ) : null}
+                                </div>
+                              )}
                             </TableCell>
                             <TableCell className="text-right text-xs tabular-nums">
-                              <div className="text-[#0F1D3A]">
-                                {u.appointmentsCount} {u.appointmentsCount === 1 ? "sessão" : "sessões"} • {u.patientsCount}{" "}
-                                {u.patientsCount === 1 ? "paciente" : "pacientes"}
-                              </div>
-                              <div className="text-[11px] text-[#51607A]">
-                                {u.aiRequestsCount} IA ({formatBrlFromMicros(u.aiCostUsdMicros, usdToBrlRate)})
-                              </div>
+                              {u.role === "PATIENT" ? (
+                                <span className="text-xs text-[#51607A]">—</span>
+                              ) : (
+                                <>
+                                  <div className="text-[#0F1D3A]">
+                                    {u.appointmentsCount} {u.appointmentsCount === 1 ? "sessão" : "sessões"} • {u.patientsCount}{" "}
+                                    {u.patientsCount === 1 ? "paciente" : "pacientes"}
+                                  </div>
+                                  <div className="text-[11px] text-[#51607A]">
+                                    {u.aiRequestsCount} IA ({formatBrlFromMicros(u.aiCostUsdMicros, usdToBrlRate)})
+                                  </div>
+                                </>
+                              )}
                             </TableCell>
                             <TableCell className="text-xs tabular-nums text-[#51607A]">{formatDateDDMMYY(new Date(u.createdAtIso))}</TableCell>
                             <TableCell className="text-right">

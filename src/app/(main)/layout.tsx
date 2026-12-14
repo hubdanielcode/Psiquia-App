@@ -48,7 +48,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
 
   return (
     <AssistantDrawerProvider>
-      <div className="flex min-h-screen flex-col text-[#0F1D3A]">
+      <div className="flex min-h-screen flex-col text-(--text)">
         <Header user={headerUser} isAdmin={isAdmin} canAccessProfessional={canAccessProfessional} />
         <main className="flex-1">{children}</main>
       </div>
