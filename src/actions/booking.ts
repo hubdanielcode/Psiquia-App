@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
-import { isProSubscription } from "@/lib/billing";
+import { getMarketplaceCommissionPercent, isProSubscription } from "@/lib/billing";
 import { checkDistributedRateLimit, formatRateLimitMessage, getClientIpFromHeaders } from "@/lib/rate-limit";
 import { pixSettingsSchema } from "@/lib/pix-brcode";
 import {
@@ -566,8 +566,10 @@ export async function createPublicBookingAction(input: {
         stripeSecretConfigured: Boolean(process.env.STRIPE_SECRET_KEY?.trim()),
       });
 
+      const commissionPercent = getMarketplaceCommissionPercent(configRow.user.subscription);
+
       if (requiresMarketplacePayment && configRow.stripeConnectAccountId) {
-        const split = calculateMarketplaceSplitCents(sessionPriceCents, DEFAULT_COMMISSION_PERCENT);
+        const split = calculateMarketplaceSplitCents(sessionPriceCents, commissionPercent);
         if (!split) {
           return { invalidPrice: true as const };
         }
@@ -643,8 +645,8 @@ export async function createPublicBookingAction(input: {
             appointmentId: created.id,
             source: "MARKETPLACE",
             sessionPriceCents,
-            commissionPercent: DEFAULT_COMMISSION_PERCENT,
-            commissionCents: calculateLeadCommissionCents(sessionPriceCents, DEFAULT_COMMISSION_PERCENT),
+            commissionPercent,
+            commissionCents: calculateLeadCommissionCents(sessionPriceCents, commissionPercent),
             status: "BOOKED",
           },
         });

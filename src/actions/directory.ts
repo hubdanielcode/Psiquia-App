@@ -7,7 +7,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import type { Prisma } from "@/generated/prisma/client";
-import { isProSubscription } from "@/lib/billing";
+import { getMarketplaceCommissionPercent, isProSubscription, isUltraSubscription } from "@/lib/billing";
 import { formatDateDDMMYY } from "@/lib/date-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { getAppBaseUrl } from "@/lib/stripe";
@@ -160,6 +160,13 @@ export async function getPublicDirectoryProfessionals(
         select: {
           name: true,
           image: true,
+          subscription: {
+            select: {
+              plan: true,
+              status: true,
+              currentPeriodEnd: true,
+            },
+          },
         },
       },
     },
@@ -167,10 +174,16 @@ export async function getPublicDirectoryProfessionals(
     take: 60,
   });
 
-  const validRows = rows.filter(
-    (row): row is typeof row & { bookingSlug: string; crpCode: string } =>
-      Boolean(row.bookingSlug && row.crpCode)
-  );
+  const validRows = rows
+    .filter(
+      (row): row is typeof row & { bookingSlug: string; crpCode: string } =>
+        Boolean(row.bookingSlug && row.crpCode)
+    )
+    .sort((a, b) => {
+      const aUltra = isUltraSubscription(a.user.subscription) ? 1 : 0;
+      const bUltra = isUltraSubscription(b.user.subscription) ? 1 : 0;
+      return bUltra - aUltra;
+    });
 
   const userIds = validRows.map((row) => row.userId);
   const ratingStatsMap = new Map<string, { averageRating: number | null; reviewCount: number }>();
@@ -237,6 +250,7 @@ export interface AcquisitionLeadDTO {
 
 export interface MarketingDashboardDTO {
   isPro: boolean;
+  isUltra: boolean;
   appBaseUrl: string;
   bookingEnabled: boolean;
   bookingSlug: string | null;
@@ -287,6 +301,7 @@ export async function getMarketingDashboardForCurrentUser(): Promise<MarketingDa
 
   const empty: MarketingDashboardDTO = {
     isPro: false,
+    isUltra: false,
     appBaseUrl,
     bookingEnabled: false,
     bookingSlug: null,
@@ -395,6 +410,7 @@ export async function getMarketingDashboardForCurrentUser(): Promise<MarketingDa
 
   return {
     isPro: isProSubscription(subscription),
+    isUltra: isUltraSubscription(subscription),
     appBaseUrl,
     bookingEnabled: config?.bookingEnabled ?? false,
     bookingSlug: config?.bookingSlug ?? null,
@@ -421,7 +437,7 @@ export async function getMarketingDashboardForCurrentUser(): Promise<MarketingDa
     city: config?.city ?? "",
     state: config?.state ?? "",
     profileViews: config?.profileViews ?? 0,
-    commissionPercent: DEFAULT_COMMISSION_PERCENT,
+    commissionPercent: getMarketplaceCommissionPercent(subscription),
     summary: {
       totalLeads: leads.length,
       bookedCount,

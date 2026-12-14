@@ -167,22 +167,22 @@ describe("computePlatformAnalytics", () => {
 
     const result = computePlatformAnalytics(input, "30d", 5.0, now);
 
-    // MRR = 3990 (monthly) + Math.round(43990 / 12) = 3990 + 3666 = 7656 (comped Pro excluded!)
+    // MRR = 3990 (Pro monthly) + Math.round(38280 / 12) = 3990 + 3190 = 7180 (comped Pro excluded!)
     assert.equal(result.kpis.totalUsers, 4);
     assert.equal(result.kpis.paidProUsers, 2);
     assert.equal(result.kpis.compedProUsers, 1);
     assert.equal(result.kpis.proUsers, 3);
-    assert.equal(result.kpis.estimatedMrrCents, 7656);
+    assert.equal(result.kpis.estimatedMrrCents, 7180);
     assert.equal(result.kpis.paidCommissionsCents, 4000);
     assert.equal(result.kpis.pendingCommissionsCents, 3000);
 
-    // Total 30d revenue = 7656 (MRR) + 4000 (paid commission in 30d) = 11656 cents (R$ 116,56)
-    assert.equal(result.kpis.totalPeriodRevenueCents, 11656);
+    // Total 30d revenue = 7180 (MRR) + 4000 (paid commission in 30d) = 11180 cents (R$ 111,80)
+    assert.equal(result.kpis.totalPeriodRevenueCents, 11180);
 
     // Total AI cost = 1,200,000 micros * 5.0 = R$ 6,00 = 600 cents
     assert.equal(result.kpis.totalAiCostUsdMicros, 1_200_000);
     assert.equal(result.kpis.totalAiCostBrlCents, 600);
-    assert.equal(result.kpis.estimatedNetMarginCents, 11656 - 600);
+    assert.equal(result.kpis.estimatedNetMarginCents, 11180 - 600);
     assert.equal(result.kpis.avgLatencyMs, 1000);
     assert.equal(result.kpis.whatsappDeliveryRatePercent, 50);
   });

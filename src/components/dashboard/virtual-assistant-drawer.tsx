@@ -282,7 +282,7 @@ export function VirtualAssistantDrawer({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <SheetTitle className="text-base font-extrabold">Assistente Psiquia Pro</SheetTitle>
+                <SheetTitle className="text-base font-extrabold">Assistente Psiquia Ultra</SheetTitle>
                 {isPro && (
                   <Badge
                     variant="purpleSoft"
@@ -342,13 +342,13 @@ export function VirtualAssistantDrawer({
                 className="mt-4 gap-1"
               >
                 <Crown className="h-3.5 w-3.5" />
-                Exclusivo Psiquia Pro
+                Exclusivo Psiquia Ultra
               </Badge>
 
-              <h3 className="mt-3 text-lg font-extrabold text-[#282828]">Desbloqueie seu Assistente Inteligente</h3>
+              <h3 className="mt-3 text-lg font-extrabold text-[#282828]">Desbloqueie seu Copiloto IA</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#282828]/70">
-                No plano <strong>Psiquia Pro</strong>, você agenda por conversa com IA, acompanha seu faturamento em R$ e envia lembretes no WhatsApp
-                em 1 clique.
+                No plano <strong>Psiquia Ultra</strong>, você agenda por conversa com IA, recebe alertas de evasão e automatiza lembretes no WhatsApp
+                e Google Meet.
               </p>
 
               <ul className="mt-5 w-full space-y-2.5 text-left text-xs font-medium text-[#282828]">
@@ -384,7 +384,7 @@ export function VirtualAssistantDrawer({
                     </>
                   ) : (
                     <>
-                      Assinar Mensal ({BILLING_PLANS.PRO.monthly.priceLabel}/mês)
+                      Assinar Ultra Mensal ({BILLING_PLANS.ULTRA.monthly.priceLabel}/mês)
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}
@@ -404,7 +404,7 @@ export function VirtualAssistantDrawer({
                     </>
                   ) : (
                     <>
-                      Assinar Anual ({BILLING_PLANS.PRO.yearly.priceLabel}/ano • {BILLING_PLANS.PRO.yearly.savingsBadge})
+                      Assinar Ultra Anual ({BILLING_PLANS.ULTRA.yearly.priceLabel}/ano • {BILLING_PLANS.ULTRA.yearly.savingsBadge})
                     </>
                   )}
                 </Button>

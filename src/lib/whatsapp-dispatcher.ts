@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { isProSubscription } from "@/lib/billing";
+import { isUltraSubscription } from "@/lib/billing";
 import { normalizeBrazilWhatsAppPhone } from "@/lib/assistant-utils";
 import { logSafeError } from "@/lib/log-safe-error";
 import {
@@ -52,6 +52,7 @@ export async function dispatchDueWhatsAppReminders(options?: {
         select: {
           subscription: {
             select: {
+              plan: true,
               status: true,
               currentPeriodEnd: true,
             },
@@ -68,7 +69,7 @@ export async function dispatchDueWhatsAppReminders(options?: {
   let skippedNoPhone = 0;
 
   for (const cfg of configs) {
-    if (!isProSubscription(cfg.user.subscription, now)) {
+    if (!isUltraSubscription(cfg.user.subscription, now)) {
       continue;
     }
     checkedClinics += 1;

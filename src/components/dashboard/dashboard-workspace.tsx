@@ -204,10 +204,10 @@ export function DashboardWorkspace({
     }
   }, [checkoutSuccess, checkoutSessionId]);
 
-  const handleStartUpgrade = async (interval: BillingInterval) => {
+  const handleStartUpgrade = async (interval: BillingInterval, tier: "PRO" | "ULTRA" = "PRO") => {
     setBusyUpgradeInterval(interval);
     try {
-      const res = await createCheckoutSessionAction({ interval });
+      const res = await createCheckoutSessionAction({ tier, interval });
       if (!res.success || !res.data?.url) {
         toast.error(res.message);
         return;
@@ -802,7 +802,7 @@ export function DashboardWorkspace({
         isPro={billing.canUseAssistant}
         geminiConfigured={geminiConfigured}
         busyInterval={busyUpgradeInterval}
-        onUpgrade={handleStartUpgrade}
+        onUpgrade={(interval) => handleStartUpgrade(interval, "ULTRA")}
       />
 
       {/* Free Tier 25-Appointment Limit Upgrade Dialog */}
@@ -818,7 +818,7 @@ export function DashboardWorkspace({
             <DialogTitle className="text-xl font-extrabold">Limite de {FREE_APPOINTMENT_LIMIT} agendamentos atingido</DialogTitle>
             <DialogDescription>
               O plano Gratuito inclui até {FREE_APPOINTMENT_LIMIT} agendamentos na sua agenda. Faça upgrade para o <strong>Psiquia Pro</strong> para
-              liberar agendamentos ilimitados e o Assistente Virtual de cobranças.
+              liberar agendamentos ilimitados, prontuário criptografado e recibos em PDF.
             </DialogDescription>
           </DialogHeader>
 

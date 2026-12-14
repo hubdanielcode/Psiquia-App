@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { isProSubscription } from "@/lib/billing";
+import { isUltraSubscription } from "@/lib/billing";
 import { canAccessProfessionalWorkspace } from "@/lib/professional-access";
 import { safeEqualStrings } from "@/lib/safe-compare";
 import {
@@ -90,7 +90,7 @@ export async function GET(request: Request) {
   ) {
     return clearNonceCookie(NextResponse.redirect(`${baseUrl}/consultas`));
   }
-  if (!isProSubscription(subscription)) {
+  if (!isUltraSubscription(subscription)) {
     return clearNonceCookie(NextResponse.redirect(`${baseUrl}/integracoes?google=pro_required`));
   }
 

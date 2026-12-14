@@ -6,6 +6,8 @@ const ENV_KEYS = [
   "STRIPE_SECRET_KEY",
   "STRIPE_PRICE_ID_PRO_MONTHLY",
   "STRIPE_PRICE_ID_PRO_YEARLY",
+  "STRIPE_PRICE_ID_ULTRA_MONTHLY",
+  "STRIPE_PRICE_ID_ULTRA_YEARLY",
   "NEXT_PUBLIC_APP_URL",
   "AUTH_URL",
   "VERCEL_PROJECT_PRODUCTION_URL",
@@ -38,15 +40,21 @@ function withEnv(overrides: Partial<Record<(typeof ENV_KEYS)[number], string | u
   }
 }
 
-test("getStripePriceId reads and trims monthly/yearly price IDs and returns null when unset", () => {
+test("getStripePriceId reads and trims monthly/yearly price IDs for Pro and Ultra and returns null when unset", () => {
   withEnv(
     {
       STRIPE_PRICE_ID_PRO_MONTHLY: "  price_monthly_abc  ",
       STRIPE_PRICE_ID_PRO_YEARLY: "  price_yearly_xyz  ",
+      STRIPE_PRICE_ID_ULTRA_MONTHLY: "  price_ultra_m  ",
+      STRIPE_PRICE_ID_ULTRA_YEARLY: "  price_ultra_y  ",
     },
     () => {
       assert.equal(getStripePriceId("monthly"), "price_monthly_abc");
       assert.equal(getStripePriceId("yearly"), "price_yearly_xyz");
+      assert.equal(getStripePriceId("monthly", "PRO"), "price_monthly_abc");
+      assert.equal(getStripePriceId("yearly", "PRO"), "price_yearly_xyz");
+      assert.equal(getStripePriceId("monthly", "ULTRA"), "price_ultra_m");
+      assert.equal(getStripePriceId("yearly", "ULTRA"), "price_ultra_y");
     },
   );
 
@@ -54,10 +62,14 @@ test("getStripePriceId reads and trims monthly/yearly price IDs and returns null
     {
       STRIPE_PRICE_ID_PRO_MONTHLY: "   ",
       STRIPE_PRICE_ID_PRO_YEARLY: undefined,
+      STRIPE_PRICE_ID_ULTRA_MONTHLY: undefined,
+      STRIPE_PRICE_ID_ULTRA_YEARLY: "  ",
     },
     () => {
       assert.equal(getStripePriceId("monthly"), null);
       assert.equal(getStripePriceId("yearly"), null);
+      assert.equal(getStripePriceId("monthly", "ULTRA"), null);
+      assert.equal(getStripePriceId("yearly", "ULTRA"), null);
     },
   );
 });

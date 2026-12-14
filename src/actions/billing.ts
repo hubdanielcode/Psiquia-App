@@ -10,14 +10,25 @@ import {
   FREE_APPOINTMENT_LIMIT,
   canCreateAppointment,
   checkoutPlanSchema,
+  formatPlanLabel,
+  getMarketplaceCommissionPercent,
   isProSubscription,
   normalizeStripeStatus,
+  resolveActivePlan,
   type BillingInterval,
   type BillingSummaryDTO,
+  type PaidPlanTier,
   type PlanTier,
   type SubscriptionStatus,
 } from "@/lib/billing";
-import { getAppBaseUrl, getStripe, getStripePriceId, isStripeConfigured, syncSubscriptionFromStripe } from "@/lib/stripe";
+import {
+  getAppBaseUrl,
+  getStripe,
+  getStripePriceEnvName,
+  getStripePriceId,
+  isStripeConfigured,
+  syncSubscriptionFromStripe,
+} from "@/lib/stripe";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import type { ActionResult } from "@/actions/auth";
 
@@ -59,20 +70,24 @@ export async function getBillingSummaryForUserId(userId: string): Promise<Billin
   ]);
 
   const status = parseStoredStatus(subscription?.status);
-  const isPro = isProSubscription(subscription);
-  const plan: PlanTier = isPro ? "PRO" : "FREE";
+  const plan: PlanTier = resolveActivePlan(subscription);
+  const isPro = plan !== "FREE";
+  const isUltra = plan === "ULTRA";
 
   return {
     plan,
     status,
     interval: parseStoredInterval(subscription?.interval),
     isPro,
+    isUltra,
     cancelAtPeriodEnd: Boolean(subscription?.cancelAtPeriodEnd),
     currentPeriodEnd: subscription?.currentPeriodEnd ? subscription.currentPeriodEnd.toISOString() : null,
     appointmentCount,
     appointmentLimit: isPro ? null : FREE_APPOINTMENT_LIMIT,
     canCreateAppointment: canCreateAppointment(isPro, appointmentCount),
-    canUseAssistant: isPro,
+    canUseAssistant: isUltra,
+    canUseAutomations: isUltra,
+    marketplaceCommissionPercent: getMarketplaceCommissionPercent(subscription),
     hasStripeCustomer: isRealStripeCustomerId(subscription?.stripeCustomerId),
     stripeConfigured: isStripeConfigured(),
   };
@@ -97,7 +112,10 @@ export async function getBillingSummaryForCurrentUser(): Promise<BillingSummaryD
  * @param input - The monthly or yearly interval chosen by the professional.
  * @returns The Checkout URL on success, or a PT-BR failure message.
  */
-export async function createCheckoutSessionAction(input: { interval: BillingInterval }): Promise<ActionResult<{ url: string }>> {
+export async function createCheckoutSessionAction(input: {
+  tier?: PaidPlanTier;
+  interval: BillingInterval;
+}): Promise<ActionResult<{ url: string }>> {
   const profCheck = await requireProfessionalActionContext();
   if (!profCheck.ok) {
     return { success: false, message: profCheck.message };
@@ -108,7 +126,7 @@ export async function createCheckoutSessionAction(input: { interval: BillingInte
   if (!parsed.success) {
     return {
       success: false,
-      message: "Selecione um período de cobrança válido (mensal ou anual).",
+      message: "Selecione um plano e período de cobrança válidos.",
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
@@ -120,9 +138,10 @@ export async function createCheckoutSessionAction(input: { interval: BillingInte
     };
   }
 
-  const priceId = getStripePriceId(parsed.data.interval);
+  const { tier, interval } = parsed.data;
+  const priceId = getStripePriceId(interval, tier);
   if (!priceId) {
-    const missingEnv = parsed.data.interval === "yearly" ? "STRIPE_PRICE_ID_PRO_YEARLY" : "STRIPE_PRICE_ID_PRO_MONTHLY";
+    const missingEnv = getStripePriceEnvName(interval, tier);
     return {
       success: false,
       message: `O plano selecionado ainda não tem um preço configurado no Stripe (${missingEnv}).`,
@@ -200,12 +219,14 @@ export async function createCheckoutSessionAction(input: { interval: BillingInte
       ],
       metadata: {
         userId: user.id,
-        interval: parsed.data.interval,
+        tier,
+        interval,
       },
       subscription_data: {
         metadata: {
           userId: user.id,
-          interval: parsed.data.interval,
+          tier,
+          interval,
         },
       },
       success_url: `${baseUrl}/painel?billing=success&session_id={CHECKOUT_SESSION_ID}`,
@@ -340,9 +361,10 @@ export async function syncCheckoutSessionAction(sessionId: string): Promise<Acti
     revalidatePath("/planos");
 
     const updated = await getBillingSummaryForUserId(userId);
+    const activeLabel = formatPlanLabel(updated.plan, updated.interval);
     return {
       success: true,
-      message: updated.isPro ? "Assinatura Psiquia Pro ativada com sucesso!" : "Status da assinatura atualizado.",
+      message: updated.isPro ? `Assinatura ${activeLabel} ativada com sucesso!` : "Status da assinatura atualizado.",
       data: updated,
     };
   } catch (error) {

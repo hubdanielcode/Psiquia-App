@@ -6,7 +6,7 @@ import { GoogleGenAI } from "@google/genai";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
-import { isProSubscription } from "@/lib/billing";
+import { isUltraSubscription } from "@/lib/billing";
 import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
 import { addDaysUTC3, formatDateDDMMYY, formatHourUTC3, getUTC3Parts } from "@/lib/date-utils";
 import { computeFinancialSummary, formatBRL } from "@/lib/assistant-utils";
@@ -141,10 +141,10 @@ export async function askAssistantCopilotAction(input: { message: string; histor
   }
 
   const subscription = await prisma.subscription.findUnique({ where: { userId } });
-  if (!isProSubscription(subscription)) {
+  if (!isUltraSubscription(subscription)) {
     return {
       success: false,
-      message: "O Copiloto IA é exclusivo para assinantes do Psiquia Pro.",
+      message: "O Copiloto IA é exclusivo para assinantes do Psiquia Ultra.",
     };
   }
 

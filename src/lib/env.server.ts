@@ -32,6 +32,8 @@ const baseSchema = z.object({
   STRIPE_WEBHOOK_SECRET: optionalString,
   STRIPE_PRICE_ID_PRO_MONTHLY: optionalString,
   STRIPE_PRICE_ID_PRO_YEARLY: optionalString,
+  STRIPE_PRICE_ID_ULTRA_MONTHLY: optionalString,
+  STRIPE_PRICE_ID_ULTRA_YEARLY: optionalString,
   GEMINI_API_KEY: optionalString,
   CLINICAL_NOTES_ENCRYPTION_KEY: optionalString,
   WHATSAPP_CLOUD_ACCESS_TOKEN: optionalString,
@@ -69,6 +71,8 @@ export interface ServerEnv {
   STRIPE_WEBHOOK_SECRET?: string;
   STRIPE_PRICE_ID_PRO_MONTHLY?: string;
   STRIPE_PRICE_ID_PRO_YEARLY?: string;
+  STRIPE_PRICE_ID_ULTRA_MONTHLY?: string;
+  STRIPE_PRICE_ID_ULTRA_YEARLY?: string;
   GEMINI_API_KEY?: string;
   CLINICAL_NOTES_ENCRYPTION_KEY?: string;
   WHATSAPP_CLOUD_ACCESS_TOKEN?: string;
@@ -144,9 +148,15 @@ export function assertEnvironmentConsistency(value: ServerEnv): string[] {
     }
   }
 
-  const stripeGroup = [value.STRIPE_SECRET_KEY, value.STRIPE_WEBHOOK_SECRET, value.STRIPE_PRICE_ID_PRO_MONTHLY || value.STRIPE_PRICE_ID_PRO_YEARLY];
+  const hasAnyStripePrice = Boolean(
+    value.STRIPE_PRICE_ID_PRO_MONTHLY ||
+      value.STRIPE_PRICE_ID_PRO_YEARLY ||
+      value.STRIPE_PRICE_ID_ULTRA_MONTHLY ||
+      value.STRIPE_PRICE_ID_ULTRA_YEARLY,
+  );
+  const stripeGroup = [value.STRIPE_SECRET_KEY, value.STRIPE_WEBHOOK_SECRET, hasAnyStripePrice ? "price" : undefined];
   const stripeSet = stripeGroup.filter(Boolean).length;
-  if (stripeSet > 0 && (!value.STRIPE_SECRET_KEY || !value.STRIPE_WEBHOOK_SECRET || (!value.STRIPE_PRICE_ID_PRO_MONTHLY && !value.STRIPE_PRICE_ID_PRO_YEARLY))) {
+  if (stripeSet > 0 && (!value.STRIPE_SECRET_KEY || !value.STRIPE_WEBHOOK_SECRET || !hasAnyStripePrice)) {
     issues.push("Stripe variables must be configured as a complete group.");
   }
 
@@ -256,7 +266,14 @@ export function getPublicAppUrl(): string {
  */
 export function isStripeConfigured(): boolean {
   const env = getServerEnv();
-  return Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET && (env.STRIPE_PRICE_ID_PRO_MONTHLY || env.STRIPE_PRICE_ID_PRO_YEARLY));
+  return Boolean(
+    env.STRIPE_SECRET_KEY &&
+      env.STRIPE_WEBHOOK_SECRET &&
+      (env.STRIPE_PRICE_ID_PRO_MONTHLY ||
+        env.STRIPE_PRICE_ID_PRO_YEARLY ||
+        env.STRIPE_PRICE_ID_ULTRA_MONTHLY ||
+        env.STRIPE_PRICE_ID_ULTRA_YEARLY),
+  );
 }
 
 /**

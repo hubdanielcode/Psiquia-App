@@ -1,5 +1,6 @@
 export const MIN_MARKETPLACE_SESSION_CENTS = 1000; // R$ 10,00
 export const DEFAULT_MARKETPLACE_COMMISSION_PERCENT = 20;
+export const ULTRA_MARKETPLACE_COMMISSION_PERCENT = 15;
 export const BOOKING_HOLD_MINUTES = 30;
 
 export interface MarketplaceSplitBreakdown {

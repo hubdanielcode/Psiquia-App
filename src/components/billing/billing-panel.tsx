@@ -8,7 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PricingSection } from "@/components/billing/pricing-section";
 import { createBillingPortalSessionAction, createCheckoutSessionAction } from "@/actions/billing";
-import { FREE_APPOINTMENT_LIMIT, formatSubscriptionStatusLabel, type BillingInterval, type BillingSummaryDTO } from "@/lib/billing";
+import {
+  FREE_APPOINTMENT_LIMIT,
+  formatPlanLabel,
+  formatSubscriptionStatusLabel,
+  type BillingInterval,
+  type BillingSummaryDTO,
+  type PaidPlanTier,
+} from "@/lib/billing";
 import { formatDateDDMMYY } from "@/lib/date-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 
@@ -18,7 +25,7 @@ interface BillingPanelProps {
 }
 
 export function BillingPanel({ billing, canceledCheckout = false }: BillingPanelProps) {
-  const [busyInterval, setBusyInterval] = React.useState<BillingInterval | null>(null);
+  const [busySelection, setBusySelection] = React.useState<{ tier: PaidPlanTier; interval: BillingInterval } | null>(null);
   const [portalBusy, setPortalBusy] = React.useState(false);
 
   React.useEffect(() => {
@@ -32,10 +39,10 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
     }
   }, [canceledCheckout]);
 
-  const handleSelectProPlan = async (interval: BillingInterval) => {
-    setBusyInterval(interval);
+  const handleSelectPlan = async (tier: PaidPlanTier, interval: BillingInterval) => {
+    setBusySelection({ tier, interval });
     try {
-      const res = await createCheckoutSessionAction({ interval });
+      const res = await createCheckoutSessionAction({ tier, interval });
       if (!res.success || !res.data?.url) {
         toast.error(res.message);
         return;
@@ -44,7 +51,7 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
     } catch (error) {
       toast.error(getFriendlyErrorMessage(error, "Não foi possível iniciar o checkout do Stripe agora."));
     } finally {
-      setBusyInterval(null);
+      setBusySelection(null);
     }
   };
 
@@ -122,8 +129,10 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
             <p className="text-xs leading-relaxed text-amber-900/85">
               Adicione <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">STRIPE_SECRET_KEY</code>,{" "}
               <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">STRIPE_WEBHOOK_SECRET</code>,{" "}
-              <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">STRIPE_PRICE_ID_PRO_MONTHLY</code> e{" "}
-              <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">STRIPE_PRICE_ID_PRO_YEARLY</code> no seu{" "}
+              <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">STRIPE_PRICE_ID_PRO_MONTHLY</code>,{" "}
+              <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">STRIPE_PRICE_ID_PRO_YEARLY</code>,{" "}
+              <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">STRIPE_PRICE_ID_ULTRA_MONTHLY</code> e{" "}
+              <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">STRIPE_PRICE_ID_ULTRA_YEARLY</code> no seu{" "}
               <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">.env</code> para ativar o checkout real.
             </p>
           </div>
@@ -145,7 +154,7 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#282828]/55">Seu plano atual</p>
                 <h2 className="text-lg font-extrabold text-[#282828]">
-                  {billing.isPro ? `Psiquia Pro (${billing.interval === "yearly" ? "Anual" : "Mensal"})` : "Plano Gratuito"}
+                  {formatPlanLabel(billing.plan, billing.interval)}
                 </h2>
               </div>
             </div>
@@ -190,16 +199,16 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#005EFF]/10 text-[#005EFF]">
               <Sparkles className="h-5 w-5" />
             </div>
-            <h3 className="mt-3 text-sm font-extrabold text-[#282828]">Assistente Virtual</h3>
+            <h3 className="mt-3 text-sm font-extrabold text-[#282828]">Copiloto IA e Automações</h3>
             <p className="mt-1 text-xs leading-relaxed text-[#282828]/65">
               {billing.canUseAssistant
-                ? "Desbloqueado na sua conta! Acesse lembretes de sessões e cobranças direto na agenda."
-                : "Exclusivo do plano Psiquia Pro. Receba lembretes de sessões e cobre pacientes com 1 clique."}
+                ? "Desbloqueado na sua conta Ultra! Copiloto IA, WhatsApp automático, Google Meet e 15% na Vitrine."
+                : "Exclusivo do Psiquia Ultra. Copiloto IA (Gemini), lembretes automáticos no WhatsApp e Google Meet."}
             </p>
           </div>
           <div className="mt-4">
             <Badge variant={billing.canUseAssistant ? "purpleSoft" : "secondary"}>
-              {billing.canUseAssistant ? "Ativo na sua conta" : "Recurso Pro"}
+              {billing.canUseAssistant ? "Ativo na sua conta" : "Recurso Ultra"}
             </Badge>
           </div>
         </div>
@@ -216,9 +225,10 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
           mode="billing"
           isAuthenticated
           isPro={billing.isPro}
+          currentPlan={billing.plan}
           currentInterval={billing.interval}
-          busyInterval={busyInterval}
-          onSelectProPlan={handleSelectProPlan}
+          busySelection={busySelection}
+          onSelectPlan={handleSelectPlan}
           onOpenPortal={handleOpenPortal}
           portalBusy={portalBusy}
         />

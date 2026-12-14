@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { isProSubscription } from "@/lib/billing";
+import { isUltraSubscription } from "@/lib/billing";
 import {
   DEFAULT_SCHEDULE_CONFIG,
   checkScheduleAvailabilityForDate,
@@ -198,7 +198,7 @@ export async function pushAppointmentToGoogleCalendar(
       : Promise.resolve(null),
   ]);
 
-  if (!integration || !integration.syncEnabled || !isProSubscription(subscription)) {
+  if (!integration || !integration.syncEnabled || !isUltraSubscription(subscription)) {
     return {
       googleEventId: appointment.googleEventId,
       meetLink: appointment.meetLink,
@@ -309,7 +309,7 @@ export async function deleteAppointmentFromGoogleCalendar(userId: string, google
     prisma.subscription.findUnique({ where: { userId } }),
   ]);
 
-  if (!integration || !integration.syncEnabled || !isProSubscription(subscription)) {
+  if (!integration || !integration.syncEnabled || !isUltraSubscription(subscription)) {
     return;
   }
 
@@ -361,8 +361,8 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
   if (!integration) {
     throw new Error("Google Calendar não está conectado.");
   }
-  if (!isProSubscription(subscription)) {
-    throw new Error("A sincronização com Google Calendar é exclusiva do Psiquia Pro.");
+  if (!isUltraSubscription(subscription)) {
+    throw new Error("A sincronização com Google Calendar é exclusiva do Psiquia Ultra.");
   }
 
   const scheduleConfig: ScheduleConfigDTO = scheduleRow

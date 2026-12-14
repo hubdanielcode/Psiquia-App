@@ -57,7 +57,7 @@ const GOOGLE_NOTICE_MESSAGES: Record<string, { type: "success" | "error"; text: 
   },
   pro_required: {
     type: "error",
-    text: "A sincronização com o Google Calendar e Google Meet é exclusiva do Psiquia Pro.",
+    text: "A sincronização com o Google Calendar e Google Meet é exclusiva do Psiquia Ultra.",
   },
   unconfigured: {
     type: "error",
@@ -266,27 +266,27 @@ export function IntegrationsWorkspace({ initialOverview, googleNotice }: Integra
           </div>
         </div>
 
-        {!overview.isPro && (
+        {!overview.isUltra && (
           <Button
             asChild
             className="gap-2"
           >
             <Link href="/planos">
               <Crown className="h-4 w-4" />
-              Ativar Psiquia Pro
+              Ativar Psiquia Ultra
             </Link>
           </Button>
         )}
       </div>
 
-      {!overview.isPro && (
+      {!overview.isUltra && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#005EFF]/25 bg-[#EBF3FF]/55 p-4">
           <div className="flex items-start gap-3">
             <Crown className="mt-0.5 h-5 w-5 shrink-0 text-[#005EFF]" />
             <div>
-              <p className="text-sm font-semibold text-[#0F1D3A]">Automações exclusivas do Psiquia Pro</p>
+              <p className="text-sm font-semibold text-[#0F1D3A]">Automações exclusivas do Psiquia Ultra</p>
               <p className="mt-0.5 text-xs text-[#51607A]">
-                Ative o Psiquia Pro para enviar lembretes automáticos no WhatsApp, receber confirmações de presença direto na agenda e gerar links do
+                Ative o Psiquia Ultra para enviar lembretes automáticos no WhatsApp, receber confirmações de presença direto na agenda e gerar links do
                 Google Meet automaticamente.
               </p>
             </div>
@@ -295,7 +295,7 @@ export function IntegrationsWorkspace({ initialOverview, googleNotice }: Integra
             asChild
             size="sm"
           >
-            <Link href="/planos">Ver planos Pro</Link>
+            <Link href="/planos">Ver plano Ultra</Link>
           </Button>
         </div>
       )}
@@ -348,7 +348,7 @@ export function IntegrationsWorkspace({ initialOverview, googleNotice }: Integra
                 </div>
                 <Switch
                   checked={waEnabled}
-                  disabled={!overview.isPro}
+                  disabled={!overview.isUltra}
                   onCheckedChange={setWaEnabled}
                   aria-label="Ativar lembretes automáticos no WhatsApp"
                 />
@@ -416,7 +416,7 @@ export function IntegrationsWorkspace({ initialOverview, googleNotice }: Integra
                 <Select
                   value={waLeadHours}
                   onValueChange={setWaLeadHours}
-                  disabled={!overview.isPro}
+                  disabled={!overview.isUltra}
                 >
                   <SelectTrigger id="wa-lead-hours">
                     <div className="flex min-w-0 items-center gap-2">
@@ -454,7 +454,7 @@ export function IntegrationsWorkspace({ initialOverview, googleNotice }: Integra
               <Button
                 type="button"
                 variant="outline"
-                disabled={!overview.isPro || runningWa || !overview.whatsapp.cloudApiConfigured}
+                disabled={!overview.isUltra || runningWa || !overview.whatsapp.cloudApiConfigured}
                 onClick={handleRunWhatsAppNow}
                 className="gap-2"
               >
@@ -586,7 +586,7 @@ export function IntegrationsWorkspace({ initialOverview, googleNotice }: Integra
               <div>
                 <Button
                   asChild
-                  disabled={!overview.isPro || !overview.googleCalendar.oauthConfigured}
+                  disabled={!overview.isUltra || !overview.googleCalendar.oauthConfigured}
                   className="w-full gap-2 sm:w-auto"
                 >
                   <a href="/api/integrations/google/connect">

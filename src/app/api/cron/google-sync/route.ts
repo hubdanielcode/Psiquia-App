@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isProSubscription } from "@/lib/billing";
+import { isUltraSubscription } from "@/lib/billing";
 import { verifyCronSecret } from "@/lib/whatsapp-cloud";
 import { syncGoogleCalendarTwoWay } from "@/lib/google-calendar-sync";
 import { logSafeError } from "@/lib/log-safe-error";
@@ -32,7 +32,7 @@ async function handleGoogleSyncCron(request: Request) {
         user: {
           select: {
             subscription: {
-              select: { status: true, currentPeriodEnd: true },
+              select: { plan: true, status: true, currentPeriodEnd: true },
             },
           },
         },
@@ -40,7 +40,7 @@ async function handleGoogleSyncCron(request: Request) {
     });
 
     for (const integration of activeIntegrations) {
-      if (!isProSubscription(integration.user.subscription)) continue;
+      if (!isUltraSubscription(integration.user.subscription)) continue;
       try {
         await syncGoogleCalendarTwoWay(integration.userId);
         syncedAccounts += 1;

@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
-import { isProSubscription } from "@/lib/billing";
+import { isProSubscription, isUltraSubscription } from "@/lib/billing";
 import { getAppBaseUrl } from "@/lib/stripe";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import {
@@ -37,6 +37,7 @@ export interface WhatsAppLogDTO {
 
 export interface IntegrationsOverviewDTO {
   isPro: boolean;
+  isUltra: boolean;
   appBaseUrl: string;
   whatsapp: {
     cloudApiConfigured: boolean;
@@ -96,6 +97,7 @@ export async function getIntegrationsOverview(): Promise<IntegrationsOverviewDTO
 
   return {
     isPro: isProSubscription(subscription),
+    isUltra: isUltraSubscription(subscription),
     appBaseUrl,
     whatsapp: {
       cloudApiConfigured: isWhatsAppCloudConfigured(),
@@ -174,10 +176,10 @@ export async function updateWhatsAppAutomationSettingsAction(input: {
     const subscription = await prisma.subscription.findUnique({
       where: { userId },
     });
-    if (!isProSubscription(subscription) && parsed.data.whatsappRemindersEnabled) {
+    if (!isUltraSubscription(subscription) && parsed.data.whatsappRemindersEnabled) {
       return {
         success: false,
-        message: "Lembretes automáticos no WhatsApp são exclusivos do Psiquia Pro.",
+        message: "Lembretes automáticos no WhatsApp são exclusivos do Psiquia Ultra.",
       };
     }
 
@@ -247,10 +249,10 @@ export async function runWhatsAppRemindersNowAction(): Promise<ActionResult<Remi
     const subscription = await prisma.subscription.findUnique({
       where: { userId },
     });
-    if (!isProSubscription(subscription)) {
+    if (!isUltraSubscription(subscription)) {
       return {
         success: false,
-        message: "Disparo automático de lembretes é exclusivo do Psiquia Pro.",
+        message: "Disparo automático de lembretes é exclusivo do Psiquia Ultra.",
       };
     }
 

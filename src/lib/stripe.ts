@@ -1,6 +1,13 @@
 import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
-import { isProSubscription, normalizeStripeStatus, resolveIntervalFromPriceId, type BillingInterval } from "@/lib/billing";
+import {
+  isProSubscription,
+  normalizeStripeStatus,
+  resolvePlanAndIntervalFromPriceId,
+  type BillingInterval,
+  type PaidPlanTier,
+  type PlanTier,
+} from "@/lib/billing";
 
 let stripeSingleton: Stripe | null = null;
 
@@ -29,24 +36,48 @@ export function getStripe(): Stripe {
 }
 
 /**
- * Reads the configured Stripe price ID for a billing interval.
+ * Reads the configured Stripe price ID for a paid plan tier and billing interval.
  *
- * @param interval - The billing interval to resolve.
+ * @param interval - The billing interval to resolve (`"monthly"` or `"yearly"`).
+ * @param tier - The paid plan tier (`"PRO"` or `"ULTRA"`, defaults to `"PRO"`).
  * @returns The trimmed price ID, or `null` when it is unset.
  */
-export function getStripePriceId(interval: BillingInterval): string | null {
-  const raw = interval === "yearly" ? process.env.STRIPE_PRICE_ID_PRO_YEARLY : process.env.STRIPE_PRICE_ID_PRO_MONTHLY;
+export function getStripePriceId(interval: BillingInterval, tier: PaidPlanTier = "PRO"): string | null {
+  const raw =
+    tier === "ULTRA"
+      ? interval === "yearly"
+        ? process.env.STRIPE_PRICE_ID_ULTRA_YEARLY
+        : process.env.STRIPE_PRICE_ID_ULTRA_MONTHLY
+      : interval === "yearly"
+        ? process.env.STRIPE_PRICE_ID_PRO_YEARLY
+        : process.env.STRIPE_PRICE_ID_PRO_MONTHLY;
   const trimmed = raw?.trim();
   return trimmed && trimmed.length > 0 ? trimmed : null;
 }
 
 /**
- * Reports whether the Stripe secret key and at least one price ID are present.
+ * Returns the environment variable name corresponding to a paid plan tier and interval.
+ */
+export function getStripePriceEnvName(interval: BillingInterval, tier: PaidPlanTier = "PRO"): string {
+  if (tier === "ULTRA") {
+    return interval === "yearly" ? "STRIPE_PRICE_ID_ULTRA_YEARLY" : "STRIPE_PRICE_ID_ULTRA_MONTHLY";
+  }
+  return interval === "yearly" ? "STRIPE_PRICE_ID_PRO_YEARLY" : "STRIPE_PRICE_ID_PRO_MONTHLY";
+}
+
+/**
+ * Reports whether the Stripe secret key and at least one price ID (Pro or Ultra) are present.
  *
  * @returns `true` when checkout can be offered.
  */
 export function isStripeConfigured(): boolean {
-  return Boolean(process.env.STRIPE_SECRET_KEY?.trim() && (getStripePriceId("monthly") || getStripePriceId("yearly")));
+  return Boolean(
+    process.env.STRIPE_SECRET_KEY?.trim() &&
+      (getStripePriceId("monthly", "PRO") ||
+        getStripePriceId("yearly", "PRO") ||
+        getStripePriceId("monthly", "ULTRA") ||
+        getStripePriceId("yearly", "ULTRA")),
+  );
 }
 
 function normalizeVercelHost(rawHost: string | undefined): string | null {
@@ -91,17 +122,27 @@ function extractPeriodEndUnix(stripeSub: Stripe.Subscription): number | null {
   return null;
 }
 
-function inferIntervalFromStripeSubscription(stripeSub: Stripe.Subscription, priceId: string | null): BillingInterval | null {
-  const fromEnv = resolveIntervalFromPriceId(priceId, {
-    monthlyPriceId: getStripePriceId("monthly"),
-    yearlyPriceId: getStripePriceId("yearly"),
+function inferPlanAndIntervalFromStripeSubscription(
+  stripeSub: Stripe.Subscription,
+  priceId: string | null,
+): { paidTier: PaidPlanTier; interval: BillingInterval | null } {
+  const fromEnv = resolvePlanAndIntervalFromPriceId(priceId, {
+    monthlyPriceId: getStripePriceId("monthly", "PRO"),
+    yearlyPriceId: getStripePriceId("yearly", "PRO"),
+    ultraMonthlyPriceId: getStripePriceId("monthly", "ULTRA"),
+    ultraYearlyPriceId: getStripePriceId("yearly", "ULTRA"),
   });
-  if (fromEnv) return fromEnv;
+  if (fromEnv) {
+    return { paidTier: fromEnv.plan, interval: fromEnv.interval };
+  }
+
+  const metaTier = stripeSub.metadata?.tier?.trim().toUpperCase();
+  const paidTier: PaidPlanTier = metaTier === "ULTRA" ? "ULTRA" : "PRO";
 
   const recurringInterval = stripeSub.items?.data?.[0]?.price?.recurring?.interval;
-  if (recurringInterval === "year") return "yearly";
-  if (recurringInterval === "month") return "monthly";
-  return null;
+  if (recurringInterval === "year") return { paidTier, interval: "yearly" };
+  if (recurringInterval === "month") return { paidTier, interval: "monthly" };
+  return { paidTier, interval: null };
 }
 
 /**
@@ -117,9 +158,9 @@ export async function syncSubscriptionFromStripe(stripeSub: Stripe.Subscription,
   const status = normalizeStripeStatus(stripeSub.status);
   const periodEndUnix = extractPeriodEndUnix(stripeSub);
   const currentPeriodEnd = periodEndUnix ? new Date(periodEndUnix * 1000) : null;
-  const isPro = isProSubscription({ status, currentPeriodEnd });
-  const plan = isPro ? "PRO" : "FREE";
-  const interval = inferIntervalFromStripeSubscription(stripeSub, priceId);
+  const { paidTier, interval } = inferPlanAndIntervalFromStripeSubscription(stripeSub, priceId);
+  const isPaidActive = isProSubscription({ plan: paidTier, status, currentPeriodEnd });
+  const plan: PlanTier = isPaidActive ? paidTier : "FREE";
 
   let userId = stripeSub.metadata?.userId?.trim() || fallbackUserId?.trim() || null;
 

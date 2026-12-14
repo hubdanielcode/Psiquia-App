@@ -1,4 +1,4 @@
-import { BILLING_PLANS, isProSubscription } from "./billing";
+import { BILLING_PLANS, isProSubscription, isUltraSubscription } from "./billing";
 import {
   DEFAULT_USD_TO_BRL_RATE,
   formatAiFeatureLabel,
@@ -279,10 +279,11 @@ function getMonthlySubscriptionRevenueCents(
   now: Date
 ): number {
   if (!isPaidStripeProSubscription(sub, now)) return 0;
+  const planConfig = isUltraSubscription(sub, now) ? BILLING_PLANS.ULTRA : BILLING_PLANS.PRO;
   if (sub?.interval === "yearly") {
-    return Math.round(BILLING_PLANS.PRO.yearly.amountCents / 12);
+    return Math.round(planConfig.yearly.amountCents / 12);
   }
-  return BILLING_PLANS.PRO.monthly.amountCents;
+  return planConfig.monthly.amountCents;
 }
 
 /**
@@ -305,9 +306,7 @@ export function computePlatformAnalytics(
   let compedProUsers = 0;
   let pastDueOrCanceledCount = 0;
   let freeUsers = 0;
-
-  const monthlyMrrCents = BILLING_PLANS.PRO.monthly.amountCents;
-  const yearlyMrrCents = Math.round(BILLING_PLANS.PRO.yearly.amountCents / 12);
+  let estimatedMrrCents = 0;
 
   for (const user of input.users) {
     const sub = user.subscription;
@@ -315,10 +314,13 @@ export function computePlatformAnalytics(
     if (isPro) {
       if (!sub?.stripeSubscriptionId) {
         compedProUsers += 1;
-      } else if (sub.interval === "yearly") {
-        proYearlyCount += 1;
       } else {
-        proMonthlyCount += 1;
+        estimatedMrrCents += getMonthlySubscriptionRevenueCents(sub, now);
+        if (sub.interval === "yearly") {
+          proYearlyCount += 1;
+        } else {
+          proMonthlyCount += 1;
+        }
       }
     } else {
       freeUsers += 1;
@@ -330,7 +332,6 @@ export function computePlatformAnalytics(
 
   const paidProUsers = proMonthlyCount + proYearlyCount;
   const proUsers = paidProUsers + compedProUsers;
-  const estimatedMrrCents = proMonthlyCount * monthlyMrrCents + proYearlyCount * yearlyMrrCents;
   const estimatedArrCents = estimatedMrrCents * 12;
   const conversionRatePercent = roundPercent1(paidProUsers, totalUsers);
 
