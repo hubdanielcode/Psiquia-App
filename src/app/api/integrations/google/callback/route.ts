@@ -6,6 +6,7 @@ import { isUltraSubscription } from "@/lib/billing";
 import { canAccessProfessionalWorkspace } from "@/lib/professional-access";
 import { safeEqualStrings } from "@/lib/safe-compare";
 import {
+  GOOGLE_OAUTH_NONCE_COOKIE,
   encryptGoogleTokens,
   verifySignedOAuthState,
 } from "@/lib/google-calendar";
@@ -15,7 +16,6 @@ import {
 } from "@/lib/google-calendar-sync";
 import { getAppBaseUrl } from "@/lib/stripe";
 import { logSafeError } from "@/lib/log-safe-error";
-import { GOOGLE_OAUTH_NONCE_COOKIE } from "../connect/route";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { isUltraSubscription } from "@/lib/billing";
 import { canAccessProfessionalWorkspace } from "@/lib/professional-access";
 import {
+  GOOGLE_OAUTH_NONCE_COOKIE,
   buildGoogleCalendarAuthUrl,
   createSignedOAuthState,
   isGoogleCalendarOAuthConfigured,
@@ -14,8 +15,6 @@ import { logSafeError } from "@/lib/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-export const GOOGLE_OAUTH_NONCE_COOKIE = "psiquia_google_oauth_nonce";
 
 /**
  * Initiates the Google Calendar OAuth 2.0 consent flow for an authenticated Pro clinician.
