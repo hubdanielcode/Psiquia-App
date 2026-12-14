@@ -5,7 +5,7 @@ import { logSafeError } from "@/lib/log-safe-error";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { isProSubscription } from "@/lib/billing";
+import { isProSubscription, isUltraSubscription } from "@/lib/billing";
 import { canAccessProfessionalWorkspace } from "@/lib/professional-access";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
@@ -28,6 +28,7 @@ export interface ProfileHubDTO {
   image: string | null;
   canAccessProfessional: boolean;
   isPro: boolean;
+  isUltra: boolean;
   bookingEnabled: boolean;
   bookingSlug: string | null;
   directoryListed: boolean;
@@ -111,6 +112,7 @@ export async function getProfileForCurrentUser(): Promise<ProfileHubDTO | null> 
     image: user.image ?? null,
     canAccessProfessional,
     isPro: isProSubscription(user.subscription),
+    isUltra: isUltraSubscription(user.subscription),
     bookingEnabled: Boolean(user.scheduleConfig?.bookingEnabled),
     bookingSlug: user.scheduleConfig?.bookingSlug ?? null,
     directoryListed: Boolean(user.scheduleConfig?.directoryListed),

@@ -412,7 +412,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
             <AnalyticsKpiCard
               label="MRR Estimado (Pagos)"
               value={formatBRL(kpis.estimatedMrrCents)}
-              subtitle={`ARR: ${formatBRL(kpis.estimatedArrCents)} • ${kpis.paidProUsers} pagos (${kpis.conversionRatePercent}%)${kpis.compedProUsers > 0 ? ` + ${kpis.compedProUsers} cortesia` : ""}`}
+              subtitle={`ARR: ${formatBRL(kpis.estimatedArrCents)} • ${kpis.paidSubscribers} pagos (${kpis.paidProUsers} Pro, ${kpis.paidUltraUsers} Ultra • ${kpis.conversionRatePercent}%)${kpis.compedSubscribers > 0 ? ` + ${kpis.compedSubscribers} cortesia` : ""}`}
               icon={<Wallet className="h-5 w-5" />}
               tone="teal"
             />
@@ -449,16 +449,16 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
               tone={kpis.aiCostToRevenuePercent <= 10 ? "teal" : "amber"}
             />
             <AnalyticsKpiCard
-              label="Custo IA por Usuário Pro"
-              value={formatBRL(kpis.costPerProUserBrlCents)}
-              subtitle={`Média no período (${kpis.proUsers} assinantes Pro ativos)`}
+              label="Custo IA por Usuário Ultra"
+              value={formatBRL(kpis.costPerUltraUserBrlCents)}
+              subtitle={`Média no período (${kpis.ultraUsers} Ultra ativos • ${kpis.proUsers} Pro)`}
               icon={<Sparkles className="h-5 w-5" />}
               tone="purple"
             />
             <AnalyticsKpiCard
               label="Total de Usuários"
               value={kpis.totalUsers.toLocaleString("pt-BR")}
-              subtitle={`${kpis.proUsers} Pro • ${kpis.freeUsers} Gratuito • ${kpis.activeDirectoryProfiles} na Vitrine`}
+              subtitle={`${kpis.ultraUsers} Ultra • ${kpis.proUsers} Pro • ${kpis.freeUsers} Gratuito • ${kpis.activeDirectoryProfiles} na Vitrine`}
               icon={<Users className="h-5 w-5" />}
               tone="neutral"
             />
@@ -485,13 +485,14 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
               ]}
             />
             <AnalyticsBarChart
-              title="Crescimento de Usuários & Assinantes Pro (6 meses)"
-              description="Novos cadastros por mês (UTC-3) e quantos deles estão no plano Pro."
+              title="Crescimento de Usuários & Assinantes (6 meses)"
+              description="Novos cadastros por mês (UTC-3) separados entre assinantes Pro e Ultra."
               data={analytics.growthSeries as unknown as Array<Record<string, unknown>>}
               xKey="label"
               series={[
                 { dataKey: "newUsers", label: "Novos Usuários", color: "#005EFF" },
                 { dataKey: "proUsers", label: "Usuários Pro", color: "#0D9488" },
+                { dataKey: "ultraUsers", label: "Usuários Ultra", color: "#6366F1" },
               ]}
             />
           </div>
@@ -499,7 +500,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <AnalyticsDonutChart
               title="Distribuição de Planos"
-              description="Proporção entre Plano Gratuito, Pro Mensal, Pro Anual e cancelados."
+              description="Proporção entre Plano Gratuito, Pro (Mensal, Anual, Cortesia), Ultra (Mensal, Anual, Cortesia) e cancelados."
               data={analytics.planBreakdown}
             />
             <AnalyticsBarChart

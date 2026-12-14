@@ -16,12 +16,14 @@ import {
   Loader2,
   Lock,
   MessageCircle,
+  Mic,
   QrCode,
   Send,
   Sparkles,
   TrendingUp,
   UserRoundX,
   Wallet,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -37,8 +39,16 @@ import { generatePixBrCode, type PixSettingsDTO } from "@/lib/pix-brcode";
 import type { WhatsAppVideoSettingsDTO } from "@/lib/whatsapp-video";
 import type { BlockedSlotDTO, ScheduleConfigDTO } from "@/lib/clinic-utils";
 import { BILLING_PLANS, type BillingInterval } from "@/lib/billing";
-import { askAssistantCopilotAction, type CopilotProposedAction, type CopilotWhatsAppDraft } from "@/actions/assistant";
+import {
+  askAssistantCopilotAction,
+  askAssistantCopilotWithAudioAction,
+  type CopilotProposedAction,
+  type CopilotWhatsAppDraft,
+} from "@/actions/assistant";
 import type { AppointmentDTO } from "@/actions/appointments";
+import { useAssistantDrawer } from "@/components/layout/assistant-context";
+import { useVoiceRecorder, type CapturedVoiceAudio } from "@/hooks/use-voice-recorder";
+import { formatRecordingDuration, MAX_VOICE_DURATION_SECONDS } from "@/lib/voice-utils";
 
 interface VirtualAssistantDrawerProps {
   open: boolean;
@@ -62,6 +72,7 @@ interface ChatMessageItem {
   id: string;
   role: "user" | "assistant";
   content: string;
+  viaVoice?: boolean;
   proposedAction?: CopilotProposedAction | null;
   actionState?: "pending" | "confirmed" | "dismissed";
   whatsappDraft?: CopilotWhatsAppDraft | null;
@@ -105,9 +116,130 @@ export function VirtualAssistantDrawer({
   const [chatMessages, setChatMessages] = React.useState<ChatMessageItem[]>([]);
   const [chatInput, setChatInput] = React.useState("");
   const [isThinking, setIsThinking] = React.useState(false);
+  const [isTranscribingVoice, setIsTranscribingVoice] = React.useState(false);
   const [executingActionMsgId, setExecutingActionMsgId] = React.useState<string | null>(null);
   const chatEndRef = React.useRef<HTMLDivElement | null>(null);
   const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const chatMessagesRef = React.useRef<ChatMessageItem[]>([]);
+  chatMessagesRef.current = chatMessages;
+
+  const { autoStartVoice, consumeAutoStartVoice } = useAssistantDrawer();
+
+  const handleSendVoiceAudio = React.useCallback(async (audio: CapturedVoiceAudio) => {
+    if (isThinking) return;
+
+    const userMsgId = `u-voice-${Date.now()}`;
+    const historyForApi = chatMessagesRef.current.slice(-6).map((m) => ({
+      role: m.role,
+      content: m.content.slice(0, 3500),
+    }));
+
+    setChatMessages((prev) => [
+      ...prev,
+      {
+        id: userMsgId,
+        role: "user",
+        content: "Transcrevendo comando de voz...",
+        viaVoice: true,
+      },
+    ]);
+    setIsThinking(true);
+    setIsTranscribingVoice(true);
+
+    try {
+      const res = await askAssistantCopilotWithAudioAction({
+        audioBase64: audio.audioBase64,
+        mimeType: audio.mimeType,
+        durationSeconds: audio.durationSeconds,
+        history: historyForApi,
+      });
+
+      if (!res.success || !res.data) {
+        setChatMessages((prev) => [
+          ...prev.map((m) =>
+            m.id === userMsgId ? { ...m, content: "Comando de voz enviado" } : m
+          ),
+          {
+            id: `a-err-${Date.now()}`,
+            role: "assistant",
+            content: res.message,
+          },
+        ]);
+        return;
+      }
+
+      const transcriptText = res.data.transcript?.trim() || "Comando de voz enviado";
+
+      setChatMessages((prev) => [
+        ...prev.map((m) =>
+          m.id === userMsgId ? { ...m, content: transcriptText } : m
+        ),
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          content: res.data!.reply,
+          proposedAction: res.data!.proposedAction,
+          actionState: res.data!.proposedAction ? "pending" : undefined,
+          whatsappDraft: res.data!.whatsappDraft,
+        },
+      ]);
+    } catch {
+      setChatMessages((prev) => [
+        ...prev.map((m) =>
+          m.id === userMsgId ? { ...m, content: "Comando de voz enviado" } : m
+        ),
+        {
+          id: `a-fail-${Date.now()}`,
+          role: "assistant",
+          content: "Não consegui processar seu comando de voz agora. Tente novamente em instantes.",
+        },
+      ]);
+    } finally {
+      setIsThinking(false);
+      setIsTranscribingVoice(false);
+    }
+  }, [isThinking]);
+
+  const voiceRecorder = useVoiceRecorder({
+    onAutoCaptured: (audio) => {
+      toast.info(`Limite de ${MAX_VOICE_DURATION_SECONDS}s atingido. Enviando seu comando de voz...`);
+      void handleSendVoiceAudio(audio);
+    },
+    onError: (msg) => {
+      toast.error(msg);
+    },
+  });
+
+  const handleStopAndSendVoice = async () => {
+    const captured = await voiceRecorder.stopAndCapture();
+    if (captured) {
+      await handleSendVoiceAudio(captured);
+    }
+  };
+
+  // Stop microphone immediately if the drawer is closed or user switches tabs
+  React.useEffect(() => {
+    if (!open || activeTab !== "copilot") {
+      if (voiceRecorder.status === "recording" || voiceRecorder.status === "requesting") {
+        voiceRecorder.cancelRecording();
+      }
+    }
+  }, [open, activeTab, voiceRecorder]);
+
+  // Auto-start voice capture when triggered from the Dashboard quick voice button
+  React.useEffect(() => {
+    if (!open || !autoStartVoice) return;
+    consumeAutoStartVoice();
+    if (!isPro) return;
+    setActiveTab("copilot");
+    if (!geminiConfigured) {
+      toast.error("Configure GEMINI_API_KEY para usar o agendamento por voz com IA.");
+      return;
+    }
+    if (!isThinking && voiceRecorder.status === "idle") {
+      void voiceRecorder.startRecording();
+    }
+  }, [open, autoStartVoice, consumeAutoStartVoice, isPro, geminiConfigured, isThinking, voiceRecorder]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -354,7 +486,7 @@ export function VirtualAssistantDrawer({
               <ul className="mt-5 w-full space-y-2.5 text-left text-xs font-medium text-[#282828]">
                 <li className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2.5">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-[#005EFF]" />
-                  <span>Copiloto IA (Gemini) para consultar horários, agendar e reagendar</span>
+                  <span>Copiloto IA (Gemini) por texto ou voz para agendar, reagendar e consultar horários</span>
                 </li>
                 <li className="flex items-center gap-2 rounded-xl border border-[#E5E5E5] bg-[#FFFFFF] px-3 py-2.5">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-[#005EFF]" />
@@ -451,8 +583,9 @@ export function VirtualAssistantDrawer({
                         </Badge>
                       </div>
                       <p className="text-xs leading-relaxed text-[#282828]">
-                        Pergunte sobre seus horários livres, faturamento do mês ou peça para <strong>agendar</strong>, <strong>reagendar</strong> ou{" "}
-                        <strong>redigir cobranças no WhatsApp</strong>. Toda alteração na agenda pede sua confirmação antes de salvar.
+                        Digite ou <strong>toque no microfone</strong> para <strong>agendar por voz</strong>, reagendar ou redigir cobranças no
+                        WhatsApp (ex.: <em>&ldquo;Agenda Ana Paula amanhã às 15h&rdquo;</em>). Toda alteração pede sua confirmação em 1 toque antes de
+                        salvar.
                       </p>
                     </div>
 
@@ -570,7 +703,13 @@ export function VirtualAssistantDrawer({
                             : "border border-[#DFE6F2] bg-[#FFFFFF] text-[#0F1D3A] selection:bg-[#005EFF]"
                         }`}
                       >
-                        {msg.content}
+                        {msg.role === "user" && msg.viaVoice && (
+                          <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white/95">
+                            <Mic className="h-2.5 w-2.5" />
+                            Voz
+                          </span>
+                        )}
+                        <span className="block">{msg.content}</span>
                       </div>
 
                       {/* Proposed Safe Action Card */}
@@ -721,7 +860,7 @@ export function VirtualAssistantDrawer({
                   {isThinking && (
                     <div className="flex items-center gap-2 rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] px-3.5 py-2.5 text-xs font-medium text-[#282828]/70 w-fit">
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-[#005EFF]" />
-                      Analisando sua agenda...
+                      {isTranscribingVoice ? "Ouvindo e analisando sua agenda..." : "Analisando sua agenda..."}
                     </div>
                   )}
                   <div ref={chatEndRef} />
@@ -729,7 +868,7 @@ export function VirtualAssistantDrawer({
               )}
             </div>
 
-            {/* Chat Composer */}
+            {/* Chat Composer (Text + Voice Recording) */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -737,25 +876,114 @@ export function VirtualAssistantDrawer({
               }}
               className="shrink-0 border-t border-[#E5E5E5] bg-[#FFFFFF] p-4"
             >
-              <div className="flex items-center gap-2">
-                <Input
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Ex: Agenda Ana Paula amanhã às 15h por R$ 200..."
-                  disabled={isThinking}
-                  maxLength={500}
-                  className="h-10 rounded-xl text-sm"
-                />
-                <Button
-                  type="submit"
-                  size="icon"
-                  disabled={isThinking || !chatInput.trim()}
-                  aria-label="Enviar mensagem ao copiloto"
-                  className="h-10 w-10 shrink-0 rounded-xl"
-                >
-                  {isThinking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                </Button>
-              </div>
+              {voiceRecorder.status === "recording" || voiceRecorder.status === "stopping" ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50/60 px-3 py-1.5">
+                    <span className="relative flex h-2.5 w-2.5 shrink-0">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
+                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-600" />
+                    </span>
+
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <span className="text-xs font-bold tabular-nums text-red-700">
+                        {formatRecordingDuration(voiceRecorder.elapsedSeconds)}
+                        <span className="font-medium opacity-75"> / {formatRecordingDuration(MAX_VOICE_DURATION_SECONDS)}</span>
+                      </span>
+
+                      <div
+                        className="flex h-5 flex-1 items-center gap-0.5 overflow-hidden"
+                        aria-hidden="true"
+                      >
+                        {[0.45, 0.75, 1, 0.85, 0.6, 0.95, 0.7, 0.5].map((weight, idx) => {
+                          const heightPct = Math.max(20, Math.min(100, Math.round((0.18 + voiceRecorder.audioLevel * weight) * 100)));
+                          return (
+                            <span
+                              key={idx}
+                              className="w-1 rounded-full bg-red-500/80 transition-[height] duration-75"
+                              style={{ height: `${heightPct}%` }}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      disabled={voiceRecorder.status === "stopping"}
+                      onClick={voiceRecorder.cancelRecording}
+                      aria-label="Cancelar gravação de voz"
+                      title="Cancelar gravação"
+                      className="h-8 w-8 shrink-0 rounded-lg text-red-700 hover:bg-red-50 hover:text-red-800"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={voiceRecorder.status === "stopping"}
+                      onClick={handleStopAndSendVoice}
+                      aria-label="Parar gravação e enviar comando de voz"
+                      className="h-8 shrink-0 gap-1.5 rounded-lg bg-[#005EFF] px-3 text-xs font-bold text-[#FFFFFF] hover:bg-[#004ED6]"
+                    >
+                      {voiceRecorder.status === "stopping" ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <>
+                          <Send className="h-3.5 w-3.5" />
+                          Enviar
+                        </>
+                      )}
+                    </Button>
+                  </div>
+
+                  {voiceRecorder.isSilentWarning && (
+                    <p className="px-1 text-[11px] font-medium text-amber-800">
+                      Sem som detectado — verifique se o microfone certo está selecionado no navegador ou se não está mutado.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="Digite ou toque no microfone para agendar..."
+                    disabled={isThinking || voiceRecorder.status === "requesting"}
+                    maxLength={500}
+                    className="h-10 rounded-xl text-sm"
+                  />
+                  {voiceRecorder.isSupported && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      disabled={isThinking || !geminiConfigured || voiceRecorder.status === "requesting"}
+                      onClick={() => void voiceRecorder.startRecording()}
+                      aria-label="Gravar comando de voz"
+                      title="Agendar por voz"
+                      className="h-10 w-10 shrink-0 rounded-xl border-[#005EFF]/30 text-[#005EFF] hover:bg-[#005EFF]/8 hover:text-[#005EFF]"
+                    >
+                      {voiceRecorder.status === "requesting" ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Mic className="h-4 w-4" />
+                      )}
+                    </Button>
+                  )}
+                  <Button
+                    type="submit"
+                    size="icon"
+                    disabled={isThinking || !chatInput.trim()}
+                    aria-label="Enviar mensagem ao copiloto"
+                    className="h-10 w-10 shrink-0 rounded-xl"
+                  >
+                    {isThinking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  </Button>
+                </div>
+              )}
             </form>
           </div>
         ) : activeTab === "finance" ? (

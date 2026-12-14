@@ -6,6 +6,9 @@ interface AssistantDrawerContextValue {
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
   toggleOpen: () => void;
+  autoStartVoice: boolean;
+  openWithVoice: () => void;
+  consumeAutoStartVoice: () => void;
   pendingCount: number;
   setPendingCount: (count: number) => void;
   isDashboardActive: boolean;
@@ -21,6 +24,7 @@ export function AssistantDrawerProvider({
   children: React.ReactNode;
 }) {
   const [isOpen, setIsOpen] = React.useState(false);
+  const [autoStartVoice, setAutoStartVoice] = React.useState(false);
   const [pendingCount, setPendingCount] = React.useState(0);
   const [isDashboardActive, setIsDashboardActive] = React.useState(false);
 
@@ -28,17 +32,29 @@ export function AssistantDrawerProvider({
     setIsOpen((prev) => !prev);
   }, []);
 
+  const openWithVoice = React.useCallback(() => {
+    setAutoStartVoice(true);
+    setIsOpen(true);
+  }, []);
+
+  const consumeAutoStartVoice = React.useCallback(() => {
+    setAutoStartVoice(false);
+  }, []);
+
   const value = React.useMemo(
     () => ({
       isOpen,
       setIsOpen,
       toggleOpen,
+      autoStartVoice,
+      openWithVoice,
+      consumeAutoStartVoice,
       pendingCount,
       setPendingCount,
       isDashboardActive,
       setIsDashboardActive,
     }),
-    [isOpen, toggleOpen, pendingCount, isDashboardActive]
+    [isOpen, toggleOpen, autoStartVoice, openWithVoice, consumeAutoStartVoice, pendingCount, isDashboardActive]
   );
 
   return (

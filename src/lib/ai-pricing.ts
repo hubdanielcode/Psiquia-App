@@ -7,7 +7,7 @@
 
 export const DEFAULT_USD_TO_BRL_RATE = 5.8;
 
-export type AiFeatureKey = "COPILOT" | "CRP_CHECK";
+export type AiFeatureKey = "COPILOT" | "COPILOT_VOICE" | "CRP_CHECK";
 
 export interface GeminiModelRate {
   /** USD per 1,000,000 input tokens */
@@ -184,6 +184,8 @@ export function formatAiFeatureLabel(feature: string): string {
   switch (feature) {
     case "COPILOT":
       return "Copiloto IA";
+    case "COPILOT_VOICE":
+      return "Copiloto IA (Voz)";
     case "CRP_CHECK":
       return "Pré-análise CRP";
     default:

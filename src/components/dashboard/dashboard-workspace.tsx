@@ -15,11 +15,13 @@ import {
   List,
   Loader2,
   Lock,
+  Mic,
   Plus,
   SlidersHorizontal,
   Sparkles,
   Users,
   WifiOff,
+  Zap,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
@@ -121,7 +123,7 @@ export function DashboardWorkspace({
   const [prefillMinute, setPrefillMinute] = React.useState<number | undefined>(undefined);
   const checkoutSyncedRef = React.useRef(false);
 
-  const { isOpen, setIsOpen, setPendingCount, setIsDashboardActive } = useAssistantDrawer();
+  const { isOpen, setIsOpen, openWithVoice, setPendingCount, setIsDashboardActive } = useAssistantDrawer();
 
   // Persist today's UTC-3 schedule snapshot for offline PWA read-only resilience
   React.useEffect(() => {
@@ -191,7 +193,7 @@ export function DashboardWorkspace({
             setBilling(res.data);
             toast.success(res.message);
           } else {
-            toast.success("Pagamento confirmado! Atualizando seu plano Pro...");
+            toast.success("Pagamento confirmado! Atualizando seu plano...");
           }
         })
         .catch(() => {
@@ -199,7 +201,7 @@ export function DashboardWorkspace({
         })
         .finally(cleanUrl);
     } else {
-      toast.success("Assinatura Psiquia Pro confirmada!");
+      toast.success("Assinatura confirmada!");
       cleanUrl();
     }
   }, [checkoutSuccess, checkoutSessionId]);
@@ -421,7 +423,17 @@ export function DashboardWorkspace({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-xs font-medium text-[#51607A]">{formatDateDDMMYY(new Date())} · Horário de Brasília</p>
-              {billing.isPro ? (
+              {billing.isUltra ? (
+                <Link href="/planos">
+                  <Badge
+                    variant="ultraSoft"
+                    className="gap-1 hover:bg-indigo-500/20"
+                  >
+                    <Zap className="h-3 w-3" />
+                    Psiquia Ultra
+                  </Badge>
+                </Link>
+              ) : billing.isPro ? (
                 <Link href="/planos">
                   <Badge
                     variant="purpleSoft"
@@ -469,6 +481,17 @@ export function DashboardWorkspace({
             >
               <SlidersHorizontal className="h-4 w-4 text-[#51607A]" />
               <span className="hidden sm:inline">Horários</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => (billing.canUseAssistant ? openWithVoice() : setIsOpen(true))}
+              aria-label="Agendar por voz com IA"
+              title={billing.canUseAssistant ? "Agendar por voz com Copiloto IA" : "Recurso exclusivo Psiquia Ultra"}
+              className="h-10 border-[#005EFF]/30 px-3 text-[#005EFF] hover:bg-[#005EFF]/6 hover:text-[#005EFF]"
+            >
+              <Mic className="h-4 w-4" />
+              <span className="hidden md:inline">Voz</span>
             </Button>
             <Button
               type="button"

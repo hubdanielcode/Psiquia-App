@@ -16,6 +16,7 @@ import { DEFAULT_SCHEDULE_CONFIG, formatMinutesToTimeLabel, type BlockedSlotDTO,
 import { computePublicAvailableSlots } from "@/lib/booking-utils";
 import {
   copilotRequestSchema,
+  copilotVoiceRequestSchema,
   getGeminiCandidateModels,
   isTransientGeminiError,
   rawCopilotResponseSchema,
@@ -25,6 +26,7 @@ import {
   type CopilotReplyDTO,
   type CopilotWhatsAppDraft,
 } from "@/lib/assistant-copilot";
+import type { SupportedVoiceMimeType } from "@/lib/voice-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { getServerGeminiApiKey } from "@/lib/gemini-env";
 import { recordAiUsageLog } from "@/lib/ai-usage-logger";
@@ -40,6 +42,12 @@ const COPILOT_JSON_SCHEMA = {
     reply: {
       type: "string",
       description: "Resposta clara, natural e objetiva em Português do Brasil (PT-BR) para o profissional.",
+    },
+    transcript: {
+      type: "string",
+      nullable: true,
+      description:
+        "Quando a entrada contiver áudio, preencha com a transcrição limpa e pontuada em Português do Brasil do que o profissional falou. Em mensagens de texto, retorne null.",
     },
     whatsappDraft: {
       type: "object",
@@ -100,19 +108,23 @@ function getGeminiApiKey(): string | null {
   return getServerGeminiApiKey();
 }
 
-/**
- * Answers a Copilot message for a Pro professional, with rate limiting and Gemini failover.
- *
- * @param input - The message and the recent conversation history.
- * @returns The assistant reply on success, or a PT-BR failure message.
- */
-export async function askAssistantCopilotAction(input: { message: string; history?: CopilotHistoryTurn[] }): Promise<ActionResult<CopilotReplyDTO>> {
-  const profCheck = await requireProfessionalActionContext();
-  if (!profCheck.ok) {
-    return { success: false, message: profCheck.message };
-  }
-  const userId = profCheck.userId;
+type CopilotTurnPayload =
+  | {
+      kind: "text";
+      message: string;
+      history: CopilotHistoryTurn[];
+    }
+  | {
+      kind: "voice";
+      audioBase64: string;
+      mimeType: SupportedVoiceMimeType;
+      history: CopilotHistoryTurn[];
+    };
 
+async function executeCopilotTurn(
+  userId: string,
+  payload: CopilotTurnPayload,
+): Promise<ActionResult<CopilotReplyDTO>> {
   const rateCheck = checkRateLimit(`copilot:${userId}`, {
     limit: 20,
     windowMs: 10 * 60_000,
@@ -121,14 +133,6 @@ export async function askAssistantCopilotAction(input: { message: string; histor
     return {
       success: false,
       message: formatRateLimitMessage(rateCheck.retryAfterSeconds),
-    };
-  }
-
-  const parsed = copilotRequestSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      success: false,
-      message: parsed.error.issues[0]?.message ?? "Mensagem inválida.",
     };
   }
 
@@ -152,7 +156,7 @@ export async function askAssistantCopilotAction(input: { message: string; histor
   const recentWindowStart = addDaysUTC3(now, -60);
   const churnWindowStart = addDaysUTC3(now, -180);
 
-  const [recentAndUpcoming, olderUnpaid, churnHistory, scheduleRow, blockRows] = await Promise.all([
+  const [recentAndUpcoming, olderUnpaid, churnHistory, scheduleRow, blockRows, patientRows] = await Promise.all([
     prisma.appointment.findMany({
       where: {
         userId,
@@ -208,6 +212,17 @@ export async function askAssistantCopilotAction(input: { message: string; histor
       },
     }),
     prisma.blockedSlot.findMany({ where: { userId } }),
+    // LGPD/CFP data minimization: NEVER select CPF, email, or clinical notes for Gemini
+    prisma.patient.findMany({
+      where: { userId },
+      select: {
+        name: true,
+        defaultPriceCents: true,
+        phone: true,
+      },
+      orderBy: { name: "asc" },
+      take: 200,
+    }),
   ]);
 
   // Deduplicate recent/upcoming + older unpaid and exclude expired unpaid checkout holds
@@ -258,6 +273,12 @@ export async function askAssistantCopilotAction(input: { message: string; histor
     hasNotes: Boolean(a.notes),
   }));
 
+  const compactPatients = patientRows.map((p) => ({
+    name: p.name,
+    defaultPriceCents: p.defaultPriceCents,
+    phone: p.phone,
+  }));
+
   const proactiveInsights = computeProactiveCopilotInsights({
     appointments: churnHistory,
     scheduleConfig,
@@ -298,7 +319,7 @@ export async function askAssistantCopilotAction(input: { message: string; histor
     .join(" | ");
 
   const systemInstruction = [
-    "Você é o Copiloto IA do Psiquia Pro, assistente clínico de agenda, financeiro e divulgação ética para profissionais brasileiros.",
+    "Você é o Copiloto IA do Psiquia Ultra, assistente clínico de agenda, financeiro e divulgação ética para profissionais brasileiros.",
     "Regras obrigatórias:",
     "- Responda sempre em Português do Brasil (PT-BR), de forma cordial, direta e útil.",
     "- Todas as datas e horários são estritamente no fuso horário de Brasília (UTC-3), mas NÃO mencione a sigla 'UTC-3' nas respostas ao profissional (escreva datas e horários naturalmente).",
@@ -308,10 +329,11 @@ export async function askAssistantCopilotAction(input: { message: string; histor
     `- Bloqueios ativos (almoço, feriados, pausas): ${compactBlockedSlots.length > 0 ? JSON.stringify(compactBlockedSlots) : "Nenhum bloqueio configurado"}.`,
     "- REGRA CRÍTICA DE DISPONIBILIDADE: NUNCA proponha agendar (create_appointment) ou reagendar (reschedule_appointment) em um dia em que a agenda está fechada (fora dos dias de atendimento), fora do expediente configurado, em um horário bloqueado ou em um horário que já tenha outro agendamento (conflito de horário). Se o profissional pedir um dia fechado, horário bloqueado ou já ocupado (mesmo sem informar a hora quando o dia inteiro estiver fechado), informe claramente o motivo, deixe proposedAction como null e sugira horários livres disponíveis.",
     "- Formato de data obrigatório em proposedAction.dateFormatted: DD/MM/YY (ex: 07/12/26).",
-    "- Nunca invente pacientes, valores ou IDs que não estejam no contexto fornecido.",
+    "- Nunca invente pacientes, valores ou IDs que não estejam no contexto fornecido. Se o profissional citar um paciente que consta na lista de pacientes cadastrados, use a grafia exata do nome cadastrado e aproveite automaticamente o valor padrão (defaultPriceCents) e o telefone (phone) caso o profissional não tenha informado outros valores.",
     `- Se o profissional pedir para agendar ou reagendar em um dia ABERTO sem informar o horário (dentro do expediente ${workStartLabel}–${workEndLabel}), NÃO chute o horário: pergunte qual horário ele prefere (sugerindo horários livres disponíveis na data) e deixe proposedAction como null até ele informar.`,
     "- Para ações que alteram a agenda (create_appointment, mark_paid, reschedule_appointment) quando todos os dados obrigatórios (paciente, data aberta e hora disponível) estiverem claros, preencha proposedAction (incluindo isPaid=true se o paciente já pagou) e explique no campo reply o que será feito ao clicar em Confirmar.",
     "- Se o profissional pedir para redigir uma mensagem de cobrança, confirmação ou reagendamento, preencha whatsappDraft com a mensagem pronta e informe o telefone do paciente caso esteja cadastrado.",
+    "- COMANDOS DE VOZ: Quando receber um áudio do profissional, transcreva exatamente o pedido de forma limpa e pontuada em PT-BR no campo `transcript` (corrigindo nomes próprios com base nos pacientes cadastrados quando houver correspondência clara). Se o áudio estiver mudo, inaudível ou incompreensível, retorne `transcript` como null, `proposedAction` como null e peça gentilmente em `reply` para o profissional repetir.",
     "- DIVULGAÇÃO ÉTICA (CFP): Quando o profissional pedir bio do Instagram, roteiro de post/carrossel educativo ou texto de divulgação de horários abertos, siga estritamente o Código de Ética Profissional do Psicólogo (CFP): use tom informativo e psicoeducativo, inclua o registro (CRP) e o link público de agendamento quando disponíveis no perfil abaixo, e NUNCA faça promessa de cura, resultados garantidos, sensacionalismo, urgência comercial ou descontos/promoções de preço.",
     neutralCopyEnabled
       ? "- MODO NEUTRO CFP ATIVO: Ao redigir qualquer mensagem em whatsappDraft, use linguagem estritamente neutra ('compromisso' ou 'horário agendado'), nunca mencione 'sessão', 'terapia', 'consulta clínica' ou nome de especialidade."
@@ -321,18 +343,37 @@ export async function askAssistantCopilotAction(input: { message: string; histor
     `Agora (UTC-3): ${WEEKDAY_NAMES_PT_BR[nowParts.dayOfWeek]}, ${formatDateDDMMYY(now)}, ${String(nowParts.hour).padStart(2, "0")}:${String(nowParts.minute).padStart(2, "0")}h.`,
     `Resumo financeiro do mês atual: recebido=${formatBRL(finance.monthReceivedCents)} (${finance.monthPaidCount} pagas), pendente no mês=${formatBRL(finance.monthPendingCents)} (${finance.monthUnpaidCount} pendentes), total pendente geral=${formatBRL(finance.totalPendingCents)} (${finance.totalUnpaidCount} pendentes).`,
     `Insights proativos da agenda (risco de abandono e lacunas): ${proactiveInsights.promptSummary}`,
+    `Pacientes cadastrados (use para grafia correta, valor padrão e WhatsApp): ${compactPatients.length > 0 ? JSON.stringify(compactPatients) : "Nenhum paciente cadastrado ainda"}`,
     `Horários livres nos próximos 7 dias (UTC-3; dias não listados estão fechados ou sem vagas): ${JSON.stringify(compactFreeSlots)}`,
     `Agendamentos recentes e futuros do profissional (últimos 60 dias e próximos): ${JSON.stringify(compactAppointments)}`,
   ].join("\n");
 
-  const conversationTranscript = parsed.data.history
+  const conversationTranscript = payload.history
     .slice(-6)
     .map((t) => `${t.role === "user" ? "Profissional" : "Assistente"}: ${t.content}`)
     .join("\n");
 
-  const userPrompt = conversationTranscript
-    ? `Histórico recente:\n${conversationTranscript}\n\nMensagem atual do profissional:\n${parsed.data.message}`
-    : parsed.data.message;
+  const interactionInput =
+    payload.kind === "text"
+      ? conversationTranscript
+        ? `Histórico recente:\n${conversationTranscript}\n\nMensagem atual do profissional:\n${payload.message}`
+        : payload.message
+      : [
+          {
+            type: "text" as const,
+            text: conversationTranscript
+              ? `Histórico recente:\n${conversationTranscript}\n\nOuça o áudio enviado pelo profissional, preencha o campo "transcript" com a transcrição limpa em PT-BR e responda ao pedido.`
+              : "Ouça o áudio enviado pelo profissional, preencha o campo \"transcript\" com a transcrição limpa em PT-BR e responda ao pedido.",
+          },
+          {
+            type: "audio" as const,
+            data: payload.audioBase64,
+            mime_type: payload.mimeType,
+          },
+        ];
+
+  const feature = payload.kind === "voice" ? "COPILOT_VOICE" : "COPILOT";
+  const timeoutMs = payload.kind === "voice" ? 20_000 : 15_000;
 
   try {
     const ai = new GoogleGenAI({ apiKey });
@@ -348,7 +389,7 @@ export async function askAssistantCopilotAction(input: { message: string; histor
           {
             model: candidateModel,
             system_instruction: systemInstruction,
-            input: userPrompt,
+            input: interactionInput,
             store: false,
             response_format: {
               type: "text",
@@ -361,7 +402,7 @@ export async function askAssistantCopilotAction(input: { message: string; histor
             },
           },
           {
-            timeout_ms: 15_000,
+            timeout_ms: timeoutMs,
             retries: { strategy: "none" },
           },
         );
@@ -371,7 +412,7 @@ export async function askAssistantCopilotAction(input: { message: string; histor
 
         void recordAiUsageLog({
           userId,
-          feature: "COPILOT",
+          feature,
           model: candidateModel,
           usage: interaction.usage,
           latencyMs,
@@ -396,7 +437,7 @@ export async function askAssistantCopilotAction(input: { message: string; histor
 
         void recordAiUsageLog({
           userId,
-          feature: "COPILOT",
+          feature,
           model: candidateModel,
           latencyMs,
           success: false,
@@ -404,7 +445,7 @@ export async function askAssistantCopilotAction(input: { message: string; histor
         });
 
         console.warn(
-          `[assistant] Model ${candidateModel} failed (transient=${isTransient})`
+          `[assistant] Model ${candidateModel} failed (feature=${feature}, transient=${isTransient})`
         );
 
         if (!isTransient) {
@@ -437,6 +478,7 @@ export async function askAssistantCopilotAction(input: { message: string; histor
           reply: rawText,
           proposedAction: null,
           whatsappDraft: null,
+          transcript: null,
         },
       };
     }
@@ -450,6 +492,7 @@ export async function askAssistantCopilotAction(input: { message: string; histor
           reply: rawText,
           proposedAction: null,
           whatsappDraft: null,
+          transcript: null,
         },
       };
     }
@@ -474,6 +517,9 @@ export async function askAssistantCopilotAction(input: { message: string; histor
         }
       : null;
 
+    const cleanTranscript =
+      payload.kind === "voice" ? (validated.data.transcript?.trim() || null) : null;
+
     return {
       success: true,
       message: "Resposta gerada com sucesso.",
@@ -481,13 +527,79 @@ export async function askAssistantCopilotAction(input: { message: string; histor
         reply: finalReply,
         proposedAction: safeAction,
         whatsappDraft,
+        transcript: cleanTranscript,
       },
     };
   } catch (error) {
-    logSafeError("askAssistantCopilotAction", error);
+    logSafeError(payload.kind === "voice" ? "askAssistantCopilotWithAudioAction" : "askAssistantCopilotAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível consultar o Copiloto IA agora. Tente novamente em instantes."),
     };
   }
+}
+
+/**
+ * Answers a Copilot text message for an Ultra professional, with rate limiting and Gemini failover.
+ *
+ * @param input - The message and the recent conversation history.
+ * @returns The assistant reply on success, or a PT-BR failure message.
+ */
+export async function askAssistantCopilotAction(input: {
+  message: string;
+  history?: CopilotHistoryTurn[];
+}): Promise<ActionResult<CopilotReplyDTO>> {
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) {
+    return { success: false, message: profCheck.message };
+  }
+
+  const parsed = copilotRequestSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: parsed.error.issues[0]?.message ?? "Mensagem inválida.",
+    };
+  }
+
+  return executeCopilotTurn(profCheck.userId, {
+    kind: "text",
+    message: parsed.data.message,
+    history: parsed.data.history,
+  });
+}
+
+/**
+ * Answers a Copilot voice command for an Ultra professional in a single multimodal Gemini call:
+ * transcribes PT-BR speech and extracts structured scheduling actions with full schedule validation.
+ * Audio is processed transiently (`store: false`) and never persisted.
+ *
+ * @param input - Base64-encoded audio clip, MIME type, optional duration, and recent chat history.
+ * @returns The assistant reply + cleaned transcript + optional sanitized action, or a PT-BR failure message.
+ */
+export async function askAssistantCopilotWithAudioAction(input: {
+  audioBase64: string;
+  mimeType: string;
+  durationSeconds?: number;
+  history?: CopilotHistoryTurn[];
+}): Promise<ActionResult<CopilotReplyDTO>> {
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) {
+    return { success: false, message: profCheck.message };
+  }
+
+  const parsed = copilotVoiceRequestSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: parsed.error.issues[0]?.message ?? "Áudio inválido. Tente gravar novamente.",
+    };
+  }
+
+  return executeCopilotTurn(profCheck.userId, {
+    kind: "voice",
+    audioBase64: parsed.data.audioBase64,
+    mimeType: parsed.data.mimeType,
+    history: parsed.data.history,
+  });
 }

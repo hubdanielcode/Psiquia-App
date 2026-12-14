@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, CalendarDays, CreditCard, Crown, ExternalLink, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CalendarDays, CreditCard, Crown, ExternalLink, Loader2, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -146,10 +146,20 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
             <div className="flex items-center gap-2.5">
               <div
                 className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                  billing.isPro ? "bg-[#005EFF] text-[#FFFFFF]" : "bg-[#282828]/8 text-[#282828]"
+                  billing.isUltra
+                    ? "bg-indigo-600 text-[#FFFFFF]"
+                    : billing.isPro
+                      ? "bg-[#005EFF] text-[#FFFFFF]"
+                      : "bg-[#282828]/8 text-[#282828]"
                 }`}
               >
-                {billing.isPro ? <Crown className="h-5 w-5" /> : <CalendarDays className="h-5 w-5" />}
+                {billing.isUltra ? (
+                  <Zap className="h-5 w-5" />
+                ) : billing.isPro ? (
+                  <Crown className="h-5 w-5" />
+                ) : (
+                  <CalendarDays className="h-5 w-5" />
+                )}
               </div>
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#282828]/55">Seu plano atual</p>
@@ -159,7 +169,7 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
               </div>
             </div>
 
-            <Badge variant={billing.isPro ? "purpleSoft" : "secondary"}>{statusLabel}</Badge>
+            <Badge variant={billing.isUltra ? "ultraSoft" : billing.isPro ? "purpleSoft" : "secondary"}>{statusLabel}</Badge>
           </div>
 
           <div className="mt-5 space-y-2">
@@ -182,13 +192,13 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
             {formattedRenewalDate && billing.isPro && (
               <p className="pt-1 text-xs text-[#282828]/60">
                 {billing.cancelAtPeriodEnd
-                  ? `Acesso Pro ativo até ${formattedRenewalDate}.`
+                  ? `Acesso ${billing.isUltra ? "Ultra" : "Pro"} ativo até ${formattedRenewalDate}.`
                   : `Próxima renovação prevista em ${formattedRenewalDate}.`}
               </p>
             )}
             {billing.status === "PAST_DUE" && (
               <p className="pt-1 text-xs font-semibold text-[#C62828]">
-                Seu último pagamento não foi confirmado. Atualize seu cartão no Portal do Cliente Stripe para reativar o Pro.
+                Seu último pagamento não foi confirmado. Atualize seu cartão no Portal do Cliente Stripe para reativar sua assinatura.
               </p>
             )}
           </div>

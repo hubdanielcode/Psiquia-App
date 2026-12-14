@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { appointmentInputSchema, flexibleAppointmentInputSchema } from "./validations";
 import {
+  estimateBase64DecodedBytes,
+  MAX_VOICE_AUDIO_BYTES,
+  MAX_VOICE_DURATION_SECONDS,
+  MIN_VOICE_AUDIO_BYTES,
+  MIN_VOICE_DURATION_SECONDS,
+  normalizeAudioMimeType,
+  type SupportedVoiceMimeType,
+} from "./voice-utils";
+import {
   checkScheduleAvailabilityForDate,
   findOverlappingAppointment,
   formatAppointmentConflictMessage,
@@ -48,6 +57,8 @@ export interface CopilotReplyDTO {
   reply: string;
   proposedAction: CopilotProposedAction | null;
   whatsappDraft: CopilotWhatsAppDraft | null;
+  /** Cleaned PT-BR transcript returned when the turn originated from a voice recording. */
+  transcript?: string | null;
 }
 
 export const DEFAULT_GEMINI_PRIMARY_MODEL = "gemini-4-hydrogen";
@@ -56,26 +67,83 @@ export const GEMINI_FALLBACK_MODELS = [
   "gemini-4-argon",
 ] as const;
 
+const copilotHistorySchema = z
+  .array(
+    z.object({
+      role: z.enum(["user", "assistant"]),
+      content: z.string().trim().min(1).max(4000),
+    })
+  )
+  .max(8)
+  .optional()
+  .default([]);
+
 export const copilotRequestSchema = z.object({
   message: z
     .string()
     .trim()
     .min(1, "Digite uma mensagem para o assistente.")
     .max(500, "A mensagem deve ter no máximo 500 caracteres."),
-  history: z
-    .array(
-      z.object({
-        role: z.enum(["user", "assistant"]),
-        content: z.string().trim().min(1).max(4000),
-      })
+  history: copilotHistorySchema,
+});
+
+export const copilotVoiceRequestSchema = z.object({
+  audioBase64: z
+    .string()
+    .trim()
+    .min(1, "Nenhum áudio foi capturado.")
+    .superRefine((val, ctx) => {
+      const bytes = estimateBase64DecodedBytes(val);
+      if (bytes < 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Formato de áudio inválido.",
+        });
+        return;
+      }
+      if (bytes < MIN_VOICE_AUDIO_BYTES) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "O áudio ficou muito curto. Segure e fale um pouco mais perto do microfone.",
+        });
+        return;
+      }
+      if (bytes > MAX_VOICE_AUDIO_BYTES) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "O áudio excedeu o tamanho máximo permitido (1,5 MB). Tente um comando mais direto.",
+        });
+      }
+    }),
+  mimeType: z
+    .string()
+    .trim()
+    .transform((raw, ctx): SupportedVoiceMimeType => {
+      const normalized = normalizeAudioMimeType(raw);
+      if (!normalized) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Formato de áudio não suportado pelo navegador.",
+        });
+        return z.NEVER;
+      }
+      return normalized;
+    }),
+  durationSeconds: z
+    .number()
+    .finite()
+    .min(MIN_VOICE_DURATION_SECONDS, "O áudio ficou muito curto. Tente falar novamente.")
+    .max(
+      MAX_VOICE_DURATION_SECONDS + 2,
+      `O comando de voz deve ter no máximo ${MAX_VOICE_DURATION_SECONDS} segundos.`
     )
-    .max(8)
-    .optional()
-    .default([]),
+    .optional(),
+  history: copilotHistorySchema,
 });
 
 export const rawCopilotResponseSchema = z.object({
   reply: z.string().min(1),
+  transcript: z.string().nullable().optional(),
   whatsappDraft: z
     .object({
       patientName: z.string().min(1),

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   copilotRequestSchema,
+  copilotVoiceRequestSchema,
   getGeminiCandidateModels,
   isTransientGeminiError,
   rawCopilotResponseSchema,
@@ -455,4 +456,75 @@ test("sanitizeCopilotProposedActionWithReason blocks closed weekdays, out-of-hou
   );
   assert.equal(openReschedule.blockedReason, null);
   assert.equal(openReschedule.action?.type, "reschedule_appointment");
+});
+
+test("copilotVoiceRequestSchema validates audio size, MIME normalization, and duration bounds", () => {
+  const validAudio = Buffer.alloc(2_500, 7).toString("base64");
+  const parsed = copilotVoiceRequestSchema.safeParse({
+    audioBase64: validAudio,
+    mimeType: "audio/webm;codecs=opus",
+    durationSeconds: 8.5,
+    history: [{ role: "user", content: "Oi" }],
+  });
+  assert.equal(parsed.success, true);
+  if (parsed.success) {
+    assert.equal(parsed.data.mimeType, "audio/webm");
+    assert.equal(parsed.data.history.length, 1);
+  }
+
+  // Too small (< 1000 bytes)
+  const tinyAudio = Buffer.alloc(200, 1).toString("base64");
+  assert.equal(
+    copilotVoiceRequestSchema.safeParse({
+      audioBase64: tinyAudio,
+      mimeType: "audio/mp4",
+    }).success,
+    false
+  );
+
+  // Invalid base64
+  assert.equal(
+    copilotVoiceRequestSchema.safeParse({
+      audioBase64: "!!!invalid@@@".repeat(200),
+      mimeType: "audio/webm",
+    }).success,
+    false
+  );
+
+  // Unsupported MIME type
+  assert.equal(
+    copilotVoiceRequestSchema.safeParse({
+      audioBase64: validAudio,
+      mimeType: "video/mp4",
+    }).success,
+    false
+  );
+
+  // Duration above max limit (> 47s)
+  assert.equal(
+    copilotVoiceRequestSchema.safeParse({
+      audioBase64: validAudio,
+      mimeType: "audio/mp4",
+      durationSeconds: 60,
+    }).success,
+    false
+  );
+});
+
+test("rawCopilotResponseSchema accepts optional transcript field for voice turns", () => {
+  const withTranscript = rawCopilotResponseSchema.safeParse({
+    reply: "Agendei a proposta para Ana Paula amanhã às 15:00h.",
+    transcript: "Agenda Ana Paula amanhã às 15 horas",
+    proposedAction: null,
+  });
+  assert.equal(withTranscript.success, true);
+  if (withTranscript.success) {
+    assert.equal(withTranscript.data.transcript, "Agenda Ana Paula amanhã às 15 horas");
+  }
+
+  const withNullTranscript = rawCopilotResponseSchema.safeParse({
+    reply: "Não consegui ouvir com clareza. Pode repetir?",
+    transcript: null,
+  });
+  assert.equal(withNullTranscript.success, true);
 });

@@ -187,6 +187,127 @@ describe("computePlatformAnalytics", () => {
     assert.equal(result.kpis.avgLatencyMs, 1000);
     assert.equal(result.kpis.whatsappDeliveryRatePercent, 50);
   });
+
+  it("differentiates Pro and Ultra subscribers across KPIs, growth series, and plan breakdown", () => {
+    const now = buildUTC3Date(2026, 11, 13, 12, 0); // Dez/26
+
+    const input: PlatformAnalyticsInput = {
+      users: [
+        {
+          id: "u-pro-paid",
+          name: "Dra. Pro",
+          email: "pro@example.com",
+          createdAt: buildUTC3Date(2026, 11, 1, 10, 0),
+          subscription: {
+            plan: "PRO",
+            status: "ACTIVE",
+            interval: "monthly",
+            stripeSubscriptionId: "sub_pro_1",
+            currentPeriodEnd: buildUTC3Date(2027, 0, 1, 10, 0),
+          },
+        },
+        {
+          id: "u-pro-comped",
+          name: "Pro Cortesia",
+          email: "procortesia@example.com",
+          createdAt: buildUTC3Date(2026, 11, 2, 10, 0),
+          subscription: {
+            plan: "PRO",
+            status: "ACTIVE",
+            interval: "yearly",
+            stripeSubscriptionId: null,
+            currentPeriodEnd: buildUTC3Date(2027, 11, 2, 10, 0),
+          },
+        },
+        {
+          id: "u-ultra-paid",
+          name: "Dr. Ultra",
+          email: "ultra@example.com",
+          createdAt: buildUTC3Date(2026, 11, 3, 10, 0),
+          subscription: {
+            plan: "ULTRA",
+            status: "ACTIVE",
+            interval: "monthly",
+            stripeSubscriptionId: "sub_ultra_1",
+            currentPeriodEnd: buildUTC3Date(2027, 0, 3, 10, 0),
+          },
+        },
+        {
+          id: "u-ultra-comped",
+          name: "Ultra Cortesia",
+          email: "ultracortesia@example.com",
+          createdAt: buildUTC3Date(2026, 11, 4, 10, 0),
+          subscription: {
+            plan: "ULTRA",
+            status: "ACTIVE",
+            interval: "yearly",
+            stripeSubscriptionId: null,
+            currentPeriodEnd: buildUTC3Date(2027, 11, 4, 10, 0),
+          },
+        },
+        {
+          id: "u-free",
+          name: "Gratuito",
+          email: "free@example.com",
+          createdAt: buildUTC3Date(2026, 11, 5, 10, 0),
+          subscription: null,
+        },
+      ],
+      totalAppointmentsCount: 10,
+      clinicConfigs: [],
+      leads: [],
+      whatsappLogs: [],
+      aiUsageLogs: [
+        {
+          userId: "u-ultra-paid",
+          feature: "COPILOT",
+          model: "gemini-4-hydrogen",
+          inputTokens: 10_000,
+          outputTokens: 2_000,
+          thoughtTokens: 0,
+          cachedTokens: 0,
+          totalTokens: 12_000,
+          estimatedCostUsdMicros: 200_000, // $0.20 => R$ 1,00 = 100 cents at rate 5.0
+          latencyMs: 900,
+          success: true,
+          createdAt: buildUTC3Date(2026, 11, 12, 15, 0),
+        },
+      ],
+    };
+
+    const result = computePlatformAnalytics(input, "30d", 5.0, now);
+
+    assert.equal(result.kpis.totalUsers, 5);
+    assert.equal(result.kpis.proUsers, 2);
+    assert.equal(result.kpis.paidProUsers, 1);
+    assert.equal(result.kpis.compedProUsers, 1);
+    assert.equal(result.kpis.ultraUsers, 2);
+    assert.equal(result.kpis.paidUltraUsers, 1);
+    assert.equal(result.kpis.compedUltraUsers, 1);
+    assert.equal(result.kpis.paidSubscribers, 2);
+    assert.equal(result.kpis.compedSubscribers, 2);
+    assert.equal(result.kpis.activeSubscribers, 4);
+    assert.equal(result.kpis.freeUsers, 1);
+    // MRR = 3990 (Pro monthly) + 6990 (Ultra monthly) = 10980
+    assert.equal(result.kpis.estimatedMrrCents, 10980);
+    // AI cost = 100 cents / 2 Ultra users = 50 cents
+    assert.equal(result.kpis.costPerUltraUserBrlCents, 50);
+
+    const decPoint = result.growthSeries.find((p) => p.bucket === "2026-12");
+    assert.ok(decPoint);
+    assert.equal(decPoint.newUsers, 5);
+    assert.equal(decPoint.proUsers, 2);
+    assert.equal(decPoint.ultraUsers, 2);
+
+    const breakdownByKey = Object.fromEntries(result.planBreakdown.map((p) => [p.key, p.value]));
+    assert.deepEqual(breakdownByKey, {
+      FREE: 1,
+      PRO_MONTHLY: 1,
+      PRO_COMPED: 1,
+      ULTRA_MONTHLY: 1,
+      ULTRA_COMPED: 1,
+    });
+  });
 });
 
 describe("admin-validations", () => {

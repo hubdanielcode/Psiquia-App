@@ -261,10 +261,10 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
     {
       href: "/planos",
       title: "Plano e Cobrança",
-      description: "Acompanhe seu plano atual, limite de agendamentos, faturas e assinatura Psiquia Pro.",
+      description: "Acompanhe seu plano atual, limite de agendamentos, faturas e assinatura.",
       icon: CreditCard,
       iconBg: "bg-[#EBF0F8] text-[#0F1D3A]",
-      status: initialData.isPro ? "Psiquia Pro" : "Plano Gratuito",
+      status: initialData.isUltra ? "Psiquia Ultra" : initialData.isPro ? "Psiquia Pro" : "Plano Gratuito",
       statusPositive: initialData.isPro,
     },
   ];

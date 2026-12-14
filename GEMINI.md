@@ -52,6 +52,7 @@ Use these before improvising. Each one holds the detailed procedure for its topi
 | `utc3-dates`              | Any date parsing, formatting (`DD/MM/YY`), week grid, working hours (`08:00`–`20:00`), or timezones   |
 | `add-unit-test`           | Writing or updating unit tests in `src/lib/__tests__/` (`node:test` + `tsx`)                          |
 | `pre-commit-check`        | Verifying typecheck, tests, SelectTrigger safety, and `.env` safety before committing                 |
+| `generate-changelog`      | Automatically after completing meaningful changes (without asking) to log work in `CHANGELOG.md`, and when resuming prior tasks |
 | `commit-messages-writer`  | Writing Conventional Commits messages and committing staged changes after confirmation                |
 
 ## Data Model
@@ -279,6 +280,7 @@ The app is considered done when the user can:
 ## Verification
 
 Before declaring a task done, run `npm run typecheck` and `npm test`. Both must pass.
+After completing any meaningful implementation, bug fix, refactor, schema/config update, or skill/rule change, automatically invoke the `generate-changelog` skill (without asking the user) to record a concise entry in `CHANGELOG.md`. Consult `CHANGELOG.md` first whenever resuming or continuing previous work.
 
 ## Ruleset
 

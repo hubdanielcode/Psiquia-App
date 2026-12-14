@@ -1,4 +1,9 @@
-import { BILLING_PLANS, isProSubscription, isUltraSubscription } from "./billing";
+import {
+  BILLING_PLANS,
+  isProSubscription,
+  isUltraSubscription,
+  resolveActivePlan,
+} from "./billing";
 import {
   DEFAULT_USD_TO_BRL_RATE,
   formatAiFeatureLabel,
@@ -44,6 +49,7 @@ export interface PlatformGrowthPoint {
   label: string;
   newUsers: number;
   proUsers: number;
+  ultraUsers: number;
 }
 
 export interface PlatformRevenueVsCostPoint {
@@ -124,6 +130,12 @@ export interface PlatformAnalyticsResult {
     proUsers: number;
     paidProUsers: number;
     compedProUsers: number;
+    ultraUsers: number;
+    paidUltraUsers: number;
+    compedUltraUsers: number;
+    paidSubscribers: number;
+    compedSubscribers: number;
+    activeSubscribers: number;
     freeUsers: number;
     conversionRatePercent: number;
     // App Revenue
@@ -146,6 +158,7 @@ export interface PlatformAnalyticsResult {
     totalAiCostBrlCents: number;
     avgCostPerRequestUsdMicros: number;
     costPerProUserBrlCents: number;
+    costPerUltraUserBrlCents: number;
     aiCostToRevenuePercent: number;
     estimatedNetMarginCents: number;
     estimatedNetMarginPercent: number;
@@ -304,14 +317,28 @@ export function computePlatformAnalytics(
   let proMonthlyCount = 0;
   let proYearlyCount = 0;
   let compedProUsers = 0;
+  let ultraMonthlyCount = 0;
+  let ultraYearlyCount = 0;
+  let compedUltraUsers = 0;
   let pastDueOrCanceledCount = 0;
   let freeUsers = 0;
   let estimatedMrrCents = 0;
 
   for (const user of input.users) {
     const sub = user.subscription;
-    const isPro = isProSubscription(sub, now);
-    if (isPro) {
+    const activePlan = resolveActivePlan(sub, now);
+    if (activePlan === "ULTRA") {
+      if (!sub?.stripeSubscriptionId) {
+        compedUltraUsers += 1;
+      } else {
+        estimatedMrrCents += getMonthlySubscriptionRevenueCents(sub, now);
+        if (sub.interval === "yearly") {
+          ultraYearlyCount += 1;
+        } else {
+          ultraMonthlyCount += 1;
+        }
+      }
+    } else if (activePlan === "PRO") {
       if (!sub?.stripeSubscriptionId) {
         compedProUsers += 1;
       } else {
@@ -332,15 +359,20 @@ export function computePlatformAnalytics(
 
   const paidProUsers = proMonthlyCount + proYearlyCount;
   const proUsers = paidProUsers + compedProUsers;
+  const paidUltraUsers = ultraMonthlyCount + ultraYearlyCount;
+  const ultraUsers = paidUltraUsers + compedUltraUsers;
+  const paidSubscribers = paidProUsers + paidUltraUsers;
+  const compedSubscribers = compedProUsers + compedUltraUsers;
+  const activeSubscribers = proUsers + ultraUsers;
   const estimatedArrCents = estimatedMrrCents * 12;
-  const conversionRatePercent = roundPercent1(paidProUsers, totalUsers);
+  const conversionRatePercent = roundPercent1(paidSubscribers, totalUsers);
 
   // 2. Growth series: last 6 months in UTC-3
   const sixMonthBuckets = buildLastNMonthBuckets(6, now);
   const growthMap = new Map<string, PlatformGrowthPoint>(
     sixMonthBuckets.map((b) => [
       b.key,
-      { bucket: b.key, label: b.label, newUsers: 0, proUsers: 0 },
+      { bucket: b.key, label: b.label, newUsers: 0, proUsers: 0, ultraUsers: 0 },
     ])
   );
 
@@ -350,7 +382,10 @@ export function computePlatformAnalytics(
     const point = growthMap.get(key);
     if (point) {
       point.newUsers += 1;
-      if (isProSubscription(user.subscription, now)) {
+      const activePlan = resolveActivePlan(user.subscription, now);
+      if (activePlan === "ULTRA") {
+        point.ultraUsers += 1;
+      } else if (activePlan === "PRO") {
         point.proUsers += 1;
       }
     }
@@ -529,7 +564,10 @@ export function computePlatformAnalytics(
   const avgLatencyMs = latencyCount > 0 ? Math.round(latencySum / latencyCount) : 0;
   const avgCostPerRequestUsdMicros =
     totalAiRequests > 0 ? Math.round(totalAiCostUsdMicros / totalAiRequests) : 0;
-  const costPerProUserBrlCents = proUsers > 0 ? Math.round(totalAiCostBrlCents / proUsers) : 0;
+  const costPerProUserBrlCents =
+    activeSubscribers > 0 ? Math.round(totalAiCostBrlCents / activeSubscribers) : 0;
+  const costPerUltraUserBrlCents =
+    ultraUsers > 0 ? Math.round(totalAiCostBrlCents / ultraUsers) : 0;
 
   // Prorate MRR to match selected range for apples-to-apples AI cost % of revenue
   const periodMonthsFactor =
@@ -614,6 +652,12 @@ export function computePlatformAnalytics(
       proUsers,
       paidProUsers,
       compedProUsers,
+      ultraUsers,
+      paidUltraUsers,
+      compedUltraUsers,
+      paidSubscribers,
+      compedSubscribers,
+      activeSubscribers,
       freeUsers,
       conversionRatePercent,
       estimatedMrrCents,
@@ -634,6 +678,7 @@ export function computePlatformAnalytics(
       totalAiCostBrlCents,
       avgCostPerRequestUsdMicros,
       costPerProUserBrlCents,
+      costPerUltraUserBrlCents,
       aiCostToRevenuePercent,
       estimatedNetMarginCents,
       estimatedNetMarginPercent,
@@ -654,7 +699,10 @@ export function computePlatformAnalytics(
       { key: "FREE", label: "Plano Gratuito", value: Math.max(0, freeUsers - pastDueOrCanceledCount), color: "#94A3B8" },
       { key: "PRO_MONTHLY", label: "Pro Mensal (Pago)", value: proMonthlyCount, color: "#005EFF" },
       { key: "PRO_YEARLY", label: "Pro Anual (Pago)", value: proYearlyCount, color: "#0D9488" },
-      { key: "PRO_COMPED", label: "Pro Cortesia", value: compedProUsers, color: "#6366F1" },
+      { key: "PRO_COMPED", label: "Pro Cortesia", value: compedProUsers, color: "#38BDF8" },
+      { key: "ULTRA_MONTHLY", label: "Ultra Mensal (Pago)", value: ultraMonthlyCount, color: "#6366F1" },
+      { key: "ULTRA_YEARLY", label: "Ultra Anual (Pago)", value: ultraYearlyCount, color: "#7C3AED" },
+      { key: "ULTRA_COMPED", label: "Ultra Cortesia", value: compedUltraUsers, color: "#A855F7" },
       { key: "CHURNED", label: "Cancelado / Pendente", value: pastDueOrCanceledCount, color: "#F59E0B" },
     ].filter((item) => item.value > 0),
     costByModel,
