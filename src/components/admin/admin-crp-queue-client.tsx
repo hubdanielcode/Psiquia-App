@@ -43,6 +43,27 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
   const [rejectionReasons, setRejectionReasons] = React.useState<Record<string, string>>({});
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [copiedCrpId, setCopiedCrpId] = React.useState<string | null>(null);
+  const [checklists, setChecklists] = React.useState<
+    Record<string, { docLegible: boolean; cfpActive: boolean; nameMatches: boolean }>
+  >({});
+
+  const toggleChecklist = (
+    configId: string,
+    field: "docLegible" | "cfpActive" | "nameMatches",
+  ) => {
+    setChecklists((prev) => {
+      const current = prev[configId] ?? { docLegible: false, cfpActive: false, nameMatches: false };
+      return {
+        ...prev,
+        [configId]: { ...current, [field]: !current[field] },
+      };
+    });
+  };
+
+  const handleCopyAndOpenCfp = async (configId: string, crpCode: string) => {
+    await handleCopyCrp(configId, crpCode);
+    window.open("https://cadastro.cfp.org.br/", "_blank", "noopener,noreferrer");
+  };
 
   const counts = React.useMemo(() => {
     let submitted = 0;
@@ -221,6 +242,17 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                         <Sparkles className="mr-1 h-3 w-3" />
                         {formatCrpAiCheckStatusLabel(item.crpAiCheckStatus)}
                       </Badge>
+                      <Badge
+                        variant="outline"
+                        className={
+                          item.stripeConnectKycVerified
+                            ? "rounded-full border-[#0D9488]/30 bg-[#ECFDFB] text-xs font-semibold text-[#0F766E]"
+                            : "rounded-full border-[#DFE6F2] bg-[#F5F8FD] text-xs font-medium text-[#51607A]"
+                        }
+                      >
+                        <ShieldCheck className="mr-1 h-3 w-3" />
+                        {item.stripeConnectKycVerified ? "KYC Stripe verificado" : "KYC Stripe pendente"}
+                      </Badge>
                       <Badge variant="secondary" className="rounded-full text-xs">
                         {formatCrpVerificationStatusLabel(item.crpVerificationStatus)}
                       </Badge>
@@ -240,6 +272,46 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                     <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
                       <span className="font-semibold">Motivo da recusa: </span>
                       {item.crpRejectionReason}
+                    </div>
+                  )}
+
+                  {item.crpVerificationStatus === "SUBMITTED" && (
+                    <div className="space-y-2 rounded-xl border border-[#DFE6F2] bg-[#F5F8FD]/60 p-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#0F1D3A]">
+                        Checklist de autenticidade obrigatório antes de aprovar
+                      </p>
+                      <div className="space-y-1.5 text-xs text-[#0F1D3A]">
+                        <label className="flex cursor-pointer items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(checklists[item.configId]?.docLegible)}
+                            onChange={() => toggleChecklist(item.configId, "docLegible")}
+                            className="h-3.5 w-3.5 rounded border-[#DFE6F2] accent-[#005EFF]"
+                          />
+                          <span>Documento anexado está legível e sem indícios de adulteração</span>
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(checklists[item.configId]?.cfpActive)}
+                            onChange={() => toggleChecklist(item.configId, "cfpActive")}
+                            className="h-3.5 w-3.5 rounded border-[#DFE6F2] accent-[#005EFF]"
+                          />
+                          <span>Registro conferido como ATIVO no Cadastro Nacional do CFP</span>
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(checklists[item.configId]?.nameMatches)}
+                            onChange={() => toggleChecklist(item.configId, "nameMatches")}
+                            className="h-3.5 w-3.5 rounded border-[#DFE6F2] accent-[#005EFF]"
+                          />
+                          <span>
+                            Nome completo confere entre documento, CFP e conta{" "}
+                            {item.stripeConnectKycVerified ? "(KYC Stripe ativo)" : "(CPF/KYC)"}
+                          </span>
+                        </label>
+                      </div>
                     </div>
                   )}
 
@@ -277,39 +349,40 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                       </Button>
 
                       <Button
-                        asChild
+                        type="button"
                         size="sm"
                         variant="ghost"
+                        onClick={() => handleCopyAndOpenCfp(item.configId, item.crpCode)}
                         className="gap-1 rounded-xl text-xs font-semibold text-[#005EFF] hover:bg-[#EBF3FF]"
                       >
-                        <a
-                          href="https://cadastro.cfp.org.br/"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Consultar no CFP
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
+                        Copiar CRP e abrir CFP
+                        <ExternalLink className="h-3 w-3" />
                       </Button>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      {item.crpVerificationStatus !== "VERIFIED" && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={isBusy}
-                          onClick={() => handleDecision(item.configId, "VERIFIED")}
-                          className="gap-1.5 rounded-xl bg-[#0D9488] px-4 text-xs font-semibold text-white hover:bg-[#0F766E]"
-                        >
-                          {isBusy ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                          )}
-                          Aprovar CRP
-                        </Button>
-                      )}
+                      {item.crpVerificationStatus !== "VERIFIED" && (() => {
+                        const checks = checklists[item.configId];
+                        const needsChecklist = item.crpVerificationStatus === "SUBMITTED";
+                        const checklistComplete = !needsChecklist || Boolean(checks?.docLegible && checks?.cfpActive && checks?.nameMatches);
+                        return (
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={isBusy || !checklistComplete}
+                            title={checklistComplete ? undefined : "Marque os 3 itens do checklist de autenticidade antes de aprovar."}
+                            onClick={() => handleDecision(item.configId, "VERIFIED")}
+                            className="gap-1.5 rounded-xl bg-[#0D9488] px-4 text-xs font-semibold text-white hover:bg-[#0F766E] disabled:opacity-50"
+                          >
+                            {isBusy ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            )}
+                            Aprovar CRP
+                          </Button>
+                        );
+                      })()}
 
                       {item.crpVerificationStatus !== "REJECTED" && (
                         <Button

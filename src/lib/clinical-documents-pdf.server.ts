@@ -1,7 +1,14 @@
 import "server-only";
 import { decryptClinicalText } from "@/lib/clinical-crypto";
 import { generateClinicalDocumentPdfBytes } from "@/lib/clinical-documents-pdf";
+import {
+  buildDocumentVerificationUrl,
+  computeClinicalDocumentFingerprint,
+  computeSha256Hex,
+  formatShortFingerprint,
+} from "@/lib/clinical-documents-security";
 import { formatCrpRegistryLabel } from "@/lib/crp-validation";
+import { getAppBaseUrl } from "@/lib/stripe";
 import type { ClinicalDocumentPayload, ClinicalDocumentType } from "@/lib/clinical-documents";
 
 export interface StoredClinicalDocumentForPdf {
@@ -31,15 +38,28 @@ export interface StoredClinicConfigForPdf {
   state: string | null;
 }
 
+export interface RenderedClinicalDocumentWithIntegrity {
+  pdfBytes: Buffer;
+  /** Full 64-char SHA-256 of the exact deterministic PDF bytes. */
+  pdfSha256: string;
+  /** Full 64-char SHA-256 of the canonical immutable clinical document payload. */
+  contentFingerprint: string;
+  /** Short 16-hex grouped fingerprint printed inside the PDF authenticity seal. */
+  shortFingerprint: string;
+  /** Public verification URL embedded in the PDF QR Code. */
+  verificationUrl: string;
+}
+
 /**
- * Single server-side source of truth that decrypts an encrypted `ClinicalDocument`
- * and renders its CFP nº 06/2019 PDF 1.4 buffer.
+ * Single server-side source of truth that decrypts an encrypted `ClinicalDocument`,
+ * embeds its scannable QR Code + SHA-256 authenticity seal, and returns both the PDF
+ * buffer and its cryptographic integrity hashes.
  */
-export function renderStoredClinicalDocumentPdf(
+export function renderStoredClinicalDocumentPdfWithIntegrity(
   doc: StoredClinicalDocumentForPdf,
   configRow: StoredClinicConfigForPdf | null,
   fallbackProfessionalName: string,
-): Buffer {
+): RenderedClinicalDocumentWithIntegrity {
   const decryptedJson = decryptClinicalText(
     {
       encryptedContent: doc.encryptedPayload,
@@ -57,12 +77,29 @@ export function renderStoredClinicalDocumentPdf(
     configRow?.city && configRow?.state
       ? `${configRow.city} - ${configRow.state}`
       : configRow?.city ?? null;
+  const professionalName = configRow?.clinicName || fallbackProfessionalName || "Psicólogo(a)";
+  const verificationUrl = buildDocumentVerificationUrl(doc.documentCode, getAppBaseUrl());
 
-  return generateClinicalDocumentPdfBytes({
+  const contentFingerprint = computeClinicalDocumentFingerprint({
+    documentCode: doc.documentCode,
+    documentType: doc.documentType,
+    title: doc.title,
+    professionalName,
+    professionalRegistry: registry,
+    professionalCpf: configRow?.professionalCpf ?? null,
+    patientName: doc.patient.name,
+    patientCpf: doc.patient.cpf ?? null,
+    sessionDate: doc.sessionDate,
+    issuedAt: doc.issuedAt,
+    payload,
+  });
+  const shortFingerprint = formatShortFingerprint(contentFingerprint);
+
+  const pdfBytes = generateClinicalDocumentPdfBytes({
     documentCode: doc.documentCode,
     documentType: doc.documentType as ClinicalDocumentType,
     title: doc.title,
-    professionalName: configRow?.clinicName || fallbackProfessionalName || "Psicólogo(a)",
+    professionalName,
     professionalTitle: configRow?.professionalTitle ?? "Psicólogo(a)",
     professionalRegistry: registry,
     professionalCpf: configRow?.professionalCpf ?? null,
@@ -72,5 +109,26 @@ export function renderStoredClinicalDocumentPdf(
     sessionDate: doc.sessionDate,
     issuedAt: doc.issuedAt,
     payload,
+    verificationUrl,
+    authenticityFingerprint: shortFingerprint,
   });
+
+  return {
+    pdfBytes,
+    pdfSha256: computeSha256Hex(pdfBytes),
+    contentFingerprint,
+    shortFingerprint,
+    verificationUrl,
+  };
+}
+
+/**
+ * Renders the CFP nº 06/2019 PDF 1.4 buffer for a stored encrypted `ClinicalDocument`.
+ */
+export function renderStoredClinicalDocumentPdf(
+  doc: StoredClinicalDocumentForPdf,
+  configRow: StoredClinicConfigForPdf | null,
+  fallbackProfessionalName: string,
+): Buffer {
+  return renderStoredClinicalDocumentPdfWithIntegrity(doc, configRow, fallbackProfessionalName).pdfBytes;
 }

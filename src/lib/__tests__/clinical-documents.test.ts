@@ -8,12 +8,19 @@ import {
   sendClinicalDocumentSchema,
 } from "../clinical-documents";
 import {
+  buildDocumentVerificationUrl,
+  computeClinicalDocumentFingerprint,
   computeDocumentShareExpiry,
+  computeSha256Hex,
+  formatShortFingerprint,
   generateDocumentCode,
   generateDocumentShareToken,
   hashDocumentShareToken,
+  normalizeDocumentCode,
   verifyPatientCpfLast4,
+  verifySha256Match,
 } from "../clinical-documents-security";
+import { buildQrCodePdfOps, generateQrMatrix } from "../qr-code";
 import { generateClinicalDocumentPdfBytes } from "../clinical-documents-pdf";
 import { buildClinicalDocumentEmailContent } from "../email";
 import { decryptClinicalText, encryptClinicalText } from "../clinical-crypto";
@@ -283,4 +290,94 @@ test("clinical document payload encrypts and decrypts with isolated AAD", () => 
   assert.equal(decrypted, serialized);
 
   assert.throws(() => decryptClinicalText(encrypted, "clinical-doc:user-1:patient-2", keyHex));
+});
+
+test("QR Code encoder generates valid ISO/IEC 18004 matrix and vector PDF ops", () => {
+  const url = "https://psiquia.com.br/validar/DOC-8F4A2C1D";
+  const qr = generateQrMatrix(url);
+
+  assert.ok(qr.version >= 3 && qr.version <= 8);
+  assert.equal(qr.size, qr.version * 4 + 17);
+  assert.equal(qr.modules.length, qr.size);
+  assert.equal(qr.modules[0].length, qr.size);
+
+  // Top-left finder pattern outer border & center 3x3 are dark
+  assert.equal(qr.modules[0][0], true);
+  assert.equal(qr.modules[0][6], true);
+  assert.equal(qr.modules[3][3], true);
+  assert.equal(qr.modules[1][1], false);
+
+  const ops = buildQrCodePdfOps(url, 54, 72, 62);
+  assert.ok(ops.length > 50);
+  assert.ok(ops.some((op) => op.endsWith("re f")));
+});
+
+test("clinical document authenticity helpers normalize codes, embed QR seal, and verify deterministic PDF SHA-256", () => {
+  assert.equal(normalizeDocumentCode("doc-8f4a2c1d"), "DOC-8F4A2C1D");
+  assert.equal(normalizeDocumentCode("  8f4a2c1d "), "DOC-8F4A2C1D");
+  assert.equal(normalizeDocumentCode("DOC-ZZZZ9999"), null);
+  assert.equal(normalizeDocumentCode("DOC-123"), null);
+
+  const verificationUrl = buildDocumentVerificationUrl("DOC-8F4A2C1D", "https://psiquia.com.br/");
+  assert.equal(verificationUrl, "https://psiquia.com.br/validar/DOC-8F4A2C1D");
+
+  const sessionDate = buildUTC3Date(2026, 11, 13, 14, 0);
+  const issuedAt = buildUTC3Date(2026, 11, 13, 15, 0);
+  const baseInput = {
+    documentCode: "DOC-8F4A2C1D",
+    documentType: "DECLARATION" as const,
+    title: "Declaração de Comparecimento",
+    professionalName: "Dra. Ana Paula Silva",
+    professionalTitle: "Psicóloga Clínica",
+    professionalRegistry: "CRP 06/123456",
+    professionalCpf: "12345678901",
+    cityState: "São Paulo - SP",
+    patientName: "João Carlos",
+    patientCpf: "98765432100",
+    sessionDate,
+    issuedAt,
+    payload: {
+      purpose: "Comprovação de comparecimento",
+      body: "Declaro que o paciente compareceu à sessão psicológica.",
+      startTime: "14:00",
+      endTime: "14:50",
+      modality: "Online" as const,
+      recipientSpecialty: null,
+      daysOff: null,
+      cidCode: null,
+      companionName: null,
+      evaluationProcedure: null,
+      conclusion: null,
+    },
+  };
+
+  const fp1 = computeClinicalDocumentFingerprint(baseInput);
+  const fp2 = computeClinicalDocumentFingerprint(baseInput);
+  assert.equal(fp1, fp2);
+  assert.equal(fp1.length, 64);
+
+  const shortFp = formatShortFingerprint(fp1);
+  assert.match(shortFp, /^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/);
+
+  const pdfA = generateClinicalDocumentPdfBytes({
+    ...baseInput,
+    verificationUrl,
+    authenticityFingerprint: shortFp,
+  });
+  const pdfB = generateClinicalDocumentPdfBytes({
+    ...baseInput,
+    verificationUrl,
+    authenticityFingerprint: shortFp,
+  });
+
+  const hashA = computeSha256Hex(pdfA);
+  const hashB = computeSha256Hex(pdfB);
+  assert.equal(verifySha256Match(hashA, hashB), true);
+  assert.equal(verifySha256Match(hashA, "0".repeat(64)), false);
+  assert.equal(verifySha256Match(hashA, "not-a-hash"), false);
+
+  const text = pdfA.toString("latin1");
+  assert.ok(text.includes("SELO DE AUTENTICIDADE DIGITAL"));
+  assert.ok(text.includes(shortFp));
+  assert.ok(text.includes("psiquia.com.br/validar/DOC-8F4A2C1D"));
 });

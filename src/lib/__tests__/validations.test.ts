@@ -6,6 +6,7 @@ import {
   confirmPasswordResetSchema,
   flexibleAppointmentInputSchema,
   patientInputSchema,
+  professionalRegistrationSchema,
   requestPasswordResetSchema,
   scheduleConfigSchema,
   signInSchema,
@@ -252,6 +253,46 @@ test("signUpSchema validates name, email, password limits, and password confirma
       email: "joao@example.com",
       password: accentedLongPwd,
       confirmPassword: accentedLongPwd,
+    }).success,
+    false
+  );
+});
+
+test("professionalRegistrationSchema requires valid CRP and Modulo-11 CPF", () => {
+  const valid = professionalRegistrationSchema.safeParse({
+    crpCode: "06/123456",
+    cpf: "529.982.247-25",
+  });
+  assert.equal(valid.success, true);
+  if (valid.success) {
+    assert.equal(valid.data.crpCode, "06/123456");
+    assert.equal(valid.data.cpf, "52998224725");
+  }
+
+  // Missing CPF is rejected
+  const missingCpf = professionalRegistrationSchema.safeParse({
+    crpCode: "06/123456",
+    cpf: "",
+  });
+  assert.equal(missingCpf.success, false);
+  if (!missingCpf.success) {
+    assert.ok(missingCpf.error.flatten().fieldErrors.cpf?.length);
+  }
+
+  // Invalid Modulo-11 CPF is rejected
+  assert.equal(
+    professionalRegistrationSchema.safeParse({
+      crpCode: "06/123456",
+      cpf: "111.111.111-11",
+    }).success,
+    false
+  );
+
+  // Invalid CRP is rejected
+  assert.equal(
+    professionalRegistrationSchema.safeParse({
+      crpCode: "99/123",
+      cpf: "529.982.247-25",
     }).success,
     false
   );

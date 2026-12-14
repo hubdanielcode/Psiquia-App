@@ -52,3 +52,93 @@ export function verifyPatientCpfLast4(storedCpf: string | null | undefined, prov
 export function computeDocumentShareExpiry(now: Date = new Date(), ttlDays: number = DOCUMENT_SHARE_TTL_DAYS): Date {
   return new Date(now.getTime() + ttlDays * 24 * 60 * 60 * 1000);
 }
+
+/**
+ * Normalizes a human-entered clinical document code (`DOC-8F4A2C1D` or `8F4A2C1D`).
+ * Returns `null` when the input does not match the expected 8-hex-character format.
+ */
+export function normalizeDocumentCode(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().toUpperCase().replace(/^DOC-?/i, "");
+  if (!/^[0-9A-F]{8}$/.test(cleaned)) {
+    return null;
+  }
+  return `DOC-${cleaned}`;
+}
+
+/**
+ * Computes a lowercase 64-character SHA-256 hexadecimal digest for bytes or UTF-8 text.
+ */
+export function computeSha256Hex(data: Buffer | Uint8Array | string): string {
+  return crypto.createHash("sha256").update(data).digest("hex");
+}
+
+/**
+ * Builds the canonical public authenticity verification URL printed in the PDF QR Code.
+ */
+export function buildDocumentVerificationUrl(documentCode: string, appBaseUrl: string): string {
+  const base = appBaseUrl.trim().replace(/\/+$/, "");
+  return `${base}/validar/${encodeURIComponent(documentCode.trim().toUpperCase())}`;
+}
+
+/**
+ * Computes a deterministic SHA-256 content fingerprint over the immutable fields of a clinical document.
+ * Allows third parties to visually match the short fingerprint printed on the PDF against `/validar/[code]`.
+ */
+export function computeClinicalDocumentFingerprint(input: {
+  documentCode: string;
+  documentType: string;
+  title: string;
+  professionalName: string;
+  professionalRegistry: string | null;
+  professionalCpf: string | null;
+  patientName: string;
+  patientCpf: string | null;
+  sessionDate: Date;
+  issuedAt: Date;
+  payload: unknown;
+}): string {
+  const canonical = JSON.stringify({
+    v: 1,
+    documentCode: input.documentCode,
+    documentType: input.documentType,
+    title: input.title,
+    professionalName: input.professionalName,
+    professionalRegistry: input.professionalRegistry ?? "",
+    professionalCpf: input.professionalCpf ?? "",
+    patientName: input.patientName,
+    patientCpf: input.patientCpf ?? "",
+    sessionDateIso: input.sessionDate.toISOString(),
+    issuedAtIso: input.issuedAt.toISOString(),
+    payload: input.payload,
+  });
+  return computeSha256Hex(canonical);
+}
+
+/**
+ * Formats the first 16 hex chars of a SHA-256 hash into readable 4-character uppercase groups.
+ */
+export function formatShortFingerprint(sha256Hex: string): string {
+  const head = sha256Hex.trim().toUpperCase().slice(0, 16);
+  return head.replace(/(.{4})(?=.)/g, "$1-");
+}
+
+/**
+ * Validates and normalizes a client-computed 64-character SHA-256 hex digest.
+ */
+export function normalizeSha256Hex(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(cleaned)) return null;
+  return cleaned;
+}
+
+/**
+ * Compares two SHA-256 hex digests in constant time.
+ */
+export function verifySha256Match(expectedHex: string, providedHex: string): boolean {
+  const a = normalizeSha256Hex(expectedHex);
+  const b = normalizeSha256Hex(providedHex);
+  if (!a || !b) return false;
+  return safeEqualStrings(a, b);
+}

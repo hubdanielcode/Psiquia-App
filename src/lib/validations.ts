@@ -3,6 +3,7 @@ import { formatDateDDMMYY, parseDDMMYYToUTC3Date } from "./date-utils";
 import { MAX_APPOINTMENT_PRICE_CENTS, normalizeBrazilWhatsAppPhone } from "./assistant-utils";
 import { ALLOWED_SLOT_DURATIONS, MAX_RECURRENCE_OCCURRENCES, cleanCPF, isValidCPF } from "./clinic-utils";
 import { normalizeBookingSlug } from "./booking-utils";
+import { normalizeCrpCode } from "./crp-validation";
 import { isValidWhatsAppCallLink, normalizeWhatsAppCallLink } from "./whatsapp-video";
 import { REGEX, isValidEmail, isValidProfessionalRegistry, isValidSpecialtyTitle } from "./masks-and-regex";
 
@@ -135,6 +136,42 @@ export const signUpSchema = z
     path: ["confirmPassword"],
     message: "As senhas não coincidem.",
   });
+
+/**
+ * Validates mandatory professional credentials (CRP + Modulo-11 CPF) required when creating
+ * or activating a psychologist account.
+ */
+export const professionalRegistrationSchema = z
+  .object({
+    crpCode: z
+      .string({ required_error: "O número do CRP é obrigatório." })
+      .trim()
+      .min(1, "Informe um CRP válido no formato XX/NNNNN (ex.: 06/123456)."),
+    cpf: z
+      .string({ required_error: "O CPF é obrigatório para cadastro de psicólogo." })
+      .trim()
+      .min(1, "Informe seu CPF para criar uma conta de psicólogo."),
+  })
+  .superRefine((data, ctx) => {
+    if (!normalizeCrpCode(data.crpCode)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["crpCode"],
+        message: "Informe um CRP válido no formato XX/NNNNN (ex.: 06/123456).",
+      });
+    }
+    if (!isValidCPF(data.cpf)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["cpf"],
+        message: "Informe um CPF válido (11 dígitos).",
+      });
+    }
+  })
+  .transform((data) => ({
+    crpCode: normalizeCrpCode(data.crpCode)!,
+    cpf: cleanCPF(data.cpf),
+  }));
 
 export const requestPasswordResetSchema = z.object({
   email: z

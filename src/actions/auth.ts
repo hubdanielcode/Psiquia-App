@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { signIn, signOut, isGoogleAuthConfigured } from "@/auth";
 import {
   confirmPasswordResetSchema,
+  professionalRegistrationSchema,
   requestPasswordResetSchema,
   signInSchema,
   signUpSchema,
@@ -170,6 +171,7 @@ export async function signUpAction(input: {
   confirmPassword: string;
   accountType?: AccountRole;
   crpCode?: string | null;
+  cpf?: string | null;
 }): Promise<ActionResult<{ role: AccountRole; requiresEmailVerification: boolean; devVerifyUrl?: string }>> {
   const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) {
@@ -181,15 +183,27 @@ export async function signUpAction(input: {
   }
 
   const role = normalizeAccountRole(input.accountType ?? "PATIENT");
-  const normalizedCrp = role === "PROFESSIONAL" ? normalizeCrpCode(input.crpCode) : null;
-  if (role === "PROFESSIONAL" && !normalizedCrp) {
-    return {
-      success: false,
-      message: "Informe um CRP válido para criar uma conta de psicólogo.",
-      fieldErrors: {
-        crpCode: ["Informe um CRP válido no formato XX/NNNNN (ex.: 06/123456)."],
-      },
-    };
+  let normalizedCrp: string | null = null;
+  let cleanedCpf: string | null = null;
+  if (role === "PROFESSIONAL") {
+    const profParsed = professionalRegistrationSchema.safeParse({
+      crpCode: input.crpCode ?? "",
+      cpf: input.cpf ?? "",
+    });
+    if (!profParsed.success) {
+      const profFieldErrors = profParsed.error.flatten().fieldErrors;
+      const firstMsg =
+        profFieldErrors.crpCode?.[0] ??
+        profFieldErrors.cpf?.[0] ??
+        "Informe um CRP e CPF válidos para criar uma conta de psicólogo.";
+      return {
+        success: false,
+        message: firstMsg,
+        fieldErrors: profFieldErrors,
+      };
+    }
+    normalizedCrp = profParsed.data.crpCode;
+    cleanedCpf = profParsed.data.cpf;
   }
 
   const { name, email, password } = parsed.data;
@@ -224,12 +238,13 @@ export async function signUpAction(input: {
         email,
         passwordHash,
         role,
-        ...(role === "PROFESSIONAL" && normalizedCrp
+        ...(role === "PROFESSIONAL" && normalizedCrp && cleanedCpf
           ? {
               scheduleConfig: {
                 create: {
                   crpCode: normalizedCrp,
                   professionalRegistry: formatCrpRegistryLabel(normalizedCrp),
+                  professionalCpf: cleanedCpf,
                 },
               },
             }

@@ -28,6 +28,9 @@ export interface AdminCrpSubmissionDTO {
   crpAiCheckSummary: string | null;
   crpSubmittedAtIso: string | null;
   crpVerifiedAtIso: string | null;
+  stripeConnectOnboardingComplete: boolean;
+  stripeConnectKycVerified: boolean;
+  hasProfessionalCpf: boolean;
 }
 
 /**
@@ -60,6 +63,10 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
       crpAiCheckSummary: true,
       crpSubmittedAt: true,
       crpVerifiedAt: true,
+      professionalCpf: true,
+      stripeConnectOnboardingComplete: true,
+      stripeConnectChargesEnabled: true,
+      stripeConnectPayoutsEnabled: true,
       user: {
         select: {
           name: true,
@@ -87,6 +94,13 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
       crpAiCheckSummary: row.crpAiCheckSummary ?? null,
       crpSubmittedAtIso: row.crpSubmittedAt ? row.crpSubmittedAt.toISOString() : null,
       crpVerifiedAtIso: row.crpVerifiedAt ? row.crpVerifiedAt.toISOString() : null,
+      stripeConnectOnboardingComplete: Boolean(row.stripeConnectOnboardingComplete),
+      stripeConnectKycVerified: Boolean(
+        row.stripeConnectOnboardingComplete &&
+          row.stripeConnectChargesEnabled &&
+          row.stripeConnectPayoutsEnabled,
+      ),
+      hasProfessionalCpf: Boolean(row.professionalCpf && row.professionalCpf.trim().length === 11),
     }));
 }
 

@@ -11,26 +11,42 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { activateProfessionalAccountAction } from "@/actions/patient-portal";
 import { isValidCrpCode } from "@/lib/crp-validation";
+import { isValidCPF } from "@/lib/clinic-utils";
+import { masks } from "@/lib/masks";
 
 export function ActivatePsychologistClient() {
   const router = useRouter();
   const [crpCode, setCrpCode] = React.useState("");
+  const [cpf, setCpf] = React.useState("");
   const [activating, setActivating] = React.useState(false);
   const [crpError, setCrpError] = React.useState<string | null>(null);
+  const [cpfError, setCpfError] = React.useState<string | null>(null);
 
   const handleActivate = async (e: React.FormEvent) => {
     e.preventDefault();
     setCrpError(null);
+    setCpfError(null);
+
+    let hasError = false;
     if (!isValidCrpCode(crpCode)) {
       setCrpError("Informe um CRP válido no formato XX/NNNNN (ex.: 06/123456).");
-      return;
+      hasError = true;
     }
+    if (!isValidCPF(cpf)) {
+      setCpfError("Informe um CPF válido (11 dígitos).");
+      hasError = true;
+    }
+    if (hasError) return;
 
     setActivating(true);
     try {
-      const res = await activateProfessionalAccountAction({ crpCode });
+      const res = await activateProfessionalAccountAction({ crpCode, cpf });
       if (!res.success) {
-        setCrpError(res.message);
+        if (res.fieldErrors?.crpCode?.[0]) setCrpError(res.fieldErrors.crpCode[0]);
+        if (res.fieldErrors?.cpf?.[0]) setCpfError(res.fieldErrors.cpf[0]);
+        if (!res.fieldErrors?.crpCode?.[0] && !res.fieldErrors?.cpf?.[0]) {
+          setCrpError(res.message);
+        }
         toast.error(res.message);
         return;
       }
@@ -65,7 +81,7 @@ export function ActivatePsychologistClient() {
           </h1>
           <p className="text-sm leading-relaxed text-[#5B566E]">
             A agenda clínica do Psiquia é exclusiva para psicólogos com registro ativo no Conselho Regional de
-            Psicologia. Informe seu <strong>CRP</strong> abaixo para liberar seu consultório digital.
+            Psicologia. Informe seu <strong>CRP</strong> e <strong>CPF</strong> abaixo para liberar seu consultório digital.
           </p>
         </div>
 
@@ -107,6 +123,25 @@ export function ActivatePsychologistClient() {
               />
             </div>
             {crpError && <p className="text-xs font-medium text-[#C62828]">{crpError}</p>}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="activate-cpf" className="text-xs font-semibold text-[#1E1B29]">
+              CPF (obrigatório para cadastro profissional)
+            </Label>
+            <Input
+              id="activate-cpf"
+              inputMode="numeric"
+              value={cpf}
+              onChange={(e) => {
+                setCpf(masks.cpf(e.target.value));
+                if (cpfError) setCpfError(null);
+              }}
+              placeholder="000.000.000-00"
+              className="bg-white tabular-nums"
+              required
+            />
+            {cpfError && <p className="text-xs font-medium text-[#C62828]">{cpfError}</p>}
           </div>
 
           <Button

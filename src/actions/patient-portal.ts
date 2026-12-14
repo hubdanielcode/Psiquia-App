@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { formatCrpRegistryLabel, normalizeCrpCode } from "@/lib/crp-validation";
+import { formatCrpRegistryLabel } from "@/lib/crp-validation";
+import { professionalRegistrationSchema } from "@/lib/validations";
 import type { ClinicalDocumentType } from "@/lib/clinical-documents";
 import type { AppointmentReviewDTO } from "@/lib/reviews";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
@@ -179,10 +180,11 @@ export async function getPatientPortalDocumentsForCurrentUser(): Promise<Patient
 }
 
 /**
- * Upgrades an authenticated account to `PROFESSIONAL` after validating a Brazilian CRP code.
+ * Upgrades an authenticated account to `PROFESSIONAL` after validating a Brazilian CRP code and CPF.
  */
 export async function activateProfessionalAccountAction(input: {
   crpCode: string;
+  cpf: string;
 }): Promise<ActionResult<{ crpCode: string }>> {
   const session = await auth();
   const userId = session?.user?.id;
@@ -190,14 +192,18 @@ export async function activateProfessionalAccountAction(input: {
     return { success: false, message: "Sessão expirada. Faça login novamente." };
   }
 
-  const normalizedCrp = normalizeCrpCode(input.crpCode);
-  if (!normalizedCrp) {
+  const parsed = professionalRegistrationSchema.safeParse(input);
+  if (!parsed.success) {
+    const fieldErrors = parsed.error.flatten().fieldErrors;
     return {
       success: false,
-      message: "Informe um CRP válido no formato XX/NNNNN (ex.: 06/123456).",
-      fieldErrors: { crpCode: ["CRP inválido. Use o formato XX/NNNNN (ex.: 06/123456)."] },
+      message: fieldErrors.crpCode?.[0] ?? fieldErrors.cpf?.[0] ?? "Informe um CRP e CPF válidos.",
+      fieldErrors,
     };
   }
+
+  const normalizedCrp = parsed.data.crpCode;
+  const cleanedCpf = parsed.data.cpf;
 
   try {
     const registryLabel = formatCrpRegistryLabel(normalizedCrp);
@@ -213,10 +219,12 @@ export async function activateProfessionalAccountAction(input: {
           userId,
           crpCode: normalizedCrp,
           professionalRegistry: registryLabel,
+          professionalCpf: cleanedCpf,
         },
         update: {
           crpCode: normalizedCrp,
           professionalRegistry: registryLabel,
+          professionalCpf: cleanedCpf,
         },
       }),
     ]);

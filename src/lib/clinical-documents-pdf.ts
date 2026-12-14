@@ -5,6 +5,7 @@ import {
   type ClinicalDocumentPayload,
   type ClinicalDocumentType,
 } from "./clinical-documents";
+import { buildQrCodePdfOps } from "./qr-code";
 
 export interface ClinicalDocumentPdfInput {
   documentCode: string;
@@ -20,6 +21,10 @@ export interface ClinicalDocumentPdfInput {
   sessionDate: Date;
   issuedAt: Date;
   payload: ClinicalDocumentPayload;
+  /** Optional public verification URL (`/validar/DOC-...`) embedded as a scannable vector QR Code. */
+  verificationUrl?: string | null;
+  /** Optional short SHA-256 fingerprint (e.g. `A1B2-C3D4-E5F6-7890`) printed in the authenticity seal. */
+  authenticityFingerprint?: string | null;
 }
 
 /**
@@ -111,7 +116,7 @@ export function generateClinicalDocumentPdfBytes(data: ClinicalDocumentPdfInput)
     ops.push("0.45 0.45 0.45 rg");
     const pageSuffix = totalPages > 1 ? `   |   Página ${pageNum} de ${totalPages}` : "";
     ops.push(
-      `BT /F1 8 Tf 48 44 Td (${encodePdfText(`Documento psicológico emitido conforme Resolução CFP nº 06/2019 via Psiquia Pro — Ref.: ${data.documentCode}${pageSuffix}`)}) Tj ET`,
+      `BT /F1 8 Tf 48 44 Td (${encodePdfText(`Documento psicológico emitido conforme Resolução CFP nº 06/2019 via Psiquia — Ref.: ${data.documentCode}${pageSuffix}`)}) Tj ET`,
     );
   };
 
@@ -260,9 +265,10 @@ export function generateClinicalDocumentPdfBytes(data: ClinicalDocumentPdfInput)
     }
   }
 
-  // Signature block (moves to a new page cleanly if not enough room)
-  ensureSpace(95);
-  const sigBaseY = Math.min(y - 20, 170);
+  // Signature & Authenticity Seal block (moves to a new page cleanly if not enough room)
+  const hasVerificationSeal = Boolean(data.verificationUrl);
+  ensureSpace(hasVerificationSeal ? 170 : 95);
+  const sigBaseY = hasVerificationSeal ? Math.min(y - 16, 225) : Math.min(y - 20, 170);
   const locationLine = data.cityState
     ? `${data.cityState}, ${issuedDateLabel}`
     : `Emitido em ${issuedDateLabel}`;
@@ -275,6 +281,43 @@ export function generateClinicalDocumentPdfBytes(data: ClinicalDocumentPdfInput)
   currentOps.push(
     `BT /F1 9 Tf 175 ${lineY - 30} Td (${encodePdfText(`CRP / Registro: ${profRegistryLabel}  |  CPF: ${profCpfLabel}`)}) Tj ET`,
   );
+
+  // Scannable Authenticity Verification Box (QR Code + SHA-256 fingerprint)
+  if (data.verificationUrl) {
+    const boxY = Math.max(66, lineY - 118);
+    const boxH = 74;
+    const boxX = 48;
+    const boxW = 499;
+    currentOps.push("0.96 0.975 0.995 rg");
+    currentOps.push(`${boxX} ${boxY} ${boxW} ${boxH} re f`);
+    currentOps.push("0.84 0.88 0.94 RG 0.8 w");
+    currentOps.push(`${boxX} ${boxY} ${boxW} ${boxH} re S`);
+
+    const qrSize = 62;
+    const qrX = boxX + 6;
+    const qrY = boxY + 6;
+    try {
+      currentOps.push(...buildQrCodePdfOps(data.verificationUrl, qrX, qrY, qrSize));
+    } catch {
+      // Fallback safely if URL exceeds QR v8 capacity
+    }
+
+    const textX = qrX + qrSize + 12;
+    const displayUrl = data.verificationUrl.replace(/^https?:\/\//i, "");
+    currentOps.push("0.000 0.369 1.000 rg");
+    currentOps.push(`BT /F2 9 Tf ${textX} ${boxY + 55} Td (${encodePdfText("SELO DE AUTENTICIDADE DIGITAL — PSIQUIA")}) Tj ET`);
+    currentOps.push("0.157 0.157 0.157 rg");
+    currentOps.push(
+      `BT /F1 8.5 Tf ${textX} ${boxY + 41} Td (${encodePdfText(`Código: ${data.documentCode}${data.authenticityFingerprint ? `   |   Hash SHA-256: ${data.authenticityFingerprint}` : ""}`)}) Tj ET`,
+    );
+    currentOps.push("0.32 0.38 0.48 rg");
+    currentOps.push(
+      `BT /F1 8 Tf ${textX} ${boxY + 27} Td (${encodePdfText("Aponte a câmera para o QR Code ou acesse o link abaixo para confirmar a autenticidade")}) Tj ET`,
+    );
+    currentOps.push(
+      `BT /F2 8 Tf ${textX} ${boxY + 14} Td (${encodePdfText(displayUrl.slice(0, 78))}) Tj ET`,
+    );
+  }
 
   // Append footers to all pages
   for (let idx = 0; idx < pages.length; idx += 1) {

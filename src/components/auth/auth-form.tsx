@@ -20,6 +20,7 @@ import { getFriendlyErrorMessage, isNextRedirectError } from "@/lib/friendly-err
 import { detectInAppBrowser } from "@/lib/auth-utils";
 import { isValidEmail, isValidFullName } from "@/lib/masks-and-regex";
 import { isValidCrpCode } from "@/lib/crp-validation";
+import { isValidCPF } from "@/lib/clinic-utils";
 import type { AccountRole } from "@/lib/professional-access";
 import { newPasswordSchema } from "@/lib/validations";
 import { masks } from "@/lib/masks";
@@ -44,6 +45,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
     nextPath.startsWith("/agendar/") || nextPath.startsWith("/agendar/") ? "PATIENT" : "PROFESSIONAL",
   );
   const [crpCode, setCrpCode] = React.useState("");
+  const [cpf, setCpf] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
@@ -98,6 +100,9 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
     if (mode === "signup" && accountType === "PROFESSIONAL" && !isValidCrpCode(crpCode)) {
       clientErrors.crpCode = ["Informe um CRP válido no formato XX/NNNNN (ex.: 06/123456)."];
     }
+    if (mode === "signup" && accountType === "PROFESSIONAL" && !isValidCPF(cpf)) {
+      clientErrors.cpf = ["Informe um CPF válido (obrigatório para conta de psicólogo)."];
+    }
     if (!isValidEmail(email)) {
       clientErrors.email = ["Informe um endereço de e-mail válido."];
     }
@@ -140,6 +145,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
           confirmPassword,
           accountType,
           crpCode: accountType === "PROFESSIONAL" ? crpCode : null,
+          cpf: accountType === "PROFESSIONAL" ? cpf : null,
         });
         if (!res.success) {
           setFieldErrors(res.fieldErrors ?? {});
@@ -357,7 +363,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                     }`}
                   >
                     <span className="text-xs font-semibold text-[#0F1D3A]">Sou Psicólogo(a)</span>
-                    <span className="text-[11px] text-[#51607A]">Agenda clínica (exige CRP)</span>
+                    <span className="text-[11px] text-[#51607A]">Agenda clínica (exige CRP e CPF)</span>
                   </button>
                 </div>
               </div>
@@ -419,6 +425,32 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                   </div>
                   {fieldErrors.crpCode?.[0] && (
                     <p className="text-xs font-medium text-[#C62828]">{fieldErrors.crpCode[0]}</p>
+                  )}
+                </div>
+              )}
+
+              {accountType === "PROFESSIONAL" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="professionalCpf">CPF (obrigatório para conta profissional)</Label>
+                  <Input
+                    id="professionalCpf"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="000.000.000-00"
+                    value={cpf}
+                    onChange={(e) => {
+                      const masked = masks.cpf(e.target.value);
+                      setCpf(masked);
+                      if (fieldErrors.cpf && isValidCPF(masked)) {
+                        setFieldErrors((prev) => ({ ...prev, cpf: undefined }));
+                      }
+                    }}
+                    aria-invalid={Boolean(fieldErrors.cpf?.[0])}
+                    className="tabular-nums"
+                    required
+                  />
+                  {fieldErrors.cpf?.[0] && (
+                    <p className="text-xs font-medium text-[#C62828]">{fieldErrors.cpf[0]}</p>
                   )}
                 </div>
               )}
