@@ -9,6 +9,7 @@ export interface EncryptedClinicalPayload {
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12;
+const AUTH_TAG_LENGTH = 16;
 
 /**
  * Resolves the dedicated 32-byte AES-256 key from `CLINICAL_NOTES_ENCRYPTION_KEY`.
@@ -96,7 +97,14 @@ export function decryptClinicalText(
   const authTag = Buffer.from(payload.authTag, "base64");
   const encrypted = Buffer.from(payload.encryptedContent, "base64");
 
-  const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+  if (iv.length !== IV_LENGTH) {
+    throw new Error("Invalid AES-256-GCM IV length.");
+  }
+  if (authTag.length !== AUTH_TAG_LENGTH) {
+    throw new Error("Invalid AES-256-GCM authentication tag length.");
+  }
+
+  const decipher = crypto.createDecipheriv(ALGORITHM, key, iv, { authTagLength: AUTH_TAG_LENGTH });
   decipher.setAAD(Buffer.from(aadContext, "utf8"));
   decipher.setAuthTag(authTag);
 

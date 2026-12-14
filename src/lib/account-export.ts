@@ -79,11 +79,12 @@ export interface FullAccountExportPayload {
 }
 
 function escapeCsvCell(value: string | number | boolean | null | undefined): string {
-  const str = value === null || value === undefined ? "" : String(value);
-  if (/[;"\r\n,]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
+  const raw = value === null || value === undefined ? "" : String(value);
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (/[;"\r\n,]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
   }
-  return str;
+  return safe;
 }
 
 /**

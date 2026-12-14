@@ -229,11 +229,15 @@ export async function createClinicalDocumentAction(
 
     if (data.appointmentId) {
       const appointment = await prisma.appointment.findFirst({
-        where: { id: data.appointmentId, userId: authCheck.userId },
+        where: {
+          id: data.appointmentId,
+          userId: authCheck.userId,
+          patientId: patient.id,
+        },
         select: { id: true },
       });
       if (!appointment) {
-        return { success: false, message: "Sessão vinculada não encontrada." };
+        return { success: false, message: "Sessão vinculada não encontrada para este paciente." };
       }
     }
 
@@ -440,6 +444,15 @@ export async function sendClinicalDocumentAction(
         };
       }
 
+      // Persist share token BEFORE external delivery so the link is live immediately and revoked docs cannot be resurrected.
+      const prePersist = await prisma.clinicalDocument.updateMany({
+        where: { id: doc.id, userId: authCheck.userId, status: { not: "REVOKED" }, revokedAt: null },
+        data: { shareTokenHash: tokenHash, shareExpiresAt },
+      });
+      if (prePersist.count !== 1) {
+        return { success: false, message: "Este documento foi revogado e não pode ser enviado." };
+      }
+
       const emailRes = await sendClinicalDocumentEmail({
         to: email,
         patientName: doc.patient.name,
@@ -473,11 +486,9 @@ export async function sendClinicalDocumentAction(
 
       const now = new Date();
       await prisma.$transaction([
-        prisma.clinicalDocument.update({
-          where: { id: doc.id },
+        prisma.clinicalDocument.updateMany({
+          where: { id: doc.id, userId: authCheck.userId, status: { not: "REVOKED" }, revokedAt: null },
           data: {
-            shareTokenHash: tokenHash,
-            shareExpiresAt,
             status: "SENT",
             sentAt: now,
           },
@@ -522,6 +533,14 @@ export async function sendClinicalDocumentAction(
     });
 
     if (parsed.data.channel === "WHATSAPP_CLOUD") {
+      const prePersistWa = await prisma.clinicalDocument.updateMany({
+        where: { id: doc.id, userId: authCheck.userId, status: { not: "REVOKED" }, revokedAt: null },
+        data: { shareTokenHash: tokenHash, shareExpiresAt },
+      });
+      if (prePersistWa.count !== 1) {
+        return { success: false, message: "Este documento foi revogado e não pode ser enviado." };
+      }
+
       const waRes = await sendWhatsAppDocumentMessage({
         phoneE164,
         body: messageText,
@@ -549,11 +568,9 @@ export async function sendClinicalDocumentAction(
 
       const now = new Date();
       await prisma.$transaction([
-        prisma.clinicalDocument.update({
-          where: { id: doc.id },
+        prisma.clinicalDocument.updateMany({
+          where: { id: doc.id, userId: authCheck.userId, status: { not: "REVOKED" }, revokedAt: null },
           data: {
-            shareTokenHash: tokenHash,
-            shareExpiresAt,
             status: "SENT",
             sentAt: now,
           },
@@ -585,17 +602,19 @@ export async function sendClinicalDocumentAction(
     }
 
     const now = new Date();
-    await prisma.$transaction([
-      prisma.clinicalDocument.update({
-        where: { id: doc.id },
+    const updatedLink = await prisma.$transaction(async (tx) => {
+      const res = await tx.clinicalDocument.updateMany({
+        where: { id: doc.id, userId: authCheck.userId, status: { not: "REVOKED" }, revokedAt: null },
         data: {
           shareTokenHash: tokenHash,
           shareExpiresAt,
           status: "SENT",
           sentAt: now,
         },
-      }),
-      prisma.clinicalDocumentDeliveryLog.create({
+      });
+      if (res.count !== 1) return false;
+
+      await tx.clinicalDocumentDeliveryLog.create({
         data: {
           userId: authCheck.userId,
           documentId: doc.id,
@@ -603,8 +622,13 @@ export async function sendClinicalDocumentAction(
           recipient: phoneE164,
           status: "SENT",
         },
-      }),
-    ]);
+      });
+      return true;
+    });
+
+    if (!updatedLink) {
+      return { success: false, message: "Este documento foi revogado e não pode ser enviado." };
+    }
 
     revalidatePath("/pacientes");
     return {

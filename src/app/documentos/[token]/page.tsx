@@ -32,13 +32,15 @@ export default async function PublicClinicalDocumentPage({
   const tokenHash = hashDocumentShareToken(token);
   const doc = await prisma.clinicalDocument.findUnique({
     where: { shareTokenHash: tokenHash },
-    include: {
-      user: { select: { name: true, email: true } },
-      patient: { select: { name: true, cpf: true } },
+    select: {
+      status: true,
+      revokedAt: true,
+      shareExpiresAt: true,
+      patient: { select: { cpf: true } },
     },
   });
 
-  if (!doc || doc.status === "REVOKED") {
+  if (!doc || doc.status === "REVOKED" || doc.revokedAt) {
     return (
       <PublicDocumentViewer
         token={token}
@@ -60,35 +62,15 @@ export default async function PublicClinicalDocumentPage({
 
   const requiresCpfCheck = Boolean(doc.patient.cpf && doc.patient.cpf.replace(/\D/g, "").length === 11);
 
-  if (requiresCpfCheck) {
-    return <PublicDocumentViewer token={token} requiresCpfCheck={true} />;
+  if (!requiresCpfCheck) {
+    return (
+      <PublicDocumentViewer
+        token={token}
+        requiresCpfCheck={false}
+        initialError="Este documento exige CPF cadastrado no perfil do paciente para acesso via link público. Solicite ao psicólogo ou acesse pelo Portal do Paciente."
+      />
+    );
   }
 
-  const configRow = await prisma.clinicScheduleConfig.findUnique({
-    where: { userId: doc.userId },
-  });
-  const registry = configRow?.crpCode
-    ? formatCrpRegistryLabel(configRow.crpCode)
-    : configRow?.professionalRegistry ?? null;
-  const docType = doc.documentType as ClinicalDocumentType;
-
-  return (
-    <PublicDocumentViewer
-      token={token}
-      requiresCpfCheck={false}
-      initialMetadata={{
-        documentCode: doc.documentCode,
-        documentType: docType,
-        documentTypeLabel: CLINICAL_DOCUMENT_TYPE_META[docType].label,
-        cfpReference: CLINICAL_DOCUMENT_TYPE_META[docType].cfpReference,
-        title: doc.title,
-        patientName: doc.patient.name,
-        professionalName: configRow?.clinicName || doc.user.name || doc.user.email || "Psicólogo(a)",
-        professionalTitle: configRow?.professionalTitle ?? "Psicólogo(a)",
-        professionalRegistry: registry,
-        sessionDate: doc.sessionDate.toISOString(),
-        issuedAt: doc.issuedAt.toISOString(),
-      }}
-    />
-  );
+  return <PublicDocumentViewer token={token} requiresCpfCheck={true} />;
 }

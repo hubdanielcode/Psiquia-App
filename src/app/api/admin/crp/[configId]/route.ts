@@ -3,7 +3,10 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isAdminEmail } from "@/lib/admin-auth";
-import { sanitizeCrpDocumentFileName } from "@/lib/crp-validation";
+import {
+  ALLOWED_CRP_DOCUMENT_MIME_TYPES,
+  sanitizeCrpDocumentFileName,
+} from "@/lib/crp-validation";
 import { logSafeError } from "@/lib/log-safe-error";
 
 export const runtime = "nodejs";
@@ -46,7 +49,11 @@ export async function GET(
       },
     });
 
-    if (!config?.crpDocumentData || !config.crpDocumentMimeType) {
+    if (
+      !config?.crpDocumentData ||
+      !config.crpDocumentMimeType ||
+      !(ALLOWED_CRP_DOCUMENT_MIME_TYPES as readonly string[]).includes(config.crpDocumentMimeType)
+    ) {
       return NextResponse.json({ error: "Documento de CRP não encontrado." }, { status: 404 });
     }
 
@@ -63,6 +70,7 @@ export async function GET(
       headers: {
         "Content-Type": config.crpDocumentMimeType,
         "Content-Disposition": `inline; filename="${safeFileName}"`,
+        "Content-Security-Policy": "default-src 'none'; sandbox",
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "no-store",
       },

@@ -155,8 +155,9 @@ test("generateDocumentCode, share token hashing, expiry, and CPF last-4 verifica
   assert.equal(verifyPatientCpfLast4("12345678901", "8902"), false);
   assert.equal(verifyPatientCpfLast4("12345678901", "890"), false);
 
-  // No CPF on file -> no gate required
-  assert.equal(verifyPatientCpfLast4(null, ""), true);
+  // No CPF on file -> fail closed (never bypass CPF gate)
+  assert.equal(verifyPatientCpfLast4(null, ""), false);
+  assert.equal(verifyPatientCpfLast4("123", "0123"), false);
 });
 
 test("generateClinicalDocumentPdfBytes generates valid PDF 1.4 for all 4 CFP document types including multi-page Laudo", () => {

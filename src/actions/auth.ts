@@ -15,7 +15,7 @@ import {
   isNextRedirectError,
 } from "@/lib/friendly-errors";
 import {
-  checkRateLimit,
+  checkDistributedRateLimit,
   formatRateLimitMessage,
   getClientIpFromHeaders,
 } from "@/lib/rate-limit";
@@ -85,14 +85,21 @@ export async function signInWithCredentialsAction(input: {
 
   const reqHeaders = await headers();
   const ip = getClientIpFromHeaders(reqHeaders);
-  const rate = checkRateLimit(`auth:signin:${ip}:${parsed.data.email}`, {
-    limit: 10,
-    windowMs: 15 * 60_000,
-  });
-  if (!rate.allowed) {
+  const [ipRate, emailRate] = await Promise.all([
+    checkDistributedRateLimit(`auth:signin:${ip}:${parsed.data.email}`, {
+      limit: 10,
+      windowMs: 15 * 60_000,
+    }),
+    checkDistributedRateLimit(`auth:signin:email:${parsed.data.email}`, {
+      limit: 15,
+      windowMs: 15 * 60_000,
+    }),
+  ]);
+  if (!ipRate.allowed || !emailRate.allowed) {
+    const retry = Math.max(ipRate.retryAfterSeconds, emailRate.retryAfterSeconds);
     return {
       success: false,
-      message: formatRateLimitMessage(rate.retryAfterSeconds),
+      message: formatRateLimitMessage(retry),
     };
   }
 
@@ -110,6 +117,11 @@ export async function signInWithCredentialsAction(input: {
           data: { needsEmailVerification: true, email: parsed.data.email },
         };
       }
+      // Avoid running bcrypt a second time inside NextAuth authorize() when password already failed.
+      return {
+        success: false,
+        message: "E-mail ou senha incorretos. Confira seus dados e tente novamente.",
+      };
     }
 
     await signIn("credentials", {
@@ -184,7 +196,7 @@ export async function signUpAction(input: {
 
   const reqHeaders = await headers();
   const ip = getClientIpFromHeaders(reqHeaders);
-  const rate = checkRateLimit(`auth:signup:${ip}`, {
+  const rate = await checkDistributedRateLimit(`auth:signup:${ip}`, {
     limit: 6,
     windowMs: 15 * 60_000,
   });
@@ -329,14 +341,20 @@ export async function requestPasswordResetAction(input: {
 
   const reqHeaders = await headers();
   const ip = getClientIpFromHeaders(reqHeaders);
-  const rate = checkRateLimit(`auth:reset:${ip}:${email}`, {
-    limit: 5,
-    windowMs: 15 * 60_000,
-  });
-  if (!rate.allowed) {
+  const [ipRate, emailRate] = await Promise.all([
+    checkDistributedRateLimit(`auth:reset:${ip}:${email}`, {
+      limit: 5,
+      windowMs: 15 * 60_000,
+    }),
+    checkDistributedRateLimit(`auth:reset:email:${email}`, {
+      limit: 5,
+      windowMs: 15 * 60_000,
+    }),
+  ]);
+  if (!ipRate.allowed || !emailRate.allowed) {
     return {
       success: false,
-      message: formatRateLimitMessage(rate.retryAfterSeconds),
+      message: formatRateLimitMessage(Math.max(ipRate.retryAfterSeconds, emailRate.retryAfterSeconds)),
     };
   }
 
@@ -347,7 +365,7 @@ export async function requestPasswordResetAction(input: {
       return {
         success: true,
         message:
-          "Se existir uma conta com este e-mail, geramos um link de redefinição válido por 1 hora.",
+          "Se existir uma conta com este e-mail, enviaremos um link de redefinição válido por 1 hora.",
       };
     }
 
@@ -379,9 +397,8 @@ export async function requestPasswordResetAction(input: {
 
     return {
       success: true,
-      message: emailResult.sent
-        ? "Enviamos o link de redefinição para o seu e-mail! Ele expira em 1 hora."
-        : "Link de redefinição gerado com sucesso! Ele expira em 1 hora.",
+      message:
+        "Se existir uma conta com este e-mail, enviaremos um link de redefinição válido por 1 hora.",
       data:
         process.env.NODE_ENV !== "production" && !emailResult.sent
           ? { devResetUrl: `/recuperar-senha?token=${rawToken}` }
@@ -421,7 +438,7 @@ export async function resetPasswordAction(input: {
 
   const reqHeaders = await headers();
   const ip = getClientIpFromHeaders(reqHeaders);
-  const rate = checkRateLimit(`auth:reset-confirm:${ip}`, {
+  const rate = await checkDistributedRateLimit(`auth:reset-confirm:${ip}`, {
     limit: 10,
     windowMs: 15 * 60_000,
   });
@@ -446,10 +463,11 @@ export async function resetPasswordAction(input: {
       where: { tokenHash },
     });
 
+    const now = new Date();
     if (
       !resetRecord ||
       resetRecord.usedAt !== null ||
-      resetRecord.expiresAt < new Date()
+      resetRecord.expiresAt < now
     ) {
       return {
         success: false,
@@ -459,20 +477,36 @@ export async function resetPasswordAction(input: {
 
     const passwordHash = await hashPassword(parsed.data.password);
 
-    await prisma.$transaction([
-      prisma.user.update({
+    const consumed = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: { id: resetRecord.id, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (claimed.count !== 1) return false;
+
+      // Invalidate any other outstanding reset links for the same account.
+      await tx.passwordResetToken.updateMany({
+        where: { email: resetRecord.email, usedAt: null, id: { not: resetRecord.id } },
+        data: { usedAt: now },
+      });
+
+      await tx.user.update({
         where: { email: resetRecord.email },
         data: {
           passwordHash,
           // Invalidates every session issued before the password change.
           sessionVersion: { increment: 1 },
         },
-      }),
-      prisma.passwordResetToken.update({
-        where: { id: resetRecord.id },
-        data: { usedAt: new Date() },
-      }),
-    ]);
+      });
+      return true;
+    });
+
+    if (!consumed) {
+      return {
+        success: false,
+        message: "Este link de recuperação é inválido ou já expirou.",
+      };
+    }
 
     return {
       success: true,
@@ -507,7 +541,7 @@ export async function resendEmailVerificationAction(input: {
   const email = parsed.data.email;
   const reqHeaders = await headers();
   const ip = getClientIpFromHeaders(reqHeaders);
-  const rate = checkRateLimit(`auth:verify-resend:${ip}:${email}`, {
+  const rate = await checkDistributedRateLimit(`auth:verify-resend:${ip}:${email}`, {
     limit: 5,
     windowMs: 15 * 60_000,
   });
@@ -549,6 +583,19 @@ export async function resendEmailVerificationAction(input: {
  * Validates a 24-hour email verification token and marks `User.emailVerified`.
  */
 export async function verifyEmailTokenAction(token: string): Promise<ActionResult> {
+  const reqHeaders = await headers();
+  const ip = getClientIpFromHeaders(reqHeaders);
+  const rate = await checkDistributedRateLimit(`auth:verify-email:${ip}`, {
+    limit: 20,
+    windowMs: 15 * 60_000,
+  });
+  if (!rate.allowed) {
+    return {
+      success: false,
+      message: formatRateLimitMessage(rate.retryAfterSeconds),
+    };
+  }
+
   if (!hasCredentialTokenShape(token)) {
     return {
       success: false,
@@ -563,24 +610,34 @@ export async function verifyEmailTokenAction(token: string): Promise<ActionResul
       where: { tokenHash },
     });
 
-    if (!record || record.usedAt !== null || record.expiresAt < new Date()) {
+    const now = new Date();
+    if (!record || record.usedAt !== null || record.expiresAt < now) {
       return {
         success: false,
         message: "Este link de confirmação é inválido ou já expirou. Solicite um novo link na tela de login.",
       };
     }
 
-    const now = new Date();
-    await prisma.$transaction([
-      prisma.user.update({
+    const consumed = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.emailVerificationToken.updateMany({
+        where: { id: record.id, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (claimed.count !== 1) return false;
+
+      await tx.user.update({
         where: { email: record.email },
         data: { emailVerified: now },
-      }),
-      prisma.emailVerificationToken.update({
-        where: { id: record.id },
-        data: { usedAt: now },
-      }),
-    ]);
+      });
+      return true;
+    });
+
+    if (!consumed) {
+      return {
+        success: false,
+        message: "Este link de confirmação é inválido ou já expirou. Solicite um novo link na tela de login.",
+      };
+    }
 
     return {
       success: true,

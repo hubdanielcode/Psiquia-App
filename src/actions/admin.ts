@@ -21,6 +21,8 @@ import { isProSubscription } from "@/lib/billing";
 import { addDaysUTC3 } from "@/lib/date-utils";
 import type { LeadStatus } from "@/lib/directory-utils";
 import { isServerGeminiConfigured } from "@/lib/gemini-env";
+import { isWhatsAppCloudConfigured } from "@/lib/whatsapp-cloud";
+import { isDistributedRateLimitConfigured } from "@/lib/rate-limit";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { logSafeError } from "@/lib/log-safe-error";
 import type { ActionResult } from "@/actions/auth";
@@ -361,7 +363,8 @@ export async function getAdminHubDataForCurrentUser(): Promise<AdminHubDataDTO |
     { key: "CLINICAL_NOTES_ENCRYPTION_KEY", label: "Chave AES-256-GCM (Prontuários)", configured: Boolean(process.env.CLINICAL_NOTES_ENCRYPTION_KEY), category: "core" },
     { key: "GEMINI_API_KEY", label: "Google Gemini AI", configured: isServerGeminiConfigured(), category: "ai" },
     { key: "STRIPE_SECRET_KEY", label: "Stripe Pagamentos", configured: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET), category: "payments" },
-    { key: "WHATSAPP_ACCESS_TOKEN", label: "WhatsApp Cloud API (Meta)", configured: Boolean(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID), category: "integrations" },
+    { key: "WHATSAPP_CLOUD_ACCESS_TOKEN", label: "WhatsApp Cloud API (Meta)", configured: isWhatsAppCloudConfigured(), category: "integrations" },
+    { key: "UPSTASH_REDIS_REST_URL", label: "Upstash Redis (Rate Limit Distribuído)", configured: isDistributedRateLimitConfigured(), category: "core" },
     { key: "GOOGLE_CLIENT_ID", label: "Google OAuth / Calendar", configured: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET), category: "integrations" },
     { key: "RESEND_API_KEY", label: "Resend (E-mail Transacional)", configured: Boolean(process.env.RESEND_API_KEY), category: "integrations" },
     { key: "CRON_SECRET", label: "Cron Secret (Jobs Automáticos)", configured: Boolean(process.env.CRON_SECRET), category: "core" },

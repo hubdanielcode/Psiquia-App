@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
+import { canAccessProfessionalWorkspace } from "@/lib/professional-access";
+import { safeEqualStrings } from "@/lib/safe-compare";
 import {
   encryptGoogleTokens,
   verifySignedOAuthState,
@@ -12,6 +15,7 @@ import {
 } from "@/lib/google-calendar-sync";
 import { getAppBaseUrl } from "@/lib/stripe";
 import { logSafeError } from "@/lib/log-safe-error";
+import { GOOGLE_OAUTH_NONCE_COOKIE } from "../connect/route";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,26 +34,64 @@ export async function GET(request: Request) {
   const state = searchParams.get("state");
   const errorParam = searchParams.get("error");
 
+  const cookieStore = await cookies();
+  const cookieNonce = cookieStore.get(GOOGLE_OAUTH_NONCE_COOKIE)?.value ?? "";
+  const clearNonceCookie = (res: NextResponse) => {
+    res.cookies.set(GOOGLE_OAUTH_NONCE_COOKIE, "", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/api/integrations/google/callback",
+      maxAge: 0,
+    });
+    return res;
+  };
+
   if (errorParam) {
-    return NextResponse.redirect(`${baseUrl}/integracoes?google=cancelled`);
+    return clearNonceCookie(NextResponse.redirect(`${baseUrl}/integracoes?google=cancelled`));
   }
 
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) {
-    return NextResponse.redirect(`${baseUrl}/entrar?modo=entrar`);
+    return clearNonceCookie(NextResponse.redirect(`${baseUrl}/entrar?modo=entrar`));
   }
 
-  const verifiedUserId = verifySignedOAuthState(state);
-  if (!verifiedUserId || verifiedUserId !== userId || !code) {
-    return NextResponse.redirect(`${baseUrl}/integracoes?google=invalid_state`);
+  const verifiedSubject = verifySignedOAuthState(state);
+  const [verifiedUserId, verifiedNonce] = (verifiedSubject ?? "").split(":");
+  if (
+    !verifiedUserId ||
+    verifiedUserId !== userId ||
+    !verifiedNonce ||
+    !cookieNonce ||
+    !safeEqualStrings(verifiedNonce, cookieNonce) ||
+    !code
+  ) {
+    return clearNonceCookie(NextResponse.redirect(`${baseUrl}/integracoes?google=invalid_state`));
   }
 
-  const subscription = await prisma.subscription.findUnique({
-    where: { userId },
-  });
+  const [subscription, userRecord] = await Promise.all([
+    prisma.subscription.findUnique({ where: { userId } }),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        role: true,
+        scheduleConfig: { select: { crpCode: true, professionalRegistry: true } },
+      },
+    }),
+  ]);
+  if (
+    !userRecord ||
+    !canAccessProfessionalWorkspace({
+      role: userRecord.role,
+      crpCode: userRecord.scheduleConfig?.crpCode,
+      professionalRegistry: userRecord.scheduleConfig?.professionalRegistry,
+    })
+  ) {
+    return clearNonceCookie(NextResponse.redirect(`${baseUrl}/consultas`));
+  }
   if (!isProSubscription(subscription)) {
-    return NextResponse.redirect(`${baseUrl}/integracoes?google=pro_required`);
+    return clearNonceCookie(NextResponse.redirect(`${baseUrl}/integracoes?google=pro_required`));
   }
 
   try {
@@ -128,9 +170,9 @@ export async function GET(request: Request) {
       logSafeError("googleCallback.initialSync", err);
     });
 
-    return NextResponse.redirect(`${baseUrl}/integracoes?google=connected`);
+    return clearNonceCookie(NextResponse.redirect(`${baseUrl}/integracoes?google=connected`));
   } catch (error) {
     logSafeError("googleCallback.exchangeTokens", error);
-    return NextResponse.redirect(`${baseUrl}/integracoes?google=error`);
+    return clearNonceCookie(NextResponse.redirect(`${baseUrl}/integracoes?google=error`));
   }
 }

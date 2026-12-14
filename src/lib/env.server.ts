@@ -25,6 +25,9 @@ const baseSchema = z.object({
   NEXT_PUBLIC_APP_URL: optionalString,
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
+  GOOGLE_OAUTH_STATE_SECRET: optionalString,
+  UPSTASH_REDIS_REST_URL: optionalString,
+  UPSTASH_REDIS_REST_TOKEN: optionalString,
   STRIPE_SECRET_KEY: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
   STRIPE_PRICE_ID_PRO_MONTHLY: optionalString,
@@ -59,6 +62,9 @@ export interface ServerEnv {
   NEXT_PUBLIC_APP_URL?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  GOOGLE_OAUTH_STATE_SECRET?: string;
+  UPSTASH_REDIS_REST_URL?: string;
+  UPSTASH_REDIS_REST_TOKEN?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   STRIPE_PRICE_ID_PRO_MONTHLY?: string;
@@ -154,6 +160,15 @@ export function assertEnvironmentConsistency(value: ServerEnv): string[] {
   const googleSet = googleGroup.filter(Boolean).length;
   if (googleSet > 0 && googleSet < googleGroup.length) {
     issues.push("Google OAuth variables must be configured as a complete group.");
+  }
+  if (googleSet === googleGroup.length && value.APP_ENV === "production" && !value.GOOGLE_OAUTH_STATE_SECRET) {
+    issues.push("GOOGLE_OAUTH_STATE_SECRET is required in production when Google OAuth is configured.");
+  }
+
+  const upstashGroup = [value.UPSTASH_REDIS_REST_URL, value.UPSTASH_REDIS_REST_TOKEN];
+  const upstashSet = upstashGroup.filter(Boolean).length;
+  if (upstashSet > 0 && upstashSet < upstashGroup.length) {
+    issues.push("Upstash Redis variables must be configured as a complete group.");
   }
 
   return issues;

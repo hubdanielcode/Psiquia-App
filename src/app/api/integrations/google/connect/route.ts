@@ -1,7 +1,9 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
+import { canAccessProfessionalWorkspace } from "@/lib/professional-access";
 import {
   buildGoogleCalendarAuthUrl,
   createSignedOAuthState,
@@ -12,6 +14,8 @@ import { logSafeError } from "@/lib/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+export const GOOGLE_OAUTH_NONCE_COOKIE = "psiquia_google_oauth_nonce";
 
 /**
  * Initiates the Google Calendar OAuth 2.0 consent flow for an authenticated Pro clinician.
@@ -32,16 +36,44 @@ export async function GET() {
   }
 
   try {
-    const subscription = await prisma.subscription.findUnique({
-      where: { userId },
-    });
+    const [subscription, userRecord] = await Promise.all([
+      prisma.subscription.findUnique({ where: { userId } }),
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          role: true,
+          scheduleConfig: { select: { crpCode: true, professionalRegistry: true } },
+        },
+      }),
+    ]);
+
+    if (
+      !userRecord ||
+      !canAccessProfessionalWorkspace({
+        role: userRecord.role,
+        crpCode: userRecord.scheduleConfig?.crpCode,
+        professionalRegistry: userRecord.scheduleConfig?.professionalRegistry,
+      })
+    ) {
+      return NextResponse.redirect(`${baseUrl}/consultas`);
+    }
+
     if (!isProSubscription(subscription)) {
       return NextResponse.redirect(`${baseUrl}/integracoes?google=pro_required`);
     }
 
-    const state = createSignedOAuthState(userId);
+    const nonce = crypto.randomBytes(16).toString("hex");
+    const state = createSignedOAuthState(`${userId}:${nonce}`);
     const authUrl = buildGoogleCalendarAuthUrl(state);
-    return NextResponse.redirect(authUrl);
+    const response = NextResponse.redirect(authUrl);
+    response.cookies.set(GOOGLE_OAUTH_NONCE_COOKIE, nonce, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/api/integrations/google/callback",
+      maxAge: 10 * 60,
+    });
+    return response;
   } catch (error) {
     logSafeError("integrations/google/connect", error);
     return NextResponse.redirect(`${baseUrl}/integracoes?google=error`);

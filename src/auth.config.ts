@@ -81,7 +81,11 @@ export const authConfig: NextAuthConfig = {
     },
     session({ session, token }) {
       if (!isSessionClaimValid(token as Record<string, unknown>)) {
-        return session;
+        return {
+          ...session,
+          user: { id: "", email: "", name: "" },
+          expires: new Date(0).toISOString(),
+        } as typeof session;
       }
       if (session.user && token.id) {
         session.user.id = String(token.id);

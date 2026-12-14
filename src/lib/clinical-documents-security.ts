@@ -29,11 +29,12 @@ export function hashDocumentShareToken(token: string): string {
 
 /**
  * Validates the last 4 digits of a patient's CPF in constant time to gate public document access.
+ * Fails closed (`false`) when no valid 11-digit CPF is stored on file.
  */
 export function verifyPatientCpfLast4(storedCpf: string | null | undefined, providedLast4: string | null | undefined): boolean {
   const cleanedStored = (storedCpf ?? "").replace(/\D/g, "");
   if (cleanedStored.length !== 11) {
-    return true;
+    return false;
   }
 
   const cleanedProvided = (providedLast4 ?? "").replace(/\D/g, "");

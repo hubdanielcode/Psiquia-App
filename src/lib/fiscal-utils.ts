@@ -109,8 +109,9 @@ function formatDateDDMMYYYYUTC3(date: Date): string {
 }
 
 function escapeCsvCell(value: string): string {
-  const needsQuotes = /[;"\r\n]/.test(value);
-  const escaped = value.replace(/"/g, '""');
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  const needsQuotes = /[;"\r\n]/.test(safe);
+  const escaped = safe.replace(/"/g, '""');
   return needsQuotes ? `"${escaped}"` : escaped;
 }
 

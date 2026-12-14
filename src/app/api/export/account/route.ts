@@ -5,7 +5,7 @@ import { decryptClinicalText } from "@/lib/clinical-crypto";
 import { formatBRL } from "@/lib/assistant-utils";
 import { formatDateDDMMYY, formatDateISOKeyUTC3, formatHourUTC3 } from "@/lib/date-utils";
 import { buildAccountExportCsv, buildAccountExportJson, type FullAccountExportPayload } from "@/lib/account-export";
-import { checkRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
+import { checkDistributedRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/log-safe-error";
 
 export const runtime = "nodejs";
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Sessão expirada. Faça login novamente." }, { status: 401 });
   }
 
-  const rate = checkRateLimit(`export:${userId}`, {
+  const rate = await checkDistributedRateLimit(`export:${userId}`, {
     limit: 5,
     windowMs: 15 * 60_000,
   });
@@ -172,6 +172,7 @@ export async function GET(request: Request) {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="psiquia-backup-${dateTag}.csv"`,
         "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   }
@@ -183,6 +184,7 @@ export async function GET(request: Request) {
       "Content-Type": "application/json; charset=utf-8",
       "Content-Disposition": `attachment; filename="psiquia-backup-${dateTag}.json"`,
       "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
     },
   });
   } catch (error) {

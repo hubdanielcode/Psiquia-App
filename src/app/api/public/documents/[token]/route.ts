@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { renderStoredClinicalDocumentPdf } from "@/lib/clinical-documents-pdf.server";
 import { formatCrpRegistryLabel } from "@/lib/crp-validation";
-import { checkRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
+import {
+  checkDistributedRateLimit,
+  formatRateLimitMessage,
+  getClientIpFromHeaders,
+} from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/log-safe-error";
 import {
   CLINICAL_DOCUMENT_TYPE_META,
@@ -13,30 +17,34 @@ import { hashDocumentShareToken, verifyPatientCpfLast4 } from "@/lib/clinical-do
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function getClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0]?.trim() || "unknown";
-  }
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
-}
-
 export async function POST(request: Request, context: { params: Promise<{ token: string }> }) {
-  const ip = getClientIp(request);
-  const rate = checkRateLimit(`public-document:${ip}`, {
+  const ip = getClientIpFromHeaders(request.headers);
+  const ipRate = await checkDistributedRateLimit(`public-document:ip:${ip}`, {
     limit: 20,
     windowMs: 15 * 60_000,
   });
-  if (!rate.allowed) {
+  if (!ipRate.allowed) {
     return NextResponse.json(
-      { error: formatRateLimitMessage(rate.retryAfterSeconds) },
-      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } },
+      { error: formatRateLimitMessage(ipRate.retryAfterSeconds) },
+      { status: 429, headers: { "Retry-After": String(ipRate.retryAfterSeconds) } },
     );
   }
 
   const { token } = await context.params;
   if (!token || token.trim().length < 20 || token.trim().length > 128) {
     return NextResponse.json({ error: "Link de documento inválido." }, { status: 400 });
+  }
+
+  const tokenHash = hashDocumentShareToken(token);
+  const tokenRate = await checkDistributedRateLimit(`public-document:token:${tokenHash}`, {
+    limit: 15,
+    windowMs: 15 * 60_000,
+  });
+  if (!tokenRate.allowed) {
+    return NextResponse.json(
+      { error: formatRateLimitMessage(tokenRate.retryAfterSeconds) },
+      { status: 429, headers: { "Retry-After": String(tokenRate.retryAfterSeconds) } },
+    );
   }
 
   let body: { cpfLast4?: string; mode?: "meta" | "pdf" } = {};
@@ -47,7 +55,6 @@ export async function POST(request: Request, context: { params: Promise<{ token:
   }
 
   try {
-    const tokenHash = hashDocumentShareToken(token);
     const doc = await prisma.clinicalDocument.findUnique({
       where: { shareTokenHash: tokenHash },
       include: {
@@ -56,7 +63,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
       },
     });
 
-    if (!doc || doc.status === "REVOKED") {
+    if (!doc || doc.status === "REVOKED" || doc.revokedAt) {
       return NextResponse.json(
         { error: "Este documento não está mais disponível ou foi revogado pelo profissional." },
         { status: 404 },
@@ -70,8 +77,28 @@ export async function POST(request: Request, context: { params: Promise<{ token:
       );
     }
 
+    if (!doc.patient.cpf || doc.patient.cpf.replace(/\D/g, "").length !== 11) {
+      return NextResponse.json(
+        {
+          error:
+            "Este documento exige CPF cadastrado no perfil do paciente para acesso via link público. Solicite ao psicólogo ou acesse pelo Portal do Paciente.",
+        },
+        { status: 403 },
+      );
+    }
+
     const cpfOk = verifyPatientCpfLast4(doc.patient.cpf, body.cpfLast4);
     if (!cpfOk) {
+      const failRate = await checkDistributedRateLimit(`public-document:cpf-fail:${tokenHash}`, {
+        limit: 5,
+        windowMs: 15 * 60_000,
+      });
+      if (!failRate.allowed) {
+        return NextResponse.json(
+          { error: formatRateLimitMessage(failRate.retryAfterSeconds) },
+          { status: 429, headers: { "Retry-After": String(failRate.retryAfterSeconds) } },
+        );
+      }
       return NextResponse.json(
         { error: "Os 4 últimos dígitos do CPF não conferem. Verifique e tente novamente." },
         { status: 403 },
@@ -80,6 +107,15 @@ export async function POST(request: Request, context: { params: Promise<{ token:
 
     const configRow = await prisma.clinicScheduleConfig.findUnique({
       where: { userId: doc.userId },
+      select: {
+        clinicName: true,
+        professionalTitle: true,
+        professionalRegistry: true,
+        professionalCpf: true,
+        crpCode: true,
+        city: true,
+        state: true,
+      },
     });
 
     const registry = configRow?.crpCode

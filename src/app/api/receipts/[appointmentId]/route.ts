@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
+import { canAccessProfessionalWorkspace } from "@/lib/professional-access";
 import { generateReceiptPdfBytes } from "@/lib/fiscal-utils";
-import { checkRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
+import { checkDistributedRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/log-safe-error";
 
 export const runtime = "nodejs";
@@ -25,7 +26,7 @@ export async function GET(_request: Request, context: { params: Promise<{ appoin
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
-  const rate = checkRateLimit(`receipts:${userId}`, {
+  const rate = await checkDistributedRateLimit(`receipts:${userId}`, {
     limit: 30,
     windowMs: 15 * 60_000,
   });
@@ -45,14 +46,40 @@ export async function GET(_request: Request, context: { params: Promise<{ appoin
   }
 
   try {
-    const [subscription, appointment, configRow] = await Promise.all([
+    const [subscription, appointment, userRecord] = await Promise.all([
       prisma.subscription.findUnique({ where: { userId } }),
       prisma.appointment.findFirst({
         where: { id: appointmentId, userId },
         include: { patient: { select: { cpf: true } } },
       }),
-      prisma.clinicScheduleConfig.findUnique({ where: { userId } }),
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          role: true,
+          scheduleConfig: {
+            select: {
+              clinicName: true,
+              professionalTitle: true,
+              professionalRegistry: true,
+              professionalCpf: true,
+              crpCode: true,
+            },
+          },
+        },
+      }),
     ]);
+
+    const configRow = userRecord?.scheduleConfig ?? null;
+    if (
+      !userRecord ||
+      !canAccessProfessionalWorkspace({
+        role: userRecord.role,
+        crpCode: configRow?.crpCode,
+        professionalRegistry: configRow?.professionalRegistry,
+      })
+    ) {
+      return NextResponse.json({ error: "Acesso restrito a profissionais com CRP ativo." }, { status: 403 });
+    }
 
     if (!isProSubscription(subscription)) {
       return NextResponse.json({ error: "Emissão de Recibos PDF é exclusiva do Psiquia Pro." }, { status: 403 });

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { renderStoredClinicalDocumentPdf } from "@/lib/clinical-documents-pdf.server";
-import { checkRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
+import { checkDistributedRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/log-safe-error";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Streams a psychological document PDF directly to the authenticated patient it belongs to.
- * Ownership is enforced via patient email match or bookedByUserId, and revoked documents are blocked.
+ * Ownership is enforced via verified patient email match or bookedByUserId, and revoked documents are blocked.
  */
 export async function GET(_request: Request, context: { params: Promise<{ documentId: string }> }) {
   const session = await auth();
@@ -19,7 +19,7 @@ export async function GET(_request: Request, context: { params: Promise<{ docume
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
-  const rate = checkRateLimit(`patient-doc-pdf:${userId}`, {
+  const rate = await checkDistributedRateLimit(`patient-doc-pdf:${userId}`, {
     limit: 30,
     windowMs: 15 * 60_000,
   });
@@ -38,20 +38,27 @@ export async function GET(_request: Request, context: { params: Promise<{ docume
   try {
     const currentUser = await prisma.user.findUnique({
       where: { id: userId },
-      select: { email: true },
+      select: { email: true, emailVerified: true },
     });
     if (!currentUser) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    const ownershipFilters: Array<Record<string, unknown>> = [
+      { appointment: { bookedByUserId: userId } },
+    ];
+    if (currentUser.emailVerified) {
+      ownershipFilters.push({
+        patient: { email: { equals: currentUser.email, mode: "insensitive" } },
+      });
     }
 
     const doc = await prisma.clinicalDocument.findFirst({
       where: {
         id: documentId,
         status: "SENT",
-        OR: [
-          { patient: { email: { equals: currentUser.email, mode: "insensitive" } } },
-          { appointment: { bookedByUserId: userId } },
-        ],
+        revokedAt: null,
+        OR: ownershipFilters,
       },
       include: {
         user: { select: { name: true, email: true } },
@@ -65,6 +72,15 @@ export async function GET(_request: Request, context: { params: Promise<{ docume
 
     const configRow = await prisma.clinicScheduleConfig.findUnique({
       where: { userId: doc.userId },
+      select: {
+        clinicName: true,
+        professionalTitle: true,
+        professionalRegistry: true,
+        professionalCpf: true,
+        crpCode: true,
+        city: true,
+        state: true,
+      },
     });
 
     const pdfBuffer = renderStoredClinicalDocumentPdf(

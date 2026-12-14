@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logSafeError } from "@/lib/log-safe-error";
+import { safeEqualStrings } from "@/lib/safe-compare";
 import { extractMetaWebhookEvents, parsePatientConfirmationReply, verifyMetaWebhookSignature } from "@/lib/whatsapp-cloud";
 
 export const runtime = "nodejs";
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Serviço indisponível." }, { status: 500 });
   }
 
-  if (mode === "subscribe" && token === expectedToken && challenge) {
+  if (mode === "subscribe" && token && safeEqualStrings(token, expectedToken) && challenge) {
     return new NextResponse(challenge, {
       status: 200,
       headers: { "Content-Type": "text/plain" },
@@ -97,6 +98,7 @@ export async function POST(request: Request) {
         ? await prisma.whatsAppReminderLog.findFirst({
             where: {
               providerMessageId: inbound.contextMessageId,
+              phoneE164: inbound.fromPhoneE164,
               direction: "OUTBOUND",
             },
             select: { userId: true, appointmentId: true },

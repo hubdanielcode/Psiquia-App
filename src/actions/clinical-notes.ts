@@ -141,6 +141,20 @@ export async function createClinicalNoteAction(input: {
       return { success: false, message: "Paciente não encontrado." };
     }
 
+    if (parsed.data.appointmentId) {
+      const appointment = await prisma.appointment.findFirst({
+        where: {
+          id: parsed.data.appointmentId,
+          userId: authCheck.userId,
+          patientId: patient.id,
+        },
+        select: { id: true },
+      });
+      if (!appointment) {
+        return { success: false, message: "Sessão vinculada não pertence a este paciente." };
+      }
+    }
+
     const aad = `${authCheck.userId}:${patient.id}`;
     const encrypted = encryptClinicalText(parsed.data.content, aad);
     const sessionDate = parseIsoDateToUTC3Noon(parsed.data.sessionDateIso);
