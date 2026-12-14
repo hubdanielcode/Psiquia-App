@@ -1,5 +1,6 @@
 "use client";
 
+import type { MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, CalendarDays, Eye, EyeOff, LogOut, Menu, Moon, ShieldCheck, Sparkles, Sun, User, Users } from "lucide-react";
@@ -49,9 +50,19 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
         { href: "/psicologos", label: "Encontrar Psicólogo" },
         { href: "/consultas", label: "Minhas Consultas" },
       ]
-    : user && canAccessProfessional
-      ? NAV_LINKS.map((link) => (link.href === "/#planos" ? { href: "/planos", label: "Planos" } : link))
-      : NAV_LINKS;
+    : NAV_LINKS;
+
+  const handleAnchorClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (pathname !== "/" || !href.startsWith("/#")) return;
+
+    const targetId = href.slice(2);
+    const target = document.getElementById(targetId);
+    if (!target) return;
+
+    event.preventDefault();
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.history.replaceState(null, "", href);
+  };
 
   const initials = getUserInitials(user?.name, user?.email, "P");
 
@@ -82,6 +93,7 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
                   >
                     <Link
                       href={link.href}
+                      onClick={(event) => handleAnchorClick(event, link.href)}
                       className="w-full py-2.5"
                     >
                       {link.label}
@@ -113,6 +125,7 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
                 <Link
                   key={link.href}
                   href={link.href}
+                  onClick={(event) => handleAnchorClick(event, link.href)}
                   className="text-xs font-medium text-[#51607A] transition-colors hover:text-[#005EFF] md:text-sm"
                 >
                   {link.label}

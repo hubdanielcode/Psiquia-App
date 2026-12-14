@@ -282,7 +282,7 @@ export default async function LandingPage() {
       {/* Dedicated Patient Experience Section */}
       <section
         id="para-pacientes"
-        className="border-b border-[#DFE6F2] bg-[#FFFFFF] py-20"
+        className="scroll-mt-16 border-b border-[#DFE6F2] bg-[#FFFFFF] py-20"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <FadeInView className="mx-auto max-w-2xl text-center">
@@ -368,7 +368,7 @@ export default async function LandingPage() {
       {/* Psychologist Features Section */}
       <section
         id="para-psicologos"
-        className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8"
+        className="scroll-mt-16 mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8"
       >
         <div
           id="recursos"
@@ -513,7 +513,7 @@ export default async function LandingPage() {
       {!isLoggedInPatient && (
         <section
           id="planos"
-          className="bg-[#F5F8FD] py-20"
+          className="scroll-mt-16 bg-[#F5F8FD] py-20"
         >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <FadeInView className="mx-auto mb-12 max-w-2xl text-center">
@@ -542,7 +542,7 @@ export default async function LandingPage() {
       {/* Integrated Deep Navy Contrast Final CTA Section */}
       <section
         id="como-funciona"
-        className="relative overflow-hidden bg-[#07163B] py-20 text-[#FFFFFF]"
+        className="scroll-mt-16 relative overflow-hidden bg-[#07163B] py-20 text-[#FFFFFF]"
       >
         <AnimatedMeshBackground variant="dark" />
 
