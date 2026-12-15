@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   AlertCircle,
@@ -87,7 +88,12 @@ const LOG_STATUS_LABELS: Record<string, string> = {
 };
 
 export function IntegrationsWorkspace({ initialOverview, googleNotice }: IntegrationsWorkspaceProps) {
+  const router = useRouter();
   const [overview, setOverview] = React.useState(initialOverview);
+
+  React.useEffect(() => {
+    setOverview(initialOverview);
+  }, [initialOverview]);
 
   // WhatsApp settings state
   const [waEnabled, setWaEnabled] = React.useState(overview.whatsapp.enabled);
@@ -155,8 +161,13 @@ export function IntegrationsWorkspace({ initialOverview, googleNotice }: Integra
     setRunningWa(true);
     try {
       const res = await runWhatsAppRemindersNowAction();
+      router.refresh();
       if (!res.success) {
         toast.error(res.message);
+        return;
+      }
+      if (res.data && res.data.failedCount > 0) {
+        toast.warning(res.message);
         return;
       }
       toast.success(res.message);
@@ -490,7 +501,9 @@ export function IntegrationsWorkspace({ initialOverview, googleNotice }: Integra
               <div className="rounded-xl border border-[#99F6E4] bg-[#ECFDFB]/70 p-3.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#0F766E]">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span className="truncate">Conta conectada: {overview.googleCalendar.accountEmail}</span>
+                  <span className="truncate">
+                    Conta conectada: <span className="discreet-blur">{overview.googleCalendar.accountEmail}</span>
+                  </span>
                 </div>
                 <p className="mt-1 text-xs text-[#51607A]">
                   {lastSyncedFormatted ? `Última sincronização em ${lastSyncedFormatted}.` : "Aguardando primeira sincronização."}
@@ -637,8 +650,8 @@ export function IntegrationsWorkspace({ initialOverview, googleNotice }: Integra
                   return (
                     <tr key={log.id}>
                       <td className="py-2.5 pr-3 font-medium text-[#0F1D3A]">
-                        <div>{log.patientName}</div>
-                        <div className="text-[11px] tabular-nums text-[#51607A]">{masks.phoneNumber(log.phoneE164)}</div>
+                        <div className="discreet-blur">{log.patientName}</div>
+                        <div className="discreet-blur text-[11px] tabular-nums text-[#51607A]">{masks.phoneNumber(log.phoneE164)}</div>
                       </td>
                       <td className="py-2.5 pr-3 tabular-nums text-[#0F1D3A]">
                         {formatDateDDMMYY(apptDate)} às {formatHourUTC3(apptDate)}
@@ -666,7 +679,7 @@ export function IntegrationsWorkspace({ initialOverview, googleNotice }: Integra
                         </Badge>
                       </td>
                       <td className="max-w-xs py-2.5 text-[#51607A]">
-                        <p className="truncate">{log.errorMessage ?? log.bodyPreview ?? "—"}</p>
+                        <p className={`truncate ${log.errorMessage ? "" : "discreet-blur"}`}>{log.errorMessage ?? log.bodyPreview ?? "—"}</p>
                       </td>
                     </tr>
                   );

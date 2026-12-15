@@ -278,9 +278,33 @@ export async function runWhatsAppRemindersNowAction(): Promise<ActionResult<Remi
       };
     }
 
+    if (summary.sentCount === 0 && summary.failedCount > 0) {
+      return {
+        success: false,
+        message: `Não foi possível entregar ${summary.failedCount} lembrete(s) pelo WhatsApp automático. Confira o histórico abaixo ou envie manualmente pelo Assistente.`,
+        data: summary,
+      };
+    }
+
+    if (summary.sentCount === 0 && summary.failedCount === 0 && summary.skippedMaxRetries > 0) {
+      return {
+        success: false,
+        message: `${summary.skippedMaxRetries} sessão(ões) já atingiu(ram) o limite de 3 tentativas sem entrega pelo WhatsApp. Confira o número no histórico abaixo ou envie manualmente pelo Assistente.`,
+        data: summary,
+      };
+    }
+
+    if (summary.failedCount > 0) {
+      return {
+        success: true,
+        message: `${summary.sentCount} lembrete(s) enviado(s), mas ${summary.failedCount} falhou(aram). Veja os detalhes no histórico abaixo.`,
+        data: summary,
+      };
+    }
+
     return {
       success: true,
-      message: `Disparo concluído: ${summary.sentCount} enviado(s), ${summary.failedCount} falha(s).`,
+      message: `Disparo concluído: ${summary.sentCount} lembrete(s) enviado(s) com sucesso.`,
       data: summary,
     };
   } catch (error) {

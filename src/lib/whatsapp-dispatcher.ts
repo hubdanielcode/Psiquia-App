@@ -15,6 +15,7 @@ export interface ReminderDispatchSummary {
   sentCount: number;
   failedCount: number;
   skippedNoPhone: number;
+  skippedMaxRetries: number;
   cloudApiConfigured: boolean;
 }
 
@@ -67,6 +68,7 @@ export async function dispatchDueWhatsAppReminders(options?: {
   let sentCount = 0;
   let failedCount = 0;
   let skippedNoPhone = 0;
+  let skippedMaxRetries = 0;
 
   for (const cfg of configs) {
     if (!isUltraSubscription(cfg.user.subscription, now)) {
@@ -146,6 +148,7 @@ export async function dispatchDueWhatsAppReminders(options?: {
           },
         });
         if (priorFailures >= 3) {
+          skippedMaxRetries += 1;
           continue;
         }
 
@@ -240,6 +243,7 @@ export async function dispatchDueWhatsAppReminders(options?: {
     sentCount,
     failedCount,
     skippedNoPhone,
+    skippedMaxRetries,
     cloudApiConfigured,
   };
 }
