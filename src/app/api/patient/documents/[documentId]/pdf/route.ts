@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { renderStoredClinicalDocumentPdf } from "@/lib/clinical-documents-pdf.server";
+import {
+  renderStoredClinicalDocumentPdf,
+  resolvePatientCpfWithUserFallback,
+  withProfessionalCpfFallback,
+} from "@/lib/clinical-documents-pdf.server";
 import { checkDistributedRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/log-safe-error";
 
@@ -61,8 +65,8 @@ export async function GET(_request: Request, context: { params: Promise<{ docume
         OR: ownershipFilters,
       },
       include: {
-        user: { select: { name: true, email: true } },
-        patient: { select: { name: true, cpf: true } },
+        user: { select: { name: true, email: true, cpf: true } },
+        patient: { select: { name: true, cpf: true, email: true } },
       },
     });
 
@@ -83,9 +87,16 @@ export async function GET(_request: Request, context: { params: Promise<{ docume
       },
     });
 
+    const resolvedPatientCpf = await resolvePatientCpfWithUserFallback(doc.patient);
     const pdfBuffer = renderStoredClinicalDocumentPdf(
-      doc,
-      configRow,
+      {
+        ...doc,
+        patient: {
+          name: doc.patient.name,
+          cpf: resolvedPatientCpf,
+        },
+      },
+      withProfessionalCpfFallback(configRow, doc.user.cpf),
       doc.user.name || doc.user.email || "Psicólogo(a)",
     );
 

@@ -14,6 +14,8 @@ import {
 import {
   computeStoredClinicalDocumentFingerprint,
   renderStoredClinicalDocumentPdfWithIntegrity,
+  resolvePatientCpfWithUserFallback,
+  withProfessionalCpfFallback,
 } from "@/lib/clinical-documents-pdf.server";
 import { formatCrpRegistryLabel } from "@/lib/crp-validation";
 import { formatDateDDMMYY, getUTC3Parts } from "@/lib/date-utils";
@@ -53,11 +55,13 @@ async function fetchStoredDocumentByCode(normalizedCode: string) {
         select: {
           name: true,
           cpf: true,
+          email: true,
         },
       },
       user: {
         select: {
           name: true,
+          cpf: true,
           scheduleConfig: {
             select: {
               clinicName: true,
@@ -112,9 +116,16 @@ export async function lookupPublicDocumentVerificationAction(
       };
     }
 
-    const configRow = doc.user.scheduleConfig;
+    const configRow = withProfessionalCpfFallback(doc.user.scheduleConfig, doc.user.cpf);
+    const resolvedPatientCpf = await resolvePatientCpfWithUserFallback(doc.patient);
     const { shortFingerprint } = computeStoredClinicalDocumentFingerprint(
-      doc,
+      {
+        ...doc,
+        patient: {
+          name: doc.patient.name,
+          cpf: resolvedPatientCpf,
+        },
+      },
       configRow,
       doc.user.name ?? "Psicólogo(a)",
     );
@@ -201,9 +212,16 @@ export async function verifyClinicalDocumentPdfHashAction(input: {
       };
     }
 
+    const resolvedPatientCpf = await resolvePatientCpfWithUserFallback(doc.patient);
     const rendered = renderStoredClinicalDocumentPdfWithIntegrity(
-      doc,
-      doc.user.scheduleConfig,
+      {
+        ...doc,
+        patient: {
+          name: doc.patient.name,
+          cpf: resolvedPatientCpf,
+        },
+      },
+      withProfessionalCpfFallback(doc.user.scheduleConfig, doc.user.cpf),
       doc.user.name ?? "Psicólogo(a)",
     );
 

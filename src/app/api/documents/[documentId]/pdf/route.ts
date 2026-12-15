@@ -4,7 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
 import { isAdminEmail } from "@/lib/admin-auth";
 import { canAccessProfessionalWorkspace, isAdminAccount } from "@/lib/professional-access";
-import { renderStoredClinicalDocumentPdf } from "@/lib/clinical-documents-pdf.server";
+import {
+  renderStoredClinicalDocumentPdf,
+  resolvePatientCpfWithUserFallback,
+  withProfessionalCpfFallback,
+} from "@/lib/clinical-documents-pdf.server";
 import { checkRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/log-safe-error";
 
@@ -36,11 +40,11 @@ export async function GET(_request: Request, context: { params: Promise<{ docume
 
   try {
     const [userRow, subscription, doc, configRow] = await Promise.all([
-      prisma.user.findUnique({ where: { id: userId }, select: { role: true, email: true } }),
+      prisma.user.findUnique({ where: { id: userId }, select: { role: true, email: true, cpf: true } }),
       prisma.subscription.findUnique({ where: { userId } }),
       prisma.clinicalDocument.findFirst({
         where: { id: documentId, userId },
-        include: { patient: { select: { name: true, cpf: true } } },
+        include: { patient: { select: { name: true, cpf: true, email: true } } },
       }),
       prisma.clinicScheduleConfig.findUnique({ where: { userId } }),
     ]);
@@ -72,9 +76,16 @@ export async function GET(_request: Request, context: { params: Promise<{ docume
       return NextResponse.json({ error: "Documento não encontrado." }, { status: 404 });
     }
 
+    const resolvedPatientCpf = await resolvePatientCpfWithUserFallback(doc.patient);
     const pdfBuffer = renderStoredClinicalDocumentPdf(
-      doc,
-      configRow,
+      {
+        ...doc,
+        patient: {
+          name: doc.patient.name,
+          cpf: resolvedPatientCpf,
+        },
+      },
+      withProfessionalCpfFallback(configRow, userRow?.cpf),
       session?.user?.name || session?.user?.email || "Psicólogo(a)",
     );
 

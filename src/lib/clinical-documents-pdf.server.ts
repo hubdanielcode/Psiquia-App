@@ -1,4 +1,5 @@
 import "server-only";
+import { prisma } from "@/lib/prisma";
 import { decryptClinicalText } from "@/lib/clinical-crypto";
 import { generateClinicalDocumentPdfBytes } from "@/lib/clinical-documents-pdf";
 import {
@@ -36,6 +37,51 @@ export interface StoredClinicConfigForPdf {
   professionalCpf: string | null;
   city: string | null;
   state: string | null;
+}
+
+/**
+ * Merges `User.cpf` as a fallback when `ClinicScheduleConfig.professionalCpf` is empty,
+ * so official PDFs and receipts never show "Não informado" when the clinician already has a CPF on their account.
+ */
+export function withProfessionalCpfFallback(
+  configRow: StoredClinicConfigForPdf | null,
+  fallbackUserCpf: string | null | undefined,
+): StoredClinicConfigForPdf | null {
+  const resolvedCpf = configRow?.professionalCpf?.trim() || fallbackUserCpf?.trim() || null;
+  if (!configRow) {
+    if (!resolvedCpf) return null;
+    return {
+      clinicName: null,
+      professionalTitle: null,
+      crpCode: null,
+      professionalRegistry: null,
+      professionalCpf: resolvedCpf,
+      city: null,
+      state: null,
+    };
+  }
+  return {
+    ...configRow,
+    professionalCpf: resolvedCpf,
+  };
+}
+
+/**
+ * Resolves a patient's CPF from their `Patient` record, falling back to a matching
+ * `User` account by email when `patient.cpf` is empty.
+ */
+export async function resolvePatientCpfWithUserFallback(patient: {
+  cpf: string | null;
+  email?: string | null;
+}): Promise<string | null> {
+  if (patient.cpf?.trim()) return patient.cpf.trim();
+  const normalizedEmail = patient.email?.trim().toLowerCase();
+  if (!normalizedEmail) return null;
+  const matchedUser = await prisma.user.findFirst({
+    where: { email: { equals: normalizedEmail, mode: "insensitive" } },
+    select: { cpf: true },
+  });
+  return matchedUser?.cpf?.trim() || null;
 }
 
 export interface RenderedClinicalDocumentWithIntegrity {

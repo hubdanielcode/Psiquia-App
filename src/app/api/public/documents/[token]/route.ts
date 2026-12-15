@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { renderStoredClinicalDocumentPdf } from "@/lib/clinical-documents-pdf.server";
+import {
+  renderStoredClinicalDocumentPdf,
+  resolvePatientCpfWithUserFallback,
+  withProfessionalCpfFallback,
+} from "@/lib/clinical-documents-pdf.server";
 import { formatCrpRegistryLabel } from "@/lib/crp-validation";
 import {
   checkDistributedRateLimit,
@@ -58,8 +62,8 @@ export async function POST(request: Request, context: { params: Promise<{ token:
     const doc = await prisma.clinicalDocument.findUnique({
       where: { shareTokenHash: tokenHash },
       include: {
-        user: { select: { name: true, email: true } },
-        patient: { select: { name: true, cpf: true } },
+        user: { select: { name: true, email: true, cpf: true } },
+        patient: { select: { name: true, cpf: true, email: true } },
       },
     });
 
@@ -77,7 +81,8 @@ export async function POST(request: Request, context: { params: Promise<{ token:
       );
     }
 
-    if (!doc.patient.cpf || doc.patient.cpf.replace(/\D/g, "").length !== 11) {
+    const resolvedPatientCpf = await resolvePatientCpfWithUserFallback(doc.patient);
+    if (!resolvedPatientCpf || resolvedPatientCpf.replace(/\D/g, "").length !== 11) {
       return NextResponse.json(
         {
           error:
@@ -87,7 +92,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
       );
     }
 
-    const cpfOk = verifyPatientCpfLast4(doc.patient.cpf, body.cpfLast4);
+    const cpfOk = verifyPatientCpfLast4(resolvedPatientCpf, body.cpfLast4);
     if (!cpfOk) {
       const failRate = await checkDistributedRateLimit(`public-document:cpf-fail:${tokenHash}`, {
         limit: 5,
@@ -125,7 +130,17 @@ export async function POST(request: Request, context: { params: Promise<{ token:
     const docType = doc.documentType as ClinicalDocumentType;
 
     if (body.mode === "pdf") {
-      const pdfBuffer = renderStoredClinicalDocumentPdf(doc, configRow, professionalName);
+      const pdfBuffer = renderStoredClinicalDocumentPdf(
+      {
+        ...doc,
+        patient: {
+          name: doc.patient.name,
+          cpf: resolvedPatientCpf,
+        },
+      },
+      withProfessionalCpfFallback(configRow, doc.user.cpf),
+      professionalName,
+    );
 
       await prisma.clinicalDocumentDeliveryLog
         .create({

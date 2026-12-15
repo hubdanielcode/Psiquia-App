@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { formatCrpRegistryLabel } from "@/lib/crp-validation";
 import { CLINICAL_DOCUMENT_TYPE_META, type ClinicalDocumentType } from "@/lib/clinical-documents";
 import { hashDocumentShareToken } from "@/lib/clinical-documents-security";
+import { resolvePatientCpfWithUserFallback } from "@/lib/clinical-documents-pdf.server";
 import { PublicDocumentViewer } from "@/components/patients/public-document-viewer";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export default async function PublicClinicalDocumentPage({
       status: true,
       revokedAt: true,
       shareExpiresAt: true,
-      patient: { select: { cpf: true } },
+      patient: { select: { cpf: true, email: true } },
     },
   });
 
@@ -60,7 +61,8 @@ export default async function PublicClinicalDocumentPage({
     );
   }
 
-  const requiresCpfCheck = Boolean(doc.patient.cpf && doc.patient.cpf.replace(/\D/g, "").length === 11);
+  const resolvedPatientCpf = await resolvePatientCpfWithUserFallback(doc.patient);
+  const requiresCpfCheck = Boolean(resolvedPatientCpf && resolvedPatientCpf.replace(/\D/g, "").length === 11);
 
   if (!requiresCpfCheck) {
     return (

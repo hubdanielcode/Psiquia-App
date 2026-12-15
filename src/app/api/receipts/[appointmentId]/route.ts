@@ -5,6 +5,7 @@ import { isProSubscription } from "@/lib/billing";
 import { isAdminEmail } from "@/lib/admin-auth";
 import { canAccessProfessionalWorkspace, isAdminAccount } from "@/lib/professional-access";
 import { generateReceiptPdfBytes } from "@/lib/tax-utils";
+import { resolvePatientCpfWithUserFallback } from "@/lib/clinical-documents-pdf.server";
 import { checkDistributedRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/log-safe-error";
 
@@ -51,13 +52,14 @@ export async function GET(_request: Request, context: { params: Promise<{ appoin
       prisma.subscription.findUnique({ where: { userId } }),
       prisma.appointment.findFirst({
         where: { id: appointmentId, userId },
-        include: { patient: { select: { cpf: true } } },
+        include: { patient: { select: { cpf: true, email: true } } },
       }),
       prisma.user.findUnique({
         where: { id: userId },
         select: {
           role: true,
           email: true,
+          cpf: true,
           scheduleConfig: {
             select: {
               clinicName: true,
@@ -106,14 +108,17 @@ export async function GET(_request: Request, context: { params: Promise<{ appoin
     }
 
     const receiptNumber = appointment.id.slice(0, 8).toUpperCase();
+    const resolvedPatientCpf = appointment.patient
+      ? await resolvePatientCpfWithUserFallback(appointment.patient)
+      : null;
     const pdfBuffer = generateReceiptPdfBytes({
       receiptNumber,
       professionalName: configRow?.clinicName || session?.user?.name || session?.user?.email || "Profissional",
       professionalTitle: configRow?.professionalTitle ?? null,
-      professionalRegistry: configRow?.professionalRegistry ?? null,
-      professionalCpf: configRow?.professionalCpf ?? null,
+      professionalRegistry: configRow?.crpCode || configRow?.professionalRegistry || null,
+      professionalCpf: configRow?.professionalCpf ?? userRecord.cpf ?? null,
       patientName: appointment.name,
-      patientCpf: appointment.patient?.cpf ?? null,
+      patientCpf: resolvedPatientCpf,
       sessionDate: appointment.date,
       durationMinutes: appointment.durationMinutes,
       priceCents: appointment.priceCents,

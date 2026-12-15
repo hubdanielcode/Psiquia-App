@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 15/12/2026 15:14 | `fix`   | `docs-pdf` | Usa fallback de `User.cpf` para profissional e paciente nos PDFs e exige CRP + CPFs ao emitir documentos CFP      | Concluído |
 | 15/12/2026 14:44 | `fix`   | `admin`    | Libera Minha Agenda, Modo Discreto e downloads de PDF/APIs para Admin e usa apenas primeiro nome nas mensagens    | Concluído |
 | 15/12/2026 03:45 | `feat`  | `admin`    | Adiciona coluna `Role` entre `Usuário` e `Plano` e centraliza o traço/conteúdo da coluna `CRP / Vitrine` no `/admin` | Concluído |
 | 15/12/2026 02:10 | `feat`  | `admin`    | Cria perfil/tag `Admin` com acesso completo Psiquia Ultra e recursos de psicólogo sem CRP, isolado por conta      | Concluído |
@@ -31,6 +32,16 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-15 15:14 UTC-3] Fallback de CPF nos PDFs e validação obrigatória de CRP/CPF na emissão de documentos (`fix` · `docs-pdf`)
+
+- **O quê:** Corrigida a exibição de `"Não informado"` para CPF do profissional e do paciente em PDFs de documentos psicológicos e recibos (usando `User.cpf` como fallback automático), e adicionada validação obrigatória de CRP/Registro Profissional, CPF do profissional e CPF do paciente ao emitir documentos oficiais (CFP nº 06/2019).
+- **Quando:** 15/12/2026 às 15:14 (UTC-3).
+- **Como:**
+  - `src/lib/clinical-documents-pdf.server.ts` _(alterado)_ — adicionados helpers `withProfessionalCpfFallback` (`ClinicScheduleConfig.professionalCpf` → `User.cpf`) e `resolvePatientCpfWithUserFallback` (`Patient.cpf` → `User.cpf` por e-mail).
+  - `src/app/api/documents/[documentId]/pdf/route.ts`, `src/app/api/patient/documents/[documentId]/pdf/route.ts`, `src/app/api/public/documents/[token]/route.ts`, `src/app/documentos/[token]/page.tsx`, `src/actions/document-verification.ts` e `src/app/api/receipts/[appointmentId]/route.ts` _(alterados)_ — aplicados os mesmos fallbacks de CPF e CRP em todas as rotas de PDF, link público, recibos e validação SHA-256.
+  - `src/actions/clinical-documents.ts` _(alterado)_ — `createClinicalDocumentAction` agora exige CRP/Registro Profissional, CPF do profissional e CPF do paciente (sincronizando `Patient.cpf` automaticamente a partir de `User.cpf` quando existir) antes de emitir novos documentos oficiais.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0) e `npm test` OK (`190/190` testes passando, 0 falhas).
 
 ### [2026-12-15 14:44 UTC-3] Interface Admin (Minha Agenda + Modo Discreto), PDFs liberados e primeiro nome nas mensagens (`fix` · `admin`)
 

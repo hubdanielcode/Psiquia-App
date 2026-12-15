@@ -8,6 +8,7 @@ import { isProSubscription } from "@/lib/billing";
 import { decryptClinicalText, encryptClinicalText } from "@/lib/clinical-crypto";
 import { buildUTC3Date } from "@/lib/date-utils";
 import { getAppBaseUrl } from "@/lib/stripe";
+import { resolvePatientCpfWithUserFallback } from "@/lib/clinical-documents-pdf.server";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { logSafeError } from "@/lib/log-safe-error";
 import { buildWhatsAppUrl, normalizeBrazilWhatsAppPhone } from "@/lib/assistant-utils";
@@ -221,12 +222,70 @@ export async function createClinicalDocumentAction(
   const data = parsed.data;
 
   try {
-    const patient = await prisma.patient.findFirst({
-      where: { id: data.patientId, userId: authCheck.userId },
-      select: { id: true },
-    });
+    const [patient, clinician] = await Promise.all([
+      prisma.patient.findFirst({
+        where: { id: data.patientId, userId: authCheck.userId },
+        select: { id: true, cpf: true, email: true },
+      }),
+      prisma.user.findUnique({
+        where: { id: authCheck.userId },
+        select: {
+          cpf: true,
+          scheduleConfig: {
+            select: {
+              crpCode: true,
+              professionalRegistry: true,
+              professionalCpf: true,
+            },
+          },
+        },
+      }),
+    ]);
     if (!patient) {
       return { success: false, message: "Paciente não encontrado." };
+    }
+
+    const profRegistry =
+      clinician?.scheduleConfig?.crpCode?.trim() ||
+      clinician?.scheduleConfig?.professionalRegistry?.trim() ||
+      null;
+    const profCpf =
+      clinician?.scheduleConfig?.professionalCpf?.trim() ||
+      clinician?.cpf?.trim() ||
+      null;
+
+    if (!profRegistry) {
+      return {
+        success: false,
+        message:
+          "Cadastre seu CRP / Registro Profissional (em Meu Perfil ou Fiscal) antes de emitir documentos psicológicos oficiais (CFP nº 06/2019).",
+      };
+    }
+
+    if (!profCpf) {
+      return {
+        success: false,
+        message:
+          "Cadastre seu CPF (em Meu Perfil ou Fiscal) antes de emitir documentos psicológicos oficiais.",
+      };
+    }
+
+    const resolvedPatientCpf = await resolvePatientCpfWithUserFallback(patient);
+    if (!resolvedPatientCpf) {
+      return {
+        success: false,
+        message:
+          "Cadastre o CPF do paciente no perfil em Pacientes antes de emitir um documento psicológico oficial.",
+      };
+    }
+
+    if (!patient.cpf && resolvedPatientCpf) {
+      await prisma.patient
+        .update({
+          where: { id: patient.id },
+          data: { cpf: resolvedPatientCpf },
+        })
+        .catch(() => null);
     }
 
     if (data.appointmentId) {
