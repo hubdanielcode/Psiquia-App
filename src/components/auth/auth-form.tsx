@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BadgeCheck, Check, Copy, Eye, EyeClosed, Loader2, Lock, Mail, Phone, User } from "lucide-react";
+import { AlertTriangle, BadgeCheck, Check, Copy, Eye, EyeClosed, FileCheck2, FileUp, Loader2, Lock, Mail, Phone, User } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ import {
 import { getFriendlyErrorMessage, isNextRedirectError } from "@/lib/friendly-errors";
 import { detectInAppBrowser } from "@/lib/auth-utils";
 import { isValidEmail, isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
-import { isValidCrpCode } from "@/lib/crp-validation";
+import { ALLOWED_CRP_DOCUMENT_MIME_TYPES, isValidCrpCode, MAX_CRP_DOCUMENT_BYTES } from "@/lib/crp-validation";
 import { isValidCPF } from "@/lib/clinic-utils";
 import type { AccountRole } from "@/lib/professional-access";
 import { newPasswordSchema } from "@/lib/validations";
@@ -45,6 +45,12 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
     nextPath.startsWith("/agendar/") || nextPath.startsWith("/agendar/") ? "PATIENT" : "PROFESSIONAL",
   );
   const [crpCode, setCrpCode] = React.useState("");
+  const [crpDocumentDataUrl, setCrpDocumentDataUrl] = React.useState<string | null>(null);
+  const [crpDocumentName, setCrpDocumentName] = React.useState<string | null>(null);
+  const [identityDocumentDataUrl, setIdentityDocumentDataUrl] = React.useState<string | null>(null);
+  const [identityDocumentName, setIdentityDocumentName] = React.useState<string | null>(null);
+  const crpFileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const identityFileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [cpf, setCpf] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -89,6 +95,51 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
     router.replace(`/entrar?modo=${modeQuery}${nextQuery}`, { scroll: false });
   };
 
+  const handleDocumentFileChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    target: "crp" | "identity",
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fieldKey = target === "crp" ? "crpDocument" : "identityDocument";
+
+    if (!(ALLOWED_CRP_DOCUMENT_MIME_TYPES as readonly string[]).includes(file.type)) {
+      const msg = "Formato inválido. Envie uma foto JPG, PNG, WebP ou um arquivo PDF.";
+      setFieldErrors((prev) => ({ ...prev, [fieldKey]: [msg] }));
+      toast.error(msg);
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > MAX_CRP_DOCUMENT_BYTES) {
+      const msg = "O arquivo ultrapassa o limite de 2 MB. Reduza o tamanho e tente novamente.";
+      setFieldErrors((prev) => ({ ...prev, [fieldKey]: [msg] }));
+      toast.error(msg);
+      e.target.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        if (target === "crp") {
+          setCrpDocumentDataUrl(reader.result);
+          setCrpDocumentName(file.name);
+        } else {
+          setIdentityDocumentDataUrl(reader.result);
+          setIdentityDocumentName(file.name);
+        }
+        setFieldErrors((prev) => ({ ...prev, [fieldKey]: undefined }));
+      }
+    };
+    reader.onerror = () => {
+      const msg = "Não foi possível ler o arquivo selecionado. Tente novamente.";
+      setFieldErrors((prev) => ({ ...prev, [fieldKey]: [msg] }));
+      toast.error(msg);
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFieldErrors({});
@@ -106,6 +157,12 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
     }
     if (mode === "signup" && accountType === "PROFESSIONAL" && !isValidCrpCode(crpCode)) {
       clientErrors.crpCode = ["Informe um CRP válido no formato XX/NNNNN (ex.: 06/123456)."];
+    }
+    if (mode === "signup" && accountType === "PROFESSIONAL" && !crpDocumentDataUrl) {
+      clientErrors.crpDocument = ["Anexe a foto ou PDF da sua Carteira do CRP."];
+    }
+    if (mode === "signup" && accountType === "PROFESSIONAL" && !identityDocumentDataUrl) {
+      clientErrors.identityDocument = ["Anexe a foto ou PDF da sua Carteira de Identidade (RG ou CNH)."];
     }
     if (!isValidEmail(email)) {
       clientErrors.email = ["Informe um endereço de e-mail válido."];
@@ -151,6 +208,10 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
           confirmPassword,
           accountType,
           crpCode: accountType === "PROFESSIONAL" ? crpCode : null,
+          crpDocumentDataUrl: accountType === "PROFESSIONAL" ? crpDocumentDataUrl : null,
+          crpDocumentName: accountType === "PROFESSIONAL" ? crpDocumentName : null,
+          identityDocumentDataUrl: accountType === "PROFESSIONAL" ? identityDocumentDataUrl : null,
+          identityDocumentName: accountType === "PROFESSIONAL" ? identityDocumentName : null,
         });
         if (!res.success) {
           setFieldErrors(res.fieldErrors ?? {});
@@ -464,31 +525,107 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
               </div>
 
               {accountType === "PROFESSIONAL" && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="crpCode">Registro CRP *</Label>
-                  <div className="relative">
-                    <BadgeCheck className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#005EFF]" />
-                    <Input
-                      id="crpCode"
-                      type="text"
-                      placeholder="06/123456"
-                      value={crpCode}
-                      onChange={(e) => {
-                        const val = e.target.value.toUpperCase().slice(0, 16);
-                        setCrpCode(val);
-                        if (fieldErrors.crpCode && isValidCrpCode(val)) {
-                          setFieldErrors((prev) => ({ ...prev, crpCode: undefined }));
-                        }
-                      }}
-                      aria-invalid={Boolean(fieldErrors.crpCode?.[0])}
-                      className="pl-9 tabular-nums"
-                      required
-                    />
+                <>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="crpCode">Registro CRP *</Label>
+                    <div className="relative">
+                      <BadgeCheck className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#005EFF]" />
+                      <Input
+                        id="crpCode"
+                        type="text"
+                        placeholder="06/123456"
+                        value={crpCode}
+                        onChange={(e) => {
+                          const val = e.target.value.toUpperCase().slice(0, 16);
+                          setCrpCode(val);
+                          if (fieldErrors.crpCode && isValidCrpCode(val)) {
+                            setFieldErrors((prev) => ({ ...prev, crpCode: undefined }));
+                          }
+                        }}
+                        aria-invalid={Boolean(fieldErrors.crpCode?.[0])}
+                        className="pl-9 tabular-nums"
+                        required
+                      />
+                    </div>
+                    {fieldErrors.crpCode?.[0] && (
+                      <p className="text-xs font-medium text-[#C62828]">{fieldErrors.crpCode[0]}</p>
+                    )}
                   </div>
-                  {fieldErrors.crpCode?.[0] && (
-                    <p className="text-xs font-medium text-[#C62828]">{fieldErrors.crpCode[0]}</p>
-                  )}
-                </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="signup-crp-doc">Foto ou PDF da Carteira do CRP *</Label>
+                    <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-[#DFE6F2] bg-[#F5F8FD]/70 px-3.5 py-2.5">
+                      <input
+                        ref={crpFileInputRef}
+                        id="signup-crp-doc"
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                        onChange={(e) => handleDocumentFileChange(e, "crp")}
+                        className="hidden"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => crpFileInputRef.current?.click()}
+                        className="h-8 gap-1.5 rounded-lg border-[#DFE6F2] bg-white text-xs font-semibold text-[#0F1D3A]"
+                      >
+                        <FileUp className="h-3.5 w-3.5 text-[#005EFF]" />
+                        {crpDocumentName ? "Trocar arquivo" : "Anexar CRP"}
+                      </Button>
+                      <span className="min-w-0 flex-1 truncate text-xs text-[#51607A]">
+                        {crpDocumentName ? (
+                          <span className="inline-flex items-center gap-1 font-medium text-[#0F766E]">
+                            <FileCheck2 className="h-3.5 w-3.5 shrink-0" />
+                            {crpDocumentName}
+                          </span>
+                        ) : (
+                          "JPG, PNG, WebP ou PDF (máx. 2 MB)"
+                        )}
+                      </span>
+                    </div>
+                    {fieldErrors.crpDocument?.[0] && (
+                      <p className="text-xs font-medium text-[#C62828]">{fieldErrors.crpDocument[0]}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="signup-id-doc">Foto ou PDF da Carteira de Identidade (RG ou CNH) *</Label>
+                    <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-[#DFE6F2] bg-[#F5F8FD]/70 px-3.5 py-2.5">
+                      <input
+                        ref={identityFileInputRef}
+                        id="signup-id-doc"
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                        onChange={(e) => handleDocumentFileChange(e, "identity")}
+                        className="hidden"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => identityFileInputRef.current?.click()}
+                        className="h-8 gap-1.5 rounded-lg border-[#DFE6F2] bg-white text-xs font-semibold text-[#0F1D3A]"
+                      >
+                        <FileUp className="h-3.5 w-3.5 text-[#005EFF]" />
+                        {identityDocumentName ? "Trocar arquivo" : "Anexar RG/CNH"}
+                      </Button>
+                      <span className="min-w-0 flex-1 truncate text-xs text-[#51607A]">
+                        {identityDocumentName ? (
+                          <span className="inline-flex items-center gap-1 font-medium text-[#0F766E]">
+                            <FileCheck2 className="h-3.5 w-3.5 shrink-0" />
+                            {identityDocumentName}
+                          </span>
+                        ) : (
+                          "JPG, PNG, WebP ou PDF (máx. 2 MB)"
+                        )}
+                      </span>
+                    </div>
+                    {fieldErrors.identityDocument?.[0] && (
+                      <p className="text-xs font-medium text-[#C62828]">{fieldErrors.identityDocument[0]}</p>
+                    )}
+                  </div>
+                </>
               )}
             </>
           )}

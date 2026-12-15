@@ -190,6 +190,9 @@ model ClinicScheduleConfig {
   crpDocumentData           String?   @db.Text
   crpDocumentName           String?
   crpDocumentMimeType       String?
+  identityDocumentData      String?   @db.Text
+  identityDocumentName      String?
+  identityDocumentMimeType  String?
   crpVerificationStatus     String    @default("UNSUBMITTED")
   crpRejectionReason        String?
   crpAiCheckStatus          String?

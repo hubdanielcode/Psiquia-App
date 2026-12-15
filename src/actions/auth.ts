@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { AuthError } from "next-auth";
 import { prisma } from "@/lib/prisma";
 import { signIn, signOut, isGoogleAuthConfigured } from "@/auth";
@@ -26,7 +27,14 @@ import { comparePassword, hashPassword } from "@/lib/password";
 import { generateSecureToken, hasCredentialTokenShape, hashToken } from "@/lib/credential-tokens";
 import { logSafeError } from "@/lib/log-safe-error";
 import { normalizeSafeNextPath } from "@/lib/auth-utils";
-import { formatCrpRegistryLabel, normalizeCrpCode } from "@/lib/crp-validation";
+import {
+  formatCrpRegistryLabel,
+  normalizeCrpCode,
+  sanitizeCrpDocumentFileName,
+  validateCrpDocumentDataUrl,
+  type CrpDocumentMimeType,
+} from "@/lib/crp-validation";
+import { runCrpDocumentAiPreCheck } from "@/lib/crp-ai-check";
 import { normalizeAccountRole, type AccountRole } from "@/lib/professional-access";
 
 export interface ActionResult<T = undefined> {
@@ -173,6 +181,10 @@ export async function signUpAction(input: {
   confirmPassword: string;
   accountType?: AccountRole;
   crpCode?: string | null;
+  crpDocumentDataUrl?: string | null;
+  crpDocumentName?: string | null;
+  identityDocumentDataUrl?: string | null;
+  identityDocumentName?: string | null;
 }): Promise<ActionResult<{ role: AccountRole; requiresEmailVerification: boolean; devVerifyUrl?: string }>> {
   const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) {
@@ -186,6 +198,13 @@ export async function signUpAction(input: {
   const role = normalizeAccountRole(input.accountType ?? "PATIENT");
   const { name, cpf: cleanedCpf, phone, email, password } = parsed.data;
   let normalizedCrp: string | null = null;
+  let crpDocData: string | null = null;
+  let crpDocName: string | null = null;
+  let crpDocMimeType: CrpDocumentMimeType | null = null;
+  let identityDocData: string | null = null;
+  let identityDocName: string | null = null;
+  let identityDocMimeType: CrpDocumentMimeType | null = null;
+
   if (role === "PROFESSIONAL") {
     const profParsed = professionalRegistrationSchema.safeParse({
       crpCode: input.crpCode ?? "",
@@ -204,6 +223,33 @@ export async function signUpAction(input: {
       };
     }
     normalizedCrp = profParsed.data.crpCode;
+
+    const crpDocCheck = validateCrpDocumentDataUrl(input.crpDocumentDataUrl);
+    if (!crpDocCheck.valid) {
+      return {
+        success: false,
+        message: crpDocCheck.reason,
+        fieldErrors: { crpDocument: [crpDocCheck.reason] },
+      };
+    }
+    const idDocCheck = validateCrpDocumentDataUrl(input.identityDocumentDataUrl);
+    if (!idDocCheck.valid) {
+      const idMsg = !input.identityDocumentDataUrl?.trim()
+        ? "Anexe a foto ou PDF da sua Carteira de Identidade (RG ou CNH)."
+        : idDocCheck.reason.replace(/do CRP/gi, "de identidade");
+      return {
+        success: false,
+        message: idMsg,
+        fieldErrors: { identityDocument: [idMsg] },
+      };
+    }
+
+    crpDocData = input.crpDocumentDataUrl!.trim();
+    crpDocName = sanitizeCrpDocumentFileName(input.crpDocumentName) ?? "documento-crp";
+    crpDocMimeType = crpDocCheck.mimeType;
+    identityDocData = input.identityDocumentDataUrl!.trim();
+    identityDocName = sanitizeCrpDocumentFileName(input.identityDocumentName) ?? "carteira-identidade";
+    identityDocMimeType = idDocCheck.mimeType;
   }
 
   const reqHeaders = await headers();
@@ -230,7 +276,7 @@ export async function signUpAction(input: {
     }
 
     const passwordHash = await hashPassword(password);
-    await prisma.user.create({
+    const createdUser = await prisma.user.create({
       data: {
         name,
         cpf: cleanedCpf,
@@ -238,21 +284,68 @@ export async function signUpAction(input: {
         email,
         passwordHash,
         role,
-        ...(role === "PROFESSIONAL" && normalizedCrp && cleanedCpf
+        ...(role === "PROFESSIONAL" && normalizedCrp && cleanedCpf && crpDocData && crpDocMimeType && identityDocData && identityDocMimeType
           ? {
               scheduleConfig: {
                 create: {
                   crpCode: normalizedCrp,
                   professionalRegistry: formatCrpRegistryLabel(normalizedCrp),
                   professionalCpf: cleanedCpf,
+                  crpDocumentData: crpDocData,
+                  crpDocumentName: crpDocName,
+                  crpDocumentMimeType: crpDocMimeType,
+                  identityDocumentData: identityDocData,
+                  identityDocumentName: identityDocName,
+                  identityDocumentMimeType: identityDocMimeType,
                   crpVerificationStatus: "SUBMITTED",
+                  crpAiCheckStatus: "SKIPPED",
+                  crpAiCheckSummary: "Pré-análise por IA em processamento ou aguardando revisão manual.",
                   crpSubmittedAt: new Date(),
                 },
               },
             }
           : {}),
       },
+      select: {
+        id: true,
+        scheduleConfig: { select: { id: true } },
+      },
     });
+
+    if (role === "PROFESSIONAL" && createdUser.scheduleConfig?.id && normalizedCrp && crpDocData && crpDocMimeType) {
+      let aiTimeoutId: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const aiCheck = await Promise.race([
+          runCrpDocumentAiPreCheck({
+            userId: createdUser.id,
+            documentDataUrl: crpDocData,
+            mimeType: crpDocMimeType,
+            submittedCrpCode: normalizedCrp,
+            accountName: name,
+          }),
+          new Promise<null>((resolve) => {
+            aiTimeoutId = setTimeout(() => resolve(null), 8_000);
+          }),
+        ]);
+        if (aiCheck) {
+          await prisma.clinicScheduleConfig.update({
+            where: { id: createdUser.scheduleConfig.id },
+            data: {
+              crpAiCheckStatus: aiCheck.status,
+              crpAiCheckSummary: aiCheck.summary,
+            },
+          });
+        }
+      } catch (aiError) {
+        logSafeError("signUpAction.crpAiPreCheck", aiError);
+      } finally {
+        if (aiTimeoutId !== undefined) {
+          clearTimeout(aiTimeoutId);
+        }
+      }
+      revalidatePath("/admin");
+      revalidatePath("/admin/crp");
+    }
 
     const verification = await issueEmailVerificationToken(email, name);
 
