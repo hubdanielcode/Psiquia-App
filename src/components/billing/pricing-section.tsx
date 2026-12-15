@@ -308,18 +308,18 @@ export function PricingSection({
         </div>
 
         {/* 3. Ultra Tier Card — Primary Brand Emphasis */}
-        <div className="rounded-[17.5px] bg-linear-to-br from-[#005EFF] via-indigo-500 to-[#0D9488] p-[1.5px] shadow-[0_14px_36px_-10px_rgba(0,94,255,0.24)] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_20px_44px_-10px_rgba(0,94,255,0.3)]">
+        <div className="rounded-[17.5px] bg-linear-to-br from-[#005EFF] via-[#005EFF]/70 to-[#0D9488] p-[1.5px] shadow-[0_14px_36px_-10px_rgba(0,94,255,0.24)] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_20px_44px_-10px_rgba(0,94,255,0.3)]">
           <div className="flex h-full flex-col rounded-2xl bg-[#FFFFFF] p-6 sm:p-7">
             {/* Header + Description */}
             <div className="lg:min-h-22">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 whitespace-nowrap text-lg font-semibold tracking-[-0.02em] text-[#0F1D3A]">
-                  <Zap className="h-4 w-4 shrink-0 text-indigo-600" />
+                  <Zap className="h-4 w-4 shrink-0 text-[#005EFF]" />
                   {BILLING_PLANS.ULTRA.name}
                 </h3>
                 <Badge
                   variant="default"
-                  className="shrink-0 gap-1 whitespace-nowrap bg-indigo-600 hover:bg-indigo-600"
+                  className="shrink-0 gap-1 whitespace-nowrap"
                 >
                   <Sparkles className="h-3 w-3" />
                   {isUltraCurrent && mode === "billing" ? "Plano atual" : "Mais completo"}
@@ -362,7 +362,7 @@ export function PricingSection({
                   key={feature}
                   className="flex items-start gap-2.5 text-[13.5px] leading-snug text-[#0F1D3A]"
                 >
-                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#EBF3FF] text-[#005EFF]">
                     <Check
                       className="h-3 w-3"
                       strokeWidth={2.5}
@@ -393,7 +393,7 @@ export function PricingSection({
                   variant="outline"
                   disabled={isBusy}
                   onClick={() => onOpenPortal?.()}
-                  className="w-full border-indigo-500/35 text-indigo-600 hover:bg-indigo-50 hover:text-indigo-700"
+                  className="w-full border-[#005EFF]/30 text-[#005EFF] hover:bg-[#EBF3FF] hover:text-[#004AD4]"
                 >
                   {portalBusy ? (
                     <>

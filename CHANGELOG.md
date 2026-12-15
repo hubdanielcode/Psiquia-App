@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora (UTC-3) | Tipo    | Escopo    | Resumo                                                                                                    | Status    |
 | :---------------- | :------ | :-------- | :-------------------------------------------------------------------------------------------------------- | :-------- |
+| 14/12/2026 21:06  | `style` | `billing` | Troca dos tons roxos (`indigo`) do card Psiquia Ultra para o azul oficial da marca (`#005EFF`)            | Concluído |
 | 14/12/2026 20:55  | `fix`   | `navbar`  | Mantém links de âncora na landing page (`/`) com scroll suave até a seção correspondente                  | Concluído |
 | 14/12/2026 20:51  | `fix`   | `copilot` | Endurecimento do gravador de voz pós code review (cancelamento, throttle 75ms, `onerror` e deps estáveis) | Concluído |
 | 14/12/2026 20:50  | `fix`   | `billing` | Alinhamento, proporção e hierarquia visual da grade de 3 planos                                           | Concluído |
@@ -18,6 +19,14 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-14 21:06 UTC-3] Remoção dos tons roxos (`indigo`) no card Psiquia Ultra (`style` · `billing`)
+
+- **O quê:** Substituídos os detalhes em `indigo` (que puxavam para roxo no modo escuro) no card do plano **Psiquia Ultra** pela paleta oficial azul do Psiquia (`#005EFF` / `#EBF3FF`).
+- **Quando:** 14/12/2026 às 21:06 (UTC-3).
+- **Como:**
+  - `src/components/billing/pricing-section.tsx` _(alterado)_ — atualizados a borda gradiente (`from-[#005EFF] via-[#005EFF]/70 to-[#0D9488]`), o ícone `Zap` (`text-[#005EFF]`), a tag **Mais completo** (variante `default` azul), os bulletpoints `Check` (`bg-[#EBF3FF] text-[#005EFF]`) e o botão de gerenciamento do portal Stripe para o azul oficial.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
 
 ### [2026-12-14 20:55 UTC-3] Navegação por âncora com scroll suave na navbar (`fix` · `navbar`)
 
