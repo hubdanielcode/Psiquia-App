@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 15/12/2026 01:41 | `feat`  | `admin`    | Lista automaticamente na Moderação CRP todos os psicólogos com CRP do cadastro e permite aprovação direta via CFP | Concluído |
 | 15/12/2026 01:27 | `test`  | `qa`       | Adiciona testes unitários para Modo Discreto, CPF obrigatório no agendamento público, CRP e documentos            | Concluído |
 | 15/12/2026 01:10 | `fix`   | `admin`    | Salva documento CRP antes da pré-análise IA, revalida `/admin` e garante exibição na fila Moderação CRP           | Concluído |
 | 15/12/2026 01:05 | `fix`   | `privacy`  | Expande Modo Discreto para todos os dados sensíveis e corrige WhatsApp, tags, conversão de paciente e CPF público | Concluído |
@@ -26,6 +27,17 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-15 01:41 UTC-3] Moderação direta de CRPs informados no cadastro (`feat` · `admin`)
+
+- **O quê:** Psicólogos que informaram o CRP no cadastro agora entram automaticamente na aba **Moderação CRP → Pendentes** em `/admin` e podem ser aprovados diretamente após conferência no CFP, sem precisarem reenviar foto/PDF.
+- **Quando:** 15/12/2026 às 01:41 (UTC-3).
+- **Como:**
+  - `src/actions/admin-crp.ts` _(alterado)_ — `getAdminCrpQueueForCurrentUser` inclui qualquer registro com `crpCode != null`, expõe `hasCrpDocument`, e `reviewCrpVerificationAction` permite aprovar (`VERIFIED`) apenas com `crpCode` válido.
+  - `src/components/admin/admin-crp-queue-client.tsx` _(alterado)_ — oculta o checkbox/botão de anexo quando `hasCrpDocument` é falso, exibindo o selo "CRP informado no cadastro (valide no CFP)" e exigindo apenas as 2 checagens no CFP.
+  - `src/actions/auth.ts` _(alterado)_ — novos cadastros de psicólogo já criam `scheduleConfig` com `crpVerificationStatus: "SUBMITTED"` e `crpSubmittedAt`.
+  - `src/lib/crp-validation.ts` e `src/lib/__tests__/crp-validation.test.ts` _(alterados)_ — `canPublishToDirectory` libera publicação na Vitrine para perfis `VERIFIED` mesmo sem arquivo anexado.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (189/189 testes passando, 0 falhas).
 
 ### [2026-12-15 01:27 UTC-3] Testes unitários de Modo Discreto, CPF obrigatório, CRP e documentos (`test` · `qa`)
 
