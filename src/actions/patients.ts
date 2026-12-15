@@ -9,6 +9,7 @@ import { requireProfessionalActionContext } from "@/lib/professional-access.serv
 import { patientInputSchema } from "@/lib/validations";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { normalizeConfirmationStatus } from "@/lib/whatsapp-cloud";
+import { normalizeBrazilWhatsAppPhone } from "@/lib/assistant-utils";
 import type { ActionResult } from "@/actions/auth";
 import type { AppointmentDTO } from "@/actions/appointments";
 
@@ -71,6 +72,178 @@ function serializePatient(
   };
 }
 
+function normalizePatientNameKey(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+/**
+ * Links any unlinked appointments (`patientId === null`, including retroactive/past sessions)
+ * belonging to `userId` that match the given patient by normalized phone or accent-insensitive name.
+ */
+async function linkUnlinkedAppointmentsToPatient(
+  userId: string,
+  patient: { id: string; name: string; phone: string | null },
+): Promise<void> {
+  const unlinked = await prisma.appointment.findMany({
+    where: { userId, patientId: null },
+    select: { id: true, name: true, phone: true },
+  });
+  if (unlinked.length === 0) return;
+
+  const targetPhone = normalizeBrazilWhatsAppPhone(patient.phone);
+  const targetName = normalizePatientNameKey(patient.name);
+
+  const matchingIds: string[] = [];
+  for (const appt of unlinked) {
+    const apptPhone = normalizeBrazilWhatsAppPhone(appt.phone);
+    const apptName = normalizePatientNameKey(appt.name);
+    if ((targetPhone && apptPhone && targetPhone === apptPhone) || (targetName && apptName === targetName)) {
+      matchingIds.push(appt.id);
+    }
+  }
+
+  if (matchingIds.length > 0) {
+    await prisma.appointment.updateMany({
+      where: { id: { in: matchingIds }, userId, patientId: null },
+      data: { patientId: patient.id },
+    });
+  }
+}
+
+/**
+ * Detects appointments on the professional's agenda (past/retroactive and future)
+ * that are not yet linked to a registered patient (`patientId === null`) and links them
+ * to an existing patient (matching by normalized phone or accent-insensitive name)
+ * or automatically creates a Patient record.
+ */
+async function syncUnlinkedAgendaPatients(userId: string): Promise<void> {
+  const unlinked = await prisma.appointment.findMany({
+    where: { userId, patientId: null },
+    select: {
+      id: true,
+      name: true,
+      phone: true,
+      priceCents: true,
+      acquisitionSource: true,
+      bookedByUserId: true,
+    },
+    orderBy: { date: "desc" },
+  });
+
+  if (unlinked.length === 0) return;
+
+  const bookedUserIds = Array.from(
+    new Set(unlinked.map((a) => a.bookedByUserId).filter((id): id is string => Boolean(id))),
+  );
+
+  const [existingPatients, bookedUsers] = await Promise.all([
+    prisma.patient.findMany({
+      where: { userId },
+      select: { id: true, name: true, phone: true },
+    }),
+    bookedUserIds.length > 0
+      ? prisma.user.findMany({
+          where: { id: { in: bookedUserIds } },
+          select: { id: true, email: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const userById = new Map(bookedUsers.map((u) => [u.id, u]));
+  const patientByPhone = new Map<string, string>();
+  const patientByName = new Map<string, string>();
+
+  for (const p of existingPatients) {
+    const normPhone = normalizeBrazilWhatsAppPhone(p.phone);
+    if (normPhone && !patientByPhone.has(normPhone)) {
+      patientByPhone.set(normPhone, p.id);
+    }
+    const normName = normalizePatientNameKey(p.name);
+    if (normName && !patientByName.has(normName)) {
+      patientByName.set(normName, p.id);
+    }
+  }
+
+  // Group unlinked appointments by phone (if valid) or normalized name
+  interface AgendaGroup {
+    appointmentIds: string[];
+    name: string;
+    phone: string | null;
+    email: string | null;
+    defaultPriceCents: number | null;
+    acquisitionSource: string;
+    normPhone: string | null;
+    normName: string;
+  }
+
+  const groups = new Map<string, AgendaGroup>();
+
+  for (const appt of unlinked) {
+    const cleanName = appt.name.trim().replace(/\s+/g, " ");
+    if (!cleanName) continue;
+
+    const bookedUser = appt.bookedByUserId ? userById.get(appt.bookedByUserId) : undefined;
+    const rawPhone = appt.phone?.trim() || null;
+    const normPhone = normalizeBrazilWhatsAppPhone(rawPhone);
+    const normName = normalizePatientNameKey(cleanName);
+    const groupKey = normPhone ? `phone:${normPhone}` : `name:${normName}`;
+
+    const existingGroup = groups.get(groupKey);
+    if (existingGroup) {
+      existingGroup.appointmentIds.push(appt.id);
+      if (!existingGroup.phone && rawPhone) existingGroup.phone = rawPhone;
+      if (!existingGroup.email && bookedUser?.email) existingGroup.email = bookedUser.email;
+      if (existingGroup.defaultPriceCents === null && typeof appt.priceCents === "number") {
+        existingGroup.defaultPriceCents = appt.priceCents;
+      }
+    } else {
+      groups.set(groupKey, {
+        appointmentIds: [appt.id],
+        name: cleanName,
+        phone: rawPhone,
+        email: bookedUser?.email ?? null,
+        defaultPriceCents: appt.priceCents ?? null,
+        acquisitionSource: appt.acquisitionSource || "MANUAL",
+        normPhone,
+        normName,
+      });
+    }
+  }
+
+  for (const group of groups.values()) {
+    let targetPatientId =
+      (group.normPhone ? patientByPhone.get(group.normPhone) : undefined) ??
+      patientByName.get(group.normName);
+
+    if (!targetPatientId) {
+      const created = await prisma.patient.create({
+        data: {
+          userId,
+          name: group.name,
+          phone: group.phone,
+          email: group.email,
+          defaultPriceCents: group.defaultPriceCents,
+          acquisitionSource: group.acquisitionSource,
+        },
+        select: { id: true },
+      });
+      targetPatientId = created.id;
+      if (group.normPhone) patientByPhone.set(group.normPhone, targetPatientId);
+      patientByName.set(group.normName, targetPatientId);
+    }
+
+    await prisma.appointment.updateMany({
+      where: { id: { in: group.appointmentIds }, userId, patientId: null },
+      data: { patientId: targetPatientId },
+    });
+  }
+}
+
 /**
  * Reads the signed-in professional's patients with their appointment counters.
  *
@@ -79,6 +252,12 @@ function serializePatient(
 export async function getPatientsForCurrentUser(): Promise<PatientDTO[]> {
   const userId = await requireUserId();
   if (!userId) return [];
+
+  try {
+    await syncUnlinkedAgendaPatients(userId);
+  } catch (error) {
+    logSafeError("syncUnlinkedAgendaPatients", error);
+  }
 
   const [rows, unpaidGrouped] = await Promise.all([
     prisma.patient.findMany({
@@ -123,6 +302,17 @@ export async function getPatientHistoryAction(
   }
 
   try {
+    const existingPatient = await prisma.patient.findFirst({
+      where: { id: patientId, userId },
+      select: { id: true, name: true, phone: true },
+    });
+
+    if (!existingPatient) {
+      return { success: false, message: "Paciente não encontrado." };
+    }
+
+    await linkUnlinkedAppointmentsToPatient(userId, existingPatient);
+
     const patient = await prisma.patient.findFirst({
       where: { id: patientId, userId },
       include: {
@@ -224,12 +414,23 @@ export async function createPatientAction(input: {
       },
     });
 
+    await linkUnlinkedAppointmentsToPatient(userId, {
+      id: created.id,
+      name: created.name,
+      phone: created.phone,
+    });
+
+    const [appointmentCount, unpaidCount] = await Promise.all([
+      prisma.appointment.count({ where: { userId, patientId: created.id } }),
+      prisma.appointment.count({ where: { userId, patientId: created.id, isPaid: false } }),
+    ]);
+
     revalidatePath("/pacientes");
     revalidatePath("/painel");
     return {
       success: true,
       message: `Paciente ${created.name} cadastrado com sucesso!`,
-      data: serializePatient(created),
+      data: serializePatient(created, { appointmentCount, unpaidCount }),
     };
   } catch (error) {
     logSafeError("createPatientAction", error);
@@ -301,14 +502,25 @@ export async function updatePatientAction(
       },
     });
 
+    await linkUnlinkedAppointmentsToPatient(userId, {
+      id: updated.id,
+      name: updated.name,
+      phone: updated.phone,
+    });
+
+    const [appointmentCount, unpaidCount] = await Promise.all([
+      prisma.appointment.count({ where: { userId, patientId: updated.id } }),
+      prisma.appointment.count({ where: { userId, patientId: updated.id, isPaid: false } }),
+    ]);
+
     revalidatePath("/pacientes");
     revalidatePath("/painel");
     return {
       success: true,
       message: `Cadastro de ${updated.name} atualizado.`,
       data: serializePatient(updated, {
-        appointmentCount: existing.appointments.length,
-        unpaidCount: existing.appointments.filter((a) => !a.isPaid).length,
+        appointmentCount,
+        unpaidCount,
       }),
     };
   } catch (error) {

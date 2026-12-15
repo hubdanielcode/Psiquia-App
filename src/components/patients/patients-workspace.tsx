@@ -67,7 +67,6 @@ import { isValidEmail, isValidFullName, isValidPhoneBR } from "@/lib/masks-and-r
 import { masks } from "@/lib/masks";
 import { formatDateDDMMYY, formatDateISOKeyUTC3, formatHourUTC3 } from "@/lib/date-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
-import { getUserInitials } from "@/lib/profile-utils";
 
 interface PatientsWorkspaceProps {
   initialPatients: PatientDTO[];
@@ -94,6 +93,8 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
 
   // History, Encrypted Prontuário & CFP Documents Sheet state
   const [historyOpen, setHistoryOpen] = React.useState(false);
+  const [sheetWidth, setSheetWidth] = React.useState<number>(512);
+  const [isResizingSheet, setIsResizingSheet] = React.useState(false);
   const [sheetTab, setSheetTab] = React.useState<"sessions" | "notes" | "documents">("sessions");
   const [historyLoading, setHistoryLoading] = React.useState(false);
   const [historyData, setHistoryData] = React.useState<PatientHistoryDTO | null>(null);
@@ -125,6 +126,33 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
   }, [patients, search]);
 
   const historyReqIdRef = React.useRef(0);
+
+  const handleSheetResizeStart = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsResizingSheet(true);
+
+    const prevUserSelect = document.body.style.userSelect;
+    const prevCursor = document.body.style.cursor;
+    document.body.style.userSelect = "none";
+    document.body.style.cursor = "ew-resize";
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      const maxWidth = Math.max(420, Math.min(1120, window.innerWidth - 24));
+      const nextWidth = Math.round(Math.min(maxWidth, Math.max(380, window.innerWidth - moveEvent.clientX)));
+      setSheetWidth(nextWidth);
+    };
+
+    const handlePointerUp = () => {
+      setIsResizingSheet(false);
+      document.body.style.userSelect = prevUserSelect;
+      document.body.style.cursor = prevCursor;
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+    };
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+  }, []);
 
   const openCreate = () => {
     setEditing(null);
@@ -287,6 +315,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
         return;
       }
       setHistoryData(historyRes.data);
+      setPatients((prev) => prev.map((item) => (item.id === historyRes.data!.patient.id ? historyRes.data!.patient : item)));
       if (notesRes?.success && notesRes.data) {
         setClinicalNotes(notesRes.data);
       }
@@ -344,6 +373,22 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
       toast.error(getFriendlyErrorMessage(error, "Erro ao excluir registro."));
     }
   };
+
+  const refreshClinicalDocuments = React.useCallback(
+    async (patientId: string) => {
+      if (!isPro) return;
+      try {
+        const docsRes = await listClinicalDocumentsForPatientAction(patientId);
+        if (docsRes.success && docsRes.data) {
+          setClinicalDocs(docsRes.data.documents);
+          setWhatsappCloudConfigured(docsRes.data.whatsappCloudConfigured);
+        }
+      } catch {
+        // Silent background refresh; initial optimistic state remains visible
+      }
+    },
+    [isPro],
+  );
 
   const handleRevokeDocument = async (documentId: string) => {
     setRevokingDocId(documentId);
@@ -428,8 +473,6 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {filtered.map((p) => {
-            const initials = getUserInitials(p.name, p.email, "");
-
             return (
               <div
                 key={p.id}
@@ -437,27 +480,22 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
               >
                 <div className="space-y-3.5">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-start gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#005EFF]/10 text-xs font-semibold text-[#005EFF]">
-                        {initials || <User className="h-4 w-4" />}
-                      </div>
-                      <div className="min-w-0">
-                        <h3 className="discreet-blur truncate text-[15px] font-semibold text-[#0F1D3A]">{p.name}</h3>
-                        <div className="discreet-blur mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#51607A]">
-                          {p.phone && (
-                            <span className="inline-flex items-center gap-1 tabular-nums">
-                              <Phone className="h-3 w-3 text-[#005EFF]/80" />
-                              {p.phone}
-                            </span>
-                          )}
-                          {p.cpf && <span className="tabular-nums">CPF: {formatCPF(p.cpf)}</span>}
-                          {p.email && (
-                            <span className="inline-flex items-center gap-1 truncate">
-                              <Mail className="h-3 w-3 text-[#005EFF]/80" />
-                              {p.email}
-                            </span>
-                          )}
-                        </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="discreet-blur truncate text-[15px] font-semibold text-[#0F1D3A]">{p.name}</h3>
+                      <div className="discreet-blur mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#51607A]">
+                        {p.phone && (
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Phone className="h-3 w-3 text-[#005EFF]/80" />
+                            {p.phone}
+                          </span>
+                        )}
+                        {p.cpf && <span className="tabular-nums">CPF: {formatCPF(p.cpf)}</span>}
+                        {p.email && (
+                          <span className="inline-flex items-center gap-1 truncate">
+                            <Mail className="h-3 w-3 text-[#005EFF]/80" />
+                            {p.email}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -800,14 +838,40 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
           setHistoryOpen(nextOpen);
         }}
       >
-        <SheetContent className="p-0 sm:max-w-lg">
+        <SheetContent
+          style={{ width: `min(100vw, ${sheetWidth}px)` }}
+          className={`max-w-none p-0 ${isResizingSheet ? "transition-none" : ""}`}
+        >
+          {/* Left-edge horizontal resize handle */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Redimensionar painel horizontalmente"
+            title="Arraste para redimensionar (duplo clique para restaurar)"
+            onPointerDown={handleSheetResizeStart}
+            onDoubleClick={() => setSheetWidth(512)}
+            className="group absolute inset-y-0 left-0 z-20 hidden w-2.5 cursor-ew-resize items-center justify-center sm:flex"
+          >
+            <div
+              className={`h-14 w-1 rounded-full transition-colors ${
+                isResizingSheet ? "bg-[#005EFF]" : "bg-[#DFE6F2] group-hover:bg-[#005EFF]/70"
+              }`}
+            />
+          </div>
+
           <SheetHeader className="bg-[#FFFFFF] pb-3">
             <SheetTitle className="discreet-blur">{historyData?.patient.name ?? "Prontuário do Paciente"}</SheetTitle>
             <SheetDescription>Histórico de sessões e evoluções clínicas criptografadas (LGPD / CFP)</SheetDescription>
 
             <Tabs
               value={sheetTab}
-              onValueChange={(v) => setSheetTab(v as "sessions" | "notes" | "documents")}
+              onValueChange={(v) => {
+                const nextTab = v as "sessions" | "notes" | "documents";
+                setSheetTab(nextTab);
+                if (nextTab === "documents" && historyData) {
+                  void refreshClinicalDocuments(historyData.patient.id);
+                }
+              }}
               className="mt-3 w-full"
             >
               <TabsList className="grid w-full grid-cols-3">
@@ -1162,11 +1226,12 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
             patientId={historyData.patient.id}
             patientName={historyData.patient.name}
             onCreated={(doc, shareUrl, waCloud) => {
-              setClinicalDocs((prev) => [doc, ...prev]);
+              setClinicalDocs((prev) => [doc, ...prev.filter((d) => d.id !== doc.id)]);
               setWhatsappCloudConfigured(waCloud);
               setActiveDocForSend(doc);
               setActiveShareUrl(shareUrl);
               setSendDialogOpen(true);
+              void refreshClinicalDocuments(historyData.patient.id);
             }}
           />
 

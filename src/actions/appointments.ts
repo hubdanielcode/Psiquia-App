@@ -24,6 +24,7 @@ import { googleSyncErrorText } from "@/lib/google-sync-errors";
 import { normalizeConfirmationStatus, type ConfirmationStatus } from "@/lib/whatsapp-cloud";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { calculateLeadCommissionCents } from "@/lib/directory-utils";
+import { normalizeBrazilWhatsAppPhone } from "@/lib/assistant-utils";
 import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
 import type { ActionResult } from "@/actions/auth";
 
@@ -87,6 +88,55 @@ function serializeAppointment(row: {
     created_at: row.created_at.toISOString(),
     updated_at: row.updated_at.toISOString(),
   };
+}
+
+function normalizeComparablePatientName(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+async function resolveOrCreatePatientIdInTx(
+  tx: Pick<typeof prisma, "patient">,
+  userId: string,
+  input: {
+    name: string;
+    phone: string | null;
+    priceCents: number | null;
+  },
+): Promise<string | null> {
+  const cleanName = input.name.trim().replace(/\s+/g, " ");
+  if (!cleanName) return null;
+
+  const normPhone = normalizeBrazilWhatsAppPhone(input.phone);
+  const existingPatients = await tx.patient.findMany({
+    where: { userId },
+    select: { id: true, name: true, phone: true },
+  });
+
+  if (normPhone) {
+    const byPhone = existingPatients.find((p) => normalizeBrazilWhatsAppPhone(p.phone) === normPhone);
+    if (byPhone) return byPhone.id;
+  }
+
+  const normalizedName = normalizeComparablePatientName(cleanName);
+  const byName = existingPatients.find((p) => normalizeComparablePatientName(p.name) === normalizedName);
+  if (byName) return byName.id;
+
+  const created = await tx.patient.create({
+    data: {
+      userId,
+      name: cleanName,
+      phone: input.phone,
+      defaultPriceCents: input.priceCents,
+      acquisitionSource: "MANUAL",
+    },
+    select: { id: true },
+  });
+  return created.id;
 }
 
 async function requireUserId(): Promise<string | null> {
@@ -408,6 +458,14 @@ export async function createAppointmentAction(input: {
         }
       }
 
+      if (!validPatientId) {
+        validPatientId = await resolveOrCreatePatientIdInTx(tx, userId, {
+          name: parsed.data.name,
+          phone: parsed.data.phone,
+          priceCents: parsed.data.priceCents,
+        });
+      }
+
       const created = await tx.appointment.create({
         data: {
           name: parsed.data.name,
@@ -561,10 +619,18 @@ export async function createAppointmentSeriesAction(input: {
         }
       }
 
+      const resolvedSeriesPatientId =
+        validPatientId ??
+        (await resolveOrCreatePatientIdInTx(tx, userId, {
+          name: parsed.data.name,
+          phone: parsed.data.phone,
+          priceCents: parsed.data.priceCents,
+        }));
+
       const series = await tx.appointmentSeries.create({
         data: {
           userId,
-          patientId: validPatientId,
+          patientId: resolvedSeriesPatientId,
           frequency,
           durationMinutes: effectiveDuration,
           occurrences: dates.length,
@@ -584,7 +650,7 @@ export async function createAppointmentSeriesAction(input: {
             notes: parsed.data.notes,
             whatsappCallLink: parsed.data.whatsappCallLink ?? scheduleGuard.defaultWhatsappCallLink,
             userId,
-            patientId: validPatientId,
+            patientId: resolvedSeriesPatientId,
             seriesId: series.id,
           },
         });
@@ -708,6 +774,14 @@ export async function updateAppointmentAction(
     }
 
     const updateTx = await prisma.$transaction(async (tx) => {
+      const resolvedPatientId =
+        validPatientId ??
+        (await resolveOrCreatePatientIdInTx(tx, userId, {
+          name: parsed.data.name,
+          phone: parsed.data.phone,
+          priceCents: parsed.data.priceCents,
+        }));
+
       if (slotChanged) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
         const nearbyAppointments = await tx.appointment.findMany({
@@ -746,7 +820,7 @@ export async function updateAppointmentAction(
           phone: parsed.data.phone,
           notes: parsed.data.notes,
           ...(input.whatsappCallLink !== undefined ? { whatsappCallLink: parsed.data.whatsappCallLink } : {}),
-          patientId: validPatientId,
+          patientId: resolvedPatientId,
         },
       });
 
