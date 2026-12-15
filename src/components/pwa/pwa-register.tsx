@@ -8,12 +8,24 @@ export function PwaRegister() {
       return;
     }
 
+    // In development, a stale service worker can serve cached HTML pointing at another
+    // port's /_next assets and leave the page blank. Never register it; remove any leftovers.
+    if (process.env.NODE_ENV !== "production") {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((reg) => reg.unregister())))
+        .then(() => ("caches" in window ? caches.keys() : []))
+        .then((keys) => Promise.all(keys.filter((k) => k.startsWith("psiquia-")).map((k) => caches.delete(k))))
+        .catch(() => {});
+      return;
+    }
+
     const register = () => {
       navigator.serviceWorker
         .register("/sw.js")
         .then((reg) => reg.update().catch(() => {}))
         .catch(() => {
-          // Non-fatal in dev or restricted browsers
+          // Non-fatal in restricted browsers
         });
     };
 
