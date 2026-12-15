@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 15/12/2026 16:51 | `feat`  | `infra`    | Zera banco de Produção e ativa Modo Manutenção (`MAINTENANCE_MODE=true`) só em Produção mantendo `develop` no ar  | Concluído |
 | 15/12/2026 16:33 | `infra` | `qa`       | Provisiona banco isolado `Psiquia-Dev` (Supabase `sa-east-1`, 18 tabelas + RLS) e configura `Preview` na Vercel   | Concluído |
 | 15/12/2026 16:18 | `feat`  | `admin`    | Libera acesso total ao `/admin`, APIs admin e link no header imediatamente ao atribuir a role `Admin` no site      | Concluído |
 | 15/12/2026 16:08 | `docs`  | `qa`       | Cria ambiente de desenvolvimento (`develop` + guia `docs/DEV-ENVIRONMENT.md`) e documento oficial de User Stories (`docs/QA-USER-STORIES.md`) | Concluído |
@@ -36,6 +37,16 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-15 16:51 UTC-3] Limpeza do banco de Produção e Modo Manutenção exclusivo para Produção (`feat` · `infra`)
+
+- **O quê:** Zerados todos os dados do banco Supabase de Produção (`Psiquia`, mantendo estrutura e RLS), criada a página `/manutencao` com rewrite controlado por `MAINTENANCE_MODE=true` em `next.config.ts`, e ativada `MAINTENANCE_MODE=true` exclusivamente no target `Production` da Vercel (mantendo `develop` 100% ativo para o QA).
+- **Quando:** 15/12/2026 às 16:51 (UTC-3).
+- **Como:**
+  - `src/app/manutencao/page.tsx` _(criado)_ — tela de manutenção programada com identidade visual do Psiquia (`noindex, nofollow`).
+  - `next.config.ts` _(alterado)_ — `rewrites().beforeFiles` redireciona internamente todas as rotas para `/manutencao` quando `MAINTENANCE_MODE=true`.
+  - Vercel (`psiquia-app`) — adicionada variável `MAINTENANCE_MODE=true` apenas em `target=["production"]`; para reabrir Produção, basta alterar para `false` ou remover e fazer Redeploy.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0) e `npm test` OK (`190/190` testes passando, 0 falhas).
 
 ### [2026-12-15 16:33 UTC-3] Provisionamento do banco isolado `Psiquia-Dev` e env vars de Preview na Vercel (`infra` · `qa`)
 

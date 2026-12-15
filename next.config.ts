@@ -44,6 +44,19 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async rewrites() {
+    if (process.env.MAINTENANCE_MODE?.trim().toLowerCase() !== "true") {
+      return [];
+    }
+    return {
+      beforeFiles: [
+        {
+          source: "/((?!manutencao|_next|icons|manifest\\.webmanifest|favicon\\.ico|sw\\.js).*)",
+          destination: "/manutencao",
+        },
+      ],
+    };
+  },
   async redirects() {
     return [
       { source: "/psychologists", destination: "/psicologos", permanent: true },
