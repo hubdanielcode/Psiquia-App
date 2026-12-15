@@ -14,9 +14,9 @@ export default auth((req) => {
 
   // A page redirected here with `sessao=invalida` because the server rejected a session that the
   // edge middleware still considers valid (e.g. deleted user or bumped sessionVersion). Redirecting
-  // to /painel again would loop forever, so drop the stale cookies and show the login form.
+  // to /painel again would loop forever, so drop the stale cookies and redirect to a clean /entrar.
   if (nextUrl.pathname === "/entrar" && nextUrl.searchParams.get("sessao") === "invalida") {
-    const response = NextResponse.next();
+    const response = NextResponse.redirect(new URL("/entrar", nextUrl));
     clearAuthCookies(response);
     return response;
   }
