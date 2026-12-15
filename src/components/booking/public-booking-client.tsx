@@ -104,8 +104,8 @@ export function PublicBookingClient({
     if (!isValidPhoneBR(phone)) {
       clientErrors.phone = ["Informe um WhatsApp válido com DDD (ex: (00) 90000-0000)."];
     }
-    if (cpf.trim().length > 0 && !isValidCPF(cpf)) {
-      clientErrors.cpf = ["CPF inválido. Confira os 11 dígitos."];
+    if (!cpf.trim() || !isValidCPF(cpf)) {
+      clientErrors.cpf = ["Informe um CPF válido (11 dígitos)."];
     }
     if (Object.keys(clientErrors).length > 0) {
       setFieldErrors(clientErrors);
@@ -395,7 +395,7 @@ export function PublicBookingClient({
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="pb-phone">WhatsApp (com DDD)</Label>
+                      <Label htmlFor="pb-phone">WhatsApp (com DDD) *</Label>
                       <div className="relative">
                         <Phone className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#51607A]/60" />
                         <Input
@@ -403,7 +403,10 @@ export function PublicBookingClient({
                           type="tel"
                           inputMode="tel"
                           value={phone}
-                          onChange={(e) => setPhone(masks.phoneNumber(e.target.value))}
+                          onChange={(e) => {
+                            setPhone(masks.phoneNumber(e.target.value));
+                            if (fieldErrors.phone) setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                          }}
                           placeholder="(00) 90000-0000"
                           maxLength={15}
                           className="pl-9 tabular-nums"
@@ -414,15 +417,19 @@ export function PublicBookingClient({
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="pb-cpf">CPF (opcional — para recibo)</Label>
+                      <Label htmlFor="pb-cpf">CPF *</Label>
                       <Input
                         id="pb-cpf"
                         inputMode="numeric"
                         value={cpf}
-                        onChange={(e) => setCpf(masks.cpf(e.target.value))}
+                        onChange={(e) => {
+                          setCpf(masks.cpf(e.target.value));
+                          if (fieldErrors.cpf) setFieldErrors((prev) => ({ ...prev, cpf: undefined }));
+                        }}
                         placeholder="000.000.000-00"
                         maxLength={14}
                         className="tabular-nums"
+                        required
                       />
                       {fieldErrors.cpf?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.cpf[0]}</p>}
                     </div>

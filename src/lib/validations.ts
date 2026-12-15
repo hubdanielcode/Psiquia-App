@@ -544,7 +544,7 @@ export const publicBookingRequestSchema = z
       .max(120, "Nome muito longo.")
       .regex(REGEX.FULL_NAME, "Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."),
     phone: z.string({ required_error: "Informe seu WhatsApp com DDD." }).trim().min(8, "Informe seu WhatsApp com DDD.").max(30),
-    cpf: z.string().trim().max(20).optional().nullable(),
+    cpf: z.string({ required_error: "Informe seu CPF." }).trim().min(1, "Informe seu CPF.").max(20),
     dateFormatted: z
       .string()
       .trim()
@@ -567,7 +567,7 @@ export const publicBookingRequestSchema = z
         message: "Informe um WhatsApp válido com DDD (ex: (00) 90000-0000).",
       });
     }
-    if (data.cpf && data.cpf.length > 0 && !isValidCPF(data.cpf)) {
+    if (!isValidCPF(data.cpf)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["cpf"],

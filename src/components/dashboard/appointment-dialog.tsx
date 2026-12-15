@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Calendar,
   Clock,
@@ -66,7 +67,7 @@ import {
   updateAppointmentAction,
   type AppointmentDTO,
 } from "@/actions/appointments";
-import type { PatientDTO } from "@/actions/patients";
+import { convertAppointmentToPatientAction, type PatientDTO } from "@/actions/patients";
 import type { ClinicalDocumentDTO } from "@/actions/clinical-documents";
 import { ClinicalDocumentDialog } from "@/components/patients/clinical-document-dialog";
 import { DocumentSendDialog } from "@/components/patients/document-send-dialog";
@@ -151,7 +152,9 @@ export function AppointmentDialog({
   onDeleted,
   onDeletedMany,
 }: AppointmentDialogProps) {
+  const router = useRouter();
   const isEditing = Boolean(appointment);
+  const [convertingPatient, setConvertingPatient] = React.useState(false);
 
   const [selectedPatientId, setSelectedPatientId] = React.useState<string>("none");
   const [name, setName] = React.useState("");
@@ -243,6 +246,25 @@ export function AppointmentDialog({
       setNotes("");
     }
   }, [open, appointment, defaultDateIso, defaultHour, defaultMinute, scheduleConfig, whatsappVideoSettings]);
+
+  const handleConvertToPatient = async () => {
+    if (!appointment) return;
+    setConvertingPatient(true);
+    try {
+      const res = await convertAppointmentToPatientAction(appointment.id);
+      if (!res.success || !res.data) {
+        toast.error(res.message);
+        return;
+      }
+      setSelectedPatientId(res.data.id);
+      toast.success(res.message);
+      router.refresh();
+    } catch (error) {
+      toast.error(getFriendlyErrorMessage(error, "Não foi possível converter o paciente agora."));
+    } finally {
+      setConvertingPatient(false);
+    }
+  };
 
   const handleSelectPatient = (patientId: string) => {
     setSelectedPatientId(patientId);
@@ -612,6 +634,26 @@ export function AppointmentDialog({
             );
           })()}
 
+        {isEditing && appointment && !appointment.patientId && selectedPatientId === "none" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#0D9488]/30 bg-[#ECFDFB]/70 px-3.5 py-2.5">
+            <div className="flex items-center gap-2 text-xs text-[#0F1D3A]">
+              <Users className="h-4 w-4 shrink-0 text-[#0D9488]" />
+              <span>Este paciente ainda não está em <strong>Pacientes Cadastrados</strong>.</span>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={convertingPatient}
+              onClick={handleConvertToPatient}
+              className="h-8 gap-1.5 border-[#0D9488]/40 bg-white text-xs font-semibold text-[#0F766E] hover:bg-[#ECFDFB]"
+            >
+              {convertingPatient ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Users className="h-3.5 w-3.5" />}
+              Converter em paciente
+            </Button>
+          </div>
+        )}
+
         {isEditing && appointment && appointment.patientId && isPro && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#005EFF]/20 bg-[#F5F8FD] px-3.5 py-2.5">
             <div className="flex items-center gap-2 text-xs text-[#0F1D3A]">
@@ -697,7 +739,7 @@ export function AppointmentDialog({
                   }
                 }}
                 aria-invalid={Boolean(fieldErrors.name?.[0])}
-                className="pl-9"
+                className="discreet-blur pl-9"
                 maxLength={120}
                 autoFocus={!patients.length}
                 required
@@ -789,7 +831,7 @@ export function AppointmentDialog({
                   placeholder="(00) 90000-0000"
                   value={phone}
                   onChange={(e) => setPhone(masks.phoneNumber(e.target.value))}
-                  className="pl-9 tabular-nums"
+                  className="discreet-blur pl-9 tabular-nums"
                   maxLength={15}
                 />
               </div>
@@ -806,7 +848,7 @@ export function AppointmentDialog({
                   placeholder="200,00"
                   value={priceInput}
                   onChange={(e) => setPriceInput(masks.sessionPrice(e.target.value))}
-                  className="pl-9 tabular-nums"
+                  className="discreet-blur pl-9 tabular-nums"
                   maxLength={14}
                 />
               </div>
@@ -822,6 +864,7 @@ export function AppointmentDialog({
               value={notes}
               onChange={(e) => setNotes(masks.appointmentNotes(e.target.value))}
               maxLength={300}
+              className="discreet-blur"
             />
           </div>
 

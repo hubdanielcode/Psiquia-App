@@ -3,6 +3,7 @@
 import { logSafeError } from "@/lib/log-safe-error";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
@@ -440,6 +441,100 @@ export async function createPatientAction(input: {
         error,
         "Não foi possível cadastrar o paciente agora. Tente novamente."
       ),
+    };
+  }
+}
+
+/**
+ * Converts an existing agenda appointment into a registered Patient (or links to an existing match)
+ * and links all other unlinked sessions for that same patient.
+ */
+export async function convertAppointmentToPatientAction(
+  appointmentId: string,
+): Promise<ActionResult<PatientDTO>> {
+  const userId = await requireUserId();
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  const parsedId = z.string().uuid().safeParse(appointmentId);
+  if (!parsedId.success) {
+    return { success: false, message: "Agendamento inválido." };
+  }
+
+  try {
+    const appt = await prisma.appointment.findFirst({
+      where: { id: parsedId.data, userId },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        priceCents: true,
+        patientId: true,
+        acquisitionSource: true,
+      },
+    });
+
+    if (!appt) {
+      return { success: false, message: "Agendamento não encontrado." };
+    }
+
+    const cleanName = appt.name.trim().replace(/\s+/g, " ");
+    const normPhone = normalizeBrazilWhatsAppPhone(appt.phone);
+    const normName = normalizePatientNameKey(cleanName);
+
+    let patient = appt.patientId
+      ? await prisma.patient.findFirst({ where: { id: appt.patientId, userId } })
+      : null;
+
+    if (!patient) {
+      const existingPatients = await prisma.patient.findMany({ where: { userId } });
+      patient =
+        (normPhone ? existingPatients.find((p) => normalizeBrazilWhatsAppPhone(p.phone) === normPhone) : undefined) ??
+        existingPatients.find((p) => normalizePatientNameKey(p.name) === normName) ??
+        null;
+    }
+
+    if (!patient) {
+      patient = await prisma.patient.create({
+        data: {
+          userId,
+          name: cleanName,
+          phone: appt.phone,
+          defaultPriceCents: appt.priceCents,
+          acquisitionSource: appt.acquisitionSource || "MANUAL",
+        },
+      });
+    }
+
+    await prisma.appointment.update({
+      where: { id: appt.id },
+      data: { patientId: patient.id },
+    });
+
+    await linkUnlinkedAppointmentsToPatient(userId, {
+      id: patient.id,
+      name: patient.name,
+      phone: patient.phone,
+    });
+
+    const [appointmentCount, unpaidCount] = await Promise.all([
+      prisma.appointment.count({ where: { userId, patientId: patient.id } }),
+      prisma.appointment.count({ where: { userId, patientId: patient.id, isPaid: false } }),
+    ]);
+
+    revalidatePath("/pacientes");
+    revalidatePath("/painel");
+    return {
+      success: true,
+      message: `${patient.name} convertido para Pacientes Cadastrados!`,
+      data: serializePatient(patient, { appointmentCount, unpaidCount }),
+    };
+  } catch (error) {
+    logSafeError("convertAppointmentToPatientAction", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível converter o agendamento em paciente agora."),
     };
   }
 }
