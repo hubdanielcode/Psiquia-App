@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CalendarDatePicker } from "@/components/ui/calendar-date-picker";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { formatBRL } from "@/lib/assistant-utils";
 import { isValidCPF } from "@/lib/clinic-utils";
@@ -65,6 +66,11 @@ export function PublicBookingClient({
   const returnPath = srcParam ? `/agendar/${data.slug}?origem=${encodeURIComponent(srcParam)}` : `/agendar/${data.slug}`;
   const signInHref = `/entrar?modo=entrar&proximo=${encodeURIComponent(returnPath)}`;
   const signUpHref = `/entrar?modo=cadastro&proximo=${encodeURIComponent(returnPath)}`;
+
+  const availableDateIsos = React.useMemo(
+    () => new Set(data.availableDays.map((d) => d.isoKey)),
+    [data.availableDays],
+  );
 
   const selectedDay = React.useMemo(() => data.availableDays.find((d) => d.isoKey === selectedDayIso) ?? null, [data.availableDays, selectedDayIso]);
 
@@ -265,57 +271,49 @@ export function PublicBookingClient({
             className="mt-6 space-y-6"
           >
             {/* Step 1: Date & Time */}
-            <div className="rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-6 space-y-5">
-              <div>
-                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#005EFF]">1. Escolha o dia</h2>
-                <div className="mt-3 flex gap-2 overflow-x-auto pb-2">
-                  {data.availableDays.map((day) => {
-                    const active = day.isoKey === selectedDayIso;
-                    return (
-                      <button
-                        key={day.isoKey}
-                        type="button"
-                        onClick={() => handleSelectDay(day.isoKey)}
-                        className={`flex min-w-20 shrink-0 flex-col items-center rounded-xl border px-3 py-2.5 transition-colors cursor-pointer ${
-                          active
-                            ? "border-[#005EFF] bg-[#005EFF] text-[#FFFFFF]"
-                            : "border-[#E5E5E5] bg-[#FFFFFF] text-[#282828] hover:border-[#005EFF]/40"
-                        }`}
-                      >
-                        <span className="text-[11px] font-bold uppercase opacity-80">{day.weekdayShort}</span>
-                        <span className="mt-0.5 text-lg font-extrabold tabular-nums">{day.dayNumber}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {selectedDay && (
+            <div className="rounded-2xl border border-[#E5E5E5] bg-[#FFFFFF] p-6">
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-[296px_minmax(0,1fr)] md:items-start">
                 <div>
-                  <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#005EFF]">
-                    2. Escolha o horário ({selectedDay.dateFormatted})
-                  </h2>
-                  <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
-                    {selectedDay.slots.map((slot) => {
-                      const active = slot.totalMinutes === selectedSlotMin;
-                      return (
-                        <button
-                          key={slot.totalMinutes}
-                          type="button"
-                          onClick={() => setSelectedSlotMin(slot.totalMinutes)}
-                          className={`rounded-xl border px-3 py-2 text-xs font-bold tabular-nums transition-colors cursor-pointer ${
-                            active
-                              ? "border-[#005EFF] bg-[#005EFF] text-[#FFFFFF]"
-                              : "border-[#E5E5E5] bg-[#FFFFFF] text-[#282828] hover:border-[#005EFF]/40 hover:text-[#005EFF]"
-                          }`}
-                        >
-                          {slot.label}
-                        </button>
-                      );
-                    })}
+                  <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#005EFF]">1. Escolha o dia</h2>
+                  <p className="mt-1 text-xs text-[#51607A]">Dias com ponto verde possuem horários livres.</p>
+                  <div className="mt-3">
+                    <CalendarDatePicker
+                      mode="inline"
+                      value={selectedDayIso}
+                      onChange={handleSelectDay}
+                      availableDateIsos={availableDateIsos}
+                      className="shadow-none"
+                    />
                   </div>
                 </div>
-              )}
+
+                {selectedDay && (
+                  <div>
+                    <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#005EFF]">
+                      2. Escolha o horário ({selectedDay.dateFormatted})
+                    </h2>
+                    <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                      {selectedDay.slots.map((slot) => {
+                        const active = slot.totalMinutes === selectedSlotMin;
+                        return (
+                          <button
+                            key={slot.totalMinutes}
+                            type="button"
+                            onClick={() => setSelectedSlotMin(slot.totalMinutes)}
+                            className={`rounded-xl border px-3 py-2 text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                              active
+                                ? "border-[#005EFF] bg-[#005EFF] text-[#FFFFFF]"
+                                : "border-[#E5E5E5] bg-[#FFFFFF] text-[#282828] hover:border-[#005EFF]/40 hover:text-[#005EFF]"
+                            }`}
+                          >
+                            {slot.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Step 2: Patient Info (Requires Authenticated Account) */}

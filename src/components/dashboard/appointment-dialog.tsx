@@ -38,6 +38,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CalendarDatePicker } from "@/components/ui/calendar-date-picker";
 import { formatDateDDMMYY, formatDateISOKeyUTC3, formatHourLabel, getUTC3Parts, isoDateToDDMMYY } from "@/lib/date-utils";
 import { buildWhatsAppUrl, formatCentsForInput, normalizeBrazilWhatsAppPhone, parseBRLInputToCents } from "@/lib/assistant-utils";
 import { isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
@@ -708,17 +709,12 @@ export function AppointmentDialog({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="space-y-1.5 sm:col-span-1">
               <Label htmlFor="appt-date">Data</Label>
-              <div className="relative">
-                <Calendar className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
-                <Input
-                  id="appt-date"
-                  type="date"
-                  value={dateIso}
-                  onChange={(e) => setDateIso(e.target.value)}
-                  className="pl-9 tabular-nums"
-                  required
-                />
-              </div>
+              <CalendarDatePicker
+                id="appt-date"
+                value={dateIso}
+                onChange={setDateIso}
+                ariaInvalid={Boolean(fieldErrors.dateFormatted?.[0])}
+              />
               <p className="text-[11px] font-semibold text-[#005EFF] truncate">{formattedPreview}</p>
               {fieldErrors.dateFormatted?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.dateFormatted[0]}</p>}
             </div>
@@ -1050,48 +1046,52 @@ export function AppointmentDialog({
         </form>
       </DialogContent>
 
-      {isEditing && appointment && appointment.patientId && isPro && (() => {
-        const linkedPatient = patients.find((p) => p.id === appointment.patientId);
-        const startDate = new Date(appointment.date);
-        const endDate = new Date(startDate.getTime() + (appointment.durationMinutes || 50) * 60_000);
-        const startParts = getUTC3Parts(startDate);
-        const endParts = getUTC3Parts(endDate);
-        const startHHMM = `${String(startParts.hour).padStart(2, "0")}:${String(startParts.minute).padStart(2, "0")}`;
-        const endHHMM = `${String(endParts.hour).padStart(2, "0")}:${String(endParts.minute).padStart(2, "0")}`;
+      {isEditing &&
+        appointment &&
+        appointment.patientId &&
+        isPro &&
+        (() => {
+          const linkedPatient = patients.find((p) => p.id === appointment.patientId);
+          const startDate = new Date(appointment.date);
+          const endDate = new Date(startDate.getTime() + (appointment.durationMinutes || 50) * 60_000);
+          const startParts = getUTC3Parts(startDate);
+          const endParts = getUTC3Parts(endDate);
+          const startHHMM = `${String(startParts.hour).padStart(2, "0")}:${String(startParts.minute).padStart(2, "0")}`;
+          const endHHMM = `${String(endParts.hour).padStart(2, "0")}:${String(endParts.minute).padStart(2, "0")}`;
 
-        return (
-          <>
-            <ClinicalDocumentDialog
-              open={docDialogOpen}
-              onOpenChange={setDocDialogOpen}
-              patientId={appointment.patientId}
-              patientName={linkedPatient?.name || appointment.name}
-              appointmentId={appointment.id}
-              defaultSessionDateIso={formatDateISOKeyUTC3(startDate)}
-              defaultStartTime={startHHMM}
-              defaultEndTime={endHHMM}
-              onCreated={(doc, shareUrl, waCloud) => {
-                setCreatedDoc(doc);
-                setCreatedDocShareUrl(shareUrl);
-                setCreatedDocWaCloud(waCloud);
-                setSendDialogOpen(true);
-              }}
-            />
+          return (
+            <>
+              <ClinicalDocumentDialog
+                open={docDialogOpen}
+                onOpenChange={setDocDialogOpen}
+                patientId={appointment.patientId}
+                patientName={linkedPatient?.name || appointment.name}
+                appointmentId={appointment.id}
+                defaultSessionDateIso={formatDateISOKeyUTC3(startDate)}
+                defaultStartTime={startHHMM}
+                defaultEndTime={endHHMM}
+                onCreated={(doc, shareUrl, waCloud) => {
+                  setCreatedDoc(doc);
+                  setCreatedDocShareUrl(shareUrl);
+                  setCreatedDocWaCloud(waCloud);
+                  setSendDialogOpen(true);
+                }}
+              />
 
-            <DocumentSendDialog
-              open={sendDialogOpen}
-              onOpenChange={setSendDialogOpen}
-              document={createdDoc}
-              initialShareUrl={createdDocShareUrl}
-              patientName={linkedPatient?.name || appointment.name}
-              patientPhone={linkedPatient?.phone || appointment.phone}
-              patientEmail={linkedPatient?.email || null}
-              patientHasCpf={Boolean(linkedPatient?.cpf && linkedPatient.cpf.replace(/\D/g, "").length === 11)}
-              whatsappCloudConfigured={createdDocWaCloud}
-            />
-          </>
-        );
-      })()}
+              <DocumentSendDialog
+                open={sendDialogOpen}
+                onOpenChange={setSendDialogOpen}
+                document={createdDoc}
+                initialShareUrl={createdDocShareUrl}
+                patientName={linkedPatient?.name || appointment.name}
+                patientPhone={linkedPatient?.phone || appointment.phone}
+                patientEmail={linkedPatient?.email || null}
+                patientHasCpf={Boolean(linkedPatient?.cpf && linkedPatient.cpf.replace(/\D/g, "").length === 11)}
+                whatsappCloudConfigured={createdDocWaCloud}
+              />
+            </>
+          );
+        })()}
     </Dialog>
   );
 }
