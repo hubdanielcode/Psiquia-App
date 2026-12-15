@@ -48,13 +48,20 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
 
   const rows = await prisma.clinicScheduleConfig.findMany({
     where: {
-      crpCode: { not: null },
-      crpVerificationStatus: { in: ["SUBMITTED", "VERIFIED", "REJECTED"] },
+      OR: [
+        {
+          crpVerificationStatus: { in: ["SUBMITTED", "VERIFIED", "REJECTED"] },
+        },
+        {
+          crpDocumentData: { not: null },
+        },
+      ],
     },
     select: {
       id: true,
       clinicName: true,
       crpCode: true,
+      professionalRegistry: true,
       crpDocumentName: true,
       crpDocumentMimeType: true,
       crpVerificationStatus: true,
@@ -78,17 +85,23 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
     take: 100,
   });
 
-  return rows
-    .filter((row): row is typeof row & { crpCode: string } => Boolean(row.crpCode))
-    .map((row) => ({
+  return rows.map((row) => {
+    const resolvedStatus: CrpVerificationStatus =
+      row.crpVerificationStatus === "VERIFIED" ||
+      row.crpVerificationStatus === "REJECTED" ||
+      row.crpVerificationStatus === "SUBMITTED"
+        ? row.crpVerificationStatus
+        : "SUBMITTED";
+
+    return {
       configId: row.id,
       userName: row.user.name?.trim() || "Sem nome",
       userEmail: row.user.email,
       clinicName: row.clinicName ?? null,
-      crpCode: row.crpCode,
+      crpCode: row.crpCode?.trim() || row.professionalRegistry?.trim() || "Não informado",
       crpDocumentName: row.crpDocumentName ?? null,
       crpDocumentMimeType: row.crpDocumentMimeType ?? null,
-      crpVerificationStatus: row.crpVerificationStatus as CrpVerificationStatus,
+      crpVerificationStatus: resolvedStatus,
       crpRejectionReason: row.crpRejectionReason ?? null,
       crpAiCheckStatus: (row.crpAiCheckStatus as CrpAiCheckStatus | null) ?? null,
       crpAiCheckSummary: row.crpAiCheckSummary ?? null,
@@ -101,7 +114,8 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
           row.stripeConnectPayoutsEnabled,
       ),
       hasProfessionalCpf: Boolean(row.professionalCpf && row.professionalCpf.trim().length === 11),
-    }));
+    };
+  });
 }
 
 /**
@@ -160,6 +174,7 @@ export async function reviewCrpVerificationAction(
       },
     });
 
+    revalidatePath("/admin");
     revalidatePath("/admin/crp");
     revalidatePath("/divulgacao");
     revalidatePath("/psicologos");

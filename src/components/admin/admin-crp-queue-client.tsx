@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import {
   Check,
   CheckCircle2,
@@ -9,6 +10,7 @@ import {
   ExternalLink,
   FileText,
   Loader2,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -37,7 +39,19 @@ interface AdminCrpQueueClientProps {
 }
 
 export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrpQueueClientProps) {
+  const router = useRouter();
   const [items, setItems] = React.useState<AdminCrpSubmissionDTO[]>(initialItems);
+  const [refreshing, setRefreshing] = React.useState(false);
+
+  React.useEffect(() => {
+    setItems(initialItems);
+  }, [initialItems]);
+
+  const handleRefreshQueue = () => {
+    setRefreshing(true);
+    router.refresh();
+    window.setTimeout(() => setRefreshing(false), 600);
+  };
   const [tab, setTab] = React.useState<"SUBMITTED" | "VERIFIED" | "REJECTED">("SUBMITTED");
   const [rejectingId, setRejectingId] = React.useState<string | null>(null);
   const [rejectionReasons, setRejectionReasons] = React.useState<Record<string, string>>({});
@@ -155,20 +169,32 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
           </p>
         </div>
 
-        <Button
-          asChild
-          variant="outline"
-          className="gap-2 rounded-xl border-[#DFE6F2] bg-white text-[#0F1D3A] hover:border-[#005EFF]/40"
-        >
-          <a
-            href="https://cadastro.cfp.org.br/"
-            target="_blank"
-            rel="noopener noreferrer"
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleRefreshQueue}
+            disabled={refreshing}
+            className="gap-2 rounded-xl border-[#DFE6F2] bg-white text-[#0F1D3A] hover:border-[#005EFF]/40"
           >
-            Abrir Cadastro Nacional (CFP)
-            <ExternalLink className="h-4 w-4 text-[#005EFF]" />
-          </a>
-        </Button>
+            <RefreshCw className={`h-4 w-4 text-[#005EFF] ${refreshing ? "animate-spin" : ""}`} />
+            Atualizar fila
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            className="gap-2 rounded-xl border-[#DFE6F2] bg-white text-[#0F1D3A] hover:border-[#005EFF]/40"
+          >
+            <a
+              href="https://cadastro.cfp.org.br/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Abrir Cadastro Nacional (CFP)
+              <ExternalLink className="h-4 w-4 text-[#005EFF]" />
+            </a>
+          </Button>
+        </div>
       </div>
 
       <Tabs

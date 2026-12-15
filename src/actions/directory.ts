@@ -658,17 +658,10 @@ export async function submitCrpVerificationAction(
       };
     }
 
-    const aiCheck = await runCrpDocumentAiPreCheck({
-      userId,
-      documentDataUrl: nextDocumentData,
-      mimeType: nextDocumentMimeType as CrpDocumentMimeType,
-      submittedCrpCode: parsed.data.crpCode,
-      accountName: user?.name ?? null,
-    });
-
     const submittedAt = new Date();
     const formattedRegistry = formatCrpRegistryLabel(parsed.data.crpCode);
 
+    // 1. Persist the CRP submission FIRST so the document is guaranteed to reach /admin even if AI pre-check times out.
     const updated = await prisma.clinicScheduleConfig.upsert({
       where: { userId },
       create: {
@@ -680,8 +673,8 @@ export async function submitCrpVerificationAction(
         crpDocumentMimeType: nextDocumentMimeType,
         crpVerificationStatus: "SUBMITTED",
         crpRejectionReason: null,
-        crpAiCheckStatus: aiCheck.status,
-        crpAiCheckSummary: aiCheck.summary,
+        crpAiCheckStatus: "SKIPPED",
+        crpAiCheckSummary: "Pré-análise por IA em processamento ou aguardando revisão manual.",
         crpSubmittedAt: submittedAt,
         crpVerifiedAt: null,
         directoryListed: false,
@@ -694,19 +687,54 @@ export async function submitCrpVerificationAction(
         crpDocumentMimeType: nextDocumentMimeType,
         crpVerificationStatus: "SUBMITTED",
         crpRejectionReason: null,
-        crpAiCheckStatus: aiCheck.status,
-        crpAiCheckSummary: aiCheck.summary,
+        crpAiCheckStatus: "SKIPPED",
+        crpAiCheckSummary: "Pré-análise por IA em processamento ou aguardando revisão manual.",
         crpSubmittedAt: submittedAt,
         crpVerifiedAt: null,
         directoryListed: false,
       },
       select: {
+        id: true,
         bookingSlug: true,
       },
     });
 
+    // 2. Run best-effort AI pre-check with a strict 8s cap so serverless timeouts never lose the uploaded document.
+    let aiTimeoutId: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const aiCheck = await Promise.race([
+        runCrpDocumentAiPreCheck({
+          userId,
+          documentDataUrl: nextDocumentData,
+          mimeType: nextDocumentMimeType as CrpDocumentMimeType,
+          submittedCrpCode: parsed.data.crpCode,
+          accountName: user?.name ?? null,
+        }),
+        new Promise<null>((resolve) => {
+          aiTimeoutId = setTimeout(() => resolve(null), 8_000);
+        }),
+      ]);
+
+      if (aiCheck) {
+        await prisma.clinicScheduleConfig.update({
+          where: { id: updated.id },
+          data: {
+            crpAiCheckStatus: aiCheck.status,
+            crpAiCheckSummary: aiCheck.summary,
+          },
+        });
+      }
+    } catch (aiError) {
+      logSafeError("submitCrpVerificationAction.aiPreCheck", aiError);
+    } finally {
+      if (aiTimeoutId !== undefined) {
+        clearTimeout(aiTimeoutId);
+      }
+    }
+
     revalidatePath("/divulgacao");
     revalidatePath("/psicologos");
+    revalidatePath("/admin");
     revalidatePath("/admin/crp");
     revalidatePath("/perfil");
     revalidatePath("/fiscal");
