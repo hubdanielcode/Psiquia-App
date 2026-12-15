@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BadgeCheck, Check, Copy, Eye, EyeClosed, Loader2, Lock, Mail, User } from "lucide-react";
+import { AlertTriangle, BadgeCheck, Check, Copy, Eye, EyeClosed, Loader2, Lock, Mail, Phone, User } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import {
 } from "@/actions/auth";
 import { getFriendlyErrorMessage, isNextRedirectError } from "@/lib/friendly-errors";
 import { detectInAppBrowser } from "@/lib/auth-utils";
-import { isValidEmail, isValidFullName } from "@/lib/masks-and-regex";
+import { isValidEmail, isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
 import { isValidCrpCode } from "@/lib/crp-validation";
 import { isValidCPF } from "@/lib/clinic-utils";
 import type { AccountRole } from "@/lib/professional-access";
@@ -46,6 +46,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
   );
   const [crpCode, setCrpCode] = React.useState("");
   const [cpf, setCpf] = React.useState("");
+  const [phone, setPhone] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
@@ -97,11 +98,14 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
     if (mode === "signup" && !isValidFullName(name)) {
       clientErrors.name = ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."];
     }
+    if (mode === "signup" && !isValidCPF(cpf)) {
+      clientErrors.cpf = ["Informe um CPF válido (11 dígitos)."];
+    }
+    if (mode === "signup" && !isValidPhoneBR(phone)) {
+      clientErrors.phone = ["Informe um telefone válido com DDD (ex: (00) 90000-0000)."];
+    }
     if (mode === "signup" && accountType === "PROFESSIONAL" && !isValidCrpCode(crpCode)) {
       clientErrors.crpCode = ["Informe um CRP válido no formato XX/NNNNN (ex.: 06/123456)."];
-    }
-    if (mode === "signup" && accountType === "PROFESSIONAL" && !isValidCPF(cpf)) {
-      clientErrors.cpf = ["Informe um CPF válido (obrigatório para conta de psicólogo)."];
     }
     if (!isValidEmail(email)) {
       clientErrors.email = ["Informe um endereço de e-mail válido."];
@@ -140,12 +144,13 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
       } else {
         const res = await signUpAction({
           name,
+          cpf,
+          phone,
           email,
           password,
           confirmPassword,
           accountType,
           crpCode: accountType === "PROFESSIONAL" ? crpCode : null,
-          cpf: accountType === "PROFESSIONAL" ? cpf : null,
         });
         if (!res.success) {
           setFieldErrors(res.fieldErrors ?? {});
@@ -403,9 +408,64 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                 {fieldErrors.name?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.name[0]}</p>}
               </div>
 
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="signup-cpf">CPF *</Label>
+                  <Input
+                    id="signup-cpf"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="000.000.000-00"
+                    value={cpf}
+                    onChange={(e) => {
+                      const masked = masks.cpf(e.target.value);
+                      setCpf(masked);
+                      if (fieldErrors.cpf && isValidCPF(masked)) {
+                        setFieldErrors((prev) => ({ ...prev, cpf: undefined }));
+                      }
+                    }}
+                    aria-invalid={Boolean(fieldErrors.cpf?.[0])}
+                    className="tabular-nums"
+                    maxLength={14}
+                    required
+                  />
+                  {fieldErrors.cpf?.[0] && (
+                    <p className="text-xs font-medium text-[#C62828]">{fieldErrors.cpf[0]}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="signup-phone">Telefone / WhatsApp *</Label>
+                  <div className="relative">
+                    <Phone className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
+                    <Input
+                      id="signup-phone"
+                      type="tel"
+                      inputMode="tel"
+                      placeholder="(00) 90000-0000"
+                      value={phone}
+                      onChange={(e) => {
+                        const masked = masks.phoneNumber(e.target.value);
+                        setPhone(masked);
+                        if (fieldErrors.phone && isValidPhoneBR(masked)) {
+                          setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                        }
+                      }}
+                      aria-invalid={Boolean(fieldErrors.phone?.[0])}
+                      className="pl-9 tabular-nums"
+                      maxLength={15}
+                      required
+                    />
+                  </div>
+                  {fieldErrors.phone?.[0] && (
+                    <p className="text-xs font-medium text-[#C62828]">{fieldErrors.phone[0]}</p>
+                  )}
+                </div>
+              </div>
+
               {accountType === "PROFESSIONAL" && (
                 <div className="space-y-1.5">
-                  <Label htmlFor="crpCode">Registro CRP (obrigatório para agenda profissional)</Label>
+                  <Label htmlFor="crpCode">Registro CRP *</Label>
                   <div className="relative">
                     <BadgeCheck className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#005EFF]" />
                     <Input
@@ -427,32 +487,6 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                   </div>
                   {fieldErrors.crpCode?.[0] && (
                     <p className="text-xs font-medium text-[#C62828]">{fieldErrors.crpCode[0]}</p>
-                  )}
-                </div>
-              )}
-
-              {accountType === "PROFESSIONAL" && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="professionalCpf">CPF (obrigatório para conta profissional)</Label>
-                  <Input
-                    id="professionalCpf"
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="000.000.000-00"
-                    value={cpf}
-                    onChange={(e) => {
-                      const masked = masks.cpf(e.target.value);
-                      setCpf(masked);
-                      if (fieldErrors.cpf && isValidCPF(masked)) {
-                        setFieldErrors((prev) => ({ ...prev, cpf: undefined }));
-                      }
-                    }}
-                    aria-invalid={Boolean(fieldErrors.cpf?.[0])}
-                    className="tabular-nums"
-                    required
-                  />
-                  {fieldErrors.cpf?.[0] && (
-                    <p className="text-xs font-medium text-[#C62828]">{fieldErrors.cpf[0]}</p>
                   )}
                 </div>
               )}

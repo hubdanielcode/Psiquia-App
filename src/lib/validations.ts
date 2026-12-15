@@ -124,6 +124,21 @@ export const signUpSchema = z
       .min(3, "Informe nome e sobrenome.")
       .max(100, "Nome muito longo.")
       .regex(REGEX.FULL_NAME, "Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."),
+    cpf: z
+      .string({ required_error: "O CPF é obrigatório." })
+      .trim()
+      .min(1, "O CPF é obrigatório.")
+      .refine((value) => isValidCPF(value), "Informe um CPF válido (11 dígitos).")
+      .transform((value) => cleanCPF(value)),
+    phone: z
+      .string({ required_error: "O telefone é obrigatório." })
+      .trim()
+      .min(1, "O telefone é obrigatório.")
+      .max(30, "O telefone deve ter no máximo 30 caracteres.")
+      .refine(
+        (value) => Boolean(normalizeBrazilWhatsAppPhone(value)),
+        "Informe um telefone válido com DDD (ex: (00) 90000-0000).",
+      ),
     email: z
       .string()
       .trim()

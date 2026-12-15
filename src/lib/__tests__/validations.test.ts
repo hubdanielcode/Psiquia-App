@@ -152,8 +152,14 @@ test("signInSchema normalizes email and never applies the sign-up password polic
   assert.equal(signInSchema.safeParse({}).success, false);
 });
 
-test("signUpSchema validates name, email, password limits, and password confirmation", () => {
+test("signUpSchema validates name, cpf, phone, email, password limits, and password confirmation", () => {
+  const validBase = {
+    cpf: "529.982.247-25",
+    phone: "(11) 99999-8888",
+  };
+
   const valid = signUpSchema.safeParse({
+    ...validBase,
     name: "  Dr. João Pedro  ",
     email: "  JOAO@Example.com ",
     password: "Password123!",
@@ -162,12 +168,39 @@ test("signUpSchema validates name, email, password limits, and password confirma
   assert.equal(valid.success, true);
   if (valid.success) {
     assert.equal(valid.data.name, "Dr. João Pedro");
+    assert.equal(valid.data.cpf, "52998224725");
+    assert.equal(valid.data.phone, "(11) 99999-8888");
     assert.equal(valid.data.email, "joao@example.com");
   }
+
+  // Missing or invalid CPF / phone must fail
+  assert.equal(
+    signUpSchema.safeParse({
+      name: "João Pedro",
+      cpf: "",
+      phone: "(11) 99999-8888",
+      email: "joao@example.com",
+      password: "Password123!",
+      confirmPassword: "Password123!",
+    }).success,
+    false
+  );
+  assert.equal(
+    signUpSchema.safeParse({
+      name: "João Pedro",
+      cpf: "529.982.247-25",
+      phone: "",
+      email: "joao@example.com",
+      password: "Password123!",
+      confirmPassword: "Password123!",
+    }).success,
+    false
+  );
 
   // Exact boundary lengths: full name (min 2 words / 100 chars), password 8 & 72 bytes
   assert.equal(
     signUpSchema.safeParse({
+      ...validBase,
       name: "A B",
       email: "ab@example.com",
       password: "Abcdefg1",
@@ -179,6 +212,7 @@ test("signUpSchema validates name, email, password limits, and password confirma
   const maxSignUpName = "Ana Clara Oliveira ".repeat(6).trim().slice(0, 100);
   assert.equal(
     signUpSchema.safeParse({
+      ...validBase,
       name: maxSignUpName,
       email: "max@example.com",
       password: maxPwd,
@@ -191,6 +225,7 @@ test("signUpSchema validates name, email, password limits, and password confirma
   for (const weak of ["Abcdef1", "abcdefg1", "ABCDEFG1", "Abcdefgh"]) {
     assert.equal(
       signUpSchema.safeParse({
+        ...validBase,
         name: "João Silva",
         email: "joao@example.com",
         password: weak,
@@ -204,6 +239,7 @@ test("signUpSchema validates name, email, password limits, and password confirma
   // Name > 100 chars fails
   assert.equal(
     signUpSchema.safeParse({
+      ...validBase,
       name: `${maxSignUpName}a`,
       email: "max@example.com",
       password: "Password123!",
@@ -214,6 +250,7 @@ test("signUpSchema validates name, email, password limits, and password confirma
 
   // Whitespace-padded single word fails after trim
   const shortName = signUpSchema.safeParse({
+    ...validBase,
     name: "  A  ",
     email: "joao@example.com",
     password: "Password123!",
@@ -223,6 +260,7 @@ test("signUpSchema validates name, email, password limits, and password confirma
 
   // Mismatched confirmPassword reports error on confirmPassword field
   const mismatch = signUpSchema.safeParse({
+    ...validBase,
     name: "João Silva",
     email: "joao@example.com",
     password: "Password123!",
@@ -238,6 +276,7 @@ test("signUpSchema validates name, email, password limits, and password confirma
   const longPwd = `A1${"a".repeat(71)}`;
   assert.equal(
     signUpSchema.safeParse({
+      ...validBase,
       name: "João Silva",
       email: "joao@example.com",
       password: longPwd,
@@ -249,6 +288,7 @@ test("signUpSchema validates name, email, password limits, and password confirma
   const accentedLongPwd = `A1${"á".repeat(36)}`;
   assert.equal(
     signUpSchema.safeParse({
+      ...validBase,
       name: "João Silva",
       email: "joao@example.com",
       password: accentedLongPwd,

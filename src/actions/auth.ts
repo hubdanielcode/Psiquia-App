@@ -166,12 +166,13 @@ export async function signInWithCredentialsAction(input: {
  */
 export async function signUpAction(input: {
   name: string;
+  cpf: string;
+  phone: string;
   email: string;
   password: string;
   confirmPassword: string;
   accountType?: AccountRole;
   crpCode?: string | null;
-  cpf?: string | null;
 }): Promise<ActionResult<{ role: AccountRole; requiresEmailVerification: boolean; devVerifyUrl?: string }>> {
   const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) {
@@ -183,12 +184,12 @@ export async function signUpAction(input: {
   }
 
   const role = normalizeAccountRole(input.accountType ?? "PATIENT");
+  const { name, cpf: cleanedCpf, phone, email, password } = parsed.data;
   let normalizedCrp: string | null = null;
-  let cleanedCpf: string | null = null;
   if (role === "PROFESSIONAL") {
     const profParsed = professionalRegistrationSchema.safeParse({
       crpCode: input.crpCode ?? "",
-      cpf: input.cpf ?? "",
+      cpf: cleanedCpf,
     });
     if (!profParsed.success) {
       const profFieldErrors = profParsed.error.flatten().fieldErrors;
@@ -203,10 +204,7 @@ export async function signUpAction(input: {
       };
     }
     normalizedCrp = profParsed.data.crpCode;
-    cleanedCpf = profParsed.data.cpf;
   }
-
-  const { name, email, password } = parsed.data;
 
   const reqHeaders = await headers();
   const ip = getClientIpFromHeaders(reqHeaders);
@@ -235,6 +233,8 @@ export async function signUpAction(input: {
     await prisma.user.create({
       data: {
         name,
+        cpf: cleanedCpf,
+        phone,
         email,
         passwordHash,
         role,

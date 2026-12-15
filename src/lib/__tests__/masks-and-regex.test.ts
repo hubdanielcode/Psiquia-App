@@ -184,6 +184,8 @@ test("centralized regex predicates and Zod schemas reject invalid names, gibberi
     assert.equal(
       signUpSchema.safeParse({
         name: badName,
+        cpf: "529.982.247-25",
+        phone: "(21) 98888-7777",
         email: "dra@clinica.com.br",
         password: "Password123",
         confirmPassword: "Password123",
