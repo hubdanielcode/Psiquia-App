@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 15/12/2026 01:53 | `feat`  | `auth`     | Exige foto/PDF do CRP e da Carteira de Identidade (RG/CNH) no cadastro de psicólogos com revisão no `/admin`      | Concluído |
 | 15/12/2026 01:41 | `feat`  | `admin`    | Lista automaticamente na Moderação CRP todos os psicólogos com CRP do cadastro e permite aprovação direta via CFP | Concluído |
 | 15/12/2026 01:27 | `test`  | `qa`       | Adiciona testes unitários para Modo Discreto, CPF obrigatório no agendamento público, CRP e documentos            | Concluído |
 | 15/12/2026 01:10 | `fix`   | `admin`    | Salva documento CRP antes da pré-análise IA, revalida `/admin` e garante exibição na fila Moderação CRP           | Concluído |
@@ -27,6 +28,17 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-15 01:53 UTC-3] Anexo obrigatório de CRP e Carteira de Identidade no cadastro de psicólogos (`feat` · `auth`)
+
+- **O quê:** Adicionado upload obrigatório da foto/PDF da **Carteira do CRP** e da **Carteira de Identidade (RG ou CNH)** no cadastro de psicólogos, com pré-análise automática por IA no cadastro e visualização segura de ambos os documentos na aba **Moderação CRP** em `/admin`.
+- **Quando:** 15/12/2026 às 01:53 (UTC-3).
+- **Como:**
+  - `prisma/schema.prisma` e `next.config.ts` _(alterados)_ — adicionadas colunas `identityDocumentData`, `identityDocumentName` e `identityDocumentMimeType` em `ClinicScheduleConfig` (`npm run db:generate` executado) e ampliado `serverActions.bodySizeLimit` para `6mb`.
+  - `src/components/auth/auth-form.tsx` e `src/actions/auth.ts` _(alterados)_ — adicionados 2 campos obrigatórios de upload (`JPG/PNG/WebP/PDF`, máx. 2 MB cada com validação de magic bytes), salvamento imediato dos anexos no banco e pré-análise por IA com timeout seguro de `8s` (`clearTimeout`) + `revalidatePath("/admin")`.
+  - `src/app/api/admin/crp/[configId]/route.ts`, `src/actions/admin-crp.ts` e `src/components/admin/admin-crp-queue-client.tsx` _(alterados)_ — suporte a `?doc=identity` para visualizar a identidade, exibição dos botões **Ver CRP** e **Ver Identidade**, e ocultação do selo amarelo `IA: Não analisado` quando não há documento anexado.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (189/189 testes passando, 0 falhas).
+- **Retomada:** Executar `npm run db:push` para aplicar as colunas `identityDocument*` (e `users.cpf`/`users.phone`) no banco PostgreSQL/Supabase.
 
 ### [2026-12-15 01:41 UTC-3] Moderação direta de CRPs informados no cadastro (`feat` · `admin`)
 
