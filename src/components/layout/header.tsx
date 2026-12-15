@@ -46,10 +46,7 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
 
   const isLoggedInPatient = Boolean(user && !canAccessProfessional);
   const visibleNavLinks = isLoggedInPatient
-    ? [
-        { href: "/psicologos", label: "Encontrar Psicólogo" },
-        { href: "/consultas", label: "Minhas Consultas" },
-      ]
+    ? [{ href: "/psicologos", label: "Encontrar Psicólogo" }]
     : NAV_LINKS;
 
   const handleAnchorClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -184,15 +181,25 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
                   )}
                 </Button>
               ) : (
-                // No mobile vertical, o atalho principal já está no menu do usuário
                 <Button
                   asChild
                   size="sm"
-                  className="hidden h-9 px-4 landscape:inline-flex md:inline-flex"
+                  className={
+                    canAccessProfessional
+                      ? "hidden h-9 px-4 landscape:inline-flex md:inline-flex"
+                      : "inline-flex h-9 px-3 sm:px-4"
+                  }
                 >
                   <Link href={canAccessProfessional ? "/painel" : "/consultas"}>
                     <CalendarDays className="h-3.5 w-3.5" />
-                    {canAccessProfessional ? "Abrir Agenda" : "Minhas Consultas"}
+                    {canAccessProfessional ? (
+                      "Abrir Agenda"
+                    ) : (
+                      <>
+                        <span className="hidden sm:inline">Minhas Consultas</span>
+                        <span className="sm:hidden">Consultas</span>
+                      </>
+                    )}
                   </Link>
                 </Button>
               )}
@@ -230,7 +237,7 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  {canAccessProfessional ? (
+                  {canAccessProfessional && (
                     <>
                       <DropdownMenuItem asChild>
                         <Link
@@ -251,16 +258,6 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
                         </Link>
                       </DropdownMenuItem>
                     </>
-                  ) : (
-                    <DropdownMenuItem asChild>
-                      <Link
-                        href="/consultas"
-                        className="w-full"
-                      >
-                        <CalendarDays className="h-4 w-4 text-[#51607A]" />
-                        Minhas Consultas
-                      </Link>
-                    </DropdownMenuItem>
                   )}
                   <DropdownMenuItem asChild>
                     <Link
