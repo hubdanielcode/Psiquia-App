@@ -373,13 +373,15 @@ test("Phase 2 Zod schemas validate happy paths, boundaries, and rejections for b
     assert.equal(pubBooking.data.date.toISOString(), "2026-12-07T18:30:00.000Z");
   }
 
-  // Public booking rejections: bad/placeholder phone, bad CPF, impossible date, out-of-range hour
+  // Public booking rejections: missing/bad CPF, bad/placeholder phone, impossible date, out-of-range hour
   for (const badReq of [
-    { slug: "dra-camila", name: "Rafael", phone: "123", dateFormatted: "07/12/26", hour: 15 },
-    { slug: "dra-camila", name: "Rafael", phone: "(00) 90000-0000", dateFormatted: "07/12/26", hour: 15 },
+    { slug: "dra-camila", name: "Rafael Mendes", phone: "(21) 98888-7777", dateFormatted: "07/12/26", hour: 15 },
+    { slug: "dra-camila", name: "Rafael Mendes", phone: "(21) 98888-7777", cpf: "", dateFormatted: "07/12/26", hour: 15 },
+    { slug: "dra-camila", name: "Rafael", phone: "123", cpf: "529.982.247-25", dateFormatted: "07/12/26", hour: 15 },
+    { slug: "dra-camila", name: "Rafael", phone: "(00) 90000-0000", cpf: "529.982.247-25", dateFormatted: "07/12/26", hour: 15 },
     { slug: "dra-camila", name: "Rafael", phone: "(21) 98888-7777", cpf: "111.111.111-11", dateFormatted: "07/12/26", hour: 15 },
-    { slug: "dra-camila", name: "Rafael", phone: "(21) 98888-7777", dateFormatted: "31/02/26", hour: 15 },
-    { slug: "dra-camila", name: "Rafael", phone: "(21) 98888-7777", dateFormatted: "07/12/26", hour: 23 },
+    { slug: "dra-camila", name: "Rafael", phone: "(21) 98888-7777", cpf: "529.982.247-25", dateFormatted: "31/02/26", hour: 15 },
+    { slug: "dra-camila", name: "Rafael", phone: "(21) 98888-7777", cpf: "529.982.247-25", dateFormatted: "07/12/26", hour: 23 },
   ]) {
     assert.equal(
       publicBookingRequestSchema.safeParse(badReq).success,
