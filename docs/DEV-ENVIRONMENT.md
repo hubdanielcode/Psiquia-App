@@ -6,11 +6,11 @@ Este documento define o ambiente isolado de **Desenvolvimento / Homologação (Q
 
 ## 1. Arquitetura de Ambientes
 
-| Ambiente | Branch Git | Deploy Vercel | Finalidade |
-| :--- | :--- | :--- | :--- |
-| **Produção** | `main` | Production | Usuários reais (`psiquia.com.br` / domínio principal) |
-| **Desenvolvimento / QA** | `develop` | Preview (`develop`) | Testes funcionais, regressão de QA e validação pré-release |
-| **Local** | `develop` ou `feature/*` | `http://localhost:3000` | Desenvolvimento diário (`npm run dev`) |
+| Ambiente | Branch Git | Deploy Vercel | Banco Supabase | Finalidade |
+| :--- | :--- | :--- | :--- | :--- |
+| **Produção** | `main` | Production | `Psiquia` (`abjbexvcmuvcznfydgyy`) | Usuários reais |
+| **Desenvolvimento / QA** | `develop` | `https://psiquia-app-git-develop-daniel-lorenzos-projects.vercel.app` | `Psiquia-Dev` (`cwmgqjupqixzhggozzfb` · `sa-east-1`) | Testes funcionais, regressão de QA e validação pré-release |
+| **Local** | `develop` ou `feature/*` | `http://localhost:3000` | `.env` local | Desenvolvimento diário (`npm run dev`) |
 
 ### Fluxo de trabalho recomendado
 1. Toda alteração ou correção vai primeiro para a branch **`develop`** (ou uma branch `feature/...` com PR para `develop`).
@@ -20,37 +20,22 @@ Este documento define o ambiente isolado de **Desenvolvimento / Homologação (Q
 
 ---
 
-## 2. Isolamento de Dados (Importante para QA)
+## 2. Isolamento de Dados (Configurado para QA)
 
-> **Atenção:** Por padrão, variáveis criadas com target `Production + Preview` na Vercel são compartilhadas entre `main` e `develop`. Para garantir que os testes de QA **nunca criem pacientes, agendamentos ou cobranças no banco de Produção**, configure os itens abaixo **exclusivamente no target `Preview`** (ou scoped para a branch `develop`) na Vercel (`psiquia-app → Settings → Environment Variables`):
+O ambiente **Preview (`develop`)** na Vercel já está isolado da Produção com:
+- **Banco de dados dedicado:** projeto Supabase **`Psiquia-Dev`** (`cwmgqjupqixzhggozzfb`, região `sa-east-1`, 18 tabelas Prisma aplicadas + RLS lockdown ativo), conectado via `DATABASE_URL` e `DIRECT_URL` exclusivos no target **`Preview`** (Produção permanece isolada no target `Production`).
+- **URL dedicada:** `NEXT_PUBLIC_APP_URL` e `AUTH_URL` exclusivos no target **`Preview`** apontando para `https://psiquia-app-git-develop-daniel-lorenzos-projects.vercel.app`.
 
-| Variável (Target: `Preview` / `develop`) | O que configurar |
-| :--- | :--- |
-| `DATABASE_URL` | Connection string (pooler) de um projeto Supabase separado (`Psiquia-Dev`) |
-| `DIRECT_URL` | Connection string direta do projeto `Psiquia-Dev` |
-| `NEXT_PUBLIC_APP_URL` | URL fixa de Preview da branch `develop` na Vercel |
-| `AUTH_URL` | Mesma URL fixa de Preview da branch `develop` na Vercel |
-| `STRIPE_SECRET_KEY` | Chave **Test Mode** (`sk_test_...`) do Stripe |
-| `STRIPE_WEBHOOK_SECRET` | Secret do webhook apontando para a URL `develop` (`/api/stripe/webhook`) |
-| `STRIPE_PRICE_ID_PRO_MONTHLY` / `YEARLY` | Price IDs criados no Stripe **Test Mode** |
-| `STRIPE_PRICE_ID_ULTRA_MONTHLY` / `YEARLY` | Price IDs criados no Stripe **Test Mode** |
-| `RESEND_API_KEY` & `EMAIL_FROM` | Chave Resend + remetente verificado para testar verificação de e-mail e recuperação de senha |
-| `ADMIN_EMAILS` | E-mails de quem fará moderação de CRP e testes de Admin no QA |
-
-### Checklist de configuração externa para o ambiente `develop`
-1. **Supabase (`Psiquia-Dev`):**
-   - Criar projeto separado `Psiquia-Dev` no Supabase (plano Free suporta até 2 projetos ativos).
-   - Aplicar o schema e o lockdown RLS no banco de Dev:
-     ```bash
-     npx prisma db push
-     ```
-     e executar `prisma/rls-lockdown.sql` no SQL Editor do projeto `Psiquia-Dev`.
-2. **Google Cloud Console (OAuth Login + Google Calendar):**
+### Itens externos opcionais (Google Cloud Console / Stripe / Resend)
+1. **Google Cloud Console (para Login com Google e Google Calendar no link `develop`):**
    - Adicionar em **Authorized redirect URIs**:
-     - `https://<URL-DEVELOP>/api/auth/callback/google`
-     - `https://<URL-DEVELOP>/api/integrations/google/callback`
-3. **Stripe (Modo Teste):**
-   - Usar cartões de teste oficiais do Stripe (ex.: `4242 4242 4242 4242`) nos testes de assinatura Pro/Ultra e Marketplace.
+     - `https://psiquia-app-git-develop-daniel-lorenzos-projects.vercel.app/api/auth/callback/google`
+     - `https://psiquia-app-git-develop-daniel-lorenzos-projects.vercel.app/api/integrations/google/callback`
+2. **Vercel Deployment Protection (se o QA não tiver conta Vercel):**
+   - Em **Vercel → `psiquia-app` → Settings → Deployment Protection**, você pode liberar o acesso ao Preview ou gerar um link de compartilhamento com bypass.
+3. **Stripe (Modo Teste) & Resend:**
+   - Para testar checkout sem cobrança real no `develop`, configure `STRIPE_SECRET_KEY` (`sk_test_...`) e Price IDs de teste apenas no target **`Preview`**.
+   - Para testar e-mails de confirmação/redefinição, adicione `RESEND_API_KEY` e `EMAIL_FROM` (com domínio verificado no Resend).
 
 ---
 

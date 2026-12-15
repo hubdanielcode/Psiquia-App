@@ -5,7 +5,7 @@
 | **Produto** | Psiquia — Plataforma Clínica e Vitrine de Psicólogos Verificados |
 | **Versão do Documento** | 1.0 |
 | **Data** | 15/12/2026 |
-| **Ambiente de Testes (QA)** | Branch `develop` (Preview Vercel) / Local `http://localhost:3000` |
+| **Ambiente de Testes (QA)** | https://psiquia-app-git-develop-daniel-lorenzos-projects.vercel.app (Branch `develop` · Banco isolado `Psiquia-Dev`) |
 | **Fuso Horário Oficial** | Brasília (`UTC-3`) — formato de data `DD/MM/AA` |
 | **Moeda** | Real Brasileiro (`BRL` — `R$ 0,00`) |
 | **Idioma da Interface** | Português do Brasil (`PT-BR`) |

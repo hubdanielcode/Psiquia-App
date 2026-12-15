@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 15/12/2026 16:33 | `infra` | `qa`       | Provisiona banco isolado `Psiquia-Dev` (Supabase `sa-east-1`, 18 tabelas + RLS) e configura `Preview` na Vercel   | Concluído |
 | 15/12/2026 16:18 | `feat`  | `admin`    | Libera acesso total ao `/admin`, APIs admin e link no header imediatamente ao atribuir a role `Admin` no site      | Concluído |
 | 15/12/2026 16:08 | `docs`  | `qa`       | Cria ambiente de desenvolvimento (`develop` + guia `docs/DEV-ENVIRONMENT.md`) e documento oficial de User Stories (`docs/QA-USER-STORIES.md`) | Concluído |
 | 15/12/2026 15:35 | `fix`   | `billing`  | Aplica taxa de 15% na indicação para Ultra/Admin e substitui termo interno "Fiscal" nas mensagens de documentos   | Concluído |
@@ -35,6 +36,16 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-15 16:33 UTC-3] Provisionamento do banco isolado `Psiquia-Dev` e env vars de Preview na Vercel (`infra` · `qa`)
+
+- **O quê:** Criado projeto Supabase dedicado **`Psiquia-Dev`** (`cwmgqjupqixzhggozzfb`, `sa-east-1`) com todas as 18 tabelas Prisma + RLS lockdown aplicados, e isoladas as variáveis `DATABASE_URL`, `DIRECT_URL`, `NEXT_PUBLIC_APP_URL` e `AUTH_URL` na Vercel para que `Preview` (`develop`) use exclusivamente o ambiente de QA sem tocar em Produção (`main`).
+- **Quando:** 15/12/2026 às 16:33 (UTC-3) · branch `develop`.
+- **Como:**
+  - Supabase `Psiquia-Dev` (`cwmgqjupqixzhggozzfb`) — aplicadas migrations `init_psiquia_schema` e `apply_rls_lockdown` + role dedicada `psiquia_dev_app` (`BYPASSRLS`) validada via pooler `aws-1-sa-east-1.pooler.supabase.com` (`:6543` e `:5432`).
+  - Vercel (`psiquia-app`) — `DATABASE_URL`, `DIRECT_URL`, `NEXT_PUBLIC_APP_URL` e `AUTH_URL` de Produção restritas a `target=["production"]`; novas variáveis criadas em `target=["preview"]` apontando para `Psiquia-Dev` e `https://psiquia-app-git-develop-daniel-lorenzos-projects.vercel.app`.
+  - `docs/DEV-ENVIRONMENT.md` e `docs/QA-USER-STORIES.md` _(alterados)_ — documentada a URL oficial de QA e o banco isolado `Psiquia-Dev`.
+- **Resultado:** `Concluído` — ambiente `develop` isolado e redeploy disparado na Vercel.
 
 ### [2026-12-15 16:18 UTC-3] Role `Admin` concede acesso completo ao `/admin` sem precisar editar `ADMIN_EMAILS` (`feat` · `admin`)
 
