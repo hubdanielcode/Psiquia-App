@@ -362,7 +362,7 @@ export function PricingSection({
                   key={feature}
                   className="flex items-start gap-2.5 text-[13.5px] leading-snug text-[#0F1D3A]"
                 >
-                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#EBF3FF] text-[#005EFF]">
+                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#ECFDFB] text-[#0D9488]">
                     <Check
                       className="h-3 w-3"
                       strokeWidth={2.5}

@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora (UTC-3) | Tipo    | Escopo    | Resumo                                                                                                    | Status    |
 | :---------------- | :------ | :-------- | :-------------------------------------------------------------------------------------------------------- | :-------- |
+| 14/12/2026 21:14  | `style` | `billing` | Padroniza bulletpoints (`Check`) do Psiquia Ultra no mesmo verde-água (`#0D9488`) dos demais planos       | Concluído |
 | 14/12/2026 21:06  | `style` | `billing` | Troca dos tons roxos (`indigo`) do card Psiquia Ultra para o azul oficial da marca (`#005EFF`)            | Concluído |
 | 14/12/2026 20:55  | `fix`   | `navbar`  | Mantém links de âncora na landing page (`/`) com scroll suave até a seção correspondente                  | Concluído |
 | 14/12/2026 20:51  | `fix`   | `copilot` | Endurecimento do gravador de voz pós code review (cancelamento, throttle 75ms, `onerror` e deps estáveis) | Concluído |
@@ -19,6 +20,14 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-14 21:14 UTC-3] Padronização dos bulletpoints do card Psiquia Ultra (`style` · `billing`)
+
+- **O quê:** Alterada a cor dos ícones `Check` (bulletpoints) do card **Psiquia Ultra** para o mesmo verde-água (`bg-[#ECFDFB] text-[#0D9488]`) usado nos cards Gratuito e Psiquia Pro.
+- **Quando:** 14/12/2026 às 21:14 (UTC-3).
+- **Como:**
+  - `src/components/billing/pricing-section.tsx` _(alterado)_ — trocado `bg-[#EBF3FF] text-[#005EFF]` por `bg-[#ECFDFB] text-[#0D9488]` nos itens da lista de recursos do Psiquia Ultra.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
 
 ### [2026-12-14 21:06 UTC-3] Remoção dos tons roxos (`indigo`) no card Psiquia Ultra (`style` · `billing`)
 
