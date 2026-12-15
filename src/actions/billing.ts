@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
+import { isAdminEmail } from "@/lib/admin-auth";
+import { isAdminAccount } from "@/lib/professional-access";
 import {
   FREE_APPOINTMENT_LIMIT,
   canCreateAppointment,
@@ -64,13 +66,15 @@ function isRealStripeCustomerId(id?: string | null): id is string {
 }
 
 export async function getBillingSummaryForUserId(userId: string): Promise<BillingSummaryDTO> {
-  const [subscription, appointmentCount] = await Promise.all([
+  const [subscription, appointmentCount, user] = await Promise.all([
     prisma.subscription.findUnique({ where: { userId } }),
     prisma.appointment.count({ where: { userId } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { role: true, email: true } }),
   ]);
 
-  const status = parseStoredStatus(subscription?.status);
-  const plan: PlanTier = resolveActivePlan(subscription);
+  const isAdmin = isAdminAccount({ role: user?.role, isAdmin: isAdminEmail(user?.email) });
+  const status: SubscriptionStatus = isAdmin ? "ACTIVE" : parseStoredStatus(subscription?.status);
+  const plan: PlanTier = isAdmin ? "ULTRA" : resolveActivePlan(subscription);
   const isPro = plan !== "FREE";
   const isUltra = plan === "ULTRA";
 

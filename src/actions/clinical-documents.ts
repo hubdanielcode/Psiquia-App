@@ -78,12 +78,14 @@ async function requireProUserId(): Promise<{ ok: true; userId: string } | { ok: 
     return profCheck;
   }
 
-  const sub = await prisma.subscription.findUnique({ where: { userId: profCheck.userId } });
-  if (!isProSubscription(sub)) {
-    return {
-      ok: false,
-      message: "A emissão e envio de Documentos Psicológicos é exclusiva do Psiquia Pro.",
-    };
+  if (!profCheck.isAdmin) {
+    const sub = await prisma.subscription.findUnique({ where: { userId: profCheck.userId } });
+    if (!isProSubscription(sub)) {
+      return {
+        ok: false,
+        message: "A emissão e envio de Documentos Psicológicos é exclusiva do Psiquia Pro.",
+      };
+    }
   }
 
   return { ok: true, userId: profCheck.userId };

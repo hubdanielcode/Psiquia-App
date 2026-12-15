@@ -29,8 +29,8 @@ export type AdminToggleDirectoryInput = z.infer<typeof adminToggleDirectorySchem
 
 export const adminUpdateUserRoleSchema = z.object({
   userId: z.string().uuid("Identificador de usuário inválido."),
-  role: z.enum(["PATIENT", "PROFESSIONAL"], {
-    errorMap: () => ({ message: "Selecione um perfil válido (Paciente ou Psicólogo)." }),
+  role: z.enum(["PATIENT", "PROFESSIONAL", "ADMIN"], {
+    errorMap: () => ({ message: "Selecione um perfil válido (Admin, Psicólogo ou Paciente)." }),
   }),
   crpCode: z.string().trim().max(24).optional().nullable(),
 });

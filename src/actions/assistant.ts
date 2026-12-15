@@ -5,7 +5,7 @@ import { logSafeError } from "@/lib/log-safe-error";
 import { GoogleGenAI } from "@google/genai";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { requireProfessionalActionContext } from "@/lib/professional-access.server";
+import { getCurrentUserAccessContext, requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { isUltraSubscription } from "@/lib/billing";
 import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
 import { addDaysUTC3, formatDateDDMMYY, formatHourUTC3, getUTC3Parts } from "@/lib/date-utils";
@@ -144,8 +144,11 @@ async function executeCopilotTurn(
     };
   }
 
-  const subscription = await prisma.subscription.findUnique({ where: { userId } });
-  if (!isUltraSubscription(subscription)) {
+  const [subscription, access] = await Promise.all([
+    prisma.subscription.findUnique({ where: { userId } }),
+    getCurrentUserAccessContext(),
+  ]);
+  if (!access?.isAdmin && !isUltraSubscription(subscription)) {
     return {
       success: false,
       message: "O Copiloto IA é exclusivo para assinantes do Psiquia Ultra.",

@@ -368,10 +368,11 @@ export async function createAppointmentAction(input: {
   whatsappCallLink?: string | null;
   usePackageCredit?: boolean;
 }): Promise<ActionResult<AppointmentDTO>> {
-  const userId = await requireUserId();
-  if (!userId) {
-    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) {
+    return { success: false, message: profCheck.message };
   }
+  const userId = profCheck.userId;
 
   const parsed = flexibleAppointmentInputSchema.safeParse(input);
   if (!parsed.success) {
@@ -388,7 +389,7 @@ export async function createAppointmentAction(input: {
       loadUserScheduleGuard(userId),
     ]);
 
-    const isPro = isProSubscription(subscription);
+    const isPro = profCheck.isAdmin || isProSubscription(subscription);
     const effectiveDuration =
       input.durationMinutes !== undefined
         ? parsed.data.durationMinutes
@@ -554,7 +555,8 @@ export async function createAppointmentSeriesAction(input: {
 
   try {
     const [subscription, scheduleGuard] = await Promise.all([prisma.subscription.findUnique({ where: { userId } }), loadUserScheduleGuard(userId)]);
-    if (!isProSubscription(subscription)) {
+    const access = await requireProfessionalActionContext();
+    if (!access.ok || (!access.isAdmin && !isProSubscription(subscription))) {
       return {
         success: false,
         message: "Séries recorrentes (semanais e quinzenais) são exclusivas do Psiquia Pro.",

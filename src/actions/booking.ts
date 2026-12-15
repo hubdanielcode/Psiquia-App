@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { isAdminEmail } from "@/lib/admin-auth";
+import { isAdminAccount } from "@/lib/professional-access";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { getMarketplaceCommissionPercent, isProSubscription } from "@/lib/billing";
 import { checkDistributedRateLimit, formatRateLimitMessage, getClientIpFromHeaders } from "@/lib/rate-limit";
@@ -154,7 +156,7 @@ export async function updateBookingAndFiscalProfileAction(input: BookingAndFisca
   }
 
   try {
-    if (parsed.data.bookingEnabled) {
+    if (parsed.data.bookingEnabled && !profCheck.isAdmin) {
       const sub = await prisma.subscription.findUnique({ where: { userId } });
       if (!isProSubscription(sub)) {
         return {
@@ -261,6 +263,8 @@ export async function getPublicBookingPageData(rawSlug: string): Promise<PublicB
         select: {
           id: true,
           name: true,
+          email: true,
+          role: true,
           image: true,
           subscription: true,
           blockedSlots: true,
@@ -270,7 +274,11 @@ export async function getPublicBookingPageData(rawSlug: string): Promise<PublicB
   });
 
   if (!configRow || !configRow.bookingEnabled) return null;
-  if (!isProSubscription(configRow.user.subscription)) return null;
+  const ownerIsAdmin = isAdminAccount({
+    role: configRow.user.role,
+    isAdmin: isAdminEmail(configRow.user.email),
+  });
+  if (!ownerIsAdmin && !isProSubscription(configRow.user.subscription)) return null;
 
   const now = new Date();
   const rangeEnd = addDaysUTC3(now, 16);
@@ -435,6 +443,8 @@ export async function createPublicBookingAction(input: {
           select: {
             id: true,
             name: true,
+            email: true,
+            role: true,
             subscription: true,
             blockedSlots: true,
           },
@@ -442,7 +452,18 @@ export async function createPublicBookingAction(input: {
       },
     });
 
-    if (!configRow || !configRow.bookingEnabled || !isProSubscription(configRow.user.subscription)) {
+    const ownerIsAdmin = configRow
+      ? isAdminAccount({
+          role: configRow.user.role,
+          isAdmin: isAdminEmail(configRow.user.email),
+        })
+      : false;
+
+    if (
+      !configRow ||
+      !configRow.bookingEnabled ||
+      (!ownerIsAdmin && !isProSubscription(configRow.user.subscription))
+    ) {
       return {
         success: false,
         message: "Este link de agendamento não está disponível no momento.",

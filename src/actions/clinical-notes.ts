@@ -30,12 +30,14 @@ async function requireProUserId(): Promise<{ ok: true; userId: string } | { ok: 
     return profCheck;
   }
 
-  const sub = await prisma.subscription.findUnique({ where: { userId: profCheck.userId } });
-  if (!isProSubscription(sub)) {
-    return {
-      ok: false,
-      message: "O Prontuário Criptografado é exclusivo para assinantes Psiquia Pro.",
-    };
+  if (!profCheck.isAdmin) {
+    const sub = await prisma.subscription.findUnique({ where: { userId: profCheck.userId } });
+    if (!isProSubscription(sub)) {
+      return {
+        ok: false,
+        message: "O Prontuário Criptografado é exclusivo para assinantes Psiquia Pro.",
+      };
+    }
   }
 
   return { ok: true, userId: profCheck.userId };

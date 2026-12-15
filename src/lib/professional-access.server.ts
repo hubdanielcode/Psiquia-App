@@ -3,9 +3,11 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { isAdminEmail } from "@/lib/admin-auth";
 import {
   canAccessProfessionalWorkspace,
   hasValidProfessionalCrp,
+  isAdminAccount,
   normalizeAccountRole,
   type AccountRole,
 } from "@/lib/professional-access";
@@ -16,13 +18,14 @@ export interface CurrentUserAccessContext {
   email: string;
   image: string | null;
   role: AccountRole;
+  isAdmin: boolean;
   hasValidCrp: boolean;
   canAccessProfessional: boolean;
   crpCode: string | null;
 }
 
 /**
- * Reads the current authenticated user's account role and CRP status.
+ * Reads the current authenticated user's account role, admin flag, and CRP status.
  */
 export const getCurrentUserAccessContext = cache(async (): Promise<CurrentUserAccessContext | null> => {
   const session = await auth();
@@ -48,10 +51,12 @@ export const getCurrentUserAccessContext = cache(async (): Promise<CurrentUserAc
 
   if (!user) return null;
 
-  const role = normalizeAccountRole(user.role);
+  const isAdmin = isAdminAccount({ role: user.role, isAdmin: isAdminEmail(user.email) });
+  const role: AccountRole = isAdmin ? "ADMIN" : normalizeAccountRole(user.role);
   const hasValidCrp = hasValidProfessionalCrp(user.scheduleConfig);
   const canAccessProfessional = canAccessProfessionalWorkspace({
     role,
+    isAdmin,
     crpCode: user.scheduleConfig?.crpCode,
     professionalRegistry: user.scheduleConfig?.professionalRegistry,
   });
@@ -62,6 +67,7 @@ export const getCurrentUserAccessContext = cache(async (): Promise<CurrentUserAc
     email: user.email,
     image: user.image,
     role,
+    isAdmin,
     hasValidCrp,
     canAccessProfessional,
     crpCode: user.scheduleConfig?.crpCode ?? null,
@@ -69,15 +75,10 @@ export const getCurrentUserAccessContext = cache(async (): Promise<CurrentUserAc
 });
 
 /**
- * Enforces professional access (role = PROFESSIONAL + valid CRP) on clinic workspace routes.
- * Redirects unauthenticated visitors to `/entrar` and non-CRP / patient accounts to `/minhas-consultas`.
- */
-/**
- * Enforces professional access (role = PROFESSIONAL + valid CRP) inside Server Actions
- * without throwing a Next.js redirect.
+ * Enforces professional (or Admin) access inside Server Actions without throwing a Next.js redirect.
  */
 export async function requireProfessionalActionContext(): Promise<
-  { ok: true; userId: string } | { ok: false; message: string }
+  { ok: true; userId: string; isAdmin: boolean } | { ok: false; message: string }
 > {
   const ctx = await getCurrentUserAccessContext();
   if (!ctx) {
@@ -89,7 +90,7 @@ export async function requireProfessionalActionContext(): Promise<
       message: "Recurso exclusivo para psicólogos com CRP cadastrado.",
     };
   }
-  return { ok: true, userId: ctx.userId };
+  return { ok: true, userId: ctx.userId, isAdmin: ctx.isAdmin };
 }
 
 export async function requireProfessionalWorkspaceAccess(): Promise<CurrentUserAccessContext> {

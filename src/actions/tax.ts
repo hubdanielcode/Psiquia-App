@@ -3,6 +3,7 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
+import { getCurrentUserAccessContext } from "@/lib/professional-access.server";
 import { logSafeError } from "@/lib/log-safe-error";
 import type { BookingAndFiscalProfileDTO } from "@/actions/booking";
 
@@ -57,7 +58,8 @@ export async function getFiscalPageDataForCurrentUser(): Promise<FiscalPageDataD
     }
   })();
 
-  const isPro = isProSubscription(subscription);
+  const access = await getCurrentUserAccessContext();
+  const isPro = Boolean(access?.isAdmin) || isProSubscription(subscription);
 
   return {
     isPro,

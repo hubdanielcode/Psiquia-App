@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 15/12/2026 02:10 | `feat`  | `admin`    | Cria perfil/tag `Admin` com acesso completo Psiquia Ultra e recursos de psicólogo sem CRP, isolado por conta      | Concluído |
 | 15/12/2026 01:53 | `feat`  | `auth`     | Exige foto/PDF do CRP e da Carteira de Identidade (RG/CNH) no cadastro de psicólogos com revisão no `/admin`      | Concluído |
 | 15/12/2026 01:41 | `feat`  | `admin`    | Lista automaticamente na Moderação CRP todos os psicólogos com CRP do cadastro e permite aprovação direta via CFP | Concluído |
 | 15/12/2026 01:27 | `test`  | `qa`       | Adiciona testes unitários para Modo Discreto, CPF obrigatório no agendamento público, CRP e documentos            | Concluído |
@@ -28,6 +29,15 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-15 02:10 UTC-3] Perfil e tag `Admin` com acesso completo Ultra sem CRP (`feat` · `admin`)
+
+- **O quê:** Adicionado o papel/tag **`Admin`** (junto a `Paciente` e `Psicólogo`), liberando acesso total a todas as funcionalidades do plano **Psiquia Ultra** e à área profissional (agenda, pacientes, prontuário, documentos, fiscal, link público `/agendar/[slug]`, integrações e Vitrine) mesmo sem CRP cadastrado, mantendo isolamento estrito de dados por `userId` (admins não visualizam dados clínicos de outros psicólogos e o painel `/admin` permanece restrito a `ADMIN_EMAILS`).
+- **Quando:** 15/12/2026 às 02:10 (UTC-3).
+- **Onde:** `src/lib/professional-access.ts`, `src/lib/professional-access.server.ts`, `src/lib/admin-validations.ts`, `src/actions/admin.ts`, `src/actions/billing.ts`, `src/actions/appointments.ts`, `src/actions/assistant.ts`, `src/actions/booking.ts`, `src/actions/clinical-documents.ts`, `src/actions/clinical-notes.ts`, `src/actions/directory.ts`, `src/actions/integrations.ts`, `src/actions/profile.ts`, `src/actions/tax.ts`, `src/components/admin/admin-hub-client.tsx`, `src/components/profile/profile-hub-client.tsx`, `src/lib/__tests__/privacy-and-qa-fixes.test.ts`.
+- **Por quê:** Permitir que administradores testem e utilizem todas as funcionalidades da plataforma (incluindo Ultra e Vitrine) sem precisar cadastrar CRP e sem quebrar o isolamento de dados clínicos de outros psicólogos.
+- **Verificação:** `npm run typecheck` e `npm test` (`190/190` testes passando).
+- **Status:** Concluído.
 
 ### [2026-12-15 01:53 UTC-3] Anexo obrigatório de CRP e Carteira de Identidade no cadastro de psicólogos (`feat` · `auth`)
 

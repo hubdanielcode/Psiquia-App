@@ -21,7 +21,12 @@ import { formatCrpRegistryLabel, normalizeCrpCode } from "@/lib/crp-validation";
 import type { PlatformAnalyticsInput } from "@/lib/analytics-utils";
 import { resolveUsdToBrlRate } from "@/lib/ai-pricing";
 import { isProSubscription, resolveActivePlan } from "@/lib/billing";
-import { canAccessProfessionalWorkspace, hasValidProfessionalCrp, type AccountRole } from "@/lib/professional-access";
+import {
+  canAccessProfessionalWorkspace,
+  hasValidProfessionalCrp,
+  isAdminAccount,
+  type AccountRole,
+} from "@/lib/professional-access";
 import { addDaysUTC3 } from "@/lib/date-utils";
 import type { LeadStatus } from "@/lib/directory-utils";
 import { isServerGeminiConfigured } from "@/lib/gemini-env";
@@ -283,11 +288,13 @@ export async function getAdminHubDataForCurrentUser(): Promise<AdminHubDataDTO |
 
   const users: AdminUserRowDTO[] = usersRaw.map((u) => {
     const sub = u.subscription;
-    const activePlan = resolveActivePlan(sub, now);
+    const isAdmin = isAdminAccount({ role: u.role, isAdmin: isAdminEmail(u.email) });
+    const activePlan = isAdmin ? "ULTRA" : resolveActivePlan(sub, now);
     const isPro = activePlan !== "FREE";
     const isUltra = activePlan === "ULTRA";
     const isPsychologist = canAccessProfessionalWorkspace({
       role: u.role,
+      isAdmin,
       crpCode: u.scheduleConfig?.crpCode,
       professionalRegistry: u.scheduleConfig?.professionalRegistry,
     });
@@ -296,7 +303,7 @@ export async function getAdminHubDataForCurrentUser(): Promise<AdminHubDataDTO |
       id: u.id,
       name: u.name?.trim() || "Sem nome",
       email: u.email,
-      role: isPsychologist ? "PROFESSIONAL" : "PATIENT",
+      role: isAdmin ? "ADMIN" : isPsychologist ? "PROFESSIONAL" : "PATIENT",
       createdAtIso: u.created_at.toISOString(),
       plan: activePlan,
       subscriptionStatus: sub?.status ?? "INACTIVE",
@@ -550,6 +557,27 @@ export async function adminUpdateUserRoleAction(
 
     if (!targetUser) {
       return { success: false, message: "Usuário não encontrado." };
+    }
+
+    if (parsed.data.role === "ADMIN") {
+      await prisma.user.update({
+        where: { id: parsed.data.userId },
+        data: { role: "ADMIN" },
+      });
+
+      revalidatePath("/admin");
+      revalidatePath("/painel");
+      revalidatePath("/perfil");
+      revalidatePath("/pacientes");
+      revalidatePath("/fiscal");
+      revalidatePath("/integracoes");
+      revalidatePath("/divulgacao");
+
+      return {
+        success: true,
+        message: "Perfil atualizado para Admin (acesso total + Ultra, sem exigir CRP).",
+        data: { role: "ADMIN", crpCode: targetUser.scheduleConfig?.crpCode ?? null },
+      };
     }
 
     if (parsed.data.role === "PROFESSIONAL") {

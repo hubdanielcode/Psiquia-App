@@ -74,8 +74,9 @@ async function requireUserId(): Promise<string | null> {
  * @returns The overview, or `null` when there is no session.
  */
 export async function getIntegrationsOverview(): Promise<IntegrationsOverviewDTO | null> {
-  const userId = await requireUserId();
-  if (!userId) return null;
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) return null;
+  const userId = profCheck.userId;
 
   const [subscription, scheduleConfig, googleIntegration, recentLogRows] = await Promise.all([
     prisma.subscription.findUnique({ where: { userId } }),
@@ -96,8 +97,8 @@ export async function getIntegrationsOverview(): Promise<IntegrationsOverviewDTO
   const appBaseUrl = getAppBaseUrl();
 
   return {
-    isPro: isProSubscription(subscription),
-    isUltra: isUltraSubscription(subscription),
+    isPro: profCheck.isAdmin || isProSubscription(subscription),
+    isUltra: profCheck.isAdmin || isUltraSubscription(subscription),
     appBaseUrl,
     whatsapp: {
       cloudApiConfigured: isWhatsAppCloudConfigured(),
@@ -158,10 +159,11 @@ export async function updateWhatsAppAutomationSettingsAction(input: {
     defaultCallLink: string | null;
   }>
 > {
-  const userId = await requireUserId();
-  if (!userId) {
-    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) {
+    return { success: false, message: profCheck.message };
   }
+  const userId = profCheck.userId;
 
   const parsed = whatsappSettingsSchema.safeParse(input);
   if (!parsed.success) {
@@ -176,7 +178,7 @@ export async function updateWhatsAppAutomationSettingsAction(input: {
     const subscription = await prisma.subscription.findUnique({
       where: { userId },
     });
-    if (!isUltraSubscription(subscription) && parsed.data.whatsappRemindersEnabled) {
+    if (!profCheck.isAdmin && !isUltraSubscription(subscription) && parsed.data.whatsappRemindersEnabled) {
       return {
         success: false,
         message: "Lembretes automáticos no WhatsApp são exclusivos do Psiquia Ultra.",
@@ -240,16 +242,17 @@ export async function updateWhatsAppAutomationSettingsAction(input: {
  * @returns The dispatch counters on success, or a PT-BR failure message.
  */
 export async function runWhatsAppRemindersNowAction(): Promise<ActionResult<ReminderDispatchSummary>> {
-  const userId = await requireUserId();
-  if (!userId) {
-    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) {
+    return { success: false, message: profCheck.message };
   }
+  const userId = profCheck.userId;
 
   try {
     const subscription = await prisma.subscription.findUnique({
       where: { userId },
     });
-    if (!isUltraSubscription(subscription)) {
+    if (!profCheck.isAdmin && !isUltraSubscription(subscription)) {
       return {
         success: false,
         message: "Disparo automático de lembretes é exclusivo do Psiquia Ultra.",

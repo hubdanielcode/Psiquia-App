@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription, isUltraSubscription } from "@/lib/billing";
-import { canAccessProfessionalWorkspace } from "@/lib/professional-access";
+import { isAdminEmail } from "@/lib/admin-auth";
+import { canAccessProfessionalWorkspace, isAdminAccount } from "@/lib/professional-access";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import {
@@ -26,6 +27,7 @@ export interface ProfileHubDTO {
   name: string;
   email: string;
   image: string | null;
+  isAdmin: boolean;
   canAccessProfessional: boolean;
   isPro: boolean;
   isUltra: boolean;
@@ -99,8 +101,10 @@ export async function getProfileForCurrentUser(): Promise<ProfileHubDTO | null> 
       : "ONLINE"
   ) as DirectoryModality;
 
+  const isAdmin = isAdminAccount({ role: user.role, isAdmin: isAdminEmail(user.email) });
   const canAccessProfessional = canAccessProfessionalWorkspace({
     role: user.role,
+    isAdmin,
     crpCode: user.scheduleConfig?.crpCode,
     professionalRegistry: user.scheduleConfig?.professionalRegistry,
   });
@@ -110,9 +114,10 @@ export async function getProfileForCurrentUser(): Promise<ProfileHubDTO | null> 
     name: user.name ?? "",
     email: user.email,
     image: user.image ?? null,
+    isAdmin,
     canAccessProfessional,
-    isPro: isProSubscription(user.subscription),
-    isUltra: isUltraSubscription(user.subscription),
+    isPro: isAdmin || isProSubscription(user.subscription),
+    isUltra: isAdmin || isUltraSubscription(user.subscription),
     bookingEnabled: Boolean(user.scheduleConfig?.bookingEnabled),
     bookingSlug: user.scheduleConfig?.bookingSlug ?? null,
     directoryListed: Boolean(user.scheduleConfig?.directoryListed),

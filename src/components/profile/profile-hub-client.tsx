@@ -273,10 +273,18 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="space-y-1.5">
-        <Badge className="rounded-full bg-[#EBF3FF] text-[#005EFF] hover:bg-[#EBF3FF]">
-          <User className="mr-1 h-3 w-3" />
-          {isProfessional ? "Conta e Consultório" : "Minha Conta"}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge className="rounded-full bg-[#EBF3FF] text-[#005EFF] hover:bg-[#EBF3FF]">
+            <User className="mr-1 h-3 w-3" />
+            {initialData.isAdmin ? "Admin • Acesso Completo" : isProfessional ? "Conta e Consultório" : "Minha Conta"}
+          </Badge>
+          {initialData.isAdmin && (
+            <Badge className="gap-1 rounded-full bg-[#001B5E] text-white hover:bg-[#001B5E]">
+              <ShieldCheck className="h-3 w-3" />
+              Admin
+            </Badge>
+          )}
+        </div>
         <h1 className="text-2xl font-bold tracking-tight text-[#0F1D3A] sm:text-3xl">Meu Perfil</h1>
         <p className="text-sm text-[#51607A]">
           {isProfessional

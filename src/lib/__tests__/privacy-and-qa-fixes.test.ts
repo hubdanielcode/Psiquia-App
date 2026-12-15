@@ -2,6 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  canAccessProfessionalWorkspace,
+  formatAccountRoleLabel,
+  normalizeAccountRole,
+} from "../professional-access";
+import { adminUpdateUserRoleSchema } from "../admin-validations";
 
 const ROOT = process.cwd();
 
@@ -68,4 +74,39 @@ test("Clinical documents resolve share URL via getAppBaseUrl before DB insert an
   const sendDialog = readRepoFile("src/components/patients/document-send-dialog.tsx");
   assert.match(sendDialog, /\\\/documentos\\\//);
   assert.doesNotMatch(sendDialog, /\\\/documents\\\//);
+});
+
+test("ADMIN role unlocks full professional workspace without CRP and is accepted by adminUpdateUserRoleSchema", () => {
+  assert.equal(normalizeAccountRole("admin"), "ADMIN");
+  assert.equal(formatAccountRoleLabel("ADMIN"), "Admin");
+  assert.equal(
+    canAccessProfessionalWorkspace({
+      role: "ADMIN",
+      crpCode: null,
+      professionalRegistry: null,
+    }),
+    true,
+  );
+  assert.equal(
+    canAccessProfessionalWorkspace({
+      role: "PATIENT",
+      isAdmin: true,
+      crpCode: null,
+    }),
+    true,
+  );
+  assert.equal(
+    canAccessProfessionalWorkspace({
+      role: "PROFESSIONAL",
+      crpCode: null,
+    }),
+    false,
+  );
+
+  const parsedAdmin = adminUpdateUserRoleSchema.safeParse({
+    userId: "11111111-1111-4111-8111-111111111111",
+    role: "ADMIN",
+    crpCode: null,
+  });
+  assert.equal(parsedAdmin.success, true);
 });

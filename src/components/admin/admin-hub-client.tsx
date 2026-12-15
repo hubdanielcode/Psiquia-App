@@ -87,7 +87,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
 
   // User filters
   const [userSearch, setUserSearch] = React.useState("");
-  const [roleFilter, setRoleFilter] = React.useState<"ALL" | "PROFESSIONAL" | "PATIENT">("ALL");
+  const [roleFilter, setRoleFilter] = React.useState<"ALL" | "ADMIN" | "PROFESSIONAL" | "PATIENT">("ALL");
   const [planFilter, setPlanFilter] = React.useState<"ALL" | "ULTRA" | "PRO" | "FREE">("ALL");
   const [crpFilter, setCrpFilter] = React.useState<string>("ALL");
 
@@ -100,7 +100,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
   const [courtesyTier, setCourtesyTier] = React.useState<"PRO" | "ULTRA">("ULTRA");
   const [proDurationDays, setProDurationDays] = React.useState<30 | 90 | 365>(365);
   const [roleModalUser, setRoleModalUser] = React.useState<AdminUserRowDTO | null>(null);
-  const [selectedRole, setSelectedRole] = React.useState<"PROFESSIONAL" | "PATIENT">("PROFESSIONAL");
+  const [selectedRole, setSelectedRole] = React.useState<"ADMIN" | "PROFESSIONAL" | "PATIENT">("PROFESSIONAL");
   const [roleCrpInput, setRoleCrpInput] = React.useState("");
   const [busyUserId, setBusyUserId] = React.useState<string | null>(null);
 
@@ -631,13 +631,14 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                   </div>
                   <Select
                     value={roleFilter}
-                    onValueChange={(v) => setRoleFilter(v as "ALL" | "PROFESSIONAL" | "PATIENT")}
+                    onValueChange={(v) => setRoleFilter(v as "ALL" | "ADMIN" | "PROFESSIONAL" | "PATIENT")}
                   >
                     <SelectTrigger className="h-9 w-36 rounded-xl text-xs">
                       <SelectValue placeholder="Perfil" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">Todos os perfis</SelectItem>
+                      <SelectItem value="ADMIN">Admins</SelectItem>
                       <SelectItem value="PROFESSIONAL">Psicólogos</SelectItem>
                       <SelectItem value="PATIENT">Pacientes</SelectItem>
                     </SelectContent>
@@ -703,7 +704,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                                 <span className="font-medium text-[#0F1D3A]">{u.name}</span>
                                 <button
                                   type="button"
-                                  title="Clique para alterar entre Psicólogo e Paciente"
+                                  title="Clique para alterar entre Admin, Psicólogo e Paciente"
                                   onClick={() => {
                                     setSelectedRole(u.role);
                                     setRoleCrpInput(u.crpCode ?? "");
@@ -711,7 +712,12 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                                   }}
                                   className="cursor-pointer transition-opacity hover:opacity-80"
                                 >
-                                  {u.role === "PROFESSIONAL" ? (
+                                  {u.role === "ADMIN" ? (
+                                    <Badge className="gap-1 rounded-full bg-[#001B5E] px-2 py-0 text-[10px] font-semibold text-white hover:bg-[#001B5E]">
+                                      <ShieldCheck className="h-2.5 w-2.5" />
+                                      Admin
+                                    </Badge>
+                                  ) : u.role === "PROFESSIONAL" ? (
                                     <Badge className="rounded-full border border-[#005EFF]/20 bg-[#EBF3FF] px-2 py-0 text-[10px] font-semibold text-[#005EFF] hover:bg-[#EBF3FF]">
                                       Psicólogo
                                     </Badge>
@@ -1212,7 +1218,22 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
             <div className="space-y-4 py-2">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#0F1D3A]">Tag / tipo de conta</label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRole("ADMIN")}
+                    className={`flex flex-col items-start rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-all cursor-pointer ${
+                      selectedRole === "ADMIN"
+                        ? "border-[#001B5E] bg-[#001B5E]/8 text-[#001B5E] ring-1 ring-[#001B5E]"
+                        : "border-[#DFE6F2] bg-white text-[#0F1D3A] hover:border-[#001B5E]/40"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <ShieldCheck className="h-3 w-3" />
+                      Admin
+                    </span>
+                    <span className="mt-0.5 text-[10px] font-normal text-[#51607A]">Todas as features + Ultra, sem CRP</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setSelectedRole("PROFESSIONAL")}
@@ -1279,7 +1300,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                 className="gap-1.5 rounded-xl bg-[#005EFF] text-xs font-semibold text-white hover:bg-[#004AD4]"
               >
                 {busyUserId === roleModalUser.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Salvar perfil ({selectedRole === "PROFESSIONAL" ? "Psicólogo" : "Paciente"})
+                Salvar perfil ({selectedRole === "ADMIN" ? "Admin" : selectedRole === "PROFESSIONAL" ? "Psicólogo" : "Paciente"})
               </Button>
             )}
           </DialogFooter>

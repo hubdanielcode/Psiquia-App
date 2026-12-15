@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { requireProfessionalActionContext } from "@/lib/professional-access.server";
+import { getCurrentUserAccessContext, requireProfessionalActionContext } from "@/lib/professional-access.server";
 import type { Prisma } from "@/generated/prisma/client";
 import { getMarketplaceCommissionPercent, isProSubscription, isUltraSubscription } from "@/lib/billing";
 import { formatDateDDMMYY } from "@/lib/date-utils";
@@ -408,9 +408,10 @@ export async function getMarketingDashboardForCurrentUser(): Promise<MarketingDa
       : "UNSUBMITTED"
   ) as CrpVerificationStatus;
 
+  const access = await getCurrentUserAccessContext();
   return {
-    isPro: isProSubscription(subscription),
-    isUltra: isUltraSubscription(subscription),
+    isPro: Boolean(access?.isAdmin) || isProSubscription(subscription),
+    isUltra: Boolean(access?.isAdmin) || isUltraSubscription(subscription),
     appBaseUrl,
     bookingEnabled: config?.bookingEnabled ?? false,
     bookingSlug: config?.bookingSlug ?? null,
@@ -502,19 +503,29 @@ export async function updateDirectoryProfileAction(
     }
 
     if (parsed.data.directoryListed) {
-      const eligibility = canPublishToDirectory({
-        bookingEnabled: Boolean(existing?.bookingEnabled),
-        bookingSlug: existing?.bookingSlug ?? null,
-        crpCode: existing?.crpCode ?? null,
-        hasCrpDocument: Boolean(existing?.crpDocumentData),
-        crpVerificationStatus: existing?.crpVerificationStatus ?? "UNSUBMITTED",
-      });
+      if (profCheck.isAdmin) {
+        if (!existing?.bookingEnabled || !existing?.bookingSlug) {
+          return {
+            success: false,
+            message:
+              "Ative seu link de agendamento online em Fiscal & Link antes de publicar na Vitrine.",
+          };
+        }
+      } else {
+        const eligibility = canPublishToDirectory({
+          bookingEnabled: Boolean(existing?.bookingEnabled),
+          bookingSlug: existing?.bookingSlug ?? null,
+          crpCode: existing?.crpCode ?? null,
+          hasCrpDocument: Boolean(existing?.crpDocumentData),
+          crpVerificationStatus: existing?.crpVerificationStatus ?? "UNSUBMITTED",
+        });
 
-      if (!eligibility.allowed) {
-        return {
-          success: false,
-          message: eligibility.reason,
-        };
+        if (!eligibility.allowed) {
+          return {
+            success: false,
+            message: eligibility.reason,
+          };
+        }
       }
     }
 
