@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default async function ProfilePage() {
   const data = await getProfileForCurrentUser();
   if (!data) {
-    redirect("/entrar?modo=entrar");
+    redirect("/entrar?modo=entrar&sessao=invalida");
   }
 
   return <ProfileHubClient initialData={data} />;

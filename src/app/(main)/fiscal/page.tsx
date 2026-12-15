@@ -10,7 +10,7 @@ export default async function FiscalPage() {
 
   const data = await getFiscalPageDataForCurrentUser();
   if (!data) {
-    redirect("/entrar?modo=entrar");
+    redirect("/entrar?modo=entrar&sessao=invalida");
   }
 
   return <FiscalWorkspace data={data} />;

@@ -14,7 +14,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   const [overview, params] = await Promise.all([getIntegrationsOverview(), searchParams]);
 
   if (!overview) {
-    redirect("/entrar?modo=entrar");
+    redirect("/entrar?modo=entrar&sessao=invalida");
   }
 
   return (

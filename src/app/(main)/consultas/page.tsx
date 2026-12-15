@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function PatientAppointmentsPage() {
   const access = await getCurrentUserAccessContext();
   if (!access) {
-    redirect("/entrar?modo=entrar");
+    redirect("/entrar?modo=entrar&sessao=invalida");
   }
 
   const [appointments, documents] = await Promise.all([

@@ -50,7 +50,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   ]);
 
   if (!billing) {
-    redirect("/entrar?modo=entrar");
+    redirect("/entrar?modo=entrar&sessao=invalida");
   }
 
   const geminiConfigured = isServerGeminiConfigured();

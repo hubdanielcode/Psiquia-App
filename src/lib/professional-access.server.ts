@@ -96,7 +96,7 @@ export async function requireProfessionalActionContext(): Promise<
 export async function requireProfessionalWorkspaceAccess(): Promise<CurrentUserAccessContext> {
   const ctx = await getCurrentUserAccessContext();
   if (!ctx) {
-    redirect("/entrar?modo=entrar");
+    redirect("/entrar?modo=entrar&sessao=invalida");
   }
   if (!ctx.canAccessProfessional) {
     redirect("/consultas");

@@ -18,7 +18,7 @@ export default async function BillingPage({ searchParams }: BillingPageProps) {
   ]);
 
   if (!billing) {
-    redirect("/entrar?modo=entrar");
+    redirect("/entrar?modo=entrar&sessao=invalida");
   }
 
   return (
