@@ -4,22 +4,59 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 ## Índice Rápido
 
-| Data/Hora (UTC-3) | Tipo    | Escopo    | Resumo                                                                                                    | Status    |
-| :---------------- | :------ | :-------- | :-------------------------------------------------------------------------------------------------------- | :-------- |
-| 14/12/2026 21:14  | `style` | `billing` | Padroniza bulletpoints (`Check`) do Psiquia Ultra no mesmo verde-água (`#0D9488`) dos demais planos       | Concluído |
-| 14/12/2026 21:06  | `style` | `billing` | Troca dos tons roxos (`indigo`) do card Psiquia Ultra para o azul oficial da marca (`#005EFF`)            | Concluído |
-| 14/12/2026 20:55  | `fix`   | `navbar`  | Mantém links de âncora na landing page (`/`) com scroll suave até a seção correspondente                  | Concluído |
-| 14/12/2026 20:51  | `fix`   | `copilot` | Endurecimento do gravador de voz pós code review (cancelamento, throttle 75ms, `onerror` e deps estáveis) | Concluído |
-| 14/12/2026 20:50  | `fix`   | `billing` | Alinhamento, proporção e hierarquia visual da grade de 3 planos                                           | Concluído |
-| 14/12/2026 20:50  | `fix`   | `billing` | Alinhamento, proporção e hierarquia visual da grade de 3 planos                                           | Concluído |
-| 14/12/2026 20:29  | `fix`   | `billing` | Exibição correta do selo Psiquia Ultra no Painel, Perfil e Cobrança                                       | Concluído |
-| 14/12/2026 20:10  | `feat`  | `admin`   | Separação de assinantes Pro e Ultra nos gráficos e KPIs do Painel Admin                                   | Concluído |
-| 14/12/2026 20:09  | `feat`  | `copilot` | Reconhecimento de voz no Copiloto IA para agendamento por voz em 1 toque                                  | Concluído |
-| 14/12/2026 17:22  | `skill` | `agents`  | Criação da skill automática `generate-changelog` e registro no `GEMINI.md`                                | Concluído |
+| Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
+| :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 14/12/2026 23:04 | `feat`  | `patients` | Permite redimensionamento horizontal arrastando a borda esquerda do painel de Sessões/Prontuário/Documentos       | Concluído |
+| 14/12/2026 23:03 | `fix`   | `patients` | Garante vínculo e contagem de sessões retroativas ao sincronizar, cadastrar, editar ou abrir histórico            | Concluído |
+| 14/12/2026 22:57 | `fix`   | `app`      | Corrige 9 itens de UX/bugs: header, landing, especialidades, datepicker Windows, cadastro, pacientes e documentos | Concluído |
+| 14/12/2026 21:14 | `style` | `billing`  | Padroniza bulletpoints (`Check`) do Psiquia Ultra no mesmo verde-água (`#0D9488`) dos demais planos               | Concluído |
+| 14/12/2026 21:06 | `style` | `billing`  | Troca dos tons roxos (`indigo`) do card Psiquia Ultra para o azul oficial da marca (`#005EFF`)                    | Concluído |
+| 14/12/2026 20:55 | `fix`   | `navbar`   | Mantém links de âncora na landing page (`/`) com scroll suave até a seção correspondente                          | Concluído |
+| 14/12/2026 20:51 | `fix`   | `copilot`  | Endurecimento do gravador de voz pós code review (cancelamento, throttle 75ms, `onerror` e deps estáveis)         | Concluído |
+| 14/12/2026 20:50 | `fix`   | `billing`  | Alinhamento, proporção e hierarquia visual da grade de 3 planos                                                   | Concluído |
+| 14/12/2026 20:50 | `fix`   | `billing`  | Alinhamento, proporção e hierarquia visual da grade de 3 planos                                                   | Concluído |
+| 14/12/2026 20:29 | `fix`   | `billing`  | Exibição correta do selo Psiquia Ultra no Painel, Perfil e Cobrança                                               | Concluído |
+| 14/12/2026 20:10 | `feat`  | `admin`    | Separação de assinantes Pro e Ultra nos gráficos e KPIs do Painel Admin                                           | Concluído |
+| 14/12/2026 20:09 | `feat`  | `copilot`  | Reconhecimento de voz no Copiloto IA para agendamento por voz em 1 toque                                          | Concluído |
+| 14/12/2026 17:22 | `skill` | `agents`   | Criação da skill automática `generate-changelog` e registro no `GEMINI.md`                                        | Concluído |
 
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-14 23:04 UTC-3] Redimensionamento horizontal do painel do paciente (`feat` · `patients`)
+
+- **O quê:** Adicionada alça lateral (`cursor-ew-resize`) na borda esquerda do painel lateral de **Sessões / Prontuário / Documentos** para permitir redimensionar a largura arrastando para o lado (com duplo clique para restaurar a largura padrão de `512px`).
+- **Quando:** 14/12/2026 às 23:04 (UTC-3).
+- **Como:**
+  - `src/components/patients/patients-workspace.tsx` _(alterado)_ — removida trava `sm:max-w-lg`, adicionados estado `sheetWidth` (`380px` a `1120px`, respeitando `100vw` no mobile), handler `handleSheetResizeStart` via `pointermove`/`pointerup` e separador visual na borda esquerda.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-14 23:03 UTC-3] Vínculo e contagem de sessões retroativas em Pacientes (`fix` · `patients`)
+
+- **O quê:** Corrigida a exibição de `0 sessões` para pacientes com consultas marcadas de maneira retroativa, garantindo vínculo automático em todas as operações de pacientes e agendamentos.
+- **Quando:** 14/12/2026 às 23:03 (UTC-3).
+- **Como:**
+  - `src/actions/patients.ts` _(alterado)_ — removida seleção de colunas ainda não migradas (`users.cpf`/`users.phone`) em `syncUnlinkedAgendaPatients`, adicionada normalização de nome sem acentos (`NFD`) e criado `linkUnlinkedAppointmentsToPatient` chamado em `createPatientAction`, `updatePatientAction` e `getPatientHistoryAction` (recontando `appointmentCount` e `unpaidCount`).
+  - `src/actions/appointments.ts` _(alterado)_ — normalização sem acentos em `resolveOrCreatePatientIdInTx` e vínculo automático preservado também em `updateAppointmentAction`.
+  - `src/components/patients/patients-workspace.tsx` _(alterado)_ — atualiza o card do paciente na lista ao abrir o histórico com a contagem sincronizada.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-14 22:57 UTC-3] Pacote de 9 correções de UX, cadastro, agenda e documentos (`fix` · `app`)
+
+- **O quê:** Resolvidos 9 itens pendentes de interface, validação e fluxo clínico: remoção da duplicação de **Minhas Consultas**, exibição completa das especialidades nos cards, landing page fixa no fluxo de etapas (sem listar psicólogos), calendário datepicker estilo Windows no agendamento, campos obrigatórios (nome completo, CPF e telefone) no cadastro, conversão automática de pacientes da agenda para **Pacientes Cadastrados**, remoção do placeholder de foto no card de paciente e correção da emissão/envio por WhatsApp e atualização automática da aba **Documentos**.
+- **Quando:** 14/12/2026 às 22:57 (UTC-3).
+- **Como:**
+  - `src/components/layout/header.tsx` _(alterado)_ — removido link duplicado **Minhas Consultas** do `visibleNavLinks` e do dropdown do usuário, mantendo apenas o botão principal no header.
+  - `src/app/(main)/page.tsx` e `src/components/landing/calendar-mockup.tsx` _(alterados)_ — removida busca/exibição de psicólogos na página inicial, exibindo sempre o passo a passo de agendamento na aba **Para Pacientes** e mantendo a grade semanal na aba **Para Psicólogos**.
+  - `src/components/directory/directory-workspace.tsx` _(alterado)_ — removidos `.slice(0, 4)` e o badge `+N` para exibir todas as especialidades no card.
+  - `src/components/ui/calendar-date-picker.tsx` _(criado)_, `src/components/dashboard/appointment-dialog.tsx` e `src/components/booking/public-booking-client.tsx` _(alterados)_ — criado datepicker estilo Windows 11 100% em UTC-3 (popover no modal do psicólogo e inline com dias livres na página pública do paciente).
+  - `prisma/schema.prisma`, `src/lib/validations.ts`, `src/actions/auth.ts`, `src/components/auth/auth-form.tsx` _(alterados)_ — adicionados `cpf` e `phone` em `User` e tornados obrigatórios junto ao nome completo no cadastro de qualquer conta; cliente Prisma regerado via `npm run db:generate`.
+  - `src/actions/patients.ts`, `src/actions/appointments.ts` e `src/components/patients/patients-workspace.tsx` _(alterados)_ — criada sincronização automática `syncUnlinkedAgendaPatients` (para agendamentos existentes sem `patientId`), auto-criação/vínculo em `createAppointmentAction` e `createAppointmentSeriesAction`, e removido o placeholder de avatar/foto do card de paciente cadastrado.
+  - `src/actions/clinical-documents.ts`, `src/components/patients/document-send-dialog.tsx` e `src/components/patients/patients-workspace.tsx` _(alterados)_ — substituído `getPublicAppUrl()` por `getAppBaseUrl()` (calculado antes do `create` no banco), corrigida a regex `/documentos/` em `extractShareToken` e adicionado refetch automático da aba **Documentos** ao emitir ou alternar de aba.
+  - `src/lib/__tests__/validations.test.ts` e `src/lib/__tests__/masks-and-regex.test.ts` _(alterados)_ — atualizados testes de `signUpSchema` cobrindo obrigatoriedade de CPF e telefone.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+- **Retomada:** Executar `npm run db:push` no banco de dados alvo para aplicar as colunas `cpf` e `phone` na tabela `users`.
 
 ### [2026-12-14 21:14 UTC-3] Padronização dos bulletpoints do card Psiquia Ultra (`style` · `billing`)
 
