@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import {
   BellRing,
   CalendarCheck2,
@@ -10,16 +9,12 @@ import {
   Clock,
   FileCheck2,
   HeartHandshake,
-  ShieldCheck,
   Sparkles,
   UserCheck,
-  Video,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { Badge } from "@/components/ui/badge";
 import { MOTION_EASE_OUT } from "@/components/motion/motion-primitives";
-import { formatLocationLabel, type DirectoryProfessionalCardDTO } from "@/lib/directory-utils";
-import { getUserInitials } from "@/lib/profile-utils";
 
 interface MockAppointment {
   dayIndex: number; // 0..3 (Seg..Qui)
@@ -66,14 +61,9 @@ const PATIENT_JOURNEY_STEPS = [
   },
 ] as const;
 
-interface CalendarMockupProps {
-  featuredProfessionals?: DirectoryProfessionalCardDTO[];
-}
-
-export function CalendarMockup({ featuredProfessionals = [] }: CalendarMockupProps) {
+export function CalendarMockup() {
   const prefersReduced = useReducedMotion();
   const [view, setView] = React.useState<"patient" | "psychologist">("patient");
-  const hasRealProfessionals = featuredProfessionals.length > 0;
 
   return (
     <motion.div
@@ -142,113 +132,30 @@ export function CalendarMockup({ featuredProfessionals = [] }: CalendarMockupPro
 
         {view === "patient" ? (
           <div className="space-y-3.5 p-4">
-            {hasRealProfessionals ? (
-              <>
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#DFE6F2] bg-[#F5F8FD] px-3.5 py-2.5 text-xs text-[#51607A]">
-                  <span className="truncate font-medium text-[#0F1D3A]">Psicólogos disponíveis agora</span>
-                  <span className="shrink-0 rounded-full bg-[#EBF3FF] px-2.5 py-0.5 text-[10px] font-semibold text-[#004AD4]">
-                    Horários em tempo real
-                  </span>
-                </div>
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#DFE6F2] bg-[#F5F8FD] px-3.5 py-2.5 text-xs text-[#51607A]">
+              <span className="truncate font-medium text-[#0F1D3A]">Como funciona o agendamento no Psiquia</span>
+              <span className="shrink-0 rounded-full bg-[#ECFDFB] px-2.5 py-0.5 text-[10px] font-semibold text-[#0F766E]">Sem burocracia</span>
+            </div>
 
-                <div className="space-y-2.5">
-                  {featuredProfessionals.slice(0, 2).map((pro) => {
-                    const initials = getUserInitials(pro.displayName, null, "PS");
-
-                    return (
-                      <div
-                        key={pro.slug}
-                        className="rounded-xl border border-[#DFE6F2] bg-white p-3.5 transition-colors hover:border-[#005EFF]/35"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-3">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#EBF3FF] text-xs font-extrabold text-[#005EFF]">
-                              {pro.avatarUrl ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={pro.avatarUrl}
-                                  alt={`Foto de ${pro.displayName}`}
-                                  className="h-full w-full rounded-full object-cover"
-                                />
-                              ) : (
-                                initials || "PS"
-                              )}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-[#0F1D3A]">{pro.displayName}</p>
-                              <p className="truncate text-[11px] text-[#51607A]">{pro.approach || pro.professionalTitle || "Psicologia Clínica"}</p>
-                              {pro.professionalRegistry && (
-                                <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F766E]">
-                                  <ShieldCheck className="h-3 w-3" />
-                                  {pro.professionalRegistry}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="shrink-0 text-right">
-                            <span className="inline-flex items-center gap-1 rounded-full border border-[#99F6E4] bg-[#ECFDFB] px-2.5 py-0.5 text-[10px] font-semibold text-[#0F766E]">
-                              <Clock className="h-2.5 w-2.5" />
-                              {pro.slotDurationMinutes} min
-                            </span>
-                            <p className="mt-1 flex items-center justify-end gap-1 text-[10px] text-[#51607A]">
-                              <Video className="h-3 w-3 text-[#005EFF]" />
-                              {formatLocationLabel(pro.city, pro.state, pro.modality)}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#EBF0F8] pt-2.5">
-                          <div className="flex flex-wrap gap-1.5">
-                            {pro.specialties.slice(0, 2).map((tag) => (
-                              <span
-                                key={tag}
-                                className="rounded-full bg-[#EBF3FF] px-2.5 py-0.5 text-[10px] font-medium text-[#004AD4]"
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                          <Link
-                            href={`/agendar/${pro.slug}?origem=inicio`}
-                            className="shrink-0 text-[11px] font-semibold text-[#005EFF] hover:underline"
-                          >
-                            Ver horários →
-                          </Link>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#DFE6F2] bg-[#F5F8FD] px-3.5 py-2.5 text-xs text-[#51607A]">
-                  <span className="truncate font-medium text-[#0F1D3A]">Como funciona o agendamento no Psiquia</span>
-                  <span className="shrink-0 rounded-full bg-[#ECFDFB] px-2.5 py-0.5 text-[10px] font-semibold text-[#0F766E]">Sem burocracia</span>
-                </div>
-
-                <div className="space-y-2.5">
-                  {PATIENT_JOURNEY_STEPS.map((step) => {
-                    const StepIcon = step.icon;
-                    return (
-                      <div
-                        key={step.title}
-                        className="flex items-start gap-3 rounded-xl border border-[#DFE6F2] bg-white p-3.5"
-                      >
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBF3FF] text-[#005EFF]">
-                          <StepIcon className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-[#0F1D3A]">{step.title}</p>
-                          <p className="mt-0.5 text-[11px] leading-relaxed text-[#51607A]">{step.description}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
-            )}
+            <div className="space-y-2.5">
+              {PATIENT_JOURNEY_STEPS.map((step) => {
+                const StepIcon = step.icon;
+                return (
+                  <div
+                    key={step.title}
+                    className="flex items-start gap-3 rounded-xl border border-[#DFE6F2] bg-white p-3.5"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBF3FF] text-[#005EFF]">
+                      <StepIcon className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#0F1D3A]">{step.title}</p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-[#51607A]">{step.description}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
 
             <div className="flex items-center justify-between gap-3 rounded-xl border border-[#DFE6F2] bg-[#F5F8FD] px-3.5 py-2.5">
               <div className="flex min-w-0 items-center gap-2.5">

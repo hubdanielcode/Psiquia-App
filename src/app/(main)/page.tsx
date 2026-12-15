@@ -18,8 +18,6 @@ import {
   Video,
 } from "lucide-react";
 import { getCurrentUserAccessContext } from "@/lib/professional-access.server";
-import { getPublicDirectoryProfessionals } from "@/actions/directory";
-import type { DirectoryProfessionalCardDTO } from "@/lib/directory-utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LegalFooter } from "@/components/layout/legal-footer";
@@ -175,12 +173,7 @@ const PSYCHOLOGIST_FEATURES = [
 ] as const;
 
 export default async function LandingPage() {
-  const [access, featuredProfessionals] = await Promise.all([
-    getCurrentUserAccessContext(),
-    getPublicDirectoryProfessionals()
-      .then((list): DirectoryProfessionalCardDTO[] => list.slice(0, 2))
-      .catch((): DirectoryProfessionalCardDTO[] => []),
-  ]);
+  const access = await getCurrentUserAccessContext();
   const isAuthenticated = Boolean(access);
   const isLoggedInPatient = Boolean(access && !access.canAccessProfessional);
 
@@ -274,7 +267,7 @@ export default async function LandingPage() {
 
           {/* Dual-Audience Interactive Product Showcase */}
           <div className="lg:col-span-6">
-            <CalendarMockup featuredProfessionals={featuredProfessionals} />
+            <CalendarMockup />
           </div>
         </div>
       </section>
