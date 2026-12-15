@@ -686,8 +686,9 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Usuário</TableHead>
+                        <TableHead>Role</TableHead>
                         <TableHead>Plano</TableHead>
-                        <TableHead>CRP / Vitrine</TableHead>
+                        <TableHead className="text-center">CRP / Vitrine</TableHead>
                         <TableHead className="text-right">Agenda / IA</TableHead>
                         <TableHead>Cadastro</TableHead>
                         <TableHead className="text-right">Ações</TableHead>
@@ -700,35 +701,35 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                         return (
                           <TableRow key={u.id}>
                             <TableCell>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-medium text-[#0F1D3A]">{u.name}</span>
-                                <button
-                                  type="button"
-                                  title="Clique para alterar entre Admin, Psicólogo e Paciente"
-                                  onClick={() => {
-                                    setSelectedRole(u.role);
-                                    setRoleCrpInput(u.crpCode ?? "");
-                                    setRoleModalUser(u);
-                                  }}
-                                  className="cursor-pointer transition-opacity hover:opacity-80"
-                                >
-                                  {u.role === "ADMIN" ? (
-                                    <Badge className="gap-1 rounded-full bg-[#001B5E] px-2 py-0 text-[10px] font-semibold text-white hover:bg-[#001B5E]">
-                                      <ShieldCheck className="h-2.5 w-2.5" />
-                                      Admin
-                                    </Badge>
-                                  ) : u.role === "PROFESSIONAL" ? (
-                                    <Badge className="rounded-full border border-[#005EFF]/20 bg-[#EBF3FF] px-2 py-0 text-[10px] font-semibold text-[#005EFF] hover:bg-[#EBF3FF]">
-                                      Psicólogo
-                                    </Badge>
-                                  ) : (
-                                    <Badge className="rounded-full border border-[#0D9488]/25 bg-[#ECFDFB] px-2 py-0 text-[10px] font-semibold text-[#0F766E] hover:bg-[#ECFDFB]">
-                                      Paciente
-                                    </Badge>
-                                  )}
-                                </button>
-                              </div>
+                              <div className="font-medium text-[#0F1D3A]">{u.name}</div>
                               <div className="text-[11px] text-[#51607A]">{u.email}</div>
+                            </TableCell>
+                            <TableCell>
+                              <button
+                                type="button"
+                                title="Clique para alterar entre Admin, Psicólogo e Paciente"
+                                onClick={() => {
+                                  setSelectedRole(u.role);
+                                  setRoleCrpInput(u.crpCode ?? "");
+                                  setRoleModalUser(u);
+                                }}
+                                className="cursor-pointer transition-opacity hover:opacity-80"
+                              >
+                                {u.role === "ADMIN" ? (
+                                  <Badge className="gap-1 rounded-full bg-[#001B5E] px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#001B5E]">
+                                    <ShieldCheck className="h-3 w-3" />
+                                    Admin
+                                  </Badge>
+                                ) : u.role === "PROFESSIONAL" ? (
+                                  <Badge className="rounded-full border border-[#005EFF]/20 bg-[#EBF3FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#005EFF] hover:bg-[#EBF3FF]">
+                                    Psicólogo
+                                  </Badge>
+                                ) : (
+                                  <Badge className="rounded-full border border-[#0D9488]/25 bg-[#ECFDFB] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F766E] hover:bg-[#ECFDFB]">
+                                    Paciente
+                                  </Badge>
+                                )}
+                              </button>
                             </TableCell>
                             <TableCell>
                               <div className="flex flex-wrap items-center gap-1.5">
@@ -773,11 +774,11 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                                 ) : null}
                               </div>
                             </TableCell>
-                            <TableCell>
+                            <TableCell className="text-center">
                               {u.role === "PATIENT" || u.role === "ADMIN" ? (
-                                <span className="text-xs text-[#51607A]">—</span>
+                                <span className="inline-block text-xs text-[#51607A]">—</span>
                               ) : (
-                                <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap text-xs">
+                                <div className="flex flex-nowrap items-center justify-center gap-1.5 whitespace-nowrap text-xs">
                                   <Badge
                                     variant="outline"
                                     className="rounded-full text-[10px] whitespace-nowrap"

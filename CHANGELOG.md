@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 15/12/2026 03:45 | `feat`  | `admin`    | Adiciona coluna `Role` entre `Usuário` e `Plano` e centraliza o traço/conteúdo da coluna `CRP / Vitrine` no `/admin` | Concluído |
 | 15/12/2026 02:10 | `feat`  | `admin`    | Cria perfil/tag `Admin` com acesso completo Psiquia Ultra e recursos de psicólogo sem CRP, isolado por conta      | Concluído |
 | 15/12/2026 01:53 | `feat`  | `auth`     | Exige foto/PDF do CRP e da Carteira de Identidade (RG/CNH) no cadastro de psicólogos com revisão no `/admin`      | Concluído |
 | 15/12/2026 01:41 | `feat`  | `admin`    | Lista automaticamente na Moderação CRP todos os psicólogos com CRP do cadastro e permite aprovação direta via CFP | Concluído |
@@ -29,6 +30,14 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-15 03:45 UTC-3] Coluna `Role` dedicada e centralização de `CRP / Vitrine` na tabela do Admin (`feat` · `admin`)
+
+- **O quê:** Adicionada a coluna **Role** entre **Usuário** e **Plano** na tabela de usuários do `/admin` exibindo o perfil (`Admin`, `Psicólogo` ou `Paciente`) com edição ao clicar, e centralizado o traço (`—`) e o conteúdo da coluna **CRP / Vitrine**.
+- **Quando:** 15/12/2026 às 03:45 (UTC-3).
+- **Como:**
+  - `src/components/admin/admin-hub-client.tsx` _(alterado)_ — movido o botão/badge clicável de perfil (`Admin`, `Psicólogo`, `Paciente`) da célula **Usuário** para a nova coluna **Role** (entre **Usuário** e **Plano**), e aplicado `text-center` / `justify-center` no cabeçalho e nas células da coluna **CRP / Vitrine** para centralizar o traço `—` e os selos.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0) e `npm test` OK (`190/190` testes passando, 0 falhas).
 
 ### [2026-12-15 02:10 UTC-3] Perfil e tag `Admin` com acesso completo Ultra sem CRP (`feat` · `admin`)
 
