@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 15/12/2026 16:18 | `feat`  | `admin`    | Libera acesso total ao `/admin`, APIs admin e link no header imediatamente ao atribuir a role `Admin` no site      | Concluído |
 | 15/12/2026 16:08 | `docs`  | `qa`       | Cria ambiente de desenvolvimento (`develop` + guia `docs/DEV-ENVIRONMENT.md`) e documento oficial de User Stories (`docs/QA-USER-STORIES.md`) | Concluído |
 | 15/12/2026 15:35 | `fix`   | `billing`  | Aplica taxa de 15% na indicação para Ultra/Admin e substitui termo interno "Fiscal" nas mensagens de documentos   | Concluído |
 | 15/12/2026 15:14 | `fix`   | `docs-pdf` | Usa fallback de `User.cpf` para profissional e paciente nos PDFs e exige CRP + CPFs ao emitir documentos CFP      | Concluído |
@@ -34,6 +35,16 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-15 16:18 UTC-3] Role `Admin` concede acesso completo ao `/admin` sem precisar editar `ADMIN_EMAILS` (`feat` · `admin`)
+
+- **O quê:** Atribuir a tag/role **Admin** pela tabela de usuários no site agora concede acesso real e imediato ao Painel `/admin`, moderação de CRP/RG, exportação de leads e ao link **Painel Admin** no dropdown do cabeçalho (mantendo `ADMIN_EMAILS` como fallback de super-admin).
+- **Quando:** 15/12/2026 às 16:18 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/lib/professional-access.server.ts` _(alterado)_ — criado helper centralizado `requireAdminSessionContext()` validando `User.role === "ADMIN"` ou `ADMIN_EMAILS`.
+  - `src/app/(main)/layout.tsx`, `src/actions/admin.ts`, `src/actions/admin-crp.ts`, `src/app/api/admin/crp/[configId]/route.ts` e `src/app/api/admin/export/leads/route.ts` _(alterados)_ — migrados para validar admin via `isAdminAccount` / `requireAdminSessionContext` / `getCurrentUserAccessContext`.
+  - `docs/QA-USER-STORIES.md` _(alterado)_ — atualizada a matriz de perfis e `US-25` refletindo o novo comportamento.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0) e `npm test` OK (`190/190` testes passando, 0 falhas).
 
 ### [2026-12-15 16:08 UTC-3] Ambiente de Desenvolvimento (`develop`) e Documento Oficial de User Stories para QA (`docs` · `qa`)
 

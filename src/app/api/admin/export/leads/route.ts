@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { isAdminEmail } from "@/lib/admin-auth";
+import { getCurrentUserAccessContext } from "@/lib/professional-access.server";
 import { buildAdminLeadsCsv } from "@/lib/admin-validations";
 import { formatDateISOKeyUTC3 } from "@/lib/date-utils";
 import type { LeadStatus } from "@/lib/directory-utils";
@@ -15,11 +14,11 @@ export const dynamic = "force-dynamic";
  * Strictly fail-closed (`401` unauthenticated, `403` non-admin).
  */
 export async function GET() {
-  const session = await auth();
-  if (!session?.user?.id) {
+  const ctx = await getCurrentUserAccessContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
-  if (!isAdminEmail(session.user.email)) {
+  if (!ctx.isAdmin) {
     return NextResponse.json({ error: "Acesso restrito a administradores." }, { status: 403 });
   }
 

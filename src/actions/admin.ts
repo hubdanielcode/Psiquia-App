@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isAdminEmail } from "@/lib/admin-auth";
 import { getAdminCrpQueueForCurrentUser, type AdminCrpSubmissionDTO } from "@/actions/admin-crp";
+import { requireAdminSessionContext } from "@/lib/professional-access.server";
 import {
   adminRevokeSessionSchema,
   adminSubscriptionOverrideSchema,
@@ -108,11 +108,7 @@ export interface AdminHubDataDTO {
 }
 
 async function requireAdminSession(): Promise<{ userId: string; email: string } | null> {
-  const session = await auth();
-  if (!session?.user?.id || !session.user.email || !isAdminEmail(session.user.email)) {
-    return null;
-  }
-  return { userId: session.user.id, email: session.user.email };
+  return requireAdminSessionContext();
 }
 
 /**

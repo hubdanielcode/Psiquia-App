@@ -34,14 +34,13 @@ export default async function MainLayout({ children }: { children: React.ReactNo
           email: dbUser.email,
           image: dbUser.image,
         };
-        isAdmin = isAdminEmail(dbUser.email);
-        const hasAdminPrivileges = isAdminAccount({
+        isAdmin = isAdminAccount({
           role: dbUser.role,
-          isAdmin,
+          isAdmin: isAdminEmail(dbUser.email),
         });
         canAccessProfessional = canAccessProfessionalWorkspace({
           role: dbUser.role,
-          isAdmin: hasAdminPrivileges,
+          isAdmin,
           crpCode: dbUser.scheduleConfig?.crpCode,
           professionalRegistry: dbUser.scheduleConfig?.professionalRegistry,
         });

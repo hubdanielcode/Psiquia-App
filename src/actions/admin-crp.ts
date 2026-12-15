@@ -1,9 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { isAdminEmail } from "@/lib/admin-auth";
+import { requireAdminSessionContext } from "@/lib/professional-access.server";
 import {
   crpReviewDecisionSchema,
   type CrpAiCheckStatus,
@@ -44,8 +43,8 @@ export interface AdminCrpSubmissionDTO {
  * @returns Ordered list of {@link AdminCrpSubmissionDTO} records, or `null` when unauthorized.
  */
 export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissionDTO[] | null> {
-  const session = await auth();
-  if (!session?.user?.id || !isAdminEmail(session.user.email)) {
+  const admin = await requireAdminSessionContext();
+  if (!admin) {
     return null;
   }
 
@@ -139,8 +138,8 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
 export async function reviewCrpVerificationAction(
   input: CrpReviewDecisionInput
 ): Promise<ActionResult> {
-  const session = await auth();
-  if (!session?.user?.id || !isAdminEmail(session.user.email)) {
+  const admin = await requireAdminSessionContext();
+  if (!admin) {
     return {
       success: false,
       message: "Acesso restrito a administradores.",

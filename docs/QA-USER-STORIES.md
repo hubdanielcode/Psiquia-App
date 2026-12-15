@@ -21,7 +21,7 @@
 | **Psicólogo Free** | `/painel`, `/pacientes`, `/perfil`, `/planos`, `/divulgacao` | Até **25 agendamentos**, cadastro de pacientes, agenda flexível, vitrine (comissão **20%** na 1ª consulta de novos leads) |
 | **Psicólogo Pro** | Tudo do Free + `/fiscal`, Prontuário, Documentos CFP | Agendamentos ilimitados, séries recorrentes, link público `/agendar/[slug]`, Prontuário criptografado (AES-256-GCM), Documentos CFP nº 06/2019 (PDF + QR/SHA-256), Recibos PDF, CSV Receita Saúde, Pix Copia e Cola |
 | **Psicólogo Ultra** | Tudo do Pro + `/integracoes`, Copiloto IA | Copiloto IA (texto + voz), lembretes automáticos WhatsApp Cloud API, sync bidirecional Google Calendar & Meet, comissão reduzida de **15%** na Vitrine |
-| **Admin** | Tudo do Ultra + `/admin` (restrito a `ADMIN_EMAILS`) | Acesso completo à área profissional mesmo sem CRP (isolado por `userId`), moderação de CRP/Identidade, gestão de usuários/roles/cortesias e comissões |
+| **Admin** | Tudo do Ultra + `/admin` (`Role = Admin` ou `ADMIN_EMAILS`) | Acesso completo à área profissional mesmo sem CRP (isolado por `userId`), moderação de CRP/Identidade, gestão de usuários/roles/cortesias e comissões |
 
 ---
 
@@ -282,11 +282,11 @@
 ### Épico 10 — Painel Administrativo (`/admin`)
 
 #### `US-25` — Controle de Acesso e Navegação da Interface Admin
-- **História:** Como administrador (`ADMIN_EMAILS`), quero acessar tanto o `/admin` quanto **Minha Agenda**, **Pacientes** e **Modo Discreto** pelo topo/dropdown, para operar a plataforma e testar recursos completos sem precisar cadastrar CRP.
+- **História:** Como administrador (via `Role = Admin` ou `ADMIN_EMAILS`), quero acessar tanto o `/admin` quanto **Minha Agenda**, **Pacientes** e **Modo Discreto** pelo topo/dropdown, para operar a plataforma e testar recursos completos sem precisar cadastrar CRP.
 - **Rotas:** `/admin`, Header global
-- **Perfil:** Admin (`ADMIN_EMAILS`)
+- **Perfil:** Admin (`Role = Admin` ou `ADMIN_EMAILS`)
 - **Critérios de Aceite:**
-  - [ ] **Dado** login com e-mail listado em `ADMIN_EMAILS`, **então** o cabeçalho exibe **Modo Discreto**, botão **Abrir Agenda** / **Assistente** e o dropdown exibe **Minha Agenda**, **Pacientes**, **Meu Perfil** e **Painel Admin**.
+  - [ ] **Dado** login com conta que tenha `Role = Admin` ou e-mail em `ADMIN_EMAILS`, **então** o cabeçalho exibe **Modo Discreto**, botão **Abrir Agenda** / **Assistente** e o dropdown exibe **Minha Agenda**, **Pacientes**, **Meu Perfil** e **Painel Admin** (com acesso total a `/admin`).
   - [ ] **Dado** um usuário comum (Paciente ou Psicólogo) tentando acessar `/admin`, **então** o acesso é negado/redirecionado.
 
 #### `US-26` — Tabela de Usuários, Coluna `Role` e Concessão de Cortesias

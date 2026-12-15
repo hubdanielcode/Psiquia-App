@@ -103,3 +103,16 @@ export async function requireProfessionalWorkspaceAccess(): Promise<CurrentUserA
   }
   return ctx;
 }
+
+/**
+ * Verifies whether the current authenticated session belongs to an Admin
+ * (either via `User.role === "ADMIN"` in the database or `ADMIN_EMAILS`).
+ */
+export async function requireAdminSessionContext(): Promise<{
+  userId: string;
+  email: string;
+} | null> {
+  const ctx = await getCurrentUserAccessContext();
+  if (!ctx || !ctx.isAdmin) return null;
+  return { userId: ctx.userId, email: ctx.email };
+}

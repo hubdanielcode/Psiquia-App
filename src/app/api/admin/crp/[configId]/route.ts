@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { isAdminEmail } from "@/lib/admin-auth";
+import { getCurrentUserAccessContext } from "@/lib/professional-access.server";
 import {
   ALLOWED_CRP_DOCUMENT_MIME_TYPES,
   sanitizeCrpDocumentFileName,
@@ -26,11 +25,11 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ configId: string }> }
 ) {
-  const session = await auth();
-  if (!session?.user?.id) {
+  const ctx = await getCurrentUserAccessContext();
+  if (!ctx) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
-  if (!isAdminEmail(session.user.email)) {
+  if (!ctx.isAdmin) {
     return NextResponse.json({ error: "Acesso restrito a administradores." }, { status: 403 });
   }
 
