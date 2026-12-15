@@ -732,7 +732,9 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                             </TableCell>
                             <TableCell>
                               <div className="flex flex-wrap items-center gap-1.5">
-                                {u.isUltra ? (
+                                {u.role === "ADMIN" ? (
+                                  <span className="text-xs text-[#51607A]">Acesso total (Admin)</span>
+                                ) : u.isUltra ? (
                                   <Badge className="rounded-full bg-indigo-600 text-white hover:bg-indigo-600">
                                     <Zap className="mr-1 h-3 w-3" />
                                     Ultra {u.interval === "yearly" ? "Anual" : "Mensal"}
@@ -752,7 +754,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                                     Gratuito
                                   </Badge>
                                 )}
-                                {u.isPro ? (
+                                {u.isPro && u.role !== "ADMIN" ? (
                                   u.isStripeManaged ? (
                                     <Badge
                                       variant="outline"
@@ -772,18 +774,18 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                               </div>
                             </TableCell>
                             <TableCell>
-                              {u.role === "PATIENT" ? (
+                              {u.role === "PATIENT" || u.role === "ADMIN" ? (
                                 <span className="text-xs text-[#51607A]">—</span>
                               ) : (
-                                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap text-xs">
                                   <Badge
                                     variant="outline"
-                                    className="rounded-full text-[10px]"
+                                    className="rounded-full text-[10px] whitespace-nowrap"
                                   >
                                     {formatCrpVerificationStatusLabel(u.crpVerificationStatus as "UNSUBMITTED" | "SUBMITTED" | "VERIFIED" | "REJECTED")}
                                   </Badge>
                                   {u.directoryListed ? (
-                                    <Badge className="rounded-full bg-[#ECFDFB] text-[10px] text-[#0F766E] hover:bg-[#ECFDFB]">Na Vitrine</Badge>
+                                    <Badge className="rounded-full bg-[#ECFDFB] text-[10px] whitespace-nowrap text-[#0F766E] hover:bg-[#ECFDFB]">Na Vitrine</Badge>
                                   ) : null}
                                 </div>
                               )}
@@ -806,7 +808,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                             <TableCell className="text-xs tabular-nums text-[#51607A]">{formatDateDDMMYY(new Date(u.createdAtIso))}</TableCell>
                             <TableCell className="text-right">
                               <div className="flex justify-end gap-1.5">
-                                {(u.role === "PROFESSIONAL" || u.isPro) && (
+                                {u.role !== "ADMIN" && (u.role === "PROFESSIONAL" || u.isPro) && (
                                   <Button
                                     type="button"
                                     size="sm"
