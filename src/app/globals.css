@@ -428,12 +428,14 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   background: #a8bcde;
 }
 
-/* Privacy-first Modo Discreto: instantly blurs patient names and R$ values */
-.discreet-blur {
+/* Privacy-first Modo Discreto: instantly blurs all sensitive PII, CPF, CRP, Pix keys, notes, and R$ values */
+.discreet-blur,
+[data-privacy-blur="true"] {
   transition: filter 150ms ease;
 }
 
-html[data-discreet="true"] .discreet-blur {
+html[data-discreet="true"] .discreet-blur,
+html[data-discreet="true"] [data-privacy-blur="true"] {
   filter: blur(6px);
   user-select: none;
 }

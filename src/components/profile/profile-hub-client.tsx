@@ -413,12 +413,12 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
                   id="profile-email"
                   value={initialData.email}
                   disabled
-                  className="h-10 rounded-xl bg-[#F5F8FD] text-[#51607A]"
+                  className="discreet-blur h-10 rounded-xl bg-[#F5F8FD] text-[#51607A]"
                 />
                 {initialData.professionalRegistry && (
                   <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0F766E]">
                     <ShieldCheck className="h-3.5 w-3.5" />
-                    Registro informado: {initialData.professionalRegistry}
+                    Registro informado: <span className="discreet-blur">{initialData.professionalRegistry}</span>
                   </p>
                 )}
               </div>
@@ -503,7 +503,7 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
                   value={professionalRegistry}
                   onChange={(e) => setProfessionalRegistry(masks.professionalRegistry(e.target.value))}
                   placeholder="Ex: CRP 03/12345"
-                  className="h-10 rounded-xl"
+                  className="discreet-blur h-10 rounded-xl"
                   maxLength={30}
                 />
               </div>
@@ -523,7 +523,7 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
                     value={priceInput}
                     onChange={(e) => setPriceInput(masks.sessionPrice(e.target.value))}
                     placeholder="180,00"
-                    className="h-10 rounded-xl pl-9"
+                    className="discreet-blur h-10 rounded-xl pl-9"
                   />
                 </div>
               </div>

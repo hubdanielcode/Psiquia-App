@@ -190,7 +190,15 @@ export function DocumentSendDialog({
               className="h-11 justify-start gap-2.5"
             >
               {busyChannel === "EMAIL" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4 text-[#005EFF]" />}
-              <span>{hasEmail ? `Enviar por E-mail (${patientEmail})` : "E-mail não cadastrado no perfil do paciente"}</span>
+              <span>
+                {hasEmail ? (
+                  <>
+                    Enviar por E-mail (<span className="discreet-blur">{patientEmail}</span>)
+                  </>
+                ) : (
+                  "E-mail não cadastrado no perfil do paciente"
+                )}
+              </span>
             </Button>
 
             <div className="grid grid-cols-2 gap-2.5 pt-1">

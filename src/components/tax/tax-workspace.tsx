@@ -319,7 +319,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                     onChange={(e) => setBookingPriceInput(masks.sessionPrice(e.target.value))}
                     placeholder="200,00"
                     maxLength={14}
-                    className="pl-9 tabular-nums"
+                    className="discreet-blur pl-9 tabular-nums"
                   />
                 </div>
               </div>
@@ -379,6 +379,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                       onChange={(e) => setProfessionalRegistry(masks.professionalRegistry(e.target.value))}
                       placeholder="Ex: CRP 06/123456"
                       maxLength={30}
+                      className="discreet-blur"
                     />
                   </div>
                 </div>
@@ -392,7 +393,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                     onChange={(e) => setProfessionalCpf(masks.cpf(e.target.value))}
                     placeholder="000.000.000-00"
                     maxLength={14}
-                    className="tabular-nums"
+                    className="discreet-blur tabular-nums"
                   />
                 </div>
 
@@ -410,6 +411,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                       onChange={(e) => setPixKey(e.target.value)}
                       placeholder="ex: dra.camila@clinica.com ou +5500900000000"
                       maxLength={77}
+                      className="discreet-blur"
                     />
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -421,6 +423,7 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                         onChange={(e) => setPixReceiverName(e.target.value)}
                         placeholder="Dra. Camila Silva"
                         maxLength={60}
+                        className="discreet-blur"
                       />
                     </div>
                     <div className="space-y-1.5">

@@ -681,7 +681,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                   }}
                   aria-invalid={Boolean(fieldErrors.name?.[0])}
                   placeholder="Ex: Marina Albuquerque"
-                  className="pl-9"
+                  className="discreet-blur pl-9"
                   maxLength={120}
                   required
                 />
@@ -704,7 +704,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                   aria-invalid={Boolean(fieldErrors.phone?.[0])}
                   placeholder="(00) 90000-0000"
                   maxLength={15}
-                  className="tabular-nums"
+                  className="discreet-blur tabular-nums"
                   required
                 />
                 {fieldErrors.phone?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.phone[0]}</p>}
@@ -723,7 +723,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                   aria-invalid={Boolean(fieldErrors.cpf?.[0])}
                   placeholder="000.000.000-00"
                   maxLength={14}
-                  className="tabular-nums"
+                  className="discreet-blur tabular-nums"
                   required
                 />
                 {fieldErrors.cpf?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.cpf[0]}</p>}
@@ -742,7 +742,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                     onChange={(e) => setPriceInput(masks.sessionPrice(e.target.value))}
                     placeholder="200,00"
                     maxLength={14}
-                    className="pl-9 tabular-nums"
+                    className="discreet-blur pl-9 tabular-nums"
                   />
                 </div>
                 {fieldErrors.defaultPriceCents?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.defaultPriceCents[0]}</p>}
@@ -776,6 +776,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                 aria-invalid={Boolean(fieldErrors.email?.[0])}
                 placeholder="paciente@email.com"
                 maxLength={120}
+                className="discreet-blur"
                 required
               />
               {fieldErrors.email?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.email[0]}</p>}
@@ -789,6 +790,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                 onChange={(e) => setNotes(masks.patientNotes(e.target.value))}
                 placeholder="Ex: Prefere horários à tarde, convênio particular"
                 maxLength={500}
+                className="discreet-blur"
               />
             </div>
 
@@ -1034,9 +1036,9 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                                 >
                                   {CLINICAL_DOCUMENT_STATUS_LABELS[doc.status]}
                                 </Badge>
-                                <span className="font-mono text-[10px] text-[#282828]/55">{doc.documentCode}</span>
+                                <span className="discreet-blur font-mono text-[10px] text-[#282828]/55">{doc.documentCode}</span>
                               </div>
-                              <p className="mt-1.5 text-sm font-semibold text-[#0F1D3A]">{doc.title}</p>
+                              <p className="discreet-blur mt-1.5 text-sm font-semibold text-[#0F1D3A]">{doc.title}</p>
                               <p className="text-[11px] text-[#282828]/60 tabular-nums">
                                 Sessão: {formatDateDDMMYY(new Date(doc.sessionDate))} • Emitido em {formatDateDDMMYY(new Date(doc.issuedAt))}
                               </p>

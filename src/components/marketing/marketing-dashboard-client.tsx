@@ -447,7 +447,7 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
                   }}
                   placeholder="06/123456"
                   maxLength={24}
-                  className="rounded-xl border-[#DFE6F2]"
+                  className="discreet-blur rounded-xl border-[#DFE6F2]"
                 />
                 <p className="text-[11px] text-[#51607A]">
                   Formato: região (01 a 24) + número, ex.: <span className="font-medium text-[#0F1D3A]">06/123456</span>
@@ -651,7 +651,7 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
                 <TrendingUp className="h-4 w-4" />
               </span>
             </div>
-            <p className="mt-2.5 text-2xl font-bold tracking-tight text-[#0D9488]">{formatBRL(initialData.summary.totalRevenueCents)}</p>
+            <p className="discreet-blur mt-2.5 text-2xl font-bold tracking-tight text-[#0D9488]">{formatBRL(initialData.summary.totalRevenueCents)}</p>
             <p className="mt-1 text-xs text-[#51607A]">1ªs consultas confirmadas e pagas</p>
           </CardContent>
         </Card>
@@ -664,7 +664,7 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
                 <Percent className="h-4 w-4" />
               </span>
             </div>
-            <p className="mt-2.5 text-2xl font-bold tracking-tight text-[#0F1D3A]">{formatBRL(initialData.summary.pendingCommissionCents)}</p>
+            <p className="discreet-blur mt-2.5 text-2xl font-bold tracking-tight text-[#0F1D3A]">{formatBRL(initialData.summary.pendingCommissionCents)}</p>
             <p className="mt-1 text-xs text-[#51607A]">Sem cobrança se faltar ou cancelar</p>
           </CardContent>
         </Card>
@@ -1112,10 +1112,10 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
                 <tbody className="divide-y divide-[#EBF0F8]">
                   {initialData.leads.map((lead) => (
                     <tr key={lead.id}>
-                      <td className="py-3 pr-4 font-medium text-[#0F1D3A]">{lead.patientName}</td>
+                      <td className="discreet-blur py-3 pr-4 font-medium text-[#0F1D3A]">{lead.patientName}</td>
                       <td className="py-3 pr-4 text-[#51607A]">{lead.appointmentDateFormatted}</td>
-                      <td className="py-3 pr-4 font-medium text-[#0F1D3A]">{formatBRL(lead.sessionPriceCents)}</td>
-                      <td className="py-3 pr-4 font-semibold text-[#005EFF]">{formatBRL(lead.commissionCents)}</td>
+                      <td className="discreet-blur py-3 pr-4 font-medium text-[#0F1D3A]">{formatBRL(lead.sessionPriceCents)}</td>
+                      <td className="discreet-blur py-3 pr-4 font-semibold text-[#005EFF]">{formatBRL(lead.commissionCents)}</td>
                       <td className="py-3">
                         <Badge
                           variant={lead.status === "COMPLETED" || lead.status === "PAID" ? "default" : "secondary"}
