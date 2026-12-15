@@ -18,6 +18,7 @@ import {
   Video,
 } from "lucide-react";
 import { getCurrentUserAccessContext } from "@/lib/professional-access.server";
+import { DIRECTORY_SPECIALTIES } from "@/lib/directory-utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LegalFooter } from "@/components/layout/legal-footer";
@@ -27,10 +28,10 @@ import { AnimatedMeshBackground, FadeInView, StaggerGroup, StaggerItem } from "@
 
 const PATIENT_QUICK_FILTERS = [
   { label: "Atendimento Online", href: "/psicologos?modalidade=ONLINE" },
-  { label: "Ansiedade", href: "/psicologos?especialidade=Ansiedade" },
-  { label: "Depressão", href: "/psicologos?especialidade=Depress%C3%A3o" },
-  { label: "Terapia de Casal", href: "/psicologos?especialidade=Terapia%20de%20Casal" },
-  { label: "Autoconhecimento", href: "/psicologos?especialidade=Autoconhecimento" },
+  ...DIRECTORY_SPECIALTIES.map((specialty) => ({
+    label: specialty,
+    href: `/psicologos?especialidade=${encodeURIComponent(specialty)}`,
+  })),
 ] as const;
 
 const PATIENT_BENEFITS = [
