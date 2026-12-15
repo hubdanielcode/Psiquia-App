@@ -115,6 +115,7 @@ test("canPublishToDirectory enforces booking, valid CRP code, attached document,
     false
   );
 
+  // Admin-approved VERIFIED profiles can publish even when verified directly via CFP without a file attachment
   assert.equal(
     canPublishToDirectory({
       bookingEnabled: true,
@@ -123,7 +124,7 @@ test("canPublishToDirectory enforces booking, valid CRP code, attached document,
       hasCrpDocument: false,
       crpVerificationStatus: "VERIFIED",
     }).allowed,
-    false
+    true
   );
 
   assert.equal(

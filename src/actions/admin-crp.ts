@@ -20,6 +20,7 @@ export interface AdminCrpSubmissionDTO {
   userEmail: string;
   clinicName: string | null;
   crpCode: string;
+  hasCrpDocument: boolean;
   crpDocumentName: string | null;
   crpDocumentMimeType: string | null;
   crpVerificationStatus: CrpVerificationStatus;
@@ -49,6 +50,9 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
   const rows = await prisma.clinicScheduleConfig.findMany({
     where: {
       OR: [
+        {
+          crpCode: { not: null },
+        },
         {
           crpVerificationStatus: { in: ["SUBMITTED", "VERIFIED", "REJECTED"] },
         },
@@ -99,6 +103,7 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
       userEmail: row.user.email,
       clinicName: row.clinicName ?? null,
       crpCode: row.crpCode?.trim() || row.professionalRegistry?.trim() || "Não informado",
+      hasCrpDocument: Boolean(row.crpDocumentName || row.crpDocumentMimeType),
       crpDocumentName: row.crpDocumentName ?? null,
       crpDocumentMimeType: row.crpDocumentMimeType ?? null,
       crpVerificationStatus: resolvedStatus,
@@ -155,10 +160,10 @@ export async function reviewCrpVerificationAction(
       return { success: false, message: "Solicitação de CRP não encontrada." };
     }
 
-    if (parsed.data.decision === "VERIFIED" && (!existing.crpCode || !existing.crpDocumentData)) {
+    if (parsed.data.decision === "VERIFIED" && !existing.crpCode) {
       return {
         success: false,
-        message: "Não é possível aprovar um cadastro sem código e documento de CRP anexados.",
+        message: "Não é possível aprovar um cadastro sem código de CRP informado.",
       };
     }
 

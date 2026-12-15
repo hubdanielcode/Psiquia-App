@@ -245,6 +245,8 @@ export async function signUpAction(input: {
                   crpCode: normalizedCrp,
                   professionalRegistry: formatCrpRegistryLabel(normalizedCrp),
                   professionalCpf: cleanedCpf,
+                  crpVerificationStatus: "SUBMITTED",
+                  crpSubmittedAt: new Date(),
                 },
               },
             }

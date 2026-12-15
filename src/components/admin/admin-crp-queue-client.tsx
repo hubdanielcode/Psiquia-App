@@ -307,15 +307,17 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                         Checklist de autenticidade obrigatório antes de aprovar
                       </p>
                       <div className="space-y-1.5 text-xs text-[#0F1D3A]">
-                        <label className="flex cursor-pointer items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(checklists[item.configId]?.docLegible)}
-                            onChange={() => toggleChecklist(item.configId, "docLegible")}
-                            className="h-3.5 w-3.5 rounded border-[#DFE6F2] accent-[#005EFF]"
-                          />
-                          <span>Documento anexado está legível e sem indícios de adulteração</span>
-                        </label>
+                        {item.hasCrpDocument && (
+                          <label className="flex cursor-pointer items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(checklists[item.configId]?.docLegible)}
+                              onChange={() => toggleChecklist(item.configId, "docLegible")}
+                              className="h-3.5 w-3.5 rounded border-[#DFE6F2] accent-[#005EFF]"
+                            />
+                            <span>Documento anexado está legível e sem indícios de adulteração</span>
+                          </label>
+                        )}
                         <label className="flex cursor-pointer items-center gap-2">
                           <input
                             type="checkbox"
@@ -333,7 +335,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                             className="h-3.5 w-3.5 rounded border-[#DFE6F2] accent-[#005EFF]"
                           />
                           <span>
-                            Nome completo confere entre documento, CFP e conta{" "}
+                            Nome completo confere entre CFP e conta{" "}
                             {item.stripeConnectKycVerified ? "(KYC Stripe ativo)" : "(CPF/KYC)"}
                           </span>
                         </label>
@@ -343,21 +345,30 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
 
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        asChild
-                        size="sm"
-                        variant="outline"
-                        className="gap-1.5 rounded-xl border-[#DFE6F2] text-xs font-semibold"
-                      >
-                        <a
-                          href={`/api/admin/crp/${item.configId}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                      {item.hasCrpDocument ? (
+                        <Button
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="gap-1.5 rounded-xl border-[#DFE6F2] text-xs font-semibold"
                         >
-                          <FileText className="h-3.5 w-3.5 text-[#005EFF]" />
-                          Ver documento ({item.crpDocumentName ?? "anexo"})
-                        </a>
-                      </Button>
+                          <a
+                            href={`/api/admin/crp/${item.configId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <FileText className="h-3.5 w-3.5 text-[#005EFF]" />
+                            Ver documento ({item.crpDocumentName ?? "anexo"})
+                          </a>
+                        </Button>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="rounded-xl border-[#DFE6F2] bg-[#F5F8FD] px-2.5 py-1 text-[11px] font-medium text-[#51607A]"
+                        >
+                          CRP informado no cadastro (valide no CFP)
+                        </Badge>
+                      )}
 
                       <Button
                         type="button"
@@ -390,13 +401,18 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                       {item.crpVerificationStatus !== "VERIFIED" && (() => {
                         const checks = checklists[item.configId];
                         const needsChecklist = item.crpVerificationStatus === "SUBMITTED";
-                        const checklistComplete = !needsChecklist || Boolean(checks?.docLegible && checks?.cfpActive && checks?.nameMatches);
+                        const docCheckOk = !item.hasCrpDocument || Boolean(checks?.docLegible);
+                        const checklistComplete = !needsChecklist || Boolean(docCheckOk && checks?.cfpActive && checks?.nameMatches);
                         return (
                           <Button
                             type="button"
                             size="sm"
                             disabled={isBusy || !checklistComplete}
-                            title={checklistComplete ? undefined : "Marque os 3 itens do checklist de autenticidade antes de aprovar."}
+                            title={
+                              checklistComplete
+                                ? undefined
+                                : "Marque todos os itens do checklist de autenticidade antes de aprovar."
+                            }
                             onClick={() => handleDecision(item.configId, "VERIFIED")}
                             className="gap-1.5 rounded-xl bg-[#0D9488] px-4 text-xs font-semibold text-white hover:bg-[#0F766E] disabled:opacity-50"
                           >

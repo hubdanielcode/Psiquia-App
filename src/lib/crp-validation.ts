@@ -284,14 +284,6 @@ export function canPublishToDirectory(
     };
   }
 
-  if (!state.hasCrpDocument) {
-    return {
-      allowed: false,
-      reason:
-        "Anexe o documento do seu CRP (foto da carteira ou PDF) para confirmar seu registro e publicar na Vitrine.",
-    };
-  }
-
   if (state.crpVerificationStatus !== "VERIFIED") {
     return {
       allowed: false,
