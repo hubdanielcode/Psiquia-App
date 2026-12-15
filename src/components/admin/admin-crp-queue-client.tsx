@@ -255,19 +255,21 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge
-                        variant="outline"
-                        className={
-                          item.crpAiCheckStatus === "MATCH"
-                            ? "rounded-full border-[#0D9488]/30 bg-[#ECFDFB] text-xs font-semibold text-[#0F766E]"
-                            : item.crpAiCheckStatus === "MISMATCH"
-                              ? "rounded-full border-red-200 bg-red-50 text-xs font-semibold text-red-700"
-                              : "rounded-full border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800"
-                        }
-                      >
-                        <Sparkles className="mr-1 h-3 w-3" />
-                        {formatCrpAiCheckStatusLabel(item.crpAiCheckStatus)}
-                      </Badge>
+                      {(item.hasCrpDocument || item.crpAiCheckStatus) && (
+                        <Badge
+                          variant="outline"
+                          className={
+                            item.crpAiCheckStatus === "MATCH"
+                              ? "rounded-full border-[#0D9488]/30 bg-[#ECFDFB] text-xs font-semibold text-[#0F766E]"
+                              : item.crpAiCheckStatus === "MISMATCH"
+                                ? "rounded-full border-red-200 bg-red-50 text-xs font-semibold text-red-700"
+                                : "rounded-full border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800"
+                          }
+                        >
+                          <Sparkles className="mr-1 h-3 w-3" />
+                          {formatCrpAiCheckStatusLabel(item.crpAiCheckStatus)}
+                        </Badge>
+                      )}
                       <Badge
                         variant="outline"
                         className={
@@ -358,7 +360,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                             rel="noopener noreferrer"
                           >
                             <FileText className="h-3.5 w-3.5 text-[#005EFF]" />
-                            Ver documento ({item.crpDocumentName ?? "anexo"})
+                            Ver CRP ({item.crpDocumentName ?? "anexo"})
                           </a>
                         </Button>
                       ) : (
@@ -368,6 +370,24 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                         >
                           CRP informado no cadastro (valide no CFP)
                         </Badge>
+                      )}
+
+                      {item.hasIdentityDocument && (
+                        <Button
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="gap-1.5 rounded-xl border-[#DFE6F2] text-xs font-semibold"
+                        >
+                          <a
+                            href={`/api/admin/crp/${item.configId}?doc=identity`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <FileText className="h-3.5 w-3.5 text-[#0D9488]" />
+                            Ver Identidade ({item.identityDocumentName ?? "RG/CNH"})
+                          </a>
+                        </Button>
                       )}
 
                       <Button

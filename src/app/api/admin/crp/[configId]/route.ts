@@ -23,7 +23,7 @@ const uuidSchema = z.string().uuid();
  * @returns Binary document response for inline review, or a JSON `{ error }` response.
  */
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ configId: string }> }
 ) {
   const session = await auth();
@@ -39,6 +39,9 @@ export async function GET(
     return NextResponse.json({ error: "Identificador inválido." }, { status: 400 });
   }
 
+  const url = new URL(request.url);
+  const isIdentityDoc = url.searchParams.get("doc") === "identity";
+
   try {
     const config = await prisma.clinicScheduleConfig.findUnique({
       where: { id: configId },
@@ -46,29 +49,40 @@ export async function GET(
         crpDocumentData: true,
         crpDocumentMimeType: true,
         crpDocumentName: true,
+        identityDocumentData: true,
+        identityDocumentMimeType: true,
+        identityDocumentName: true,
       },
     });
 
+    const docData = isIdentityDoc ? config?.identityDocumentData : config?.crpDocumentData;
+    const docMimeType = isIdentityDoc ? config?.identityDocumentMimeType : config?.crpDocumentMimeType;
+    const docName = isIdentityDoc ? config?.identityDocumentName : config?.crpDocumentName;
+
     if (
-      !config?.crpDocumentData ||
-      !config.crpDocumentMimeType ||
-      !(ALLOWED_CRP_DOCUMENT_MIME_TYPES as readonly string[]).includes(config.crpDocumentMimeType)
+      !docData ||
+      !docMimeType ||
+      !(ALLOWED_CRP_DOCUMENT_MIME_TYPES as readonly string[]).includes(docMimeType)
     ) {
-      return NextResponse.json({ error: "Documento de CRP não encontrado." }, { status: 404 });
+      return NextResponse.json(
+        { error: isIdentityDoc ? "Carteira de identidade não encontrada." : "Documento de CRP não encontrado." },
+        { status: 404 },
+      );
     }
 
-    const commaIndex = config.crpDocumentData.indexOf(",");
+    const commaIndex = docData.indexOf(",");
     if (commaIndex < 0) {
       return NextResponse.json({ error: "Documento armazenado em formato inválido." }, { status: 500 });
     }
 
-    const bytes = Buffer.from(config.crpDocumentData.slice(commaIndex + 1), "base64");
-    const safeFileName = (sanitizeCrpDocumentFileName(config.crpDocumentName) ?? "documento-crp").replace(/"/g, "");
+    const bytes = Buffer.from(docData.slice(commaIndex + 1), "base64");
+    const fallbackName = isIdentityDoc ? "carteira-identidade" : "documento-crp";
+    const safeFileName = (sanitizeCrpDocumentFileName(docName) ?? fallbackName).replace(/"/g, "");
 
     return new NextResponse(new Uint8Array(bytes), {
       status: 200,
       headers: {
-        "Content-Type": config.crpDocumentMimeType,
+        "Content-Type": docMimeType,
         "Content-Disposition": `inline; filename="${safeFileName}"`,
         "Content-Security-Policy": "default-src 'none'; sandbox",
         "X-Content-Type-Options": "nosniff",

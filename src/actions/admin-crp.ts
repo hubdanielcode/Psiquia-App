@@ -23,6 +23,8 @@ export interface AdminCrpSubmissionDTO {
   hasCrpDocument: boolean;
   crpDocumentName: string | null;
   crpDocumentMimeType: string | null;
+  hasIdentityDocument: boolean;
+  identityDocumentName: string | null;
   crpVerificationStatus: CrpVerificationStatus;
   crpRejectionReason: string | null;
   crpAiCheckStatus: CrpAiCheckStatus | null;
@@ -68,6 +70,8 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
       professionalRegistry: true,
       crpDocumentName: true,
       crpDocumentMimeType: true,
+      identityDocumentName: true,
+      identityDocumentMimeType: true,
       crpVerificationStatus: true,
       crpRejectionReason: true,
       crpAiCheckStatus: true,
@@ -106,6 +110,8 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
       hasCrpDocument: Boolean(row.crpDocumentName || row.crpDocumentMimeType),
       crpDocumentName: row.crpDocumentName ?? null,
       crpDocumentMimeType: row.crpDocumentMimeType ?? null,
+      hasIdentityDocument: Boolean(row.identityDocumentName || row.identityDocumentMimeType),
+      identityDocumentName: row.identityDocumentName ?? null,
       crpVerificationStatus: resolvedStatus,
       crpRejectionReason: row.crpRejectionReason ?? null,
       crpAiCheckStatus: (row.crpAiCheckStatus as CrpAiCheckStatus | null) ?? null,
