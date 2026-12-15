@@ -10,7 +10,18 @@ const { auth } = NextAuth(authConfig);
 export default auth((req) => {
   const { nextUrl } = req;
   const token = req.auth as { sessionExpiresAt?: number; sessionStartedAt?: number } | null;
-  const action = resolveRouteAction(nextUrl.pathname, Boolean(token && isSessionClaimValid(token)));
+  const hasValidClaims = Boolean(token && isSessionClaimValid(token));
+
+  // A page redirected here with `sessao=invalida` because the server rejected a session that the
+  // edge middleware still considers valid (e.g. deleted user or bumped sessionVersion). Redirecting
+  // to /painel again would loop forever, so drop the stale cookies and show the login form.
+  if (nextUrl.pathname === "/entrar" && nextUrl.searchParams.get("sessao") === "invalida") {
+    const response = NextResponse.next();
+    clearAuthCookies(response);
+    return response;
+  }
+
+  const action = resolveRouteAction(nextUrl.pathname, hasValidClaims);
 
   if (action === "redirect-to-auth") {
     const response = NextResponse.redirect(new URL("/entrar", nextUrl));
