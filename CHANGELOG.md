@@ -6,6 +6,9 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 15/12/2026 01:27 | `test`  | `qa`       | Adiciona testes unitários para Modo Discreto, CPF obrigatório no agendamento público, CRP e documentos            | Concluído |
+| 15/12/2026 01:10 | `fix`   | `admin`    | Salva documento CRP antes da pré-análise IA, revalida `/admin` e garante exibição na fila Moderação CRP           | Concluído |
+| 15/12/2026 01:05 | `fix`   | `privacy`  | Expande Modo Discreto para todos os dados sensíveis e corrige WhatsApp, tags, conversão de paciente e CPF público | Concluído |
 | 14/12/2026 23:04 | `feat`  | `patients` | Permite redimensionamento horizontal arrastando a borda esquerda do painel de Sessões/Prontuário/Documentos       | Concluído |
 | 14/12/2026 23:03 | `fix`   | `patients` | Garante vínculo e contagem de sessões retroativas ao sincronizar, cadastrar, editar ou abrir histórico            | Concluído |
 | 14/12/2026 22:57 | `fix`   | `app`      | Corrige 9 itens de UX/bugs: header, landing, especialidades, datepicker Windows, cadastro, pacientes e documentos | Concluído |
@@ -23,6 +26,38 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-15 01:27 UTC-3] Testes unitários de Modo Discreto, CPF obrigatório, CRP e documentos (`test` · `qa`)
+
+- **O quê:** Adicionada suíte de regressão cobrindo regras de CPF obrigatório no agendamento público, cobertura CSS/UI do Modo Discreto, persistência de CRP antes da IA e resolução de link de documentos clínicos.
+- **Quando:** 15/12/2026 às 01:27 (UTC-3).
+- **Como:**
+  - `src/lib/__tests__/privacy-and-qa-fixes.test.ts` _(criado)_ — 4 testes cobrindo `.discreet-blur`/`[data-privacy-blur="true"]`, campos sensíveis (fiscal, Pix, CRP, perfil, marketing, logs WhatsApp), ordem `upsert` antes da IA + `revalidatePath("/admin")` e `getAppBaseUrl()` + regex `/documentos/`.
+  - `src/lib/__tests__/phase2.test.ts` _(alterado)_ — adicionadas rejeições explícitas para CPF ausente ou vazio em `publicBookingRequestSchema`.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (189/189 testes passando, 0 falhas).
+
+### [2026-12-15 01:10 UTC-3] Garantia de chegada dos documentos CRP na fila de moderação (`/admin`) (`fix` · `admin`)
+
+- **O quê:** Corrigido o fluxo de envio e listagem de documentos de CRP para que nenhuma solicitação se perca por timeout da IA ou falta de revalidação de `/admin`.
+- **Quando:** 15/12/2026 às 01:10 (UTC-3).
+- **Como:**
+  - `src/actions/directory.ts` _(alterado)_ — `submitCrpVerificationAction` agora persiste `crpDocumentData` e `crpVerificationStatus: "SUBMITTED"` no banco **antes** da pré-análise por IA (que passa a rodar com limite de 8s em `Promise.race` e atualização não bloqueante) e chama `revalidatePath("/admin")`.
+  - `src/actions/admin-crp.ts` _(alterado)_ — `getAdminCrpQueueForCurrentUser` inclui qualquer registro com `crpDocumentData` anexado (mesmo sem `crpCode` ou com status `UNSUBMITTED`), e `reviewCrpVerificationAction` também chama `revalidatePath("/admin")`.
+  - `src/components/admin/admin-crp-queue-client.tsx` _(alterado)_ — sincronização de `initialItems` via `useEffect` e botão **Atualizar fila** (`router.refresh()`).
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-15 01:05 UTC-3] Cobertura total do Modo Discreto + 4 ajustes de QA (`fix` · `privacy`)
+
+- **O quê:** Garantida cobertura completa do **Modo Discreto** (`discreet-blur` + `[data-privacy-blur="true"]`) para todos os dados sensíveis (CPF, valores em R$, CRP, chave Pix, telefones, e-mails, nomes de pacientes, notas, documentos e logs WhatsApp) e corrigidos 4 itens dos prints de QA (feedback de falhas WhatsApp, todas as tags na landing, botão de converter agendamento em paciente e CPF obrigatório no agendamento público).
+- **Quando:** 15/12/2026 às 01:05 (UTC-3).
+- **Como:**
+  - `src/app/globals.css` _(alterado)_ — incluído seletor `[data-privacy-blur="true"]` junto a `.discreet-blur` sob `html[data-discreet="true"]`.
+  - `src/components/tax/tax-workspace.tsx`, `src/components/profile/profile-hub-client.tsx`, `src/components/marketing/marketing-dashboard-client.tsx`, `src/components/integrations/integrations-workspace.tsx`, `src/components/dashboard/appointment-dialog.tsx`, `src/components/patients/patients-workspace.tsx`, `src/components/patients/document-send-dialog.tsx` _(alterados)_ — aplicado `discreet-blur` em CRP, CPF profissional/paciente, chave/recebedor Pix, valores R$, e-mails, telefones, nomes, observações, códigos/títulos de documentos e histórico de lembretes WhatsApp.
+  - `src/lib/whatsapp-dispatcher.ts`, `src/actions/integrations.ts`, `src/components/integrations/integrations-workspace.tsx` _(alterados)_ — adicionado `skippedMaxRetries`, feedback de erro/aviso honesto quando há falhas ou limite de 3 tentativas atingido, e `router.refresh()` para atualizar o histórico imediatamente.
+  - `src/app/(main)/page.tsx` _(alterado)_ — `PATIENT_QUICK_FILTERS` agora exibe todas as especialidades de `DIRECTORY_SPECIALTIES`.
+  - `src/actions/patients.ts` e `src/components/dashboard/appointment-dialog.tsx` _(alterados)_ — criada `convertAppointmentToPatientAction` e botão **Converter em paciente** no modal de agendamento.
+  - `src/lib/validations.ts` e `src/components/booking/public-booking-client.tsx` _(alterados)_ — CPF e WhatsApp tornados obrigatórios no agendamento público (`/agendar/[slug]`).
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
 
 ### [2026-12-14 23:04 UTC-3] Redimensionamento horizontal do painel do paciente (`feat` · `patients`)
 
