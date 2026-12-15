@@ -6,6 +6,8 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 15/12/2026 16:08 | `docs`  | `qa`       | Cria ambiente de desenvolvimento (`develop` + guia `docs/DEV-ENVIRONMENT.md`) e documento oficial de User Stories (`docs/QA-USER-STORIES.md`) | Concluído |
+| 15/12/2026 15:35 | `fix`   | `billing`  | Aplica taxa de 15% na indicação para Ultra/Admin e substitui termo interno "Fiscal" nas mensagens de documentos   | Concluído |
 | 15/12/2026 15:14 | `fix`   | `docs-pdf` | Usa fallback de `User.cpf` para profissional e paciente nos PDFs e exige CRP + CPFs ao emitir documentos CFP      | Concluído |
 | 15/12/2026 14:44 | `fix`   | `admin`    | Libera Minha Agenda, Modo Discreto e downloads de PDF/APIs para Admin e usa apenas primeiro nome nas mensagens    | Concluído |
 | 15/12/2026 03:45 | `feat`  | `admin`    | Adiciona coluna `Role` entre `Usuário` e `Plano` e centraliza o traço/conteúdo da coluna `CRP / Vitrine` no `/admin` | Concluído |
@@ -32,6 +34,25 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-15 16:08 UTC-3] Ambiente de Desenvolvimento (`develop`) e Documento Oficial de User Stories para QA (`docs` · `qa`)
+
+- **O quê:** Criada a branch dedicada `develop` (Preview automático na Vercel isolado de `main`), documentado o setup de isolamento do ambiente de desenvolvimento/QA e criado o documento oficial com 30 User Stories (`US-01` a `US-30`), critérios de aceite e smoke test para envio ao QA.
+- **Quando:** 15/12/2026 às 16:08 (UTC-3) · branch `develop`.
+- **Como:**
+  - `docs/DEV-ENVIRONMENT.md` _(criado)_ — fluxo `develop` → `main`, guia de isolamento de banco (`Psiquia-Dev` no Supabase) e Stripe Test Mode no target `Preview` da Vercel, execução local e contas de teste recomendadas.
+  - `docs/QA-USER-STORIES.md` _(criado)_ — matriz de perfis/planos, 11 épicos com 30 User Stories em formato Dado/Quando/Então, checklist de Smoke Test pré-release e modelo de reporte de bugs para QA.
+  - Branch `develop` criada e publicada em `origin/develop` para gerar deploy Preview contínuo na Vercel.
+- **Resultado:** `Concluído` — branch `develop` publicada na origin e documentação pronta para envio ao QA.
+
+### [2026-12-15 15:35 UTC-3] Comissão de 15% para Ultra/Admin e mensagens claras sem jargão "Fiscal" (`fix` · `billing`)
+
+- **O quê:** Corrigida a taxa de indicação da Vitrine para refletir **15%** em contas **Ultra** e **Admin** (que possuem acesso Ultra), e melhoradas as mensagens de erro ao emitir documentos psicológicos para orientar o usuário pelo nome real do menu (**Meu Perfil → Recibos e Agenda Online**) em vez do termo interno `"Fiscal"`.
+- **Quando:** 15/12/2026 às 15:35 (UTC-3).
+- **Como:**
+  - `src/actions/directory.ts`, `src/actions/billing.ts` e `src/actions/booking.ts` _(alterados)_ — aplicado `ULTRA_MARKETPLACE_COMMISSION_PERCENT` (`15%`) sempre que `isUltra` / `ownerIsAdmin` for verdadeiro, mantendo `20%` para planos Free/Pro.
+  - `src/actions/clinical-documents.ts` _(alterado)_ — substituída a menção a `"Fiscal"` por `"Meu Perfil → Recibos e Agenda Online"` nas mensagens de CRP e CPF obrigatórios.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0) e `npm test` OK (`190/190` testes passando, 0 falhas).
 
 ### [2026-12-15 15:14 UTC-3] Fallback de CPF nos PDFs e validação obrigatória de CRP/CPF na emissão de documentos (`fix` · `docs-pdf`)
 

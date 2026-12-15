@@ -258,7 +258,7 @@ export async function createClinicalDocumentAction(
       return {
         success: false,
         message:
-          "Cadastre seu CRP / Registro Profissional (em Meu Perfil ou Fiscal) antes de emitir documentos psicológicos oficiais (CFP nº 06/2019).",
+          "Cadastre seu CRP / Registro Profissional em Meu Perfil → Recibos e Agenda Online antes de emitir documentos psicológicos oficiais (CFP nº 06/2019).",
       };
     }
 
@@ -266,7 +266,7 @@ export async function createClinicalDocumentAction(
       return {
         success: false,
         message:
-          "Cadastre seu CPF (em Meu Perfil ou Fiscal) antes de emitir documentos psicológicos oficiais.",
+          "Cadastre seu CPF em Meu Perfil → Recibos e Agenda Online antes de emitir documentos psicológicos oficiais.",
       };
     }
 
@@ -275,7 +275,7 @@ export async function createClinicalDocumentAction(
       return {
         success: false,
         message:
-          "Cadastre o CPF do paciente no perfil em Pacientes antes de emitir um documento psicológico oficial.",
+          "Cadastre o CPF do paciente na aba Pacientes antes de emitir um documento psicológico oficial.",
       };
     }
 

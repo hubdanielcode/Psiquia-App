@@ -7,7 +7,11 @@ import { prisma } from "@/lib/prisma";
 import { isAdminEmail } from "@/lib/admin-auth";
 import { isAdminAccount } from "@/lib/professional-access";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
-import { getMarketplaceCommissionPercent, isProSubscription } from "@/lib/billing";
+import {
+  ULTRA_MARKETPLACE_COMMISSION_PERCENT,
+  getMarketplaceCommissionPercent,
+  isProSubscription,
+} from "@/lib/billing";
 import { checkDistributedRateLimit, formatRateLimitMessage, getClientIpFromHeaders } from "@/lib/rate-limit";
 import { pixSettingsSchema } from "@/lib/pix-brcode";
 import {
@@ -587,7 +591,9 @@ export async function createPublicBookingAction(input: {
         stripeSecretConfigured: Boolean(process.env.STRIPE_SECRET_KEY?.trim()),
       });
 
-      const commissionPercent = getMarketplaceCommissionPercent(configRow.user.subscription);
+      const commissionPercent = ownerIsAdmin
+        ? ULTRA_MARKETPLACE_COMMISSION_PERCENT
+        : getMarketplaceCommissionPercent(configRow.user.subscription);
 
       if (requiresMarketplacePayment && configRow.stripeConnectAccountId) {
         const split = calculateMarketplaceSplitCents(sessionPriceCents, commissionPercent);

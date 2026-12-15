@@ -7,7 +7,12 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserAccessContext, requireProfessionalActionContext } from "@/lib/professional-access.server";
 import type { Prisma } from "@/generated/prisma/client";
-import { getMarketplaceCommissionPercent, isProSubscription, isUltraSubscription } from "@/lib/billing";
+import {
+  ULTRA_MARKETPLACE_COMMISSION_PERCENT,
+  getMarketplaceCommissionPercent,
+  isProSubscription,
+  isUltraSubscription,
+} from "@/lib/billing";
 import { formatDateDDMMYY } from "@/lib/date-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { getAppBaseUrl } from "@/lib/stripe";
@@ -409,9 +414,10 @@ export async function getMarketingDashboardForCurrentUser(): Promise<MarketingDa
   ) as CrpVerificationStatus;
 
   const access = await getCurrentUserAccessContext();
+  const isUltra = Boolean(access?.isAdmin) || isUltraSubscription(subscription);
   return {
     isPro: Boolean(access?.isAdmin) || isProSubscription(subscription),
-    isUltra: Boolean(access?.isAdmin) || isUltraSubscription(subscription),
+    isUltra,
     appBaseUrl,
     bookingEnabled: config?.bookingEnabled ?? false,
     bookingSlug: config?.bookingSlug ?? null,
@@ -438,7 +444,7 @@ export async function getMarketingDashboardForCurrentUser(): Promise<MarketingDa
     city: config?.city ?? "",
     state: config?.state ?? "",
     profileViews: config?.profileViews ?? 0,
-    commissionPercent: getMarketplaceCommissionPercent(subscription),
+    commissionPercent: isUltra ? ULTRA_MARKETPLACE_COMMISSION_PERCENT : getMarketplaceCommissionPercent(subscription),
     summary: {
       totalLeads: leads.length,
       bookedCount,

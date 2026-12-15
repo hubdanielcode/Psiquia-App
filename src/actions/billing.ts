@@ -10,6 +10,7 @@ import { isAdminEmail } from "@/lib/admin-auth";
 import { isAdminAccount } from "@/lib/professional-access";
 import {
   FREE_APPOINTMENT_LIMIT,
+  ULTRA_MARKETPLACE_COMMISSION_PERCENT,
   canCreateAppointment,
   checkoutPlanSchema,
   formatPlanLabel,
@@ -91,7 +92,9 @@ export async function getBillingSummaryForUserId(userId: string): Promise<Billin
     canCreateAppointment: canCreateAppointment(isPro, appointmentCount),
     canUseAssistant: isUltra,
     canUseAutomations: isUltra,
-    marketplaceCommissionPercent: getMarketplaceCommissionPercent(subscription),
+    marketplaceCommissionPercent: isUltra
+      ? ULTRA_MARKETPLACE_COMMISSION_PERCENT
+      : getMarketplaceCommissionPercent(subscription),
     hasStripeCustomer: isRealStripeCustomerId(subscription?.stripeCustomerId),
     stripeConfigured: isStripeConfigured(),
   };
