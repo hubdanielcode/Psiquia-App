@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
-import { canAccessProfessionalWorkspace } from "@/lib/professional-access";
+import { isAdminEmail } from "@/lib/admin-auth";
+import { canAccessProfessionalWorkspace, isAdminAccount } from "@/lib/professional-access";
 import { renderStoredClinicalDocumentPdf } from "@/lib/clinical-documents-pdf.server";
 import { checkRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/log-safe-error";
@@ -35,7 +36,7 @@ export async function GET(_request: Request, context: { params: Promise<{ docume
 
   try {
     const [userRow, subscription, doc, configRow] = await Promise.all([
-      prisma.user.findUnique({ where: { id: userId }, select: { role: true } }),
+      prisma.user.findUnique({ where: { id: userId }, select: { role: true, email: true } }),
       prisma.subscription.findUnique({ where: { userId } }),
       prisma.clinicalDocument.findFirst({
         where: { id: documentId, userId },
@@ -44,9 +45,15 @@ export async function GET(_request: Request, context: { params: Promise<{ docume
       prisma.clinicScheduleConfig.findUnique({ where: { userId } }),
     ]);
 
+    const isAdmin = isAdminAccount({
+      role: userRow?.role,
+      isAdmin: isAdminEmail(userRow?.email ?? session?.user?.email),
+    });
+
     if (
       !canAccessProfessionalWorkspace({
         role: userRow?.role,
+        isAdmin,
         crpCode: configRow?.crpCode,
         professionalRegistry: configRow?.professionalRegistry,
       })
@@ -57,7 +64,7 @@ export async function GET(_request: Request, context: { params: Promise<{ docume
       );
     }
 
-    if (!isProSubscription(subscription)) {
+    if (!isAdmin && !isProSubscription(subscription)) {
       return NextResponse.json({ error: "Documentos Psicológicos são exclusivos do Psiquia Pro." }, { status: 403 });
     }
 

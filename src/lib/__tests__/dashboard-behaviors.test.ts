@@ -40,7 +40,7 @@ test("WeeklyScheduleGrid real slot-row mapping resolves exact and nearest UTC-3 
   assert.equal(resolveGridRowMinutes(580, fiftyMinSlots), 580);
 });
 
-test("payment reminder message uses real buildWhatsAppMessage with patient name, DD/MM/YY date, and UTC-3 time", () => {
+test("payment reminder message uses real buildWhatsAppMessage with patient first name only, DD/MM/YY date, and UTC-3 time", () => {
   const dateObj = buildUTC3Date(2026, 11, 5, 14, 0);
   const text = buildWhatsAppMessage("payment", {
     name: "Maria Silva",
@@ -48,7 +48,8 @@ test("payment reminder message uses real buildWhatsAppMessage with patient name,
     priceCents: 18000,
   });
 
-  assert.ok(text.includes("Maria Silva"));
+  assert.ok(text.includes("Olá Maria,"));
+  assert.ok(!text.includes("Maria Silva"));
   assert.ok(text.includes("05/12/26"));
   assert.ok(text.includes("14:00h"));
   assert.ok(text.includes("180,00"));

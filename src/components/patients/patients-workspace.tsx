@@ -61,7 +61,7 @@ import {
   type PatientDTO,
   type PatientHistoryDTO,
 } from "@/actions/patients";
-import { buildWhatsAppUrl, formatBRL, formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
+import { buildWhatsAppUrl, extractFirstName, formatBRL, formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
 import { formatCPF, isValidCPF } from "@/lib/clinic-utils";
 import { isValidEmail, isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
 import { masks } from "@/lib/masks";
@@ -626,7 +626,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                       className="ml-auto h-8 rounded-lg border-emerald-200 bg-emerald-50/40 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
                     >
                       <a
-                        href={buildWhatsAppUrl(p.phone, `Olá ${p.name}, tudo bem?`)}
+                        href={buildWhatsAppUrl(p.phone, `Olá ${extractFirstName(p.name)}, tudo bem?`)}
                         target="_blank"
                         rel="noopener noreferrer"
                       >

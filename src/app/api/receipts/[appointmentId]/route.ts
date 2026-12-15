@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription } from "@/lib/billing";
-import { canAccessProfessionalWorkspace } from "@/lib/professional-access";
+import { isAdminEmail } from "@/lib/admin-auth";
+import { canAccessProfessionalWorkspace, isAdminAccount } from "@/lib/professional-access";
 import { generateReceiptPdfBytes } from "@/lib/tax-utils";
 import { checkDistributedRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
 import { logSafeError } from "@/lib/log-safe-error";
@@ -56,6 +57,7 @@ export async function GET(_request: Request, context: { params: Promise<{ appoin
         where: { id: userId },
         select: {
           role: true,
+          email: true,
           scheduleConfig: {
             select: {
               clinicName: true,
@@ -70,10 +72,16 @@ export async function GET(_request: Request, context: { params: Promise<{ appoin
     ]);
 
     const configRow = userRecord?.scheduleConfig ?? null;
+    const isAdmin = isAdminAccount({
+      role: userRecord?.role,
+      isAdmin: isAdminEmail(userRecord?.email ?? session?.user?.email),
+    });
+
     if (
       !userRecord ||
       !canAccessProfessionalWorkspace({
         role: userRecord.role,
+        isAdmin,
         crpCode: configRow?.crpCode,
         professionalRegistry: configRow?.professionalRegistry,
       })
@@ -81,7 +89,7 @@ export async function GET(_request: Request, context: { params: Promise<{ appoin
       return NextResponse.json({ error: "Acesso restrito a profissionais com CRP ativo." }, { status: 403 });
     }
 
-    if (!isProSubscription(subscription)) {
+    if (!isAdmin && !isProSubscription(subscription)) {
       return NextResponse.json({ error: "Emissão de Recibos PDF é exclusiva do Psiquia Pro." }, { status: 403 });
     }
 

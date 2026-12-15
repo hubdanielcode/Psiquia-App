@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isUltraSubscription } from "@/lib/billing";
+import { isAdminEmail } from "@/lib/admin-auth";
+import { isAdminAccount } from "@/lib/professional-access";
 import { verifyCronSecret } from "@/lib/whatsapp-cloud";
 import { syncGoogleCalendarTwoWay } from "@/lib/google-calendar-sync";
 import { logSafeError } from "@/lib/log-safe-error";
@@ -31,6 +33,8 @@ async function handleGoogleSyncCron(request: Request) {
         userId: true,
         user: {
           select: {
+            role: true,
+            email: true,
             subscription: {
               select: { plan: true, status: true, currentPeriodEnd: true },
             },
@@ -40,7 +44,11 @@ async function handleGoogleSyncCron(request: Request) {
     });
 
     for (const integration of activeIntegrations) {
-      if (!isUltraSubscription(integration.user.subscription)) continue;
+      const isAdmin = isAdminAccount({
+        role: integration.user.role,
+        isAdmin: isAdminEmail(integration.user.email),
+      });
+      if (!isAdmin && !isUltraSubscription(integration.user.subscription)) continue;
       try {
         await syncGoogleCalendarTwoWay(integration.userId);
         syncedAccounts += 1;

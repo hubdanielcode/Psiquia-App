@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { isUltraSubscription } from "@/lib/billing";
+import { isAdminEmail } from "@/lib/admin-auth";
+import { isAdminAccount } from "@/lib/professional-access";
 import { normalizeBrazilWhatsAppPhone } from "@/lib/assistant-utils";
 import { logSafeError } from "@/lib/log-safe-error";
 import {
@@ -51,6 +53,8 @@ export async function dispatchDueWhatsAppReminders(options?: {
       defaultWhatsappCallLink: true,
       user: {
         select: {
+          role: true,
+          email: true,
           subscription: {
             select: {
               plan: true,
@@ -71,7 +75,11 @@ export async function dispatchDueWhatsAppReminders(options?: {
   let skippedMaxRetries = 0;
 
   for (const cfg of configs) {
-    if (!isUltraSubscription(cfg.user.subscription, now)) {
+    const isAdmin = isAdminAccount({
+      role: cfg.user.role,
+      isAdmin: isAdminEmail(cfg.user.email),
+    });
+    if (!isAdmin && !isUltraSubscription(cfg.user.subscription, now)) {
       continue;
     }
     checkedClinics += 1;

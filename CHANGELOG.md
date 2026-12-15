@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 15/12/2026 14:44 | `fix`   | `admin`    | Libera Minha Agenda, Modo Discreto e downloads de PDF/APIs para Admin e usa apenas primeiro nome nas mensagens    | Concluído |
 | 15/12/2026 03:45 | `feat`  | `admin`    | Adiciona coluna `Role` entre `Usuário` e `Plano` e centraliza o traço/conteúdo da coluna `CRP / Vitrine` no `/admin` | Concluído |
 | 15/12/2026 02:10 | `feat`  | `admin`    | Cria perfil/tag `Admin` com acesso completo Psiquia Ultra e recursos de psicólogo sem CRP, isolado por conta      | Concluído |
 | 15/12/2026 01:53 | `feat`  | `auth`     | Exige foto/PDF do CRP e da Carteira de Identidade (RG/CNH) no cadastro de psicólogos com revisão no `/admin`      | Concluído |
@@ -30,6 +31,17 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-15 14:44 UTC-3] Interface Admin (Minha Agenda + Modo Discreto), PDFs liberados e primeiro nome nas mensagens (`fix` · `admin`)
+
+- **O quê:** Corrigida a propagação de privilégios `Admin` no layout/header (liberando **Minha Agenda**, **Pacientes** e **Modo Discreto** no topo/dropdown), corrigido o bloqueio 403 ao baixar PDFs de documentos e recibos (e rotas Google/WhatsApp) para contas Admin sem CRP, e padronizadas todas as mensagens de lembretes, avisos e cobranças para usarem apenas o primeiro nome do paciente.
+- **Quando:** 15/12/2026 às 14:44 (UTC-3).
+- **Como:**
+  - `src/app/(main)/layout.tsx` e `src/components/layout/header.tsx` _(alterados)_ — propagado `isAdmin` para `canAccessProfessionalWorkspace` e usado `hasProfessionalAccess = canAccessProfessional || isAdmin` para exibir **Modo Discreto**, **Abrir Agenda**/**Assistente**, **Minha Agenda** e **Pacientes**.
+  - `src/app/api/documents/[documentId]/pdf/route.ts`, `src/app/api/receipts/[appointmentId]/route.ts`, `src/app/api/integrations/google/connect/route.ts`, `src/app/api/integrations/google/callback/route.ts`, `src/app/api/cron/google-sync/route.ts` e `src/lib/whatsapp-dispatcher.ts` _(alterados)_ — passado `isAdmin` para `canAccessProfessionalWorkspace` e liberado o gate de assinatura Pro/Ultra para contas Admin.
+  - `src/lib/assistant-utils.ts`, `src/components/patients/patients-workspace.tsx` e `src/actions/assistant.ts` _(alterados)_ — adicionado `extractFirstName` e aplicado em `buildWhatsAppMessage` (`confirm`, `reschedule`, `payment` com/sem Pix), no atalho WhatsApp de pacientes e na instrução `whatsappDraft` do Copiloto IA.
+  - `src/lib/__tests__/assistant-utils.test.ts` e `src/lib/__tests__/dashboard-behaviors.test.ts` _(alterados)_ — atualizados e reforçados os testes validando o uso exclusivo do primeiro nome nas mensagens.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0) e `npm test` OK (`190/190` testes passando, 0 falhas).
 
 ### [2026-12-15 03:45 UTC-3] Coluna `Role` dedicada e centralização de `CRP / Vitrine` na tabela do Admin (`feat` · `admin`)
 

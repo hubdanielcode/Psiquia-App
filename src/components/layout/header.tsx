@@ -44,7 +44,8 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
   const { isDiscreet, toggleDiscreet } = usePrivacyMode();
   const { isDark, toggleTheme } = useTheme();
 
-  const isLoggedInPatient = Boolean(user && !canAccessProfessional);
+  const hasProfessionalAccess = canAccessProfessional || isAdmin;
+  const isLoggedInPatient = Boolean(user && !hasProfessionalAccess);
   const visibleNavLinks = isLoggedInPatient
     ? [{ href: "/psicologos", label: "Encontrar Psicólogo" }]
     : NAV_LINKS;
@@ -148,7 +149,7 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
 
           {user ? (
             <>
-              {canAccessProfessional && (
+              {hasProfessionalAccess && (
                 <Button
                   type="button"
                   variant={isDiscreet ? "default" : "outline"}
@@ -163,7 +164,7 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
                 </Button>
               )}
 
-              {canAccessProfessional && isDashboard ? (
+              {hasProfessionalAccess && isDashboard ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -185,14 +186,14 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
                   asChild
                   size="sm"
                   className={
-                    canAccessProfessional
+                    hasProfessionalAccess
                       ? "hidden h-9 px-4 landscape:inline-flex md:inline-flex"
                       : "inline-flex h-9 px-3 sm:px-4"
                   }
                 >
-                  <Link href={canAccessProfessional ? "/painel" : "/consultas"}>
+                  <Link href={hasProfessionalAccess ? "/painel" : "/consultas"}>
                     <CalendarDays className="h-3.5 w-3.5" />
-                    {canAccessProfessional ? (
+                    {hasProfessionalAccess ? (
                       "Abrir Agenda"
                     ) : (
                       <>
@@ -232,12 +233,12 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
                 >
                   <DropdownMenuLabel className="font-normal">
                     <div className="flex flex-col space-y-0.5">
-                      <p className="text-sm font-semibold text-[#0F1D3A]">{user.name || (canAccessProfessional ? "Profissional" : "Paciente")}</p>
+                      <p className="text-sm font-semibold text-[#0F1D3A]">{user.name || (hasProfessionalAccess ? "Profissional" : "Paciente")}</p>
                       <p className="truncate text-xs text-[#51607A]">{user.email}</p>
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  {canAccessProfessional && (
+                  {hasProfessionalAccess && (
                     <>
                       <DropdownMenuItem asChild>
                         <Link

@@ -1,14 +1,15 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isAdminEmail } from "@/lib/admin-auth";
-import { canAccessProfessionalWorkspace } from "@/lib/professional-access";
+import { canAccessProfessionalWorkspace, isAdminAccount } from "@/lib/professional-access";
 import { Header } from "@/components/layout/header";
 import { AssistantDrawerProvider } from "@/components/layout/assistant-context";
 
 export default async function MainLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
   let headerUser = session?.user ?? null;
-  let canAccessProfessional = false;
+  let isAdmin = isAdminEmail(headerUser?.email);
+  let canAccessProfessional = isAdmin;
 
   if (session?.user?.id) {
     try {
@@ -33,8 +34,14 @@ export default async function MainLayout({ children }: { children: React.ReactNo
           email: dbUser.email,
           image: dbUser.image,
         };
+        isAdmin = isAdminEmail(dbUser.email);
+        const hasAdminPrivileges = isAdminAccount({
+          role: dbUser.role,
+          isAdmin,
+        });
         canAccessProfessional = canAccessProfessionalWorkspace({
           role: dbUser.role,
+          isAdmin: hasAdminPrivileges,
           crpCode: dbUser.scheduleConfig?.crpCode,
           professionalRegistry: dbUser.scheduleConfig?.professionalRegistry,
         });
@@ -43,8 +50,6 @@ export default async function MainLayout({ children }: { children: React.ReactNo
       // Fall back to JWT session user on transient DB errors so public pages never crash
     }
   }
-
-  const isAdmin = isAdminEmail(headerUser?.email);
 
   return (
     <AssistantDrawerProvider>

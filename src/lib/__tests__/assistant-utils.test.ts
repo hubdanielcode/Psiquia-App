@@ -74,29 +74,33 @@ test("buildWhatsAppMessage and buildWhatsAppUrl format confirm, reschedule, paym
   const apptDate = buildUTC3Date(2026, 11, 7, 14, 0); // 07/12/26 14:00h UTC-3
 
   const confirmMsg = buildWhatsAppMessage("confirm", {
-    name: "Marina",
+    name: "Marina Oliveira Costa",
     date: apptDate,
     priceCents: 20000,
   });
-  assert.match(confirmMsg, /Marina/);
+  assert.match(confirmMsg, /Olá Marina,/);
+  assert.doesNotMatch(confirmMsg, /Oliveira/);
   assert.match(confirmMsg, /07\/12\/26/);
   assert.match(confirmMsg, /14:00h/);
   assert.match(confirmMsg, /confirmar/i);
 
   const rescheduleMsg = buildWhatsAppMessage("reschedule", {
-    name: "Lucas",
+    name: "Lucas Pereira",
     date: apptDate.toISOString(),
   });
-  assert.match(rescheduleMsg, /Lucas/);
+  assert.match(rescheduleMsg, /Olá Lucas,/);
+  assert.doesNotMatch(rescheduleMsg, /Pereira/);
   assert.match(rescheduleMsg, /07\/12\/26/);
   assert.match(rescheduleMsg, /14:00h/);
   assert.match(rescheduleMsg, /reagendar/i);
 
   const paymentWithValue = buildWhatsAppMessage("payment", {
-    name: "Rafael",
+    name: "Rafael Mendes",
     date: apptDate,
     priceCents: 25000,
   });
+  assert.match(paymentWithValue, /Olá Rafael,/);
+  assert.doesNotMatch(paymentWithValue, /Mendes/);
   assert.match(paymentWithValue, /R\$ 250,00/);
   assert.match(paymentWithValue, /Pix/);
 

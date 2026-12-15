@@ -170,7 +170,21 @@ export interface WhatsAppMessageOptions {
 }
 
 /**
- * Generates warm, professional PT-BR WhatsApp messages strictly using UTC-3 dates.
+ * Extracts only the person's first name for warmer, more personal reminders and billing messages.
+ *
+ * @param name - Full or partial name string.
+ * @param fallback - Value returned when the input is empty or whitespace-only.
+ * @returns Trimmed first token of `name`, or `fallback`.
+ */
+export function extractFirstName(name: string | null | undefined, fallback = ""): string {
+  const trimmed = (name ?? "").trim();
+  if (!trimmed) return fallback;
+  return trimmed.split(/\s+/)[0] || fallback;
+}
+
+/**
+ * Generates warm, professional PT-BR WhatsApp messages strictly using UTC-3 dates
+ * and addressing the patient by their first name only.
  * Supports ultra-neutral CFP lock-screen copy (`neutralCopy: true`) and automatic
  * EMVCo Pix Copia e Cola embedding when `pixKey` is configured.
  *
@@ -184,6 +198,7 @@ export function buildWhatsAppMessage(
   appt: { name: string; date: Date | string; priceCents?: number | null },
   options?: WhatsAppMessageOptions,
 ): string {
+  const firstName = extractFirstName(appt.name, appt.name.trim());
   const dateObj = appt.date instanceof Date ? appt.date : new Date(appt.date);
   const formattedDate = formatDateDDMMYY(dateObj);
   const formattedHour = formatHourUTC3(dateObj);
@@ -193,16 +208,16 @@ export function buildWhatsAppMessage(
   if (template === "confirm") {
     const callSuffix = options?.whatsappCallLink?.trim() ? `\n\nLink da chamada de vídeo: ${options.whatsappCallLink.trim()}` : "";
     if (neutral) {
-      return `Olá ${appt.name}, tudo bem? Passando para confirmar seu compromisso no dia ${formattedDate} às ${formattedHour}. Posso contar com a sua presença?${callSuffix}`;
+      return `Olá ${firstName}, tudo bem? Passando para confirmar seu compromisso no dia ${formattedDate} às ${formattedHour}. Posso contar com a sua presença?${callSuffix}`;
     }
-    return `Olá ${appt.name}, tudo bem? Passando para confirmar nossa sessão no dia ${formattedDate} às ${formattedHour}. Posso contar com a sua presença?${callSuffix}`;
+    return `Olá ${firstName}, tudo bem? Passando para confirmar nossa sessão no dia ${formattedDate} às ${formattedHour}. Posso contar com a sua presença?${callSuffix}`;
   }
 
   if (template === "reschedule") {
     if (neutral) {
-      return `Olá ${appt.name}, tudo bem? Gostaria de verificar se precisamos reagendar seu compromisso do dia ${formattedDate} às ${formattedHour}. Qual horário fica melhor para você?`;
+      return `Olá ${firstName}, tudo bem? Gostaria de verificar se precisamos reagendar seu compromisso do dia ${formattedDate} às ${formattedHour}. Qual horário fica melhor para você?`;
     }
-    return `Olá ${appt.name}, tudo bem? Gostaria de verificar se precisamos reagendar sua sessão do dia ${formattedDate} às ${formattedHour}. Qual horário fica melhor para você?`;
+    return `Olá ${firstName}, tudo bem? Gostaria de verificar se precisamos reagendar sua sessão do dia ${formattedDate} às ${formattedHour}. Qual horário fica melhor para você?`;
   }
 
   const eventLabel = neutral ? "ao compromisso" : "à sua sessão";
@@ -218,7 +233,7 @@ export function buildWhatsAppMessage(
 
     if (brCode) {
       return [
-        `Olá ${appt.name}, tudo bem? Passando para lembrar do pagamento${priceSegment} referente ${eventLabel} do dia ${formattedDate} às ${formattedHour}.`,
+        `Olá ${firstName}, tudo bem? Passando para lembrar do pagamento${priceSegment} referente ${eventLabel} do dia ${formattedDate} às ${formattedHour}.`,
         "",
         `Chave Pix: ${pixKey}`,
         `Pix Copia e Cola:\n${brCode}`,
@@ -228,7 +243,7 @@ export function buildWhatsAppMessage(
     }
   }
 
-  return `Olá ${appt.name}, tudo bem? Passando para lembrar do pagamento${priceSegment} referente ${eventLabel} do dia ${formattedDate} às ${formattedHour}. Caso prefira, posso enviar a chave Pix por aqui. Qualquer dúvida estou à disposição!`;
+  return `Olá ${firstName}, tudo bem? Passando para lembrar do pagamento${priceSegment} referente ${eventLabel} do dia ${formattedDate} às ${formattedHour}. Caso prefira, posso enviar a chave Pix por aqui. Qualquer dúvida estou à disposição!`;
 }
 
 /**

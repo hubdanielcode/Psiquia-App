@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isUltraSubscription } from "@/lib/billing";
-import { canAccessProfessionalWorkspace } from "@/lib/professional-access";
+import { isAdminEmail } from "@/lib/admin-auth";
+import { canAccessProfessionalWorkspace, isAdminAccount } from "@/lib/professional-access";
 import { safeEqualStrings } from "@/lib/safe-compare";
 import {
   GOOGLE_OAUTH_NONCE_COOKIE,
@@ -76,21 +77,27 @@ export async function GET(request: Request) {
       where: { id: userId },
       select: {
         role: true,
+        email: true,
         scheduleConfig: { select: { crpCode: true, professionalRegistry: true } },
       },
     }),
   ]);
+  const isAdmin = isAdminAccount({
+    role: userRecord?.role,
+    isAdmin: isAdminEmail(userRecord?.email ?? session?.user?.email),
+  });
   if (
     !userRecord ||
     !canAccessProfessionalWorkspace({
       role: userRecord.role,
+      isAdmin,
       crpCode: userRecord.scheduleConfig?.crpCode,
       professionalRegistry: userRecord.scheduleConfig?.professionalRegistry,
     })
   ) {
     return clearNonceCookie(NextResponse.redirect(`${baseUrl}/consultas`));
   }
-  if (!isUltraSubscription(subscription)) {
+  if (!isAdmin && !isUltraSubscription(subscription)) {
     return clearNonceCookie(NextResponse.redirect(`${baseUrl}/integracoes?google=pro_required`));
   }
 
