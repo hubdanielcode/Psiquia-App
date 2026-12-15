@@ -7,7 +7,7 @@ import { requireProfessionalActionContext } from "@/lib/professional-access.serv
 import { isProSubscription } from "@/lib/billing";
 import { decryptClinicalText, encryptClinicalText } from "@/lib/clinical-crypto";
 import { buildUTC3Date } from "@/lib/date-utils";
-import { getPublicAppUrl } from "@/lib/env.server";
+import { getAppBaseUrl } from "@/lib/stripe";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { logSafeError } from "@/lib/log-safe-error";
 import { buildWhatsAppUrl, normalizeBrazilWhatsAppPhone } from "@/lib/assistant-utils";
@@ -263,6 +263,7 @@ export async function createClinicalDocumentAction(
     const shareExpiresAt = computeDocumentShareExpiry();
     const documentCode = generateDocumentCode();
     const sessionDate = parseIsoDateToUTC3Noon(data.sessionDateIso);
+    const shareUrl = `${getAppBaseUrl()}/documentos/${token}`;
 
     const created = await prisma.clinicalDocument.create({
       data: {
@@ -281,8 +282,6 @@ export async function createClinicalDocumentAction(
         shareExpiresAt,
       },
     });
-
-    const shareUrl = `${getPublicAppUrl()}/documentos/${token}`;
 
     revalidatePath("/pacientes");
     revalidatePath("/painel");
@@ -351,7 +350,7 @@ export async function regenerateDocumentShareLinkAction(
       data: { shareTokenHash: tokenHash, shareExpiresAt },
     });
 
-    const shareUrl = `${getPublicAppUrl()}/documentos/${token}`;
+    const shareUrl = `${getAppBaseUrl()}/documentos/${token}`;
     revalidatePath("/pacientes");
 
     return {
@@ -431,7 +430,7 @@ export async function sendClinicalDocumentAction(
     const activeToken = canReuseExisting ? existingToken! : freshTokenPair!.token;
     const tokenHash = canReuseExisting ? doc.shareTokenHash! : freshTokenPair!.tokenHash;
     const shareExpiresAt = canReuseExisting && doc.shareExpiresAt ? doc.shareExpiresAt : computeDocumentShareExpiry();
-    const shareUrl = `${getPublicAppUrl()}/documentos/${activeToken}`;
+    const shareUrl = `${getAppBaseUrl()}/documentos/${activeToken}`;
     const prof = resolveProfessionalDisplay(userRow, configRow);
     const docType = doc.documentType as ClinicalDocumentType;
 

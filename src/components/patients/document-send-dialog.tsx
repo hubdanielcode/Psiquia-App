@@ -25,7 +25,7 @@ interface DocumentSendDialogProps {
 
 function extractShareToken(url: string | null): string | null {
   if (!url) return null;
-  const match = /\/documents\/([A-Za-z0-9_-]{20,128})$/.exec(url.trim());
+  const match = /\/documentos\/([A-Za-z0-9_-]{20,128})$/.exec(url.trim());
   return match?.[1] ?? null;
 }
 
