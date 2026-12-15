@@ -354,7 +354,7 @@ export function DirectoryWorkspace({
 
                     {pro.specialties.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
-                        {pro.specialties.slice(0, 4).map((spec) => (
+                        {pro.specialties.map((spec) => (
                           <Badge
                             key={spec}
                             variant="secondary"
@@ -363,14 +363,6 @@ export function DirectoryWorkspace({
                             {spec}
                           </Badge>
                         ))}
-                        {pro.specialties.length > 4 && (
-                          <Badge
-                            variant="outline"
-                            className="rounded-full px-2 py-0.5 text-[11px] text-[#51607A]"
-                          >
-                            +{pro.specialties.length - 4}
-                          </Badge>
-                        )}
                       </div>
                     )}
 
