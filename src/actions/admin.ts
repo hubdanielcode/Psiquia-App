@@ -725,7 +725,27 @@ export async function adminToggleDirectoryListingAction(
   try {
     const config = await prisma.clinicScheduleConfig.findUnique({
       where: { userId: parsed.data.userId },
-      select: { id: true, bookingSlug: true, crpVerificationStatus: true },
+      select: {
+        id: true,
+        bookingEnabled: true,
+        bookingSlug: true,
+        crpCode: true,
+        professionalRegistry: true,
+        crpVerificationStatus: true,
+        user: {
+          select: {
+            role: true,
+            email: true,
+            subscription: {
+              select: {
+                plan: true,
+                status: true,
+                currentPeriodEnd: true,
+              },
+            },
+          },
+        },
+      },
     });
 
     if (!config) {
@@ -735,11 +755,39 @@ export async function adminToggleDirectoryListingAction(
       };
     }
 
-    if (parsed.data.directoryListed && config.crpVerificationStatus !== "VERIFIED") {
-      return {
-        success: false,
-        message: "Aprove o CRP antes de publicar este profissional na Vitrine.",
-      };
+    if (parsed.data.directoryListed) {
+      const ownerIsAdmin = isAdminAccount({
+        role: config.user.role,
+        isAdmin: isAdminEmail(config.user.email),
+      });
+
+      if (!ownerIsAdmin && config.crpVerificationStatus !== "VERIFIED") {
+        return {
+          success: false,
+          message: "Aprove o CRP antes de publicar este profissional na Vitrine.",
+        };
+      }
+
+      if (!ownerIsAdmin && !hasValidProfessionalCrp(config)) {
+        return {
+          success: false,
+          message: "Cadastre um código de CRP válido antes de publicar este profissional na Vitrine.",
+        };
+      }
+
+      if (!ownerIsAdmin && !isProSubscription(config.user.subscription)) {
+        return {
+          success: false,
+          message: "Este profissional está no Plano Gratuito. Conceda um plano Psiquia Pro ou Ultra antes de publicar na Vitrine.",
+        };
+      }
+
+      if (!config.bookingEnabled || !config.bookingSlug) {
+        return {
+          success: false,
+          message: "Este profissional precisa ativar a agenda online (/agendar/...) antes de aparecer na Vitrine.",
+        };
+      }
     }
 
     await prisma.clinicScheduleConfig.update({

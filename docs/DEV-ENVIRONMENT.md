@@ -71,12 +71,13 @@ npm test            # Suíte de testes unitários (190+ testes)
 
 ---
 
-## 4. Contas de Teste Recomendadas para o QA
+## 4. Contas de Teste Prontas no Banco de QA (`Psiquia-Dev`)
 
-Para executar todas as User Stories de `docs/QA-USER-STORIES.md`, crie ou utilize as seguintes contas no ambiente `develop`:
+As seguintes contas já existem no banco isolado `Psiquia-Dev` (senha padrão `PsiquiaQA!2026`, e-mail verificado) para executar todas as User Stories de `docs/QA-USER-STORIES.md`:
 
-1. **Conta Admin** — e-mail listado em `ADMIN_EMAILS` (acesso a `/admin` + recursos Ultra + Minha Agenda).
-2. **Psicólogo Free** — conta com `role = PROFESSIONAL`, CRP válido e sem assinatura paga (para testar limite de 25 agendamentos e bloqueios Pro/Ultra).
-3. **Psicólogo Pro** — conta com CRP verificado e plano **Psiquia Pro** (via Stripe Test ou cortesia concedida no `/admin`).
-4. **Psicólogo Ultra** — conta com CRP verificado e plano **Psiquia Ultra** (para testar Copiloto IA, voz, WhatsApp Cloud API, Google Calendar/Meet e comissão de 15%).
-5. **Paciente** — conta com `role = PATIENT`, CPF válido e e-mail verificado (para testar Vitrine `/psicologos`, autoagendamento `/agendar/[slug]`, Portal `/consultas`, documentos públicos e avaliações).
+1. **`admin.qa@psiquia.test`** (`Admin`) — acesso total ao `/admin`, Moderação CRP, cortesias e ferramentas Ultra em agenda própria.
+2. **`psico.free@psiquia.test`** (`Psicólogo Free`, CRP `06/200002` `VERIFIED`) — testar limite de 25 agendamentos, bloqueios Pro/Ultra e upgrade.
+3. **`psico.pro@psiquia.test`** (`Psicólogo Pro`, CRP `06/300003` `VERIFIED`, na Vitrine `dra-marina-qa`) — testar séries, prontuário, documentos CFP, recibos PDF, link público e comissão de 20%.
+4. **`psico.ultra@psiquia.test`** (`Psicólogo Ultra`, CRP `06/400004` `VERIFIED`, na Vitrine `dra-clara-qa`) — testar Copiloto IA, voz, WhatsApp Cloud API, Google Calendar/Meet e comissão de 15%.
+5. **`psico.pendente@psiquia.test`** (`Psicólogo sem CRP verificado`, CRP `06/500005` `SUBMITTED`) — testar bloqueio do workspace em `/crp-em-analise`, bloqueio de `/agendar/dr-rafael-pendente-qa` e fila de Moderação CRP no `/admin`.
+6. **`paciente.qa@psiquia.test`** (`Paciente`, CPF `56789012303`) — testar Vitrine `/psicologos`, autoagendamento `/agendar/[slug]`, Portal `/consultas`, documentos públicos e avaliações.

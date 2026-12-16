@@ -8,6 +8,7 @@ import {
   formatLeadStatusLabel,
   formatLocationLabel,
   formatModalityLabel,
+  isPublicDirectoryEntryEligible,
   normalizeAcquisitionSource,
   resolveLeadStatusOnAppointmentDelete,
   serializeJsonLd,
@@ -208,4 +209,61 @@ test("resolveLeadStatusOnAppointmentDelete waives BOOKED/unknown leads but prese
   assert.equal(resolveLeadStatusOnAppointmentDelete("PAID"), "PAID");
   assert.equal(resolveLeadStatusOnAppointmentDelete("NO_SHOW_WAIVED"), "NO_SHOW_WAIVED");
   assert.equal(resolveLeadStatusOnAppointmentDelete("UNEXPECTED_STATUS"), "NO_SHOW_WAIVED");
+});
+
+test("isPublicDirectoryEntryEligible allows VERIFIED Pro/Ultra and Admins without requiring document blob", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+
+  const base = {
+    directoryListed: true,
+    bookingEnabled: true,
+    acceptingNewPatients: true,
+    bookingSlug: "dra-marina-qa",
+    crpVerificationStatus: "VERIFIED",
+    crpCode: "06/300003",
+    professionalRegistry: "CRP 06/300003",
+    isOwnerAdmin: false,
+    hasActiveProSubscription: true,
+  };
+
+  assert.equal(isPublicDirectoryEntryEligible(base), true);
+  assert.equal(isPublicDirectoryEntryEligible({ ...base, directoryListed: false }), false);
+  assert.equal(isPublicDirectoryEntryEligible({ ...base, bookingEnabled: false }), false);
+  assert.equal(isPublicDirectoryEntryEligible({ ...base, acceptingNewPatients: false }), false);
+  assert.equal(isPublicDirectoryEntryEligible({ ...base, bookingSlug: "" }), false);
+  assert.equal(isPublicDirectoryEntryEligible({ ...base, hasActiveProSubscription: false }), false);
+  assert.equal(isPublicDirectoryEntryEligible({ ...base, crpVerificationStatus: "SUBMITTED" }), false);
+  assert.equal(isPublicDirectoryEntryEligible({ ...base, crpVerificationStatus: "REJECTED" }), false);
+  assert.equal(
+    isPublicDirectoryEntryEligible({
+      ...base,
+      crpCode: null,
+      professionalRegistry: null,
+    }),
+    false
+  );
+
+  // Admins with booking enabled can also appear on Vitrine without an external subscription or CRP
+  assert.equal(
+    isPublicDirectoryEntryEligible({
+      ...base,
+      crpCode: null,
+      professionalRegistry: null,
+      crpVerificationStatus: "UNSUBMITTED",
+      hasActiveProSubscription: false,
+      isOwnerAdmin: true,
+    }),
+    true
+  );
+
+  // Regression guard: getPublicDirectoryProfessionals must never exclude VERIFIED profiles that lack crpDocumentData
+  const directorySrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/actions/directory.ts"),
+    "utf8"
+  );
+  const queryStart = directorySrc.indexOf("export async function getPublicDirectoryProfessionals");
+  const queryEnd = directorySrc.indexOf("export interface AcquisitionLeadDTO");
+  const queryBody = directorySrc.slice(queryStart, queryEnd);
+  assert.equal(queryBody.includes("crpDocumentData"), false);
 });

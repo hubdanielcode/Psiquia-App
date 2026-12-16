@@ -775,8 +775,14 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
                               </div>
                             </TableCell>
                             <TableCell className="text-center">
-                              {u.role === "PATIENT" || u.role === "ADMIN" ? (
+                              {u.role === "PATIENT" ? (
                                 <span className="inline-block text-xs text-[#51607A]">—</span>
+                              ) : u.role === "ADMIN" ? (
+                                u.directoryListed ? (
+                                  <Badge className="rounded-full bg-[#ECFDFB] text-[10px] whitespace-nowrap text-[#0F766E] hover:bg-[#ECFDFB]">Na Vitrine</Badge>
+                                ) : (
+                                  <span className="inline-block text-xs text-[#51607A]">—</span>
+                                )
                               ) : (
                                 <div className="flex flex-nowrap items-center justify-center gap-1.5 whitespace-nowrap text-xs">
                                   <Badge

@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 16/12/2026 00:12 | `fix`   | `vitrine-qa` | Corrige filtro da Vitrine (`/psicologos`), cria conta QA sem CRP verificado e reescreve `docs/QA-USER-STORIES.md` | Concluído |
 | 15/12/2026 23:20 | `fix`   | `qa`       | Corrige 19 achados de QA: executáveis maliciosos removidos, segurança, PWA, CRONs e validação de CRP por IA | Concluído |
 | 15/12/2026 16:51 | `feat`  | `infra`    | Zera banco de Produção e ativa Modo Manutenção (`MAINTENANCE_MODE=true`) só em Produção mantendo `develop` no ar  | Concluído |
 | 15/12/2026 16:33 | `infra` | `qa`       | Provisiona banco isolado `Psiquia-Dev` (Supabase `sa-east-1`, 18 tabelas + RLS) e configura `Preview` na Vercel   | Concluído |
@@ -38,6 +39,19 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-16 00:12 UTC-3] Correção da Vitrine (`/psicologos`), conta QA sem CRP verificado e User Stories v2.0 (`fix` · `vitrine-qa`)
+
+- **O quê:** Corrigido o bug que ocultava psicólogos verificados com `directoryListed = true` da Vitrine (`/psicologos`), adicionadas travas coerentes ao toggle Vitrine no `/admin`, criada conta QA sem CRP verificado no `Psiquia-Dev` e reescrito integralmente `docs/QA-USER-STORIES.md` (v2.0).
+- **Quando:** 16/12/2026 às 00:12 (UTC-3) · branches `main` e `develop`.
+- **Como:**
+  - `src/lib/directory-utils.ts` _(alterado)_ — criado helper puro `isPublicDirectoryEntryEligible` validando elegibilidade de exibição na Vitrine (profissionais Pro/Ultra com CRP `VERIFIED` e link ativo, ou Admins com agenda ativa) sem exigir `crpDocumentData` binário após aprovação.
+  - `src/actions/directory.ts` _(alterado)_ — removida exigência `crpDocumentData: { not: null }` em `getPublicDirectoryProfessionals`, corrigida composição `AND`/`OR` (busca `q` não sobrescreve filtro de elegibilidade), liberados Admins na Vitrine e aplicado `isPublicDirectoryEntryEligible`.
+  - `src/actions/admin.ts` e `src/components/admin/admin-hub-client.tsx` _(alterados)_ — `adminToggleDirectoryListingAction` passou a validar CRP `VERIFIED`, plano Pro/Ultra (exceto Admin) e `/agendar/[slug]` antes de marcar `directoryListed = true`, e tabela exibe badge `Na Vitrine` também para Admins listados.
+  - `src/lib/__tests__/directory-utils.test.ts` _(alterado)_ — adicionados testes unitários cobrindo `isPublicDirectoryEntryEligible` e guarda de regressão contra `crpDocumentData` em `getPublicDirectoryProfessionals`.
+  - Banco `Psiquia-Dev` (`cwmgqjupqixzhggozzfb`) — criada conta `psico.pendente@psiquia.test` (`CRP 06/500005`, status `SUBMITTED` com anexos CRP/RG para revisão no `/admin`), ajustada modalidade (`AMBOS`) e especialidade (`Estresse e Burnout`) da `Dra. Clara Ultra QA` e desmarcada Vitrine na conta Free (`psico.free@psiquia.test`).
+  - `docs/QA-USER-STORIES.md` _(alterado · v2.0)_ e `docs/DEV-ENVIRONMENT.md` _(alterado)_ — documento oficial reescrito com 33 User Stories (`US-01` a `US-33`), tabela das 6 contas QA prontas e novos critérios de `/crp-em-analise`, pré-análise IA, PWA v5, CRON `stripe-reconcile`, Vitrine e Modo Manutenção.
+- **Resultado:** `Concluído` — `npm run typecheck` OK e `npm test` OK (`208/208` testes passando, 0 falhas).
 
 ### [2026-12-15 23:20 UTC-3] Remediação dos 19 achados de QA e correção da pré-análise de CRP por IA (`fix` · `qa`)
 

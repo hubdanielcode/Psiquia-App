@@ -6,6 +6,8 @@ import { headers } from "next/headers";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserAccessContext, requireProfessionalActionContext } from "@/lib/professional-access.server";
+import { isAdminEmail, parseAdminEmails } from "@/lib/admin-auth";
+import { isAdminAccount } from "@/lib/professional-access";
 import type { Prisma } from "@/generated/prisma/client";
 import {
   ULTRA_MARKETPLACE_COMMISSION_PERCENT,
@@ -21,6 +23,7 @@ import {
   DEFAULT_COMMISSION_PERCENT,
   DIRECTORY_MODALITIES,
   directoryProfileSchema,
+  isPublicDirectoryEntryEligible,
   type DirectoryModality,
   type DirectoryProfessionalCardDTO,
   type DirectoryProfileInput,
@@ -69,19 +72,39 @@ export async function getPublicDirectoryProfessionals(
     return [];
   }
 
+  const adminEmailsList = [...parseAdminEmails(process.env.ADMIN_EMAILS)];
+  const andClauses: Prisma.ClinicScheduleConfigWhereInput[] = [
+    {
+      OR: [
+        {
+          crpCode: { not: null },
+          crpVerificationStatus: "VERIFIED",
+          user: {
+            subscription: {
+              status: { in: ["ACTIVE", "TRIALING"] },
+            },
+          },
+        },
+        {
+          user: {
+            OR: [
+              { role: "ADMIN" },
+              ...(adminEmailsList.length > 0
+                ? [{ email: { in: adminEmailsList, mode: "insensitive" as const } }]
+                : []),
+            ],
+          },
+        },
+      ],
+    },
+  ];
+
   const where: Prisma.ClinicScheduleConfigWhereInput = {
     directoryListed: true,
     bookingEnabled: true,
     acceptingNewPatients: true,
     bookingSlug: { not: null },
-    crpCode: { not: null },
-    crpDocumentData: { not: null },
-    crpVerificationStatus: "VERIFIED",
-    user: {
-      subscription: {
-        status: { in: ["ACTIVE", "TRIALING"] },
-      },
-    },
+    AND: andClauses,
   };
 
   const cleanSpecialty = filters.specialty?.trim();
@@ -131,27 +154,32 @@ export async function getPublicDirectoryProfessionals(
 
   const cleanQ = filters.q?.trim();
   if (cleanQ && cleanQ.length >= 1) {
-    where.OR = [
-      { clinicName: { contains: cleanQ, mode: "insensitive" } },
-      { professionalTitle: { contains: cleanQ, mode: "insensitive" } },
-      { bookingDescription: { contains: cleanQ, mode: "insensitive" } },
-      { city: { contains: cleanQ, mode: "insensitive" } },
-      { approach: { contains: cleanQ, mode: "insensitive" } },
-      { professionalRegistry: { contains: cleanQ, mode: "insensitive" } },
-      { crpCode: { contains: cleanQ, mode: "insensitive" } },
-      { user: { name: { contains: cleanQ, mode: "insensitive" } } },
-    ];
+    andClauses.push({
+      OR: [
+        { clinicName: { contains: cleanQ, mode: "insensitive" } },
+        { professionalTitle: { contains: cleanQ, mode: "insensitive" } },
+        { bookingDescription: { contains: cleanQ, mode: "insensitive" } },
+        { city: { contains: cleanQ, mode: "insensitive" } },
+        { approach: { contains: cleanQ, mode: "insensitive" } },
+        { professionalRegistry: { contains: cleanQ, mode: "insensitive" } },
+        { crpCode: { contains: cleanQ, mode: "insensitive" } },
+        { user: { name: { contains: cleanQ, mode: "insensitive" } } },
+      ],
+    });
   }
 
   const rows = await prisma.clinicScheduleConfig.findMany({
     where,
     select: {
       userId: true,
+      directoryListed: true,
+      bookingEnabled: true,
       bookingSlug: true,
       clinicName: true,
       professionalTitle: true,
       professionalRegistry: true,
       crpCode: true,
+      crpVerificationStatus: true,
       bookingDescription: true,
       specialties: true,
       approach: true,
@@ -164,6 +192,8 @@ export async function getPublicDirectoryProfessionals(
       user: {
         select: {
           name: true,
+          email: true,
+          role: true,
           image: true,
           subscription: {
             select: {
@@ -180,13 +210,34 @@ export async function getPublicDirectoryProfessionals(
   });
 
   const validRows = rows
-    .filter(
-      (row): row is typeof row & { bookingSlug: string; crpCode: string } =>
-        Boolean(row.bookingSlug && row.crpCode)
-    )
+    .filter((row): row is typeof row & { bookingSlug: string } => {
+      const ownerIsAdmin = isAdminAccount({
+        role: row.user.role,
+        isAdmin: isAdminEmail(row.user.email),
+      });
+      return isPublicDirectoryEntryEligible({
+        directoryListed: row.directoryListed,
+        bookingEnabled: row.bookingEnabled,
+        acceptingNewPatients: row.acceptingNewPatients,
+        bookingSlug: row.bookingSlug,
+        crpVerificationStatus: row.crpVerificationStatus,
+        crpCode: row.crpCode,
+        professionalRegistry: row.professionalRegistry,
+        isOwnerAdmin: ownerIsAdmin,
+        hasActiveProSubscription: isProSubscription(row.user.subscription),
+      });
+    })
     .sort((a, b) => {
-      const aUltra = isUltraSubscription(a.user.subscription) ? 1 : 0;
-      const bUltra = isUltraSubscription(b.user.subscription) ? 1 : 0;
+      const aUltra =
+        isAdminAccount({ role: a.user.role, isAdmin: isAdminEmail(a.user.email) }) ||
+        isUltraSubscription(a.user.subscription)
+          ? 1
+          : 0;
+      const bUltra =
+        isAdminAccount({ role: b.user.role, isAdmin: isAdminEmail(b.user.email) }) ||
+        isUltraSubscription(b.user.subscription)
+          ? 1
+          : 0;
       return bUltra - aUltra;
     });
 
@@ -223,7 +274,9 @@ export async function getPublicDirectoryProfessionals(
       displayName: row.clinicName?.trim() || row.user.name?.trim() || "Psicólogo(a)",
       avatarUrl: row.user.image ?? null,
       professionalTitle: row.professionalTitle ?? null,
-      professionalRegistry: formatCrpRegistryLabel(row.crpCode),
+      professionalRegistry: row.crpCode
+        ? formatCrpRegistryLabel(row.crpCode)
+        : row.professionalRegistry?.trim() || null,
       bookingDescription: row.bookingDescription ?? null,
       specialties: row.specialties ?? [],
       approach: row.approach ?? null,

@@ -3,362 +3,412 @@
 | Campo | Valor |
 | :--- | :--- |
 | **Produto** | Psiquia — Plataforma Clínica e Vitrine de Psicólogos Verificados |
-| **Versão do Documento** | 1.0 |
-| **Data** | 15/12/2026 |
-| **Ambiente de Testes (QA)** | https://psiquia-app-git-develop-daniel-lorenzos-projects.vercel.app (Branch `develop` · Banco isolado `Psiquia-Dev`) |
+| **Versão do Documento** | 2.0 |
+| **Data** | 16/12/2026 |
+| **Ambiente Oficial de Testes (QA)** | https://psiquia-app-git-develop-daniel-lorenzos-projects.vercel.app (Branch `develop` · Banco isolado `Psiquia-Dev`) |
+| **Ambiente de Produção (`main`)** | Em **Modo Manutenção** (`MAINTENANCE_MODE=true`) exclusivo para Produção — **não afeta o ambiente de QA (`develop`)** |
 | **Fuso Horário Oficial** | Brasília (`UTC-3`) — formato de data `DD/MM/AA` |
 | **Moeda** | Real Brasileiro (`BRL` — `R$ 0,00`) |
 | **Idioma da Interface** | Português do Brasil (`PT-BR`) |
 
 ---
 
-## 1. Matriz de Perfis e Permissões
+## 1. Contas Prontas para Testes no Ambiente de QA (`Psiquia-Dev`)
 
-| Perfil / Plano | Acesso Principal | Limites / Recursos-chave |
+Todas as contas abaixo já estão pré-cadastradas no banco isolado de QA (`Psiquia-Dev`) com e-mail confirmado e senha padrão:
+
+> **Senha padrão QA:** `PsiquiaQA!2026`
+
+| E-mail | Perfil (`Role`) | Plano | CRP / Status | Estado Inicial & Uso Principal no QA |
+| :--- | :--- | :--- | :--- | :--- |
+| `admin.qa@psiquia.test` | **Admin** | Acesso total (Ultra) | `06/100001` (`VERIFIED`) | Testar `/admin`, Moderação de CRP, alteração de Roles, cortesias, Vitrine e acesso completo à agenda própria |
+| `psico.pro@psiquia.test` | **Psicólogo** | **Pro** (Ativo) | `06/300003` (`VERIFIED`) | Na **Vitrine** (`/psicologos`) com slug `dra-marina-qa`; testar séries, prontuário, documentos CFP, recibos e taxa **20%** |
+| `psico.ultra@psiquia.test` | **Psicólogo** | **Ultra** (Ativo) | `06/400004` (`VERIFIED`) | Na **Vitrine** (`/psicologos`) com slug `dra-clara-qa`; testar Copiloto IA, voz, Google Calendar/Meet, WhatsApp e taxa **15%** |
+| `psico.free@psiquia.test` | **Psicólogo** | **Gratuito** | `06/200002` (`VERIFIED`) | Fora da Vitrine; testar trava de 25 agendamentos (inclusive via série), bloqueios Pro/Ultra e fluxo de upgrade |
+| `psico.pendente@psiquia.test` | **Psicólogo** | **Gratuito** | `06/500005` (**`SUBMITTED` — Não Verificado**) | **Conta dedicada para testar bloqueio de CRP pendente (`/crp-em-analise`), bloqueio do `/agendar/[slug]` e fila de Moderação CRP no `/admin`** |
+| `paciente.qa@psiquia.test` | **Paciente** | Gratuito | — (`CPF 56789012303`) | Testar `/consultas`, Vitrine `/psicologos`, autoagendamento `/agendar/...`, acesso a documentos e avaliação pós-sessão |
+
+> **Dica para o QA sobre `psico.pendente@psiquia.test`:** se você aprovar ou recusar essa conta durante o teste no `/admin`, ela sairá do estado `SUBMITTED`. Para fazê-la voltar para `SUBMITTED` sem precisar recriar usuário, acesse com ela em **Meu Perfil → Reenviar documento do CRP** (quando disponível) ou crie um novo psicólogo em `/entrar?modo=cadastro`.
+
+---
+
+## 2. Matriz de Perfis, Planos e Regras de Acesso
+
+| Perfil / Estado | Acesso Principal | Regras e Limites-chave |
 | :--- | :--- | :--- |
-| **Visitante (Não autenticado)** | `/`, `/psicologos`, `/agendar/[slug]`, `/documentos/[token]`, `/validar`, páginas legais | Navegação pública, busca na vitrine e validação de documentos |
-| **Paciente** | `/consultas`, `/perfil`, `/psicologos`, `/agendar/[slug]` | Histórico de consultas, documentos recebidos, avaliação pós-sessão; **não** acessa `/painel`, `/pacientes`, `/fiscal`, `/integracoes`, `/divulgacao`, `/admin` |
-| **Psicólogo Free** | `/painel`, `/pacientes`, `/perfil`, `/planos`, `/divulgacao` | Até **25 agendamentos**, cadastro de pacientes, agenda flexível, vitrine (comissão **20%** na 1ª consulta de novos leads) |
-| **Psicólogo Pro** | Tudo do Free + `/fiscal`, Prontuário, Documentos CFP | Agendamentos ilimitados, séries recorrentes, link público `/agendar/[slug]`, Prontuário criptografado (AES-256-GCM), Documentos CFP nº 06/2019 (PDF + QR/SHA-256), Recibos PDF, CSV Receita Saúde, Pix Copia e Cola |
-| **Psicólogo Ultra** | Tudo do Pro + `/integracoes`, Copiloto IA | Copiloto IA (texto + voz), lembretes automáticos WhatsApp Cloud API, sync bidirecional Google Calendar & Meet, comissão reduzida de **15%** na Vitrine |
-| **Admin** | Tudo do Ultra + `/admin` (`Role = Admin` ou `ADMIN_EMAILS`) | Acesso completo à área profissional mesmo sem CRP (isolado por `userId`), moderação de CRP/Identidade, gestão de usuários/roles/cortesias e comissões |
+| **Visitante (Não autenticado)** | `/`, `/psicologos`, `/agendar/[slug]`, `/documentos/[token]`, `/validar`, `/planos`, páginas legais | Navegação pública, busca na Vitrine e validação de documentos; bloqueado em rotas privadas |
+| **Paciente** | `/consultas`, `/perfil`, `/psicologos`, `/agendar/[slug]` | Histórico de consultas, documentos recebidos e avaliações pós-sessão; redirecionado para `/consultas` ao tentar abrir rotas clínicas |
+| **Psicólogo (`SUBMITTED` / `REJECTED`)** | `/crp-em-analise`, `/perfil`, `/consultas` | **Workspace clínico bloqueado (Opção A):** não acessa `/painel`, `/pacientes`, `/fiscal`, `/integracoes`, `/divulgacao` nem `/planos`, e `/agendar/[slug]` permanece indisponível até aprovação (`VERIFIED`) |
+| **Psicólogo Free (`VERIFIED`)** | `/painel`, `/pacientes`, `/perfil`, `/planos`, `/divulgacao` | Até **25 agendamentos** (validado sob lock transacional), cadastro de pacientes, agenda flexível e exportação LGPD |
+| **Psicólogo Pro (`VERIFIED`)** | Tudo do Free + `/fiscal`, Prontuário, Documentos CFP, `/agendar/[slug]`, Vitrine (`/psicologos`) | Agendamentos ilimitados, séries recorrentes, link público `/agendar/[slug]`, Prontuário criptografado (AES-256-GCM), Documentos CFP nº 06/2019 (PDF + QR/SHA-256), Recibos PDF, CSV Receita Saúde, Pix Copia e Cola e Vitrine (**20%** na 1ª sessão) |
+| **Psicólogo Ultra (`VERIFIED`)** | Tudo do Pro + `/integracoes`, Copiloto IA | Copiloto IA (texto + voz), lembretes automáticos WhatsApp Cloud API, sync bidirecional Google Calendar & Meet, destaque na Vitrine e comissão reduzida de **15%** |
+| **Admin (`Role = ADMIN` ou `ADMIN_EMAILS`)** | Tudo do Ultra + `/admin` | Acesso completo à área profissional mesmo sem CRP (isolado por `userId`), moderação de CRP/Identidade, gestão de usuários/roles/cortesias, Vitrine e comissões |
 
 ---
 
-## 2. Épicos e User Stories
+## 3. Épicos e User Stories
 
 ---
 
-### Épico 1 — Autenticação, Cadastro e Segurança de Conta
+### Épico 1 — Autenticação, Cadastro, Pré-análise IA e Bloqueio de CRP
 
 #### `US-01` — Cadastro de Paciente com E-mail e Senha
 - **História:** Como visitante, quero criar uma conta de Paciente com nome, CPF, telefone, e-mail e senha, para agendar consultas e acompanhar meus atendimentos.
 - **Rota:** `/entrar?modo=cadastro`
 - **Perfil:** Visitante → Paciente
 - **Critérios de Aceite:**
-  - [ ] **Dado** o formulário na aba "Criar conta" com tipo **Paciente** selecionado, **quando** preencho nome completo, CPF válido (Módulo 11), WhatsApp, e-mail válido e senha forte + confirmação, **então** a conta é criada e o sistema solicita confirmação de e-mail.
+  - [ ] **Dado** o formulário na aba "Criar conta" com tipo **Paciente** selecionado, **quando** preencho nome completo, CPF válido (Módulo 11), WhatsApp, e-mail válido e senha forte + confirmação, **então** a conta é criada e solicita confirmação de e-mail.
   - [ ] **Dado** um CPF inválido (ex.: `111.111.111-11`), **quando** tento enviar, **então** o formulário bloqueia e exibe mensagem clara em PT-BR.
-  - [ ] **Dado** um e-mail não confirmado, **quando** tento fazer login, **então** o sistema bloqueia o acesso e exibe o botão **"Reenviar e-mail de confirmação"**.
-  - [ ] **Dado** o link recebido por e-mail (`/verificar-email?token=...`), **quando** acesso o link válido, **então** o e-mail é confirmado e consigo fazer login normalmente.
+  - [ ] **Dado** um e-mail não confirmado, **quando** tento fazer login, **então** o sistema bloqueia e exibe o botão **"Reenviar e-mail de confirmação"**.
+  - [ ] **Dado** o link `/verificar-email?token=...` válido, **quando** acesso o link, **então** o e-mail é confirmado e o login funciona normalmente.
 
-#### `US-02` — Cadastro de Psicólogo com CRP e Documentos Obrigatórios
-- **História:** Como psicólogo(a), quero me cadastrar informando meu CRP, CPF e anexando foto/PDF da Carteira do CRP e da Carteira de Identidade (RG/CNH), para liberar minha agenda profissional e passar pela verificação oficial.
+#### `US-02` — Cadastro de Psicólogo com CRP, RG/CNH e Pré-análise por IA (Gemini)
+- **História:** Como psicólogo(a), quero me cadastrar informando CRP, CPF e anexando Carteira do CRP e RG/CNH para passar pela pré-análise automática de IA e revisão do administrador.
 - **Rota:** `/entrar?modo=cadastro`
-- **Perfil:** Visitante → Psicólogo
+- **Perfil:** Visitante → Psicólogo (`SUBMITTED`)
 - **Critérios de Aceite:**
-  - [ ] **Dado** o tipo **Psicólogo** selecionado, **quando** tento enviar sem CRP válido ou sem os dois anexos (Carteira do CRP + RG/CNH), **então** o formulário impede o envio e indica o campo obrigatório.
-  - [ ] **Dado** arquivos maiores que 2 MB ou fora dos formatos `JPG/PNG/WebP/PDF`, **quando** tento anexar, **então** o sistema rejeita com mensagem amigável.
-  - [ ] **Dado** cadastro concluído com sucesso, **então** o perfil entra automaticamente na aba **Moderação CRP → Pendentes** do `/admin` com ambos os documentos disponíveis para revisão.
+  - [ ] **Dado** o tipo **Psicólogo** selecionado, **quando** tento enviar sem CRP válido ou sem ambos os anexos (Carteira do CRP + RG/CNH), **então** o formulário impede o envio e destaca o campo obrigatório.
+  - [ ] **Dado** arquivos acima de `2 MB` ou fora de `JPG/PNG/WebP/PDF` (ou arquivos corrompidos/SVG disfarçados), **quando** tento anexar, **então** a validação de MIME/magic-bytes rejeita o arquivo com mensagem amigável.
+  - [ ] **Dado** envio válido, **então** os dados e documentos são gravados no banco **antes** da pré-análise IA, entram em `/admin` → **Moderação CRP → Pendentes**, e a IA Gemini multimodal classifica o documento (`IA: Compatível`, `IA: Divergência detectada`, `IA: Documento ilegível` ou motivo real de falha/limite, sem perder o anexo mesmo em timeout/rate limit).
 
-#### `US-03` — Login com Google e Ativação de Psicólogo
-- **História:** Como usuário, quero entrar com minha conta Google e, se desejar, ativar meu perfil profissional depois, para acessar a plataforma com praticidade.
+#### `US-03` — Bloqueio do Workspace até CRP Verificado (`/crp-em-analise` — Opção A)
+- **História:** Como psicólogo(a) recém-cadastrado(a) com CRP ainda pendente (`SUBMITTED`) ou recusado (`REJECTED`), quero visualizar uma tela explicativa clara em vez de entrar em um painel onde todas as ações falhariam, e ter minha agenda pública pausada até a aprovação.
+- **Rotas:** `/crp-em-analise`, `/painel`, `/pacientes`, `/fiscal`, `/integracoes`, `/divulgacao`, `/planos`, `/agendar/[slug]`
+- **Perfil:** Psicólogo `SUBMITTED` ou `REJECTED` (ex.: `psico.pendente@psiquia.test`)
+- **Critérios de Aceite:**
+  - [ ] **Dado** login com `psico.pendente@psiquia.test` (CRP `SUBMITTED`), **quando** tento acessar `/painel`, `/pacientes`, `/fiscal`, `/integracoes`, `/divulgacao` ou `/planos`, **então** sou redirecionado para `/crp-em-analise` exibindo *"Seu CRP está em análise"*, meu número de registro e orientações claras.
+  - [ ] **Dado** uma conta com CRP `REJECTED`, **quando** tento acessar o workspace profissional, **então** sou redirecionado para `/crp-em-analise?estado=rejeitado` com instrução e botão **"Reenviar documento"** apontando para `/perfil#crp`.
+  - [ ] **Dado** um psicólogo com CRP `SUBMITTED` ou `REJECTED` que possua `bookingSlug` salvo, **quando** um visitante abre `/agendar/[slug]`, **então** a página pública **não aceita agendamentos** (retorna 404/indisponível).
+  - [ ] **Dado** o Header enquanto meu CRP está `SUBMITTED`/`REJECTED`, **então** os atalhos clínicos (**Abrir Agenda**, **Pacientes**, **Modo Discreto**) não ficam liberados para operação, mantendo acesso a **Meu Perfil** e **Minhas Consultas**.
+  - [ ] **Dado** um Admin aprovando meu CRP no `/admin`, **quando** acesso `/crp-em-analise` ou `/painel` novamente, **então** sou redirecionado automaticamente para `/painel` com acesso pleno.
+
+#### `US-04` — Login com Google e Ativação de Psicólogo
+- **História:** Como usuário, quero entrar com minha conta Google e, se desejar, ativar meu perfil profissional depois em `/ativar-psicologo`.
 - **Rotas:** `/entrar`, `/ativar-psicologo`
 - **Perfil:** Visitante / Paciente
 - **Critérios de Aceite:**
-  - [ ] **Dado** o botão "Continuar com Google", **quando** autentico pelo OAuth, **então** sou redirecionado para `/painel` (se profissional/admin) ou `/consultas` (se paciente).
-  - [ ] **Dado** um paciente logado que acessa `/ativar-psicologo`, **quando** envia CRP válido e documentos, **então** o perfil passa a ter acesso profissional.
-  - [ ] **Dado** um usuário não autenticado tentando acessar `/painel`, `/pacientes`, `/fiscal`, `/integracoes` ou `/admin`, **então** é redirecionado para `/entrar`.
+  - [ ] **Dado** o botão **"Continuar com Google"**, **quando** autentico pelo OAuth, **então** sou redirecionado para `/painel` (profissional aprovado ou admin), `/crp-em-analise` (profissional pendente/recusado) ou `/consultas` (paciente).
+  - [ ] **Dado** um paciente logado em `/ativar-psicologo`, **quando** envia CRP válido e documentos, **então** passa para análise de CRP (`SUBMITTED`) até aprovação.
+  - [ ] **Dado** usuário não autenticado tentando acessar qualquer rota privada (`/painel`, `/pacientes`, `/fiscal`, `/integracoes`, `/divulgacao`, `/perfil`, `/admin`, `/crp-em-analise`), **então** é redirecionado para `/entrar`.
 
-#### `US-04` — Recuperação de Senha
-- **História:** Como usuário que esqueceu a senha, quero solicitar um link de redefinição por e-mail, para recuperar o acesso com segurança.
-- **Rota:** `/recuperar-senha`
+#### `US-05` — Recuperação de Senha
+- **História:** Como usuário que esqueceu a senha, quero solicitar redefinição por e-mail para recuperar o acesso com segurança.
+- **Rotas:** `/recuperar-senha`, `/redefinir-senha`
 - **Perfil:** Visitante
 - **Critérios de Aceite:**
-  - [ ] **Dado** um e-mail informado (existente ou não), **quando** solicito redefinição, **então** o sistema retorna mensagem genérica (sem vazar se a conta existe) e envia o link válido por 1 hora para contas válidas.
-  - [ ] **Dado** um token válido, **quando** defino nova senha e confirmo, **então** consigo entrar com a nova senha e o token não pode ser reutilizado.
+  - [ ] **Dado** um e-mail informado (existente ou não), **quando** solicito redefinição, **então** o sistema retorna mensagem genérica (sem vazar existência da conta) e gera token de uso único válido por 1 hora.
+  - [ ] **Dado** token válido, **quando** defino nova senha e confirmo, **então** consigo fazer login com a nova senha e o mesmo token não pode ser reutilizado.
 
 ---
 
-### Épico 2 — Agenda Clínica e Agendamentos (`/painel`)
+### Épico 2 — Agenda Clínica, Agendamentos e UX (`/painel`)
 
-#### `US-05` — Criar, Editar, Remarcar e Excluir Agendamento
+#### `US-06` — Criar, Editar, Remarcar e Excluir Agendamento (UTC-3)
 - **História:** Como psicólogo(a), quero criar, editar, remarcar e excluir sessões na minha agenda em horário de Brasília (UTC-3), para manter minha rotina organizada.
 - **Rota:** `/painel`
-- **Perfil:** Psicólogo Free / Pro / Ultra / Admin
+- **Perfil:** Psicólogo Verificado / Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** que estou no `/painel`, **quando** clico em **Novo Agendamento** (ou em um horário livre da grade), preencho paciente, data (`DD/MM/AA`), horário, duração, valor (R$) e observações e salvo, **então** a sessão aparece imediatamente na grade semanal e na visualização em tabela.
+  - [ ] **Dado** que estou no `/painel`, **quando** crio agendamento via **Novo Agendamento** ou clicando na grade com paciente, data (`DD/MM/AA`), horário, duração, valor (R$) e observações, **então** a sessão aparece imediatamente na grade semanal e na tabela.
   - [ ] **Dado** que recarrego a página (`F5`), **então** o agendamento persiste exatamente na mesma data e hora (UTC-3), sem deslocamento de fuso.
-  - [ ] **Dado** um agendamento existente, **quando** altero data/horário, marco como **Pago** ou excluo, **então** os KPIs financeiros e a grade atualizam corretamente.
-  - [ ] **Dado** um horário já ocupado ou bloqueado, **quando** tento agendar no mesmo horário, **então** o sistema bloqueia o conflito.
+  - [ ] **Dado** agendamento existente, **quando** altero data/horário, marco como **Pago** ou excluo, **então** os KPIs financeiros e a grade atualizam corretamente.
+  - [ ] **Dado** horário já ocupado ou bloqueado, **quando** tento agendar no mesmo horário, **então** o sistema bloqueia o conflito (advisory lock transacional).
 
-#### `US-06` — Configuração de Expediente, Durações e Bloqueios
-- **História:** Como psicólogo(a), quero personalizar meu horário de atendimento (`06:00`–`22:00`), duração padrão (`30`/`45`/`50`/`60` min), dias ativos e bloqueios (ex.: almoço semanal ou feriado), para que a grade e o link público respeitem minha disponibilidade real.
+#### `US-07` — Configuração de Expediente, Durações e Bloqueios
+- **História:** Como psicólogo(a), quero personalizar expediente (`06:00`–`22:00`), duração padrão (`30`/`45`/`50`/`60` min), dias ativos e bloqueios (ex.: almoço semanal ou feriado).
 - **Rota:** `/painel` (modal **Horários**)
+- **Perfil:** Psicólogo Verificado / Admin
+- **Critérios de Aceite:**
+  - [ ] **Dado** expediente `09:00`–`18:00`, duração `50 min` e domingo desativado, **quando** salvo, **então** a grade semanal e o `/agendar/[slug]` refletem imediatamente esses horários.
+  - [ ] **Dado** bloqueio recorrente (ex.: `12:00`–`13:00` Almoço) ou de data específica (feriado), **então** esses horários aparecem bloqueados na grade e indisponíveis para agendamento.
+
+#### `US-08` — Séries Recorrentes e Limite Transacional de 25 Agendamentos (Plano Gratuito)
+- **História:** Como psicólogo(a) Pro/Ultra, quero agendar séries recorrentes; como psicólogo Free, o limite de 25 sessões deve ser respeitado tanto em agendamentos avulsos quanto em séries.
+- **Rotas:** `/painel`, `/planos`
 - **Perfil:** Psicólogo Free / Pro / Ultra / Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** que configuro expediente `09:00`–`18:00`, duração `50 min` e desativo domingo, **quando** salvo, **então** a grade semanal e o `/agendar/[slug]` refletem imediatamente esses horários.
-  - [ ] **Dado** um bloqueio recorrente (ex.: segunda a sexta `12:00`–`13:00` "Almoço") ou de data específica (feriado), **então** esses horários aparecem bloqueados na grade e não podem ser reservados.
-
-#### `US-07` — Séries Recorrentes de Agendamentos
-- **História:** Como psicólogo(a) Pro/Ultra, quero agendar sessões recorrentes (semanal, quinzenal ou mensal), para não precisar lançar cada sessão manualmente.
-- **Rota:** `/painel`
-- **Perfil:** Psicólogo Pro / Ultra / Admin
-- **Critérios de Aceite:**
-  - [ ] **Dado** um usuário Pro/Ultra criando agendamento com recorrência semanal de 4 ocorrências, **quando** salvo, **então** todas as 4 sessões são criadas nas datas corretas (UTC-3).
-  - [ ] **Dado** um usuário Free, **quando** tenta usar recorrência, **então** o recurso exibe bloqueio/convite de upgrade para Pro.
-
-#### `US-08` — Limite de 25 Agendamentos no Plano Gratuito
-- **História:** Como psicólogo(a) no plano Gratuito, quero visualizar meu consumo de agendamentos e ser orientado ao atingir o limite, para decidir quando fazer upgrade.
-- **Rotas:** `/painel`, `/planos`
-- **Perfil:** Psicólogo Free
-- **Critérios de Aceite:**
-  - [ ] **Dado** uma conta Free com 25 agendamentos cadastrados, **quando** tento criar o 26º agendamento, **então** o sistema bloqueia a criação e direciona para `/planos`.
+  - [ ] **Dado** usuário Pro/Ultra/Admin criando recorrência semanal/quinzenal/mensal (ex.: 4 ocorrências), **quando** salvo, **então** todas as ocorrências são criadas em UTC-3.
+  - [ ] **Dado** conta Free com 23 agendamentos tentando criar o 26º agendamento (ou uma série de 4 ocorrências que ultrapassaria 25 no total), **quando** salvo, **então** a transação bloqueia **toda a operação** sob lock e orienta upgrade em `/planos` (sem gravar sessões parciais).
 
 #### `US-09` — Modo Discreto (`Alt+D`) e Tema Claro/Escuro
-- **História:** Como psicólogo(a) ou Admin, quero ativar o Modo Discreto com 1 clique ou pelo atalho `Alt+D`, para ocultar nomes de pacientes e valores em R$ ao compartilhar tela ou atender próximo a outras pessoas.
-- **Rotas:** `/painel`, `/pacientes`, `/fiscal`, `/divulgacao`, `/integracoes`, `/perfil`
-- **Perfil:** Psicólogo Free / Pro / Ultra / Admin
+- **História:** Como psicólogo(a) ou Admin, quero ativar o Modo Discreto pelo botão no topo ou atalho `Alt+D`, para ocultar nomes, CPFs, chaves Pix e valores em R$.
+- **Rotas:** Todas as páginas autenticadas
+- **Perfil:** Psicólogo Verificado / Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** que estou logado como Psicólogo ou Admin, **então** o botão **Modo Discreto** aparece visível no cabeçalho.
-  - [ ] **Dado** que clico em **Modo Discreto** ou pressiono `Alt+D`, **então** nomes de pacientes, CPFs, chaves Pix, valores em R$ e dados sensíveis ficam borrados em todas as telas; ao pressionar novamente, voltam ao normal.
-  - [ ] **Dado** o botão de alternância de tema (Lua/Sol), **então** a interface alterna entre modo claro e escuro preservando contraste e legibilidade.
+  - [ ] **Dado** login como Psicólogo verificado ou Admin, **então** o botão **Modo Discreto** aparece visível no Header.
+  - [ ] **Dado** clique ou `Alt+D`, **então** dados sensíveis ficam borrados em `/painel`, `/pacientes`, `/fiscal`, `/divulgacao`, `/integracoes` e `/perfil`; pressionando novamente, voltam ao normal.
+  - [ ] **Dado** o botão de tema (Lua/Sol), **então** alterna entre claro e escuro preservando contraste sem cores quebradas em hover/focus.
+
+#### `US-10` — Skeletons de Carregamento nas Telas Clínicas e Admin
+- **História:** Como usuário, quero ver estados de carregamento (skeletons) suaves ao navegar entre rotas pesadas, evitando sensação de travamento.
+- **Rotas:** `/painel`, `/pacientes`, `/fiscal`, `/admin`
+- **Perfil:** Psicólogo Verificado / Admin
+- **Critérios de Aceite:**
+  - [ ] **Dado** navegação entre `/painel`, `/pacientes`, `/fiscal` e `/admin`, **então** o `loading.tsx` da rota renderiza esqueletos proporcionais enquanto os dados do servidor carregam.
 
 ---
 
-### Épico 3 — Pacientes, Pacotes, Prontuário e Documentos CFP (`/pacientes`)
+### Épico 3 — Pacientes, Pacotes, Prontuário Criptografado e Documentos CFP (`/pacientes`)
 
-#### `US-10` — Cadastro de Pacientes, Pacotes e Histórico
-- **História:** Como psicólogo(a), quero cadastrar pacientes com CPF, WhatsApp, e-mail, valor padrão de sessão e pacotes de sessões, para preencher agendamentos automaticamente e controlar créditos.
+#### `US-11` — Cadastro de Pacientes, Pacotes, Histórico, Painel Redimensionável e WhatsApp (1º Nome)
+- **História:** Como psicólogo(a), quero gerenciar pacientes com CPF, WhatsApp, valor padrão e pacotes, redimensionar o painel de detalhes no desktop e abrir WhatsApp usando apenas o primeiro nome.
 - **Rota:** `/pacientes`
-- **Perfil:** Psicólogo Free / Pro / Ultra / Admin
+- **Perfil:** Psicólogo Verificado / Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** um novo paciente com CPF válido, WhatsApp e valor padrão `R$ 200,00`, **quando** salvo e crio um agendamento selecionando esse paciente, **então** telefone e valor são preenchidos automaticamente.
-  - [ ] **Dado** um paciente com pacote de 4 créditos, **quando** registro/vinculo sessões, **então** o histórico cronológico lista todas as sessões e o saldo de créditos é exibido corretamente.
-  - [ ] **Dado** o painel lateral de Sessões/Prontuário/Documentos, **quando** arrasto a borda esquerda no desktop, **então** o painel redimensiona horizontalmente sem quebrar o layout.
-  - [ ] **Dado** o botão de WhatsApp rápido na ficha do paciente, **quando** clico, **então** abre o `wa.me` com saudação usando **apenas o primeiro nome** do paciente.
+  - [ ] **Dado** novo paciente com CPF válido, WhatsApp e valor padrão `R$ 200,00`, **quando** crio agendamento selecionando esse paciente, **então** telefone e valor preenchem automaticamente.
+  - [ ] **Dado** paciente com pacote de créditos, **então** histórico cronológico e saldo atualizam corretamente.
+  - [ ] **Dado** painel lateral de Sessões/Prontuário/Documentos no desktop, **quando** arrasto a borda esquerda, **então** ele redimensiona suavemente sem quebrar o layout.
+  - [ ] **Dado** clique no WhatsApp rápido da ficha do paciente (ex.: `"Maria Clara Silva"`), **então** abre `wa.me` saudando apenas pelo **primeiro nome** (`"Olá Maria"`).
 
-#### `US-11` — Prontuário Simplificado Criptografado (AES-256-GCM)
-- **História:** Como psicólogo(a) Pro/Ultra, quero registrar evoluções clínicas criptografadas por paciente, para manter o prontuário seguro conforme normas do CFP e LGPD.
+#### `US-12` — Prontuário Simplificado Criptografado (AES-256-GCM) com Isolamento de Falhas
+- **História:** Como psicólogo(a) Pro/Ultra, quero registrar evoluções clínicas criptografadas por paciente, garantindo que eventual falha de descriptografia em uma nota antiga não derrube todo o prontuário.
 - **Rota:** `/pacientes` (aba **Prontuário**)
 - **Perfil:** Psicólogo Pro / Ultra / Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** um usuário Pro/Ultra, **quando** crio, edito ou excluo uma nota clínica, **então** ela é salva criptografada no banco (`encryptedContent`, `iv`, `authTag`) e exibida descriptografada apenas para o profissional dono da conta.
-  - [ ] **Dado** um outro profissional ou Admin diferente, **então** nunca consegue ler notas clínicas de outra conta (isolamento estrito por `userId`).
+  - [ ] **Dado** usuário Pro/Ultra/Admin, **quando** crio, edito ou excluo uma evolução, **então** é salva cifrada (AES-256-GCM com AAD `userId:patientId`) e exibida apenas para o profissional dono.
+  - [ ] **Dado** uma nota com chave rotacionada/inválida no histórico do paciente, **quando** abro o prontuário, **então** as demais notas carregam normalmente e a nota afetada exibe o placeholder explícito (*"Não foi possível abrir esta evolução..."*) com contagem no aviso, sem quebrar a tela nem vazar ciphertext.
 
-#### `US-12` — Emissão de Documentos Psicológicos (CFP nº 06/2019) e Validação Obrigatória
-- **História:** Como psicólogo(a) Pro/Ultra, quero emitir Declaração de Comparecimento, Atestado, Encaminhamento e Laudo Psicológico em PDF com QR Code e hash SHA-256, garantindo que contenham meu CRP, meu CPF e o CPF do paciente.
+#### `US-13` — Emissão de Documentos Psicológicos (CFP nº 06/2019) e Fallbacks de CPF
+- **História:** Como psicólogo(a) Pro/Ultra, quero emitir Declaração de Comparecimento, Atestado, Encaminhamento e Laudo em PDF com QR Code e SHA-256, contendo obrigatoriamente meu CRP, meu CPF e o CPF do paciente.
 - **Rotas:** `/pacientes` (aba **Documentos**), `/api/documents/[documentId]/pdf`
 - **Perfil:** Psicólogo Pro / Ultra / Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** que falta CRP/Registro Profissional ou CPF do profissional, **quando** tento emitir um documento, **então** o sistema bloqueia e orienta preencher em **Meu Perfil → Recibos e Agenda Online**.
-  - [ ] **Dado** que falta CPF do paciente (nem em `Pacientes` nem na conta do usuário), **quando** tento emitir, **então** o sistema bloqueia e orienta cadastrar na aba **Pacientes**.
-  - [ ] **Dado** CRP e CPFs preenchidos, **quando** emito e baixo o PDF, **então** o PDF exibe: cabeçalho CFP nº 06/2019, CRP e CPF do profissional no topo e no bloco de assinatura, CPF do paciente na identificação, QR Code e código `DOC-XXXXXXXX` + hash SHA-256.
-  - [ ] **Dado** uma conta **Admin** com CRP e CPFs preenchidos, **quando** baixa o PDF, **então** o download funciona sem erro `403`.
+  - [ ] **Dado** falta de CRP ou CPF do profissional, **quando** tento emitir documento, **então** o sistema bloqueia e orienta preencher em **Meu Perfil → Recibos e Agenda Online** (sem jargão interno `"Fiscal"`).
+  - [ ] **Dado** falta de CPF do paciente (nem na ficha nem em `User.cpf`), **quando** tento emitir, **então** o sistema bloqueia e orienta preencher na ficha do paciente.
+  - [ ] **Dado** CPF preenchido apenas no cadastro inicial da conta (`User.cpf`), **quando** emito e baixo o PDF, **então** o fallback preenche automaticamente o CPF no documento (nunca exibe `"Não informado"`).
+  - [ ] **Dado** conta **Admin**, **quando** baixa o PDF emitido na própria conta, **então** o download conclui com `200 OK`.
 
-#### `US-13` — Compartilhamento Seguro e Validação Pública de Autenticidade
-- **História:** Como paciente ou instituição (escola/empresa), quero acessar um documento via link seguro com os 4 últimos dígitos do CPF e validar sua autenticidade pelo QR Code ou código `DOC-XXXXXXXX`, para garantir que o PDF não foi adulterado.
+#### `US-14` — Compartilhamento Seguro e Validação Pública de Autenticidade
+- **História:** Como paciente ou instituição, quero acessar documento via link seguro com os 4 últimos dígitos do CPF e validar integridade via QR Code / código `DOC-XXXXXXXX` / hash SHA-256.
 - **Rotas:** `/documentos/[token]`, `/validar`, `/validar/[code]`
 - **Perfil:** Público / Paciente
 - **Critérios de Aceite:**
-  - [ ] **Dado** um link `/documentos/[token]` ativo, **quando** informo os 4 últimos dígitos corretos do CPF do paciente, **então** o documento é liberado para visualização/download.
-  - [ ] **Dado** 4 dígitos incorretos, **então** o acesso é negado (e sofre rate limit após tentativas excessivas).
-  - [ ] **Dado** a página `/validar/[code]`, **quando** informo o código `DOC-XXXXXXXX`, **então** exibe status (`Válido` ou `Revogado`), profissional emissor, CRP e data, **sem expor nome ou CPF do paciente**.
-  - [ ] **Dado** o upload do PDF original na verificação de integridade, **então** o hash SHA-256 confirma 100% de autenticidade; qualquer byte alterado no PDF acusa divergência.
-  - [ ] **Dado** um documento revogado pelo profissional, **então** `/documentos/[token]` bloqueia o acesso e `/validar/[code]` mostra status **Revogado**.
+  - [ ] **Dado** `/documentos/[token]` ativo, **quando** informo os 4 últimos dígitos corretos do CPF do paciente, **então** libera visualização/download; após erros repetidos, aplica rate limit.
+  - [ ] **Dado** `/validar/[code]`, **então** exibe status (`Válido` ou `Revogado`), emissor, CRP e data, **sem expor nome ou CPF do paciente**.
+  - [ ] **Dado** upload do PDF na verificação SHA-256, **então** confirma integridade 100% ou acusa adulteração se 1 byte mudar.
 
 ---
 
 ### Épico 4 — Assistente Virtual, Copiloto IA e Cobranças WhatsApp/Pix
 
-#### `US-14` — Lembretes, Reagendamento e Cobrança Pix via WhatsApp (1º Nome)
-- **História:** Como psicólogo(a), quero enviar confirmações, reagendamentos e cobranças com Pix Copia e Cola em 1 clique pelo WhatsApp usando apenas o primeiro nome do paciente, para tornar a comunicação mais pessoal e reduzir faltas.
+#### `US-15` — Lembretes, Reagendamento e Cobrança Pix Copia e Cola via WhatsApp
+- **História:** Como psicólogo(a), quero gerar lembretes e cobranças Pix Copia e Cola pelo WhatsApp usando apenas o primeiro nome do paciente e respeitando o Modo Neutro CFP.
 - **Rota:** `/painel` (drawer **Assistente Virtual**)
 - **Perfil:** Psicólogo Pro / Ultra / Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** um paciente chamado `"Maria Clara Silva"`, **quando** gero mensagem de confirmação, reagendamento ou cobrança, **então** o texto começa com `"Olá Maria, tudo bem?"` (sem sobrenome).
-  - [ ] **Dado** uma chave Pix configurada em **Meu Perfil → Recibos e Agenda Online**, **quando** gero cobrança de sessão com valor, **então** a mensagem inclui a chave Pix e o código EMVCo **Pix Copia e Cola** válido.
-  - [ ] **Dado** o modo **Linguagem Neutra CFP** ativado, **então** as mensagens usam `"compromisso"` em vez de `"sessão"` / `"terapia"`.
+  - [ ] **Dado** paciente `"Maria Clara Silva"`, **então** a mensagem inicia com `"Olá Maria..."` (sem sobrenome).
+  - [ ] **Dado** chave Pix salva, **então** a cobrança gera código EMVCo **Pix Copia e Cola** válido.
+  - [ ] **Dado** **Texto neutro CFP** ativo, **então** substitui termos como `"sessão"`/`"terapia"` por `"compromisso"`.
 
-#### `US-15` — Copiloto IA (Texto e Comando de Voz)
-- **História:** Como psicólogo(a) Ultra, quero conversar por texto ou gravar áudio com o Copiloto IA para consultar minha agenda, agendar/remarcar/marcar pagamento e redigir mensagens de WhatsApp, economizando tempo entre sessões.
+#### `US-16` — Copiloto IA (Texto e Comando de Voz)
+- **História:** Como psicólogo(a) Ultra, quero interagir por texto ou áudio com o Copiloto IA para consultar agenda, propor ações e redigir mensagens.
 - **Rota:** `/painel` (drawer **Assistente Virtual → Copiloto IA**)
 - **Perfil:** Psicólogo Ultra / Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** um comando como `"Agende Maria amanhã às 15h"`, **quando** envio por texto ou áudio, **então** o Copiloto retorna uma `proposedAction` com botão **Confirmar** (nunca altera a agenda sem confirmação explícita).
-  - [ ] **Dado** um pedido em horário bloqueado, ocupado ou dia fechado, **então** o Copiloto recusa a ação e sugere horários livres reais.
-  - [ ] **Dado** um pedido de rascunho de WhatsApp (`whatsappDraft`), **então** o texto usa apenas o primeiro nome do paciente e respeita o Modo Neutro CFP quando ativo.
-  - [ ] **Dado** um usuário Free ou Pro (não Ultra), **então** o Copiloto IA exibe bloqueio de upgrade para Ultra.
+  - [ ] **Dado** pedido como `"Agende Maria amanhã às 15h"` por texto ou voz, **então** retorna `proposedAction` exigindo clique em **Confirmar** antes de alterar a agenda.
+  - [ ] **Dado** horário ocupado ou bloqueado, **então** o Copiloto recusa e sugere horários livres reais.
+  - [ ] **Dado** usuário Free ou Pro, **então** exibe convite de upgrade para Ultra.
 
 ---
 
 ### Épico 5 — Recibos PDF, Receita Saúde e Link Público (`/fiscal` e `/agendar/[slug]`)
 
-#### `US-16` — Configuração de Agenda Online, Dados Profissionais e Chave Pix
-- **História:** Como psicólogo(a) Pro/Ultra, quero configurar meu link público `/agendar/[slug]`, meus dados de CRP/CPF e minha chave Pix em **Meu Perfil → Recibos e Agenda Online**, para receber autoagendamentos e emitir recibos corretos.
-- **Rota:** `/fiscal` (acessível via **Meu Perfil → Recibos e Agenda Online**)
+#### `US-17` — Configuração de Agenda Online, CRP/CPF e Chave Pix
+- **História:** Como psicólogo(a) Pro/Ultra, quero configurar meu link `/agendar/[slug]`, CRP, CPF profissional e chave Pix em **Meu Perfil → Recibos e Agenda Online**.
+- **Rota:** `/fiscal`
 - **Perfil:** Psicólogo Pro / Ultra / Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** que salvo slug, CRP, CPF profissional e chave Pix, **quando** recarrego a página, **então** os dados persistem e o link `/agendar/[slug]` fica ativo.
-  - [ ] **Dado** um slug já utilizado por outro profissional, **então** o sistema impede duplicidade e solicita outro slug.
+  - [ ] **Dado** dados salvos e slug único, **quando** recarrego a página, **então** tudo persiste e `/agendar/[slug]` ativa imediatamente (se CRP estiver verificado).
+  - [ ] **Dado** slug já usado por outro profissional, **então** bloqueia duplicidade.
 
-#### `US-17` — Emissão de Recibo em PDF e Exportação CSV Receita Saúde
-- **História:** Como psicólogo(a) Pro/Ultra, quero baixar recibos em PDF de sessões pagas e exportar o CSV mensal para o Receita Saúde, para cumprir minhas obrigações fiscais.
+#### `US-18` — Emissão de Recibo PDF (WinAnsi) e Exportação CSV Receita Saúde
+- **História:** Como psicólogo(a) Pro/Ultra, quero baixar recibos PDF com acentuação e travessões legíveis e exportar CSV mensal para o Receita Saúde protegido contra injeção de fórmulas.
 - **Rotas:** `/fiscal`, `/api/receipts/[appointmentId]`
 - **Perfil:** Psicólogo Pro / Ultra / Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** uma sessão marcada como **Paga** e com valor > `R$ 0,00`, **quando** clico em baixar Recibo PDF, **então** o arquivo PDF é baixado contendo nome/CRP/CPF do profissional, nome/CPF do paciente, data, duração e valor por extenso.
-  - [ ] **Dado** o botão de exportar CSV Receita Saúde, **então** baixa arquivo UTF-8 com BOM, separador `;` e células protegidas contra CSV formula injection (`=`, `+`, `-`, `@`).
+  - [ ] **Dado** sessão paga com valor > `R$ 0,00`, **quando** baixo o Recibo PDF, **então** acentos PT-BR (ex.: `Júlia`, `Conceição`, `José`, `Ação`) e travessões (`—`/`–` → `-`) renderizam legíveis junto com CRP, CPFs e valor por extenso.
+  - [ ] **Dado** exportação CSV Receita Saúde, **então** gera UTF-8 com BOM, separador `;` e escapa células iniciadas com `=`, `+`, `-`, `@`, `\t`, `\r` (anti CSV formula injection).
 
-#### `US-18` — Autoagendamento Público (`/agendar/[slug]`)
-- **História:** Como paciente, quero acessar o link público do meu psicólogo, escolher um horário livre e confirmar meu agendamento com nome, CPF e WhatsApp, sem precisar trocar várias mensagens.
+#### `US-19` — Autoagendamento Público (`/agendar/[slug]`)
+- **História:** Como paciente, quero agendar pelo link público do psicólogo escolhendo horário disponível em UTC-3 e informando nome, CPF válido e WhatsApp.
 - **Rota:** `/agendar/[slug]`
 - **Perfil:** Visitante / Paciente
 - **Critérios de Aceite:**
-  - [ ] **Dado** um link `/agendar/[slug]` ativo, **então** são exibidos apenas dias abertos e horários livres (excluindo ocupados e bloqueios) em UTC-3.
-  - [ ] **Dado** preenchimento de nome, CPF válido (obrigatório) e WhatsApp válido, **quando** confirmo o agendamento, **então** a sessão aparece imediatamente no `/painel` do profissional e o horário deixa de ficar disponível.
-  - [ ] **Dado** CPF vazio ou inválido, **então** o envio é bloqueado com mensagem clara.
+  - [ ] **Dado** link de profissional **Pro/Ultra/Admin com CRP verificado**, **então** exibe apenas dias e horários livres (excluindo ocupados, holds ativos e bloqueios) em UTC-3.
+  - [ ] **Dado** profissional com CRP **`SUBMITTED` ou `REJECTED`**, **então** `/agendar/[slug]` **não** exibe horários nem aceita novos agendamentos.
+  - [ ] **Dado** envio com CPF válido e WhatsApp, **então** cria a sessão na agenda do psicólogo e remove o horário da lista pública imediatamente.
 
 ---
 
-### Épico 6 — Vitrine Pública, Divulgação e Marketplace (`/psicologos` e `/divulgacao`)
+### Épico 6 — Vitrine Pública e Divulgação (`/psicologos` e `/divulgacao`)
 
-#### `US-19` — Busca e Filtros na Vitrine Pública de Psicólogos
-- **História:** Como paciente, quero buscar psicólogos verificados filtrando por modalidade (online/presencial), estado (UF), cidade e especialidade, para encontrar um profissional adequado.
+#### `US-20` — Busca e Filtros na Vitrine Pública de Psicólogos
+- **História:** Como paciente, quero encontrar na Vitrine todos os psicólogos habilitados e marcados para exibição (`directoryListed = true`), filtrando por modalidade, UF, cidade, especialidade e busca textual.
 - **Rota:** `/psicologos`
 - **Perfil:** Visitante / Paciente
 - **Critérios de Aceite:**
-  - [ ] **Dado** a Vitrine pública, **então** são listados apenas profissionais reais do banco com `directoryListed = true` e perfil apto (nunca perfis fictícios com links quebrados).
-  - [ ] **Dado** filtros por UF, cidade (insensível a acentos), modalidade ou especialidade, **então** a listagem filtra corretamente.
+  - [ ] **Dado** psicólogos Pro/Ultra com CRP `VERIFIED`, `bookingEnabled = true`, `acceptingNewPatients = true` e `directoryListed = true` (como `Dra. Marina Pro QA` e `Dra. Clara Ultra QA`, **mesmo quando verificados sem blob de documento anexado no banco**), **quando** abro `/psicologos`, **então** todos eles aparecem listados com cartão completo e link real `/agendar/[slug]`.
+  - [ ] **Dado** psicólogo com CRP `SUBMITTED`/`REJECTED` ou no plano Free sem agendamento público, **então** nunca aparece na Vitrine.
+  - [ ] **Dado** filtros por busca textual (ex.: nome/abordagem), especialidade (`Ansiedade`, `Estresse e Burnout`, etc.), modalidade (`Online`, `Presencial`) ou UF/Cidade, **então** a filtragem responde instantaneamente sem quebrar acentuação.
 
-#### `US-20` — Gestão da Vitrine, Comissão Dinâmica (20% vs 15% Ultra) e Stripe Connect
-- **História:** Como psicólogo(a), quero ativar minha presença na Vitrine, configurar especialidades/abordagem/valor e visualizar minha taxa de indicação correta conforme meu plano, para atrair novos pacientes.
+#### `US-21` — Painel de Divulgação, Comissão Dinâmica (20% vs 15%) e Stripe Connect
+- **História:** Como psicólogo(a), quero publicar/pausar meu perfil na Vitrine em `/divulgacao`, visualizar minha taxa correta (**20%** no Pro/Free ou **15%** no Ultra/Admin) e gerenciar repasses Stripe Connect.
 - **Rota:** `/divulgacao`
-- **Perfil:** Psicólogo Free / Pro / Ultra / Admin
+- **Perfil:** Psicólogo Verificado / Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** um psicólogo no plano **Free** ou **Pro**, **então** o texto da indicação exibe **20% só na 1ª consulta**.
-  - [ ] **Dado** um psicólogo no plano **Ultra** ou conta **Admin**, **então** o texto e o cálculo de indicação exibem automaticamente **15% só na 1ª consulta**.
-  - [ ] **Dado** pacientes próprios vindos do link pessoal do psicólogo (fora da Vitrine), **então** a taxa é **zero**.
+  - [ ] **Dado** conta **Free/Pro**, **então** exibe taxa de **20% só na 1ª consulta**.
+  - [ ] **Dado** conta **Ultra** ou **Admin**, **então** exibe e calcula taxa reduzida de **15% só na 1ª consulta**.
+  - [ ] **Dado** pacientes vindos de link direto (`?src=direct` / `?src=referral`), **então** a taxa é **zero**.
 
 ---
 
 ### Épico 7 — Portal do Paciente (`/consultas`)
 
-#### `US-21` — Acompanhamento de Consultas, Documentos e Avaliações
-- **História:** Como paciente autenticado, quero visualizar minhas consultas futuras e passadas, baixar documentos emitidos para mim e avaliar sessões concluídas, para centralizar meu acompanhamento.
+#### `US-22` — Consultas, Documentos e Avaliações Pós-Sessão
+- **História:** Como paciente autenticado, quero acompanhar minhas consultas, baixar documentos enviados a mim e avaliar sessões já encerradas.
 - **Rota:** `/consultas`
-- **Perfil:** Paciente
+- **Perfil:** Paciente (ex.: `paciente.qa@psiquia.test`)
 - **Critérios de Aceite:**
-  - [ ] **Dado** um paciente logado em `/consultas`, **então** visualiza suas próprias consultas e documentos com status `SENT` (nunca dados de outros pacientes).
-  - [ ] **Dado** uma sessão já encerrada, **quando** envio uma avaliação (nota `0` a `5` + comentário opcional), **então** a avaliação é salva e contabilizada na média do profissional.
-  - [ ] **Dado** uma sessão futura ou em andamento, **então** o botão de avaliar permanece bloqueado até o término da sessão.
+  - [ ] **Dado** login como paciente, **então** visualiza apenas suas próprias consultas e documentos `SENT`.
+  - [ ] **Dado** sessão encerrada, **quando** envio nota (`0` a `5`) e comentário opcional, **então** atualiza a avaliação média do profissional na Vitrine.
+  - [ ] **Dado** sessão futura, **então** o botão de avaliar permanece bloqueado.
 
 ---
 
-### Épico 8 — Planos, Assinaturas e Cobrança (`/planos`)
+### Épico 8 — Planos, Assinaturas e Reconciliação Stripe (`/planos`)
 
-#### `US-22` — Upgrade para Pro / Ultra e Portal de Cobrança Stripe
-- **História:** Como psicólogo(a), quero comparar os planos Gratuito, Pro e Ultra, assinar mensal ou anualmente via Stripe Checkout e gerenciar minha assinatura no Portal do Cliente.
-- **Rota:** `/planos`
-- **Perfil:** Psicólogo Free / Pro / Ultra / Admin
+#### `US-23` — Assinatura Pro/Ultra, Billing Portal e Cron `stripe-reconcile`
+- **História:** Como psicólogo(a), quero assinar Pro ou Ultra (mensal/anual) via Stripe Checkout, gerenciar no Portal do Cliente e ter minha renovação garantida mesmo se um webhook falhar.
+- **Rotas:** `/planos`, `/api/stripe/webhook`, `/api/cron/stripe-reconcile`
+- **Perfil:** Psicólogo Verificado / Sistema
 - **Critérios de Aceite:**
-  - [ ] **Dado** a tela `/planos`, **então** exibe claramente o plano atual, o medidor de uso (no Free) e os valores mensais/anuais do Pro e Ultra.
-  - [ ] **Dado** clique em assinar Pro ou Ultra (Stripe Test Mode no QA), **quando** concluo o pagamento no Checkout e o webhook `/api/stripe/webhook` é processado, **então** o plano é ativado automaticamente e os recursos são liberados sem precisar relogar.
-  - [ ] **Dado** um assinante Stripe ativo, **quando** clico em **Gerenciar assinatura**, **então** sou redirecionado para o Stripe Customer Billing Portal.
+  - [ ] **Dado** tela `/planos`, **então** exibe plano atual, medidor do Free (se aplicável) e opções Pro/Ultra mensal e anual.
+  - [ ] **Dado** conclusão no Checkout Stripe (Test Mode em QA), **então** webhook ativa o plano imediatamente.
+  - [ ] **Dado** assinatura próxima ao fim do período (`<= 6h`) ou vencida por falha momentânea de webhook, **quando** `/api/cron/stripe-reconcile` executa autenticado com `CRON_SECRET`, **então** consulta a Stripe API e sincroniza `plan`, `status` e `currentPeriodEnd`.
 
 ---
 
 ### Épico 9 — Integrações Ultra (`/integracoes`)
 
-#### `US-23` — Sincronização Bidirecional Google Calendar & Google Meet
-- **História:** Como psicólogo(a) Ultra, quero conectar minha conta Google Calendar para sincronizar minha agenda nos dois sentidos e gerar links do Google Meet automaticamente em sessões online.
-- **Rota:** `/integracoes`
+#### `US-24` — Sincronização Bidirecional Google Calendar & Google Meet
+- **História:** Como psicólogo(a) Ultra/Admin, quero conectar minha conta Google Calendar para sincronizar agendamentos nos dois sentidos e gerar Google Meet automático.
+- **Rotas:** `/integracoes`, `/api/integrations/google/connect`, `/api/integrations/google/callback`, `/api/cron/google-sync`
 - **Perfil:** Psicólogo Ultra / Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** um usuário Ultra/Admin, **quando** clico em conectar Google Calendar e autorizo o OAuth, **então** os tokens são salvos criptografados (AES-256-GCM) e o status muda para Conectado.
-  - [ ] **Dado** a opção de Meet automático ativa, **quando** crio um agendamento, **então** o evento é criado no Google Calendar com link do Google Meet anexado.
-  - [ ] **Dado** um usuário Free/Pro, **então** a integração exibe bloqueio de plano Ultra.
+  - [ ] **Dado** clique em **"Conectar Google Calendar & Meet"**, **quando** autorizo no Google OAuth, **então** redireciona para `/integracoes` com status **Conectado** (sem erro de state/cookie) e salva tokens em AES-256-GCM.
+  - [ ] **Dado** agendamento criado com Meet ativo, **então** cria evento no Google Calendar com link do Meet.
+  - [ ] **Dado** usuário Free/Pro, **então** recurso permanece bloqueado com convite para Ultra.
 
-#### `US-24` — Lembretes Automáticos WhatsApp Cloud API e Confirmação via Webhook
-- **História:** Como psicólogo(a) Ultra, quero ativar lembretes automáticos via WhatsApp Cloud API (`12h`/`24h`/`48h` antes) e receber respostas (`1 - Confirmar`, `2 - Cancelar`, `3 - Reagendar`), para atualizar o status da agenda automaticamente.
+#### `US-25` — Lembretes Automáticos WhatsApp Cloud API, Webhook e Recuperação de Claims
+- **História:** Como psicólogo(a) Ultra/Admin, quero ativar lembretes automáticos via WhatsApp Cloud API e atualizar status (`CONFIRMED`, `CANCELLED`, `RESCHEDULE_REQUESTED`) pelas respostas do paciente, sem travar horários em caso de queda de processo.
 - **Rotas:** `/integracoes`, `/api/cron/whatsapp-reminders`, `/api/webhooks/whatsapp`
 - **Perfil:** Psicólogo Ultra / Admin / Sistema
 - **Critérios de Aceite:**
-  - [ ] **Dado** lembretes ativados, **quando** o job `/api/cron/whatsapp-reminders` roda com `Authorization: Bearer <CRON_SECRET>`, **então** dispara lembretes usando apenas o primeiro nome do paciente e grava log em `whatsapp_reminder_logs`.
-  - [ ] **Dado** uma requisição sem `CRON_SECRET` válido ou webhook sem assinatura `HMAC-SHA256` válida, **então** a API retorna `401`/`403` (fail-closed).
-  - [ ] **Dado** resposta `"1"`, `"2"` ou `"3"` do paciente no webhook, **então** `confirmationStatus` atualiza automaticamente para `CONFIRMED`, `CANCELLED` ou `RESCHEDULE_REQUESTED`.
+  - [ ] **Dado** execução autenticada de `/api/cron/whatsapp-reminders`, **então** libera primeiro qualquer claim `REMINDER_SENDING` abandonado há mais de 10 minutos de volta para `PENDING`, envia lembretes usando só o primeiro nome do paciente e grava log.
+  - [ ] **Dado** requisição sem `CRON_SECRET` válido ou webhook sem assinatura `HMAC-SHA256`, **então** retorna `401`/`403`.
+  - [ ] **Dado** resposta `"1"`, `"2"` ou `"3"` no webhook, **então** atualiza `confirmationStatus` automaticamente.
 
 ---
 
 ### Épico 10 — Painel Administrativo (`/admin`)
 
-#### `US-25` — Controle de Acesso e Navegação da Interface Admin
-- **História:** Como administrador (via `Role = Admin` ou `ADMIN_EMAILS`), quero acessar tanto o `/admin` quanto **Minha Agenda**, **Pacientes** e **Modo Discreto** pelo topo/dropdown, para operar a plataforma e testar recursos completos sem precisar cadastrar CRP.
+#### `US-26` — Acesso Admin via `Role = ADMIN` ou `ADMIN_EMAILS`
+- **História:** Como administrador, quero acesso pleno ao `/admin` e às ferramentas clínicas da minha própria conta tanto por `Role = Admin` no banco quanto por `ADMIN_EMAILS`.
 - **Rotas:** `/admin`, Header global
-- **Perfil:** Admin (`Role = Admin` ou `ADMIN_EMAILS`)
+- **Perfil:** Admin (`admin.qa@psiquia.test`)
 - **Critérios de Aceite:**
-  - [ ] **Dado** login com conta que tenha `Role = Admin` ou e-mail em `ADMIN_EMAILS`, **então** o cabeçalho exibe **Modo Discreto**, botão **Abrir Agenda** / **Assistente** e o dropdown exibe **Minha Agenda**, **Pacientes**, **Meu Perfil** e **Painel Admin** (com acesso total a `/admin`).
-  - [ ] **Dado** um usuário comum (Paciente ou Psicólogo) tentando acessar `/admin`, **então** o acesso é negado/redirecionado.
+  - [ ] **Dado** conta com `Role = ADMIN` (ou listada em `ADMIN_EMAILS`), **então** o Header exibe **Modo Discreto**, **Abrir Agenda**/**Assistente**, e o dropdown mostra **Minha Agenda**, **Pacientes**, **Meu Perfil** e **Painel Admin**.
+  - [ ] **Dado** usuário não-Admin tentando acessar `/admin`, `/api/admin/...` ou server actions admin, **então** o acesso é negado/redirecionado.
 
-#### `US-26` — Tabela de Usuários, Coluna `Role` e Concessão de Cortesias
-- **História:** Como administrador, quero filtrar usuários, visualizar sua `Role` (`Admin`, `Psicólogo`, `Paciente`) em coluna dedicada, alterar perfis, conceder/revogar cortesias Pro ou Ultra e revogar sessões ativas.
-- **Rota:** `/admin` (aba **Usuários & Assinaturas**)
+#### `US-27` — Tabela de Usuários, Coluna `Role`, Vitrine e Cortesias
+- **História:** Como administrador, quero filtrar usuários, ver/editar `Role` (`Admin`, `Psicólogo`, `Paciente`), conceder cortesias Pro/Ultra e gerenciar presença na Vitrine com validações consistentes.
+- **Rota:** `/admin` (aba **Usuários**)
 - **Perfil:** Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** a tabela de usuários, **então** a coluna **Role** aparece entre **Usuário** e **Plano**, exibindo `Admin`, `Psicólogo` ou `Paciente`, e na coluna **CRP / Vitrine** o traço `—` (para Admin/Paciente) aparece centralizado.
-  - [ ] **Dado** clique no selo da coluna **Role**, **quando** altero o perfil (ex.: Paciente ↔ Psicólogo ↔ Admin) e salvo, **então** a alteração persiste e aplica as regras do novo perfil.
-  - [ ] **Dado** clique em **Conceder Plano** / **Gerenciar Plano**, **quando** concedo cortesia Pro ou Ultra (30/90/365 dias) ou revogo, **então** o selo e o acesso do usuário atualizam imediatamente.
+  - [ ] **Dado** a tabela de usuários, **então** a coluna **Role** aparece entre **Usuário** e **Plano**, e a coluna **CRP / Vitrine** exibe badges alinhados ou `—` centralizado.
+  - [ ] **Dado** alteração de `Role` via modal (ex.: Paciente ↔ Psicólogo ↔ Admin), **então** aplica imediatamente as permissões da nova role.
+  - [ ] **Dado** clique em **"Publicar na Vitrine"** para um psicólogo elegível (`VERIFIED` + plano Pro/Ultra + link ativo), **então** ele aparece imediatamente em `/psicologos`.
+  - [ ] **Dado** clique em **"Publicar na Vitrine"** para conta Free sem link público (ex.: `psico.free@psiquia.test`), **então** o Admin recebe mensagem clara informando que é necessário plano Pro/Ultra e agenda online ativada antes de publicar (sem marcar `Na Vitrine` indevidamente).
 
-#### `US-27` — Moderação de CRP e Carteira de Identidade
-- **História:** Como administrador, quero revisar os CRPs pendentes visualizando os anexos de CRP e RG/CNH e aprovar ou recusar após checagem no CFP, para garantir que apenas psicólogos legítimos entrem na Vitrine.
+#### `US-28` — Moderação de CRP e Identidade + Veredito da IA
+- **História:** Como administrador, quero revisar a fila de CRPs pendentes (`SUBMITTED`), visualizar documento do CRP e RG/CNH, conferir o resultado da pré-análise por IA e aprovar ou recusar com motivo.
 - **Rota:** `/admin` (aba **Moderação CRP**)
 - **Perfil:** Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** um psicólogo com CRP submetido, **quando** clico em **Ver CRP** e **Ver Identidade**, **então** os documentos abrem de forma autenticada (bloqueados para não-admins).
-  - [ ] **Dado** aprovação (`VERIFIED`), **então** o status muda para verificado e o psicólogo fica apto a publicar na Vitrine.
-  - [ ] **Dado** recusa (`REJECTED`) com motivo, **então** o motivo é exibido ao psicólogo para reenvio.
+  - [ ] **Dado** `psico.pendente@psiquia.test` na aba **Pendentes**, **quando** abro os anexos de **CRP** e **Identidade**, **então** abrem de forma autenticada somente para Admins.
+  - [ ] **Dado** pré-análise por IA executada, **então** o card mostra o selo correspondente (`IA: Compatível`, `IA: Divergência detectada`, `IA: Documento ilegível`, `IA: Erro na leitura` ou `IA: Não analisado`) com resumo objetivo.
+  - [ ] **Dado** decisão **Aprovar (`VERIFIED`)**, **então** o psicólogo é desbloqueado imediatamente de `/crp-em-analise` para `/painel`.
+  - [ ] **Dado** decisão **Recusar (`REJECTED`)** com motivo obrigatório (>= 5 caracteres), **então** o perfil vai para `/crp-em-analise?estado=rejeitado` e remove qualquer visibilidade pública na Vitrine.
 
-#### `US-28` — Liquidação de Comissões e Saúde do Sistema
-- **História:** Como administrador, quero acompanhar KPIs financeiros (MRR, ARR, custo de IA), liquidar comissões de leads da Vitrine, exportar CSV e verificar o status de variáveis/erros de integração.
+#### `US-29` — Comissões, Exportação CSV e Saúde do Sistema
+- **História:** Como administrador, quero acompanhar MRR/ARR/custos de IA, liquidar comissões, exportar CSV seguro e checar variáveis de ambiente.
 - **Rota:** `/admin` (abas **Visão Geral** e **Comissões & Saúde**)
 - **Perfil:** Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** um lead na aba Comissões, **quando** altero o status (ex.: Pendente → Pago), **então** os totalizadores atualizam imediatamente.
-  - [ ] **Dado** o checklist de variáveis de ambiente, **então** exibe apenas status booleano (verde/amarelo) sem expor nenhum segredo.
+  - [ ] **Dado** atualização de status de lead, **então** os totais financeiros atualizam imediatamente.
+  - [ ] **Dado** clique em **Exportar CSV** em Comissões, **então** células maliciosas (`=`, `+`, `-`, `@`) são neutralizadas com proteção anti-formula injection.
+  - [ ] **Dado** checklist de ambiente (incluindo Upstash, Gemini, Stripe, Resend, Google), **então** exibe apenas status configurado/ausente sem vazar segredos.
 
 ---
 
-### Épico 11 — Privacidade, Backup LGPD e PWA
+### Épico 11 — Privacidade, PWA, SEO e Operação
 
-#### `US-29` — Exportação Completa de Dados da Conta (Portabilidade LGPD)
-- **História:** Como psicólogo(a), quero exportar todos os meus dados (pacientes, agendamentos, configurações) em JSON ou CSV com 1 clique, para ter backup e cumprir a LGPD.
+#### `US-30` — Exportação Completa LGPD (`/api/export/account`)
+- **História:** Como psicólogo(a), quero baixar backup completo dos meus dados em JSON ou CSV protegido contra formula injection.
 - **Rotas:** `/perfil`, `/api/export/account?format=json|csv`
-- **Perfil:** Psicólogo / Admin
+- **Perfil:** Psicólogo Verificado / Admin
 - **Critérios de Aceite:**
-  - [ ] **Dado** clique em exportar JSON ou CSV, **então** o download contém apenas registros pertencentes ao `userId` autenticado e respeita rate limit.
+  - [ ] **Dado** exportação JSON ou CSV, **então** contém apenas registros do `userId` autenticado, respeita rate limit e escapa valores perigosos no CSV.
 
-#### `US-30` — Páginas Legais e PWA Instalável
-- **História:** Como usuário, quero consultar Termos de Uso, Política de Privacidade, Reembolso e DPA, além de poder instalar o Psiquia como aplicativo no celular.
-- **Rotas:** `/termos`, `/privacidade`, `/reembolso`, `/dpa`, `/manifest.webmanifest`, `/offline`
+#### `US-31` — Segurança de Cache do PWA (`sw.js` v5) e Instalação Mobile
+- **História:** Como usuário que pode acessar de computador compartilhado, quero que páginas clínicas autenticadas nunca fiquem em cache local após o logout e que o app possa ser instalado via PWA.
+- **Rotas:** `/sw.js`, `/manifest.webmanifest`, `/offline`
+- **Perfil:** Todos
+- **Critérios de Aceite:**
+  - [ ] **Dado** navegação autenticada (`/painel`, `/pacientes`, `/consultas`), **então** o Service Worker `psiquia-pwa-v5` usa estratégia **network-only** (caindo em `/offline` apenas se offline, sem salvar HTML clínico em CacheStorage).
+  - [ ] **Dado** clique em **Sair** no menu do usuário, **então** envia `"psiquia:clear-caches"` ao Service Worker e limpa `caches` no navegador antes do logout.
+  - [ ] **Dado** `manifest.webmanifest`, **então** `start_url` é `/` e permite instalação válida em Chrome/Safari mobile.
+
+#### `US-32` — SEO Técnico (`robots.txt` e `sitemap.xml`) e Páginas Legais
+- **História:** Como visitante ou buscador, quero consultar páginas legais e ter apenas páginas públicas indexáveis.
+- **Rotas:** `/robots.txt`, `/sitemap.xml`, `/termos`, `/privacidade`, `/reembolso`, `/dpa`
 - **Perfil:** Público
 - **Critérios de Aceite:**
-  - [ ] **Dado** acesso a cada página legal, **então** todas renderizam corretamente em desktop e mobile, em modo claro e escuro.
-  - [ ] **Dado** acesso via Chrome/Safari mobile, **então** o `manifest.webmanifest` é válido e oferece instalação como PWA.
+  - [ ] **Dado** `/robots.txt`, **então** permite `/` e `/psicologos` e bloqueia indexação de `/painel`, `/pacientes`, `/consultas`, `/fiscal`, `/integracoes`, `/divulgacao`, `/perfil`, `/admin`, `/validar`, `/ativar-psicologo` e `/api/`.
+  - [ ] **Dado** `/sitemap.xml`, **então** lista páginas institucionais/legais, `/psicologos` e somente links `/agendar/[slug]` de profissionais com `directoryListed = true`, `bookingEnabled = true` e `crpVerificationStatus = "VERIFIED"`.
+  - [ ] **Dado** páginas legais (`/termos`, `/privacidade`, `/reembolso`, `/dpa`), **então** renderizam sem erros em desktop/mobile e claro/escuro.
+
+#### `US-33` — Modo Manutenção Exclusivo de Produção
+- **História:** Como responsável pelo lançamento, quero colocar o domínio de Produção em `/manutencao` enquanto o ambiente QA (`develop`) continua 100% utilizável.
+- **Rota:** `/manutencao` (via `MAINTENANCE_MODE=true` em Produção)
+- **Perfil:** Operação / QA
+- **Critérios de Aceite:**
+  - [ ] **Dado** `MAINTENANCE_MODE=true` configurado apenas em `Production`, **então** o link de Produção responde a tela de manutenção (`noindex, nofollow`), enquanto `https://psiquia-app-git-develop-daniel-lorenzos-projects.vercel.app` funciona normalmente para testes de QA.
 
 ---
 
-## 3. Smoke Test Obrigatório Pré-Release (Checklist Rápido QA)
+## 4. Smoke Test Obrigatório Pré-Release (Checklist Rápido QA)
 
 Antes de aprovar o merge `develop` → `main`, validar obrigatoriamente:
 
-- [ ] Login com e-mail/senha + Login com Google funcionando.
-- [ ] Criar, editar, remarcar e excluir agendamento em `/painel` + recarregar (`F5`) e confirmar data/hora UTC-3.
-- [ ] Cadastrar paciente com CPF e agendar com preenchimento automático.
-- [ ] Emitir e baixar **Declaração de Comparecimento PDF** verificando CRP, CPF do profissional, CPF do paciente e assinatura no rodapé.
-- [ ] Abrir `/documentos/[token]` com os 4 últimos dígitos do CPF + validar código em `/validar/[code]`.
-- [ ] Baixar **Recibo PDF** de sessão paga em `/fiscal` (Meu Perfil → Recibos e Agenda Online).
-- [ ] Testar mensagem WhatsApp (confirmação e cobrança Pix) confirmando uso **apenas do primeiro nome**.
-- [ ] Verificar **Modo Discreto (`Alt+D`)** no Header (Psicólogo e Admin).
-- [ ] Verificar `/divulgacao`: **20%** para Free/Pro e **15%** para Ultra/Admin.
-- [ ] Verificar `/admin`: coluna **Role**, traço centralizado em **CRP / Vitrine**, moderação de CRP e concessão de cortesia.
+- [ ] **Vitrine (`/psicologos`):** `Dra. Marina Pro QA` e `Dra. Clara Ultra QA` aparecem na listagem pública e filtros por modalidade/especialidade/busca funcionam.
+- [ ] **Bloqueio de CRP pendente:** Login com `psico.pendente@psiquia.test` redireciona `/painel` para `/crp-em-analise` e `/agendar/dr-rafael-pendente-qa` não aceita agendamento.
+- [ ] **Moderação CRP (`/admin`):** `psico.pendente@psiquia.test` aparece em **Pendentes** com botões **Ver CRP** e **Ver Identidade** funcionando.
+- [ ] **Auth:** Login com e-mail/senha + Login com Google funcionando em `develop`.
+- [ ] **Agenda (`/painel`):** Criar, editar, remarcar e excluir agendamento + `F5` mantendo horário exato em UTC-3; trava de 25 sessões no `psico.free@psiquia.test` (inclusive em séries).
+- [ ] **Pacientes & CFP (`/pacientes`):** Cadastrar paciente com CPF, verificar preenchimento automático na agenda e emitir/baixar **Declaração de Comparecimento PDF** com CRP + CPF do profissional + CPF do paciente.
+- [ ] **Link & Recibo (`/fiscal` / `/documentos/[token]`):** Abrir `/documentos/[token]` com 4 últimos dígitos do CPF, validar em `/validar/[code]` e baixar **Recibo PDF** com acentos/travessões corretos.
+- [ ] **WhatsApp & IA:** Confirmar uso **apenas do primeiro nome** no WhatsApp/Pix e testar Copiloto IA na conta `psico.ultra@psiquia.test`.
+- [ ] **Modo Discreto (`Alt+D`) & Taxa:** Conferir **Modo Discreto** no Header, **20%** no Pro vs **15%** no Ultra/Admin em `/divulgacao`.
+- [ ] **Integrações (`/integracoes`):** Conferir conexão **Google Calendar & Meet** sem erro de OAuth state.
 
 ---
 
-## 4. Modelo Padrão para Reporte de Bugs (QA → Engenharia)
+## 5. Modelo Padrão para Reporte de Bugs (QA → Engenharia)
 
 Ao abrir um bug, informe:
-- **ID da User Story:** (ex.: `US-12`)
-- **Ambiente:** (`develop` Preview / Local) + Navegador / Dispositivo (Desktop ou Mobile)
-- **Perfil / Plano testado:** (ex.: Psicólogo Pro / Admin / Paciente)
+- **ID da User Story:** (ex.: `US-03`, `US-20`)
+- **Ambiente:** `develop` Preview (`psiquia-app-git-develop-...`) + Navegador / Dispositivo (Desktop ou Mobile)
+- **Conta / Perfil testado:** (ex.: `psico.pendente@psiquia.test` / `psico.pro@psiquia.test` / `admin.qa@psiquia.test`)
 - **Passos para reproduzir:** 1, 2, 3...
 - **Resultado esperado vs. Resultado obtido**
-- **Evidência:** Print ou vídeo curto + mensagem de erro (se houver)
+- **Evidência:** Print, vídeo curto ou texto exato da mensagem de erro
