@@ -20,8 +20,6 @@ yarn-debug.log*
 yarn-error.log*
 
 # env files
-.env
-.env.*
 !.env.example
 
 # typescript
@@ -36,6 +34,3 @@ next-env.d.ts
 config.bat
 
 # editor helper scripts that must never be executed by the editor task
-.vscode/eslint
-.vscode/eslint-check.sh
-.vscode/eslint-check.cmd

@@ -77,7 +77,10 @@ export async function getPublicDirectoryProfessionals(
     {
       OR: [
         {
-          crpCode: { not: null },
+          OR: [
+            { crpCode: { not: null } },
+            { professionalRegistry: { not: null } },
+          ],
           crpVerificationStatus: "VERIFIED",
           user: {
             subscription: {

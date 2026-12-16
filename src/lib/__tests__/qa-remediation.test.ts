@@ -130,6 +130,7 @@ test("createAppointmentSeriesAction enforces the Free plan limit", () => {
 
 test("clinical notes decrypt per row and never fail the whole record", () => {
   const source = readRepoFile("src/actions/clinical-notes.ts");
+  const cryptoSource = readRepoFile("src/lib/clinical-crypto.ts");
 
   const fnStart = source.indexOf("export async function getClinicalNotesForPatientAction");
   assert.ok(fnStart !== -1);
@@ -140,9 +141,10 @@ test("clinical notes decrypt per row and never fail the whole record", () => {
   assert.match(body, /undecryptableCount/, "o resumo deve informar quantas notas falharam");
   assert.match(body, /decryptionFailed: true/, "a nota deve ser sinalizada na resposta");
 
-  // O placeholder precisa ser explícito e não vazar ciphertext nem stack.
-  assert.match(source, /export const CLINICAL_NOTE_UNDECRYPTABLE_PLACEHOLDER/);
-  assert.match(source, /Não foi possível abrir esta evolução/);
+  // O placeholder precisa ser explícito, não vazar ciphertext/stack e ficar fora do módulo "use server".
+  assert.match(cryptoSource, /export const CLINICAL_NOTE_UNDECRYPTABLE_PLACEHOLDER/);
+  assert.match(cryptoSource, /Não foi possível abrir esta evolução/);
+  assert.match(body, /CLINICAL_NOTE_UNDECRYPTABLE_PLACEHOLDER/);
 });
 
 // ---------------------------------------------------------------------------
@@ -202,11 +204,13 @@ test("stripe reconciliation cron exists, is authenticated, and is scheduled", as
   const root = path.resolve(__dirname, "../../..");
 
   const route = fs.readFileSync(path.join(root, "src/app/api/cron/stripe-reconcile/route.ts"), "utf8");
+  const helper = fs.readFileSync(path.join(root, "src/lib/stripe-reconcile.ts"), "utf8");
   assert.ok(route.includes("verifyCronSecret"), "cron sem verificação de segredo");
   assert.ok(route.includes("CRON_SECRET"), "cron não exige CRON_SECRET configurado");
-  assert.ok(route.includes("syncSubscriptionFromStripe"), "cron não reaproveita o sync do webhook");
-  assert.ok(route.includes("stripeSubscriptionId: { not: null }"), "cron deve pular quem nunca assinou");
-  assert.ok(route.includes("RECONCILE_LOOKAHEAD_MS"), "cron precisa limitar a janela de checagem");
+  assert.ok(route.includes("reconcileStripeSubscriptions"), "cron não delega para reconcileStripeSubscriptions");
+  assert.ok(helper.includes("syncSubscriptionFromStripe"), "reconciliação não reaproveita o sync do webhook");
+  assert.ok(helper.includes("stripeSubscriptionId: { not: null }"), "reconciliação deve pular quem nunca assinou");
+  assert.ok(helper.includes("RECONCILE_LOOKAHEAD_MS"), "reconciliação precisa limitar a janela de checagem");
 
   const vercel = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8")) as {
     crons?: Array<{ path: string; schedule: string }>;
@@ -222,7 +226,7 @@ test("reconciliation skips cleanly when Stripe is not configured", async () => {
   const previous = process.env.STRIPE_SECRET_KEY;
   delete process.env.STRIPE_SECRET_KEY;
   try {
-    const { reconcileStripeSubscriptions } = await import("../../app/api/cron/stripe-reconcile/route");
+    const { reconcileStripeSubscriptions } = await import("../stripe-reconcile");
     const summary = await reconcileStripeSubscriptions();
     assert.equal(summary.skippedNoConfig, true);
     assert.equal(summary.checked, 0);
@@ -378,5 +382,56 @@ test("the pre-check sends the document bytes to the model and never drops the MI
   for (const caller of ["src/actions/auth.ts", "src/actions/directory.ts"]) {
     const text = fs.readFileSync(path.join(root, caller), "utf8");
     assert.ok(!text.includes("resolve(null), 8_000)"), `${caller} ainda corta a IA em 8s`);
+  }
+});
+
+test("use-server modules export only async functions and API routes export only valid Next.js handlers", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const root = path.resolve(__dirname, "../../..");
+
+  const actionsDir = path.join(root, "src/actions");
+  for (const file of fs.readdirSync(actionsDir)) {
+    if (!file.endsWith(".ts")) continue;
+    const content = fs.readFileSync(path.join(actionsDir, file), "utf8");
+    if (!/^\s*["']use server["'];/m.test(content)) continue;
+    assert.doesNotMatch(
+      content,
+      /^export\s+(?:const|let|var|class|function)\s+/m,
+      `${file} ("use server") só pode exportar funções async (plus types/interfaces)`
+    );
+  }
+
+  const allowedRouteExports = new Set([
+    "GET",
+    "POST",
+    "PUT",
+    "PATCH",
+    "DELETE",
+    "HEAD",
+    "OPTIONS",
+    "runtime",
+    "dynamic",
+    "revalidate",
+    "fetchCache",
+    "preferredRegion",
+    "maxDuration",
+  ]);
+  const apiDir = path.join(root, "src/app/api");
+  const walk = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(dir, entry.name);
+      return entry.isDirectory() ? walk(full) : entry.name === "route.ts" ? [full] : [];
+    });
+
+  for (const routeFile of walk(apiDir)) {
+    const content = fs.readFileSync(routeFile, "utf8");
+    const matches = content.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|var|class)\s+([A-Za-z0-9_]+)/gm);
+    for (const match of matches) {
+      assert.ok(
+        allowedRouteExports.has(match[1]),
+        `${path.relative(root, routeFile)} exporta "${match[1]}", inválido em Route Handler do Next.js`
+      );
+    }
   }
 });

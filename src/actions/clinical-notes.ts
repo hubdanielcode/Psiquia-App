@@ -7,7 +7,11 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { isProSubscription } from "@/lib/billing";
-import { decryptClinicalText, encryptClinicalText } from "@/lib/clinical-crypto";
+import {
+  CLINICAL_NOTE_UNDECRYPTABLE_PLACEHOLDER,
+  decryptClinicalText,
+  encryptClinicalText,
+} from "@/lib/clinical-crypto";
 import { buildUTC3Date } from "@/lib/date-utils";
 import { clinicalNoteInputSchema } from "@/lib/validations";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
@@ -29,10 +33,6 @@ export interface ClinicalNoteDTO {
    */
   decryptionFailed?: boolean;
 }
-
-/** Placeholder shown in place of a note whose ciphertext cannot be opened. */
-export const CLINICAL_NOTE_UNDECRYPTABLE_PLACEHOLDER =
-  "[Não foi possível abrir esta evolução com a chave de criptografia atual. O conteúdo permanece salvo e será recuperado quando a chave correta estiver configurada.]";
 
 async function requireProUserId(): Promise<{ ok: true; userId: string } | { ok: false; message: string }> {
   const profCheck = await requireProfessionalActionContext();

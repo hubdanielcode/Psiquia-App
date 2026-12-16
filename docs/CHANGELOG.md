@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 16/12/2026 01:35 | `fix`   | `build-vitrine` | Desbloqueia `next build` na Vercel (exportações `"use server"`/`route.ts`) para publicar a correção da Vitrine e aceita fallback `professionalRegistry` | Concluído |
 | 16/12/2026 00:12 | `fix`   | `vitrine-qa` | Corrige filtro da Vitrine (`/psicologos`), cria conta QA sem CRP verificado e reescreve `docs/QA-USER-STORIES.md` | Concluído |
 | 15/12/2026 23:20 | `fix`   | `qa`       | Corrige 19 achados de QA: executáveis maliciosos removidos, segurança, PWA, CRONs e validação de CRP por IA | Concluído |
 | 15/12/2026 16:51 | `feat`  | `infra`    | Zera banco de Produção e ativa Modo Manutenção (`MAINTENANCE_MODE=true`) só em Produção mantendo `develop` no ar  | Concluído |
@@ -39,6 +40,18 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-16 01:35 UTC-3] Desbloqueio do `next build` na Vercel e consistência na Vitrine (`fix` · `build-vitrine`)
+
+- **O quê:** Corrigidos os dois erros de compilação que impediam o deploy na Vercel desde o commit `5986889` (mantendo `/psicologos` no deploy antigo `84d50d6` sem a correção da Vitrine) e alinhado o filtro Prisma da Vitrine ao helper `isPublicDirectoryEntryEligible`.
+- **Quando:** 16/12/2026 às 01:35 (UTC-3).
+- **Como:**
+  - `src/lib/clinical-crypto.ts` e `src/actions/clinical-notes.ts` _(alterados)_ — movida a constante `CLINICAL_NOTE_UNDECRYPTABLE_PLACEHOLDER` para `src/lib/clinical-crypto.ts` (módulos `"use server"` só podem exportar funções `async`).
+  - `src/lib/stripe-reconcile.ts` _(criado)_ e `src/app/api/cron/stripe-reconcile/route.ts` _(alterado)_ — extraída `reconcileStripeSubscriptions` do `route.ts` para `src/lib/stripe-reconcile.ts`, deixando o Route Handler apenas com `runtime`, `dynamic`, `GET` e `POST`.
+  - `src/actions/directory.ts` _(alterado)_ — `getPublicDirectoryProfessionals` agora aceita `crpCode` ou `professionalRegistry` preenchidos no filtro Prisma (em paridade com `isPublicDirectoryEntryEligible`).
+  - `src/lib/__tests__/qa-remediation.test.ts` _(alterado)_ — atualizados os testes de `CLINICAL_NOTE_UNDECRYPTABLE_PLACEHOLDER` e `stripe-reconcile` e adicionada guarda automática impedindo exportações inválidas em `"use server"` e `route.ts`.
+- **Resultado:** `Concluído` — `pre-commit-check.ps1` (`tsc --noEmit` + `209/209` testes passando) e `npm run build` (`next build`) concluídos com saída `0`.
+- **Retomada:** Fazer commit e `git push` para `develop` (e `main` após QA) para que a Vercel publique o novo build e os psicólogos listados apareçam imediatamente em `/psicologos`.
 
 ### [2026-12-16 00:12 UTC-3] Correção da Vitrine (`/psicologos`), conta QA sem CRP verificado e User Stories v2.0 (`fix` · `vitrine-qa`)
 

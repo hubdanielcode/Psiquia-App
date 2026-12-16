@@ -11,6 +11,10 @@ const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 
+/** Placeholder shown in place of a note whose ciphertext cannot be opened. */
+export const CLINICAL_NOTE_UNDECRYPTABLE_PLACEHOLDER =
+  "[Não foi possível abrir esta evolução com a chave de criptografia atual. O conteúdo permanece salvo e será recuperado quando a chave correta estiver configurada.]";
+
 /**
  * Resolves the dedicated 32-byte AES-256 key from `CLINICAL_NOTES_ENCRYPTION_KEY`.
  * The value must be exactly 32 bytes, encoded as 64 hexadecimal characters or base64.
