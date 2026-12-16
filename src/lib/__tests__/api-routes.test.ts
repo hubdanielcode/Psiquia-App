@@ -148,7 +148,9 @@ test("Cron endpoints (WhatsApp reminders & Google Calendar sync) fail closed on 
 test("PWA manifest exposes required Psiquia standalone metadata and icons", () => {
   const data = manifest();
   assert.equal(data.short_name, "Psiquia");
-  assert.equal(data.start_url, "/painel");
+  // "/" routes by role (patient -> /consultas, professional -> /painel). Pinning "/painel"
+  // sent every patient who installed the PWA into a redirect.
+  assert.equal(data.start_url, "/");
   assert.equal(data.display, "standalone");
   assert.equal(data.lang, "pt-BR");
   assert.equal(data.theme_color, "#005EFF");

@@ -55,10 +55,24 @@ test("maps network, database authentication, and credentials patterns cleanly ac
     assert.ok(!msg.includes("ECONNREFUSED") && !msg.includes("ENOTFOUND"));
   }
 
-  // Plain object with message property
+  // A thrown error-shaped object (real runtime errors carry a stack) is still mapped.
   assert.ok(
-    getFriendlyErrorMessage({ message: "Failed to fetch" }).includes("falha de conexão")
+    getFriendlyErrorMessage({ message: "Failed to fetch", stack: "Error: Failed to fetch" }).includes(
+      "falha de conexão"
+    )
   );
+
+  // BUG-10: free-form text must never be mistaken for a network failure. A patient named
+  // "Fetch Failed" or a validation message quoting "ECONNREFUSED" is not a connection error.
+  for (const notNetwork of [
+    { message: "Fetch Failed" },
+    { message: "ECONNREFUSED" },
+    "FAILED TO FETCH",
+    { message: "Não foi possível salvar a evolução clínica agora." },
+  ]) {
+    const msg = getFriendlyErrorMessage(notNetwork, "Mensagem específica do contexto.");
+    assert.equal(msg, "Mensagem específica do contexto.", `Falso positivo para ${JSON.stringify(notNetwork)}: ${msg}`);
+  }
 
   for (const raw of [
     "password authentication failed for user postgres",
@@ -70,8 +84,15 @@ test("maps network, database authentication, and credentials patterns cleanly ac
     assert.ok(!msg.toLowerCase().includes("postgres"));
   }
 
+  // Auth.js exposes the failure as the error class NAME, not as a message string.
   assert.ok(
-    getFriendlyErrorMessage("CREDENTIALSSIGNIN").includes("E-mail ou senha incorretos")
+    getFriendlyErrorMessage({ name: "CredentialsSignin", message: "" }).includes(
+      "E-mail ou senha incorretos"
+    )
+  );
+  // A raw string identifier is no longer pattern-matched: only real errors and names are.
+  assert.ok(
+    getFriendlyErrorMessage("CREDENTIALSSIGNIN", "Falha ao entrar.").includes("Falha ao entrar.")
   );
 });
 

@@ -8,6 +8,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta",
   display: "swap",
 });
+
 import { MotionProvider } from "@/components/motion/motion-primitives";
 import { CookieConsentProvider } from "@/components/legal/cookie-consent-provider";
 import { PrivacyModeProvider } from "@/components/layout/privacy-mode-context";
@@ -23,7 +24,8 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: "Psiquia — Psicólogos Verificados e Agenda Clínica Acolhedora",
-  description: "Encontre psicólogos com CRP verificado e agende sua sessão online ou presencial, ou organize seu consultório com calma e clareza no Psiquia.",
+  description:
+    "Encontre psicólogos com CRP verificado e agende sua sessão online ou presencial, ou organize seu consultório com calma e clareza no Psiquia.",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [

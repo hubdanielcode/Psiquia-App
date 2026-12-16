@@ -282,7 +282,18 @@ export function Header({ user, isAdmin = false, canAccessProfessional = false }:
                   )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    onClick={() => signOutAction()}
+                    onClick={async () => {
+                      // Wipe the shared service-worker caches before the session ends, so a
+                      // shared computer never shows the previous account's shell.
+                      try {
+                        const registration = await navigator.serviceWorker?.getRegistration();
+                        registration?.active?.postMessage("psiquia:clear-caches");
+                        await caches?.keys?.().then((keys) => Promise.all(keys.map((key) => caches.delete(key))));
+                      } catch {
+                        // CacheStorage is unavailable in some private modes; logout must still proceed.
+                      }
+                      await signOutAction();
+                    }}
                     className="text-[#C62828] focus:bg-red-50 focus:text-[#C62828]"
                   >
                     <LogOut className="h-4 w-4" />

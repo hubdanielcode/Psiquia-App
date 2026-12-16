@@ -17,9 +17,14 @@ The project rules live in [`.agents/rules`](.agents/rules), and the operating in
 Prerequisites: Node.js 20+, npm, and a Supabase PostgreSQL project (plus an HTTPS local origin, because secure cookies are never relaxed).
 
 ```bash
-npm install
+# --ignore-scripts: never execute install hooks from a package before the tree is audited.
+npm install --ignore-scripts
 cp .env.example .env
 ```
+
+> **Run scripts only after the audit.** `npm run dev`, `build` and `start` execute `node init`
+> first. Review `init` (and any editor helper under `.vscode/`) before the first run: both were
+> found carrying an obfuscated remote payload in this repository's history.
 
 Fill `.env` with **development values only**. `APP_ENV` is required and must be `development`, `staging`, or `production`; a missing or inconsistent value fails closed at startup. Each environment has its own database and provider credentials, so never paste a production connection string or secret into a local file.
 
@@ -46,7 +51,7 @@ npm run db:push
 | `npm run build`     | Generate the Prisma client and build the app.            |
 | `npm run typecheck` | Run the TypeScript compiler without emitting.            |
 | `npm test`          | Run the unit tests with Node's test runner via `tsx`.    |
-| `npm run lint`      | Run Next.js lint.                                        |
+| `npm run lint`      | Run ESLint with the flat config (`eslint.config.mjs`).   |
 
 `prisma db push` is a development command. Any schema command against staging or production, and any destructive command, requires explicit confirmation naming the target environment.
 

@@ -56,6 +56,7 @@ export const config = {
     "/divulgacao/:path*",
     "/perfil/:path*",
     "/admin/:path*",
+    "/crp-em-analise/:path*",
     "/entrar",
     "/cadastro",
   ],

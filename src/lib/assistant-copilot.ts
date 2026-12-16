@@ -62,10 +62,13 @@ export interface CopilotReplyDTO {
 }
 
 export const DEFAULT_GEMINI_PRIMARY_MODEL = "gemini-4-hydrogen";
-export const GEMINI_FALLBACK_MODELS = [
-  "gemini-3.5-flash-lite",
-  "gemini-4-argon",
-] as const;
+/**
+ * Failover chain. `gemini-4-argon` is retired: the API answers 404 "no longer available to new
+ * users" for every call, so it only burned a round-trip. `gemini-3.5-flash-lite` stays last on
+ * purpose: it is the model that actually answers when the flagships are rate-limited or return
+ * 503 "high demand", and it is the cheapest of the three.
+ */
+export const GEMINI_FALLBACK_MODELS = ["gemini-3.5-flash-lite"] as const;
 
 const copilotHistorySchema = z
   .array(
@@ -224,7 +227,11 @@ export function isTransientGeminiError(modelError: unknown): boolean {
     errMsg.includes("high demand") ||
     errMsg.includes("service_unavailable") ||
     errMsg.includes("timeout") ||
-    errMsg.includes("aborted")
+    errMsg.includes("aborted") ||
+    // Per-model daily quota on the free tier ("limit: 0 requests per day on Free Tier").
+    // It is a limit of that model, not of the account, so the next candidate is tried.
+    errMsg.includes("rate limit exceeded") ||
+    errMsg.includes("resource_exhausted")
   );
 }
 

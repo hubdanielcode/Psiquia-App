@@ -270,6 +270,22 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                           {formatCrpAiCheckStatusLabel(item.crpAiCheckStatus)}
                         </Badge>
                       )}
+                      {/*
+                        The AI pre-check is a helper, not a gate: when it is SKIPPED/ERROR the card
+                        said nothing and the reviewer assumed the document had been analysed. This
+                        line names the state explicitly so a failed pre-check is never mistaken for
+                        a clean one — and the reviewer knows a manual check is still owed.
+                      */}
+                      {item.crpAiCheckStatus === "ERROR" && (
+                        <span className="text-[11px] font-medium text-amber-800">
+                          Pré-análise indisponível — conferência manual obrigatória
+                        </span>
+                      )}
+                      {item.crpAiCheckStatus === "SKIPPED" && (
+                        <span className="text-[11px] font-medium text-[#51607A]">
+                          Pré-análise não executada (IA não configurada)
+                        </span>
+                      )}
                       <Badge
                         variant="outline"
                         className={

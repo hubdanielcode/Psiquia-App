@@ -80,6 +80,8 @@ export interface FullAccountExportPayload {
 
 function escapeCsvCell(value: string | number | boolean | null | undefined): string {
   const raw = value === null || value === undefined ? "" : String(value);
+  // Neutralize spreadsheet formula injection: Excel/Sheets execute cells that start with
+  // = + - @ TAB or CR, so any of those leading characters gets an apostrophe guard.
   const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   if (/[;"\r\n,]/.test(safe)) {
     return `"${safe.replace(/"/g, '""')}"`;

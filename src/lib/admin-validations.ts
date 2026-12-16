@@ -51,8 +51,10 @@ export type AdminUpdateLeadStatusInput = z.infer<typeof adminUpdateLeadStatusSch
  */
 export function sanitizeAdminCsvCell(raw: string | number | null | undefined): string {
   const str = raw === null || raw === undefined ? "" : String(raw);
+  // Newlines are flattened because this cell is always wrapped in quotes; the guard
+  // neutralizes spreadsheet formula injection (= + - @ TAB CR and a leading comma).
   const cleaned = str.replace(/\r?\n/g, " ").trim();
-  const guarded = /^[=+\-@\t\r]/.test(cleaned) ? `'${cleaned}` : cleaned;
+  const guarded = /^[=+\-@\t\r,]/.test(cleaned) ? `'${cleaned}` : cleaned;
   return `"${guarded.replace(/"/g, '""')}"`;
 }
 

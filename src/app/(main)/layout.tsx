@@ -24,6 +24,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
             select: {
               crpCode: true,
               professionalRegistry: true,
+              crpVerificationStatus: true,
             },
           },
         },
@@ -43,6 +44,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
           isAdmin,
           crpCode: dbUser.scheduleConfig?.crpCode,
           professionalRegistry: dbUser.scheduleConfig?.professionalRegistry,
+          crpVerificationStatus: dbUser.scheduleConfig?.crpVerificationStatus,
         });
       }
     } catch {

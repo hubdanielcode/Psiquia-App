@@ -11,6 +11,11 @@ import {
 import { logSafeError } from "@/lib/log-safe-error";
 import { recordAiUsageLog } from "@/lib/ai-usage-logger";
 
+/** Wall-clock budget for the whole pre-check, covering every candidate model. */
+const CRP_AI_TOTAL_BUDGET_MS = 20_000;
+/** Per-attempt budget. The flagships answered in ~0.5-2.5 s; 8 s only let a hang eat the budget. */
+const CRP_AI_ATTEMPT_TIMEOUT_MS = 8_000;
+
 const crpAiResponseSchema = z.object({
   isOfficialCrpDocument: z.boolean(),
   extractedCrpCode: z.string().nullable(),
@@ -116,8 +121,15 @@ export async function runCrpDocumentAiPreCheck(params: {
     const ai = new GoogleGenAI({ apiKey });
     const candidateModels = getGeminiCandidateModels(process.env.GEMINI_MODEL);
     let rawText = "";
+    const budgetDeadline = Date.now() + CRP_AI_TOTAL_BUDGET_MS;
 
     for (const candidateModel of candidateModels) {
+      // Never start an attempt that the overall budget cannot cover: callers cap the whole
+      // pre-check at ~8 s, so a model that only answers after the deadline is useless.
+      const remainingMs = budgetDeadline - Date.now();
+      if (remainingMs < 1_500) {
+        break;
+      }
       const startedAt = Date.now();
       try {
         const interaction = await ai.interactions.create(
@@ -143,13 +155,17 @@ export async function runCrpDocumentAiPreCheck(params: {
             },
           },
           {
-            timeout_ms: 15_000,
+            timeout_ms: Math.min(CRP_AI_ATTEMPT_TIMEOUT_MS, remainingMs),
             retries: { strategy: "none" },
           }
         );
 
         const latencyMs = Date.now() - startedAt;
         const text = interaction.output_text?.trim() ?? "";
+        const elapsedMs = Date.now() - startedAt;
+        console.info(
+          `[crp-ai-check] model=${candidateModel} ok=${Boolean(text)} latencyMs=${elapsedMs}`
+        );
 
         await recordAiUsageLog({
           userId: params.userId ?? null,
@@ -168,6 +184,15 @@ export async function runCrpDocumentAiPreCheck(params: {
       } catch (modelError) {
         const latencyMs = Date.now() - startedAt;
         const isTransient = isTransientGeminiError(modelError);
+        // Only the HTTP status and a short reason: never the document, never the API key.
+        const status =
+          (typeof modelError === "object" && modelError !== null
+            ? ((modelError as { status?: unknown; statusCode?: unknown }).status ??
+              (modelError as { statusCode?: unknown }).statusCode)
+            : null) ?? "?";
+        console.warn(
+          `[crp-ai-check] model=${candidateModel} failed status=${String(status)} transient=${isTransient} latencyMs=${latencyMs}`
+        );
 
         await recordAiUsageLog({
           userId: params.userId ?? null,
@@ -188,7 +213,8 @@ export async function runCrpDocumentAiPreCheck(params: {
     if (!rawText) {
       return {
         status: "ERROR",
-        summary: "A IA não retornou análise desta vez. Realize a conferência manual no Cadastro Nacional do CFP.",
+        summary:
+          "A IA não retornou análise desta vez (limite de uso ou instabilidade do provedor). Realize a conferência manual no Cadastro Nacional do CFP.",
       };
     }
 

@@ -9,6 +9,7 @@ export const PROTECTED_PREFIXES = [
   "/divulgacao",
   "/perfil",
   "/admin",
+  "/crp-em-analise",
 ] as const;
 
 export const AUTH_ROUTES = ["/entrar", "/cadastro"] as const;

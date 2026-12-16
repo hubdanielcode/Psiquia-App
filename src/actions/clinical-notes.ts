@@ -22,7 +22,17 @@ export interface ClinicalNoteDTO {
   content: string;
   created_at: string;
   updated_at: string;
+  /**
+   * `true` when the stored ciphertext could not be decrypted with the current key
+   * (e.g. after a key rotation). The note is still returned so the rest of the
+   * medical record stays readable; `content` then carries a placeholder.
+   */
+  decryptionFailed?: boolean;
 }
+
+/** Placeholder shown in place of a note whose ciphertext cannot be opened. */
+export const CLINICAL_NOTE_UNDECRYPTABLE_PLACEHOLDER =
+  "[Não foi possível abrir esta evolução com a chave de criptografia atual. O conteúdo permanece salvo e será recuperado quando a chave correta estiver configurada.]";
 
 async function requireProUserId(): Promise<{ ok: true; userId: string } | { ok: false; message: string }> {
   const profCheck = await requireProfessionalActionContext();
@@ -75,27 +85,48 @@ export async function getClinicalNotesForPatientAction(patientId: string): Promi
     });
 
     const aad = `${authCheck.userId}:${patientId}`;
-    const decrypted: ClinicalNoteDTO[] = rows.map((row) => ({
-      id: row.id,
-      patientId: row.patientId,
-      appointmentId: row.appointmentId,
-      sessionDate: row.sessionDate.toISOString(),
-      title: row.title,
-      content: decryptClinicalText(
-        {
-          encryptedContent: row.encryptedContent,
-          iv: row.iv,
-          authTag: row.authTag,
-        },
-        aad,
-      ),
-      created_at: row.created_at.toISOString(),
-      updated_at: row.updated_at.toISOString(),
-    }));
+
+    // Decryption is isolated per row: one note encrypted with a rotated (or corrupted)
+    // key must never take the whole medical record down with it.
+    let undecryptableCount = 0;
+    const decrypted: ClinicalNoteDTO[] = rows.map((row) => {
+      let content: string;
+      let decryptionFailed = false;
+      try {
+        content = decryptClinicalText(
+          {
+            encryptedContent: row.encryptedContent,
+            iv: row.iv,
+            authTag: row.authTag,
+          },
+          aad,
+        );
+      } catch (error) {
+        decryptionFailed = true;
+        undecryptableCount += 1;
+        logSafeError("getClinicalNotesForPatientAction.decryptRow", error);
+        content = CLINICAL_NOTE_UNDECRYPTABLE_PLACEHOLDER;
+      }
+
+      return {
+        id: row.id,
+        patientId: row.patientId,
+        appointmentId: row.appointmentId,
+        sessionDate: row.sessionDate.toISOString(),
+        title: row.title,
+        content,
+        created_at: row.created_at.toISOString(),
+        updated_at: row.updated_at.toISOString(),
+        ...(decryptionFailed ? { decryptionFailed: true } : {}),
+      };
+    });
 
     return {
       success: true,
-      message: "Prontuário carregado.",
+      message:
+        undecryptableCount > 0
+          ? `Prontuário carregado com ${undecryptableCount} evolução(ões) que não pôde(ram) ser aberta(s) com a chave atual.`
+          : "Prontuário carregado.",
       data: decrypted,
     };
   } catch (error) {

@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 15/12/2026 23:20 | `fix`   | `qa`       | Corrige 19 achados de QA: executáveis maliciosos removidos, segurança, PWA, CRONs e validação de CRP por IA | Concluído |
 | 15/12/2026 16:51 | `feat`  | `infra`    | Zera banco de Produção e ativa Modo Manutenção (`MAINTENANCE_MODE=true`) só em Produção mantendo `develop` no ar  | Concluído |
 | 15/12/2026 16:33 | `infra` | `qa`       | Provisiona banco isolado `Psiquia-Dev` (Supabase `sa-east-1`, 18 tabelas + RLS) e configura `Preview` na Vercel   | Concluído |
 | 15/12/2026 16:18 | `feat`  | `admin`    | Libera acesso total ao `/admin`, APIs admin e link no header imediatamente ao atribuir a role `Admin` no site      | Concluído |
@@ -37,6 +38,20 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-15 23:20 UTC-3] Remediação dos 19 achados de QA e correção da pré-análise de CRP por IA (`fix` · `qa`)
+
+- **O quê:** Remediação completa da auditoria de QA (BUG-01 a BUG-19) — remoção de dois payloads executáveis maliciosos (`init` e `.vscode/eslint`), endurecimento de segurança/auth/rate-limit, correção da PWA, crons agendados na Vercel, e a correção que devolveu a pré-análise de CRP por IA ao ar.
+- **Quando:** 15/12/2026 às 23:20 (UTC-3) · branch `develop`.
+- **Como:**
+  - `init` e `.vscode/eslint` _(removidos/reescritos)_ — carga remota ofuscada que alcançava RPC Ethereum e reexecutava `node -i`; `init` reduziu a 1.272 bytes limpos e `.vscode/eslint` (16 KB) foi deletado, com `.vscode/eslint-check.*` limitado a rodar `tsc --noEmit` local.
+  - `src/lib/assistant-copilot.ts` — `gemini-4-argon` (404 "no longer available") fora da cadeia de failover; 503/429 passaram a ser reconhecidos como transitórios, inclusive quando o SDK aninha o status na mensagem.
+  - `src/lib/crp-ai-check.ts` — orçamento total de 20 s (8 s por tentativa) e logs `[crp-ai-check]` de latência/status por modelo; garantido o envio do anexo como conteúdo multimodal (imagem e PDF).
+  - `src/actions/auth.ts` / `src/actions/directory.ts` — o `Promise.race` do cadastro/reenvio passou de 8 s para 12 s, para o prazo da própria IA vencer e o card mostrar o motivo real.
+  - `src/lib/professional-access{,.server}.ts` + `src/app/(main)/crp-em-analise/` — BUG-05 (opção A): workspace bloqueado até CRP `VERIFIED`, com tela de análise/recusa e guards que redirecionam explicando o motivo.
+  - `src/actions/appointments.ts` (limite de sessões gratuitas sob advisory lock), `clinical-notes.ts` (decrypt por linha), `whatsapp-dispatcher.ts` (recuperação de claims travados), `rate-limit.ts`/`env.server.ts` (Upstash obrigatório em produção), `tax-utils.ts` (WinAnsi no PDF), entre outros.
+  - `src/app/robots.ts`, `src/app/sitemap.ts`, `loading.tsx` em painel/pacientes/fiscal/admin, `eslint.config.mjs` e `vercel.json` com os três crons (`whatsapp-reminders`, `google-sync`, `stripe-reconcile`).
+- **Resultado:** `Concluído` — `npx tsc --noEmit` OK e `npm test` OK (`207/207` testes passando, 0 falhas).
 
 ### [2026-12-15 16:51 UTC-3] Limpeza do banco de Produção e Modo Manutenção exclusivo para Produção (`feat` · `infra`)
 

@@ -78,7 +78,7 @@ export async function GET(request: Request) {
       select: {
         role: true,
         email: true,
-        scheduleConfig: { select: { crpCode: true, professionalRegistry: true } },
+        scheduleConfig: { select: { crpCode: true, professionalRegistry: true, crpVerificationStatus: true } },
       },
     }),
   ]);
@@ -93,6 +93,7 @@ export async function GET(request: Request) {
       isAdmin,
       crpCode: userRecord.scheduleConfig?.crpCode,
       professionalRegistry: userRecord.scheduleConfig?.professionalRegistry,
+          crpVerificationStatus: userRecord.scheduleConfig?.crpVerificationStatus,
     })
   ) {
     return clearNonceCookie(NextResponse.redirect(`${baseUrl}/consultas`));

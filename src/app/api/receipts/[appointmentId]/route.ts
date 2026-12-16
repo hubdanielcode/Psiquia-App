@@ -67,6 +67,7 @@ export async function GET(_request: Request, context: { params: Promise<{ appoin
               professionalRegistry: true,
               professionalCpf: true,
               crpCode: true,
+              crpVerificationStatus: true,
             },
           },
         },
@@ -86,6 +87,7 @@ export async function GET(_request: Request, context: { params: Promise<{ appoin
         isAdmin,
         crpCode: configRow?.crpCode,
         professionalRegistry: configRow?.professionalRegistry,
+        crpVerificationStatus: configRow?.crpVerificationStatus,
       })
     ) {
       return NextResponse.json({ error: "Acesso restrito a profissionais com CRP ativo." }, { status: 403 });

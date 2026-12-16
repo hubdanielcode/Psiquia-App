@@ -324,7 +324,9 @@ export async function signUpAction(input: {
             accountName: name,
           }),
           new Promise<null>((resolve) => {
-            aiTimeoutId = setTimeout(() => resolve(null), 8_000);
+            // Slightly above the pre-check's own budget, so the AI's own deadline wins and the
+            // card shows the real reason (rate limit, unreadable) instead of a blank timeout.
+            aiTimeoutId = setTimeout(() => resolve(null), 12_000);
           }),
         ]);
         if (aiCheck) {

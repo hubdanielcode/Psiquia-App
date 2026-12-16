@@ -27,12 +27,22 @@ function getErrorCode(error: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
+/**
+ * Extracts text for the network/auth pattern scan.
+ *
+ * Only `Error` instances (and plain objects that carry a real stack, i.e. thrown
+ * errors from the runtime) are inspected. A thrown validation string or a `{ message }`
+ * object is deliberately ignored: a patient literally named "Fetch Failed" or a note
+ * containing "econnrefused" must never be reported as a fake connection failure.
+ * Prisma codes are handled separately by `getErrorCode`.
+ */
 function getErrorText(error: unknown): string {
-  if (typeof error === "string") return error;
   if (error instanceof Error) return error.message;
   if (typeof error === "object" && error !== null && "message" in error) {
-    const msg = (error as { message?: unknown }).message;
-    if (typeof msg === "string") return msg;
+    const candidate = error as { message?: unknown; stack?: unknown };
+    if (typeof candidate.message === "string" && typeof candidate.stack === "string") {
+      return candidate.message;
+    }
   }
   return "";
 }
@@ -49,7 +59,15 @@ export function getFriendlyErrorMessage(
   fallback = "Ops! Algo não saiu como esperado. Tente novamente em alguns instantes."
 ): string {
   const code = getErrorCode(error);
+  // Auth.js surfaces `CredentialsSignin` as an error class NAME, not a message, so the
+  // identifier is read from the constructor/name before the message-only scan runs.
+  const errorName = (
+    typeof error === "object" && error !== null && "name" in error
+      ? String((error as { name?: unknown }).name ?? "")
+      : ""
+  ).toLowerCase();
   const raw = getErrorText(error).toLowerCase();
+  const patternSource = `${errorName} ${raw}`;
 
   // Prisma known error codes
   if (code === "P1000") {
@@ -70,26 +88,26 @@ export function getFriendlyErrorMessage(
 
   // Network / Connectivity / Auth patterns
   if (
-    raw.includes("can't reach database server") ||
-    raw.includes("econnrefused") ||
-    raw.includes("enotfound") ||
-    raw.includes("etimedout") ||
-    raw.includes("fetch failed") ||
-    raw.includes("networkerror") ||
-    raw.includes("failed to fetch")
+    patternSource.includes("can't reach database server") ||
+    patternSource.includes("econnrefused") ||
+    patternSource.includes("enotfound") ||
+    patternSource.includes("etimedout") ||
+    patternSource.includes("fetch failed") ||
+    patternSource.includes("networkerror") ||
+    patternSource.includes("failed to fetch")
   ) {
     return "Parece que houve uma falha de conexão com o servidor. Verifique sua internet ou tente novamente em instantes.";
   }
 
   if (
-    raw.includes("authentication failed") ||
-    raw.includes("password authentication failed") ||
-    raw.includes("tenant or user not found")
+    patternSource.includes("authentication failed") ||
+    patternSource.includes("password authentication failed") ||
+    patternSource.includes("tenant or user not found")
   ) {
     return "Não conseguimos concluir a operação agora. Tente novamente em instantes.";
   }
 
-  if (raw.includes("credentialssignin")) {
+  if (patternSource.includes("credentialssignin")) {
     return "E-mail ou senha incorretos. Confira seus dados e tente novamente.";
   }
 

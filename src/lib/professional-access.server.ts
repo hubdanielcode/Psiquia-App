@@ -6,10 +6,12 @@ import { prisma } from "@/lib/prisma";
 import { isAdminEmail } from "@/lib/admin-auth";
 import {
   canAccessProfessionalWorkspace,
+  explainProfessionalWorkspaceDenial,
   hasValidProfessionalCrp,
   isAdminAccount,
   normalizeAccountRole,
   type AccountRole,
+  type ProfessionalWorkspaceDenial,
 } from "@/lib/professional-access";
 
 export interface CurrentUserAccessContext {
@@ -22,6 +24,8 @@ export interface CurrentUserAccessContext {
   hasValidCrp: boolean;
   canAccessProfessional: boolean;
   crpCode: string | null;
+  /** `null` when the professional workspace is allowed; otherwise why it is not. */
+  professionalDenial: ProfessionalWorkspaceDenial | null;
 }
 
 /**
@@ -44,6 +48,7 @@ export const getCurrentUserAccessContext = cache(async (): Promise<CurrentUserAc
         select: {
           crpCode: true,
           professionalRegistry: true,
+          crpVerificationStatus: true,
         },
       },
     },
@@ -54,11 +59,20 @@ export const getCurrentUserAccessContext = cache(async (): Promise<CurrentUserAc
   const isAdmin = isAdminAccount({ role: user.role, isAdmin: isAdminEmail(user.email) });
   const role: AccountRole = isAdmin ? "ADMIN" : normalizeAccountRole(user.role);
   const hasValidCrp = hasValidProfessionalCrp(user.scheduleConfig);
+  const crpVerificationStatus = user.scheduleConfig?.crpVerificationStatus ?? null;
   const canAccessProfessional = canAccessProfessionalWorkspace({
     role,
     isAdmin,
     crpCode: user.scheduleConfig?.crpCode,
     professionalRegistry: user.scheduleConfig?.professionalRegistry,
+    crpVerificationStatus,
+  });
+  const professionalDenial = explainProfessionalWorkspaceDenial({
+    role,
+    isAdmin,
+    crpCode: user.scheduleConfig?.crpCode,
+    professionalRegistry: user.scheduleConfig?.professionalRegistry,
+    crpVerificationStatus,
   });
 
   return {
@@ -71,6 +85,7 @@ export const getCurrentUserAccessContext = cache(async (): Promise<CurrentUserAc
     hasValidCrp,
     canAccessProfessional,
     crpCode: user.scheduleConfig?.crpCode ?? null,
+    professionalDenial,
   };
 });
 
@@ -85,21 +100,45 @@ export async function requireProfessionalActionContext(): Promise<
     return { ok: false, message: "Sessão expirada. Faça login novamente." };
   }
   if (!ctx.canAccessProfessional) {
+    const denial = ctx.professionalDenial ?? "NOT_A_PROFESSIONAL";
     return {
       ok: false,
-      message: "Recurso exclusivo para psicólogos com CRP cadastrado.",
+      message:
+        denial === "CRP_PENDING"
+          ? "Seu CRP está em análise. O painel é liberado automaticamente assim que a verificação for aprovada."
+          : denial === "CRP_REJECTED"
+            ? "Seu CRP não foi aprovado. Reenvie o documento em Perfil para liberar o painel."
+            : "Recurso exclusivo para psicólogos com CRP cadastrado.",
     };
   }
   return { ok: true, userId: ctx.userId, isAdmin: ctx.isAdmin };
 }
 
+/**
+ * Route prefix each denial reason is sent to.
+ *
+ * A professional whose CRP is still under review keeps the page they were trying to open in
+ * `proximo`, so they land back on it the moment moderation approves them.
+ */
+const PROFESSIONAL_DENIAL_ROUTES: Record<ProfessionalWorkspaceDenial, string> = {
+  NOT_AUTHENTICATED: "/entrar?modo=entrar&sessao=invalida",
+  NOT_A_PROFESSIONAL: "/consultas",
+  CRP_PENDING: "/crp-em-analise",
+  CRP_REJECTED: "/crp-em-analise?estado=rejeitado",
+};
+
+/**
+ * Guards a professional-only page: redirects to the screen that explains the refusal.
+ *
+ * @returns The current user context, only when the professional workspace is allowed.
+ */
 export async function requireProfessionalWorkspaceAccess(): Promise<CurrentUserAccessContext> {
   const ctx = await getCurrentUserAccessContext();
   if (!ctx) {
-    redirect("/entrar?modo=entrar&sessao=invalida");
+    redirect(PROFESSIONAL_DENIAL_ROUTES.NOT_AUTHENTICATED);
   }
   if (!ctx.canAccessProfessional) {
-    redirect("/consultas");
+    redirect(PROFESSIONAL_DENIAL_ROUTES[ctx.professionalDenial ?? "NOT_A_PROFESSIONAL"]);
   }
   return ctx;
 }

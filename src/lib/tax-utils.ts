@@ -109,7 +109,9 @@ function formatDateDDMMYYYYUTC3(date: Date): string {
 }
 
 function escapeCsvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  // Formula-injection guard: also covers CR/TAB and a leading comma, which some
+  // spreadsheet importers treat as a new field rather than literal text.
+  const safe = /^[=+\-@\t\r,]/.test(value) ? `'${value}` : value;
   const needsQuotes = /[;"\r\n]/.test(safe);
   const escaped = safe.replace(/"/g, '""');
   return needsQuotes ? `"${escaped}"` : escaped;
@@ -152,12 +154,59 @@ export function buildReceitaSaudeCsv(entries: ReceitaSaudeEntry[], professional:
 }
 
 /**
+ * Normalizes a Unicode string into WinAnsi-representable text.
+ *
+ * The PDF is emitted with the WinAnsiEncoding, which only covers code points up to 0xFF.
+ * Anything above that used to be silently replaced by a space, so "José 🧠" printed as
+ * "José " and "Ana - CRP" kept the dash but "—" vanished. Here every character outside
+ * the encodable range is first reduced to its closest Latin form via NFKD and the
+ * combining marks are dropped, so "ã" -> "a", "—" -> "-", "R$ 1.200,00" stays intact.
+ *
+ * @param text - Raw user-facing string.
+ * @returns Text whose characters are all encodable in WinAnsi (0x20-0x7E or 0xA0-0xFF).
+ */
+function toWinAnsiText(text: string): string {
+  let out = "";
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0x20;
+    if ((code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff)) {
+      out += char;
+      continue;
+    }
+    // Common typographic characters that NFKD leaves alone but WinAnsi does not cover.
+    const typographic: Record<string, string> = {
+      "\u2018": "'",
+      "\u2019": "'",
+      "\u201C": '"',
+      "\u201D": '"',
+      "\u2013": "-",
+      "\u2014": "-",
+      "\u2026": "...",
+      "\u2022": "-",
+      "\u00A0": " ",
+      "\u20AC": "EUR",
+    };
+    if (typographic[char]) {
+      out += typographic[char];
+      continue;
+    }
+    const folded = char
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\x20-\x7E]/g, "");
+    out += folded.length > 0 ? folded : " ";
+  }
+  return out;
+}
+
+/**
  * Encodes a UTF-8 string into PDF WinAnsi (Latin-1) literal string bytes, escaping (), \, and high bytes.
  */
 function encodePdfText(text: string): string {
+  const normalized = toWinAnsiText(text);
   let out = "";
-  for (let i = 0; i < text.length; i += 1) {
-    const code = text.charCodeAt(i);
+  for (let i = 0; i < normalized.length; i += 1) {
+    const code = normalized.charCodeAt(i);
     if (code === 0x5c) {
       out += "\\\\";
     } else if (code === 0x28) {
@@ -165,7 +214,7 @@ function encodePdfText(text: string): string {
     } else if (code === 0x29) {
       out += "\\)";
     } else if (code >= 0x20 && code <= 0x7e) {
-      out += text[i];
+      out += normalized[i];
     } else if (code >= 0xa0 && code <= 0xff) {
       out += `\\${code.toString(8).padStart(3, "0")}`;
     } else {

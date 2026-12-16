@@ -80,7 +80,38 @@ test("assertEnvironmentConsistency accepts a coherent production environment", (
     NEXT_PUBLIC_APP_URL: "https://app.example.test",
     CLINICAL_NOTES_ENCRYPTION_KEY: "fake-encryption-key",
     CRON_SECRET: "fake-cron-secret",
+    UPSTASH_REDIS_REST_URL: "https://fake-upstash.example.test",
+    UPSTASH_REDIS_REST_TOKEN: "fake-upstash-token",
     WHATSAPP_CLOUD_API_VERSION: "v22.0",
   };
   assert.deepEqual(assertEnvironmentConsistency(env), []);
+});
+
+// BUG-11: the in-memory limiter counts per process, so serverless production would silently
+// reset login/signup brute-force protection. Production must fail closed instead.
+test("production without Upstash is rejected; staging may still run process-local", () => {
+  const base: ServerEnv = {
+    APP_ENV: "production",
+    NODE_ENV: "production",
+    VERCEL_ENV: "production",
+    DATABASE_URL: fakeDatabaseUrl,
+    DIRECT_URL: fakeDirectUrl,
+    AUTH_SECRET: "fake-auth-secret-for-tests",
+    NEXT_PUBLIC_APP_URL: "https://app.example.test",
+    CLINICAL_NOTES_ENCRYPTION_KEY: "fake-encryption-key",
+    CRON_SECRET: "fake-cron-secret",
+    WHATSAPP_CLOUD_API_VERSION: "v22.0",
+  };
+
+  const issues = assertEnvironmentConsistency(base);
+  assert.ok(
+    issues.some((issue) => issue.includes("UPSTASH_REDIS_REST_URL")),
+    `produção sem Upstash deveria falhar, veio: ${JSON.stringify(issues)}`
+  );
+
+  const stagingIssues = assertEnvironmentConsistency({ ...base, APP_ENV: "staging", VERCEL_ENV: undefined });
+  assert.ok(
+    !stagingIssues.some((issue) => issue.includes("UPSTASH")),
+    `staging não deve exigir Upstash, veio: ${JSON.stringify(stagingIssues)}`
+  );
 });

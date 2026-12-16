@@ -180,6 +180,12 @@ export function assertEnvironmentConsistency(value: ServerEnv): string[] {
   if (upstashSet > 0 && upstashSet < upstashGroup.length) {
     issues.push("Upstash Redis variables must be configured as a complete group.");
   }
+  // The in-memory limiter counts per process. On serverless production every cold start and
+  // every parallel instance gets a fresh counter, so login/signup brute force and the AI quota
+  // reset silently. Production must fail closed instead of downgrading without a trace.
+  if (value.APP_ENV === "production" && upstashSet === 0) {
+    issues.push("UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required in production.");
+  }
 
   return issues;
 }

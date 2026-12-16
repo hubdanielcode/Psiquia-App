@@ -48,6 +48,41 @@ export function isDistributedRateLimitConfigured(): boolean {
   return getUpstashConfig() !== null;
 }
 
+/**
+ * Whether the process should refuse to start without a distributed limiter.
+ *
+ * The in-memory fallback counts per process. On Vercel/Serverless every cold start and every
+ * parallel instance gets its own counter, so a brute-force on `/entrar` (limit 6 / 15 min) or
+ * on the AI copilot simply resets by hitting a different instance. In production that is a
+ * silent security downgrade, so it becomes a startup error instead of a "recommended" note.
+ *
+ * @param env - Environment flags (defaults to `process.env`), injectable for tests.
+ * @returns `true` when production traffic is served without Upstash configured.
+ */
+export function requiresDistributedRateLimit(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (isDistributedRateLimitConfigured()) return false;
+  const isProduction =
+    env.NODE_ENV === "production" || env.APP_ENV === "production" || env.VERCEL_ENV === "production";
+  return isProduction;
+}
+
+const globalForRateLimitWarning = globalThis as unknown as { __psiquiaRateLimitWarned?: boolean };
+
+/**
+ * Emits a single startup warning when the in-memory limiter is used outside production
+ * (local dev and preview deploys), so the trade-off is visible without spamming logs.
+ */
+export function warnIfRateLimitIsProcessLocal(env: NodeJS.ProcessEnv = process.env): void {
+  if (globalForRateLimitWarning.__psiquiaRateLimitWarned) return;
+  if (isDistributedRateLimitConfigured()) return;
+  if (requiresDistributedRateLimit(env)) return;
+  globalForRateLimitWarning.__psiquiaRateLimitWarned = true;
+  console.warn(
+    "[rate-limit] UPSTASH_REDIS_REST_URL/TOKEN ausentes: limite em memória por processo. " +
+      "Configure o Upstash antes de servir tráfego real (obrigatório em produção)."
+  );
+}
+
 function pruneExpiredBuckets(nowMs: number): void {
   const store = getStore();
   for (const [key, entry] of store.entries()) {

@@ -18,7 +18,51 @@ export interface ReminderDispatchSummary {
   failedCount: number;
   skippedNoPhone: number;
   skippedMaxRetries: number;
+  /** Appointments whose stale `REMINDER_SENDING` claim was released back to `PENDING` before sending. */
+  recoveredStaleClaims: number;
   cloudApiConfigured: boolean;
+}
+
+/**
+ * How long a `REMINDER_SENDING` claim may stay open before it is considered abandoned.
+ * A claim only lives for the duration of one Meta API call (a few seconds), so anything
+ * older than this was left behind by a crashed, timed-out or killed worker.
+ */
+export const REMINDER_CLAIM_TIMEOUT_MS = 10 * 60_000;
+
+/**
+ * Releases abandoned `REMINDER_SENDING` claims back to `PENDING`.
+ *
+ * Without this, a process that dies between claiming an appointment and persisting the
+ * result leaves the row stuck forever: it never gets a reminder, and — because every
+ * status other than `AWAITING_PAYMENT` counts as an active slot occupant — the slot
+ * stays blocked for new bookings.
+ *
+ * @param options - Optional `userId` scope and reference `now`.
+ * @returns The number of appointments released back to `PENDING`.
+ */
+export async function recoverStaleReminderClaims(options?: {
+  userId?: string;
+  now?: Date;
+}): Promise<number> {
+  const now = options?.now ?? new Date();
+  const staleBefore = new Date(now.getTime() - REMINDER_CLAIM_TIMEOUT_MS);
+
+  try {
+    const released = await prisma.appointment.updateMany({
+      where: {
+        confirmationStatus: "REMINDER_SENDING",
+        reminderSentAt: null,
+        updated_at: { lt: staleBefore },
+        ...(options?.userId ? { userId: options.userId } : {}),
+      },
+      data: { confirmationStatus: "PENDING" },
+    });
+    return released.count;
+  } catch (error) {
+    logSafeError("recoverStaleReminderClaims", error);
+    return 0;
+  }
 }
 
 /**
@@ -73,6 +117,7 @@ export async function dispatchDueWhatsAppReminders(options?: {
   let failedCount = 0;
   let skippedNoPhone = 0;
   let skippedMaxRetries = 0;
+  const recoveredStaleClaims = await recoverStaleReminderClaims({ userId: options?.userId, now });
 
   for (const cfg of configs) {
     const isAdmin = isAdminAccount({
@@ -252,6 +297,7 @@ export async function dispatchDueWhatsAppReminders(options?: {
     failedCount,
     skippedNoPhone,
     skippedMaxRetries,
+    recoveredStaleClaims,
     cloudApiConfigured,
   };
 }

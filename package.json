@@ -7,7 +7,7 @@
     "dev:clean": "node init && node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\" && next dev",
     "build": "node init && prisma generate && next build",
     "start": "node init && next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "tsx --require ./test-setup.cjs --test src/lib/__tests__/*.test.ts",
     "test:coverage": "tsx --require ./test-setup.cjs --test --experimental-test-coverage src/lib/__tests__/*.test.ts",

@@ -7,7 +7,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { flexibleAppointmentInputSchema } from "@/lib/validations";
-import { FREE_APPOINTMENT_LIMIT, canCreateAppointment, isProSubscription } from "@/lib/billing";
+import { FREE_APPOINTMENT_LIMIT, canCreateAppointment, getRemainingFreeAppointments, isProSubscription } from "@/lib/billing";
 import {
   DEFAULT_SCHEDULE_CONFIG,
   checkScheduleAvailabilityForDate,
@@ -142,6 +142,28 @@ async function resolveOrCreatePatientIdInTx(
 async function requireUserId(): Promise<string | null> {
   const check = await requireProfessionalActionContext();
   return check.ok ? check.userId : null;
+}
+
+/**
+ * Enforces the Free plan appointment limit inside a transaction.
+ *
+ * @param tx - The transaction client holding the `schedule:<userId>` advisory lock.
+ * @param userId - The professional creating the appointments.
+ * @param incoming - How many appointments the operation is about to create.
+ * @returns `null` when allowed, or the PT-BR limit message.
+ */
+async function assertFreeAppointmentCapacity(
+  tx: Pick<typeof prisma, "appointment">,
+  userId: string,
+  incoming: number,
+): Promise<string | null> {
+  const currentCount = await tx.appointment.count({ where: { userId } });
+  if (canCreateAppointment(false, currentCount)) {
+    const remaining = getRemainingFreeAppointments(false, currentCount) ?? 0;
+    if (incoming <= remaining) return null;
+    return `Você atingiu o limite de ${FREE_APPOINTMENT_LIMIT} agendamentos do plano Gratuito: restam ${remaining} e esta série cria ${incoming}. Faça upgrade para o Psiquia Pro para criar agendamentos ilimitados.`;
+  }
+  return `Você atingiu o limite de ${FREE_APPOINTMENT_LIMIT} agendamentos do plano Gratuito. Faça upgrade para o Psiquia Pro para criar agendamentos ilimitados.`;
 }
 
 async function syncAcquisitionLeadPaymentStatus(
@@ -406,11 +428,9 @@ export async function createAppointmentAction(input: {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
 
       if (!isPro) {
-        const currentCount = await tx.appointment.count({ where: { userId } });
-        if (!canCreateAppointment(false, currentCount)) {
-          return {
-            error: `Você atingiu o limite de ${FREE_APPOINTMENT_LIMIT} agendamentos do plano Gratuito. Faça upgrade para o Psiquia Pro para criar agendamentos ilimitados.`,
-          };
+        const limitError = await assertFreeAppointmentCapacity(tx, userId, 1);
+        if (limitError) {
+          return { error: limitError };
         }
       }
 
@@ -590,6 +610,13 @@ export async function createAppointmentSeriesAction(input: {
 
     const seriesTx = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
+
+      // Recurring series must respect the Free plan ceiling too: without this check a
+      // single series could create dozens of appointments past the 25-appointment limit.
+      const limitError = await assertFreeAppointmentCapacity(tx, userId, dates.length);
+      if (limitError) {
+        return { error: limitError };
+      }
 
       const existingInRange = await tx.appointment.findMany({
         where: {

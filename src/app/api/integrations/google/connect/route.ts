@@ -43,7 +43,7 @@ export async function GET() {
         select: {
           role: true,
           email: true,
-          scheduleConfig: { select: { crpCode: true, professionalRegistry: true } },
+          scheduleConfig: { select: { crpCode: true, professionalRegistry: true, crpVerificationStatus: true } },
         },
       }),
     ]);
@@ -60,6 +60,7 @@ export async function GET() {
         isAdmin,
         crpCode: userRecord.scheduleConfig?.crpCode,
         professionalRegistry: userRecord.scheduleConfig?.professionalRegistry,
+          crpVerificationStatus: userRecord.scheduleConfig?.crpVerificationStatus,
       })
     ) {
       return NextResponse.redirect(`${baseUrl}/consultas`);

@@ -34,3 +34,8 @@ next-env.d.ts
 # local editor / extension files
 .github/instructions/postman-*.instructions.md
 config.bat
+
+# editor helper scripts that must never be executed by the editor task
+.vscode/eslint
+.vscode/eslint-check.sh
+.vscode/eslint-check.cmd

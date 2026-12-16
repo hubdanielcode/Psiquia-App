@@ -105,25 +105,19 @@ test("rawCopilotResponseSchema validates reply, optional whatsappDraft, and prop
 });
 
 test("getGeminiCandidateModels preserves failover order and deduplicates configured models", () => {
-  assert.deepEqual(getGeminiCandidateModels(), [
-    "gemini-4-hydrogen",
-    "gemini-3.5-flash-lite",
-    "gemini-4-argon",
-  ]);
-  assert.deepEqual(getGeminiCandidateModels("  "), [
-    "gemini-4-hydrogen",
-    "gemini-3.5-flash-lite",
-    "gemini-4-argon",
-  ]);
-  assert.deepEqual(getGeminiCandidateModels("gemini-3.5-flash-lite"), [
-    "gemini-3.5-flash-lite",
-    "gemini-4-argon",
-  ]);
+  // gemini-4-argon was removed from the chain: the API answers 404 "no longer available to new
+  // users", so keeping it only burned a round-trip before the model that actually works.
+  assert.deepEqual(getGeminiCandidateModels(), ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]);
+  assert.deepEqual(getGeminiCandidateModels("  "), ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]);
+  assert.deepEqual(getGeminiCandidateModels("gemini-3.5-flash-lite"), ["gemini-3.5-flash-lite"]);
   assert.deepEqual(getGeminiCandidateModels("gemini-custom-pro"), [
     "gemini-custom-pro",
     "gemini-3.5-flash-lite",
-    "gemini-4-argon",
   ]);
+  assert.ok(
+    !getGeminiCandidateModels().includes("gemini-4-argon"),
+    "modelo aposentado não pode voltar para a cadeia de failover"
+  );
 });
 
 test("isTransientGeminiError distinguishes retryable overload/timeout errors from permanent errors", () => {

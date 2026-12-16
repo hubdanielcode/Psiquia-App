@@ -7,7 +7,9 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Psiquia",
     description:
       "Encontre psicólogos verificados com CRP ou organize sua rotina clínica com agenda inteligente, prontuário criptografado e Copiloto IA.",
-    start_url: "/painel",
+    // "/" routes by role: patients land on /consultas, professionals on /painel.
+    // Pinning "/painel" sent every patient who installed the PWA into a redirect.
+    start_url: "/",
     scope: "/",
     display: "standalone",
     background_color: "#F5F8FD",

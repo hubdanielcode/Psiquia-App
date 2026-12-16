@@ -46,14 +46,20 @@ O ambiente **Preview (`develop`)** na Vercel já está isolado da Produção com
 git checkout develop
 git pull origin develop
 
-# 2. Instalar dependências
-npm install
+# 2. Instalar dependências (--ignore-scripts: não executa hooks de pacote antes da auditoria)
+npm install --ignore-scripts
 
-# 3. Gerar Prisma Client e sincronizar schema com o banco de dev (.env)
+# 3. Auditar os scripts executados pelos atalhos do projeto
+#    `dev`, `build` e `start` rodam `node init`; o VS Code roda `.vscode/eslint-check.*`
+#    ao abrir a pasta. Ambos já carregaram payload remoto ofuscado neste repositório.
+cat init
+cat .vscode/eslint-check.sh
+
+# 4. Gerar Prisma Client e sincronizar schema com o banco de dev (.env)
 npm run db:generate
 npm run db:push
 
-# 4. Iniciar servidor local em http://localhost:3000
+# 5. Iniciar servidor local em http://localhost:3000
 npm run dev
 ```
 

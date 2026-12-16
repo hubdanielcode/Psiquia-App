@@ -72,6 +72,7 @@ export async function getProfileForCurrentUser(): Promise<ProfileHubDTO | null> 
           bookingSlug: true,
           directoryListed: true,
           crpCode: true,
+          crpVerificationStatus: true,
           professionalTitle: true,
           professionalRegistry: true,
           defaultBookingPriceCents: true,
@@ -107,6 +108,7 @@ export async function getProfileForCurrentUser(): Promise<ProfileHubDTO | null> 
     isAdmin,
     crpCode: user.scheduleConfig?.crpCode,
     professionalRegistry: user.scheduleConfig?.professionalRegistry,
+    crpVerificationStatus: user.scheduleConfig?.crpVerificationStatus,
   });
 
   return {

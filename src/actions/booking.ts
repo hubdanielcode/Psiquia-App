@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isAdminEmail } from "@/lib/admin-auth";
-import { isAdminAccount } from "@/lib/professional-access";
+import { canAccessProfessionalWorkspace, isAdminAccount } from "@/lib/professional-access";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import {
   ULTRA_MARKETPLACE_COMMISSION_PERCENT,
@@ -40,6 +40,31 @@ import {
 } from "@/lib/stripe-connect-utils";
 import { createMarketplaceBookingCheckoutSession } from "@/lib/stripe-connect.server";
 import type { ActionResult } from "@/actions/auth";
+
+
+/**
+ * Whether a public booking page may be shown and accept new bookings.
+ *
+ * A syntactically valid CRP that is still `SUBMITTED` or was `REJECTED` must not receive
+ * bookings: the professional cannot open the workspace yet (option A), so a patient would book
+ * a session that nobody can confirm. `UNSUBMITTED`/`VERIFIED`/`null` stay publishable, matching
+ * the workspace rule.
+ *
+ * @param configRow - Clinic config joined with its owning user.
+ * @returns `true` when the page can be published and booked.
+ */
+function isBookingPagePublishable(configRow: {
+  crpCode: string | null;
+  professionalRegistry: string | null;
+  crpVerificationStatus: string | null;
+}): boolean {
+  return canAccessProfessionalWorkspace({
+    role: "PROFESSIONAL",
+    crpCode: configRow.crpCode,
+    professionalRegistry: configRow.professionalRegistry,
+    crpVerificationStatus: configRow.crpVerificationStatus,
+  });
+}
 
 export interface BookingAndFiscalProfileDTO {
   bookingEnabled: boolean;
@@ -278,6 +303,7 @@ export async function getPublicBookingPageData(rawSlug: string): Promise<PublicB
   });
 
   if (!configRow || !configRow.bookingEnabled) return null;
+  if (!isBookingPagePublishable(configRow)) return null;
   const ownerIsAdmin = isAdminAccount({
     role: configRow.user.role,
     isAdmin: isAdminEmail(configRow.user.email),
@@ -466,6 +492,7 @@ export async function createPublicBookingAction(input: {
     if (
       !configRow ||
       !configRow.bookingEnabled ||
+      !isBookingPagePublishable(configRow) ||
       (!ownerIsAdmin && !isProSubscription(configRow.user.subscription))
     ) {
       return {

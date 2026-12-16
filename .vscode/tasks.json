@@ -14,6 +14,16 @@
       "problemMatcher": []
     },
     {
+      "label": "typecheck",
+      "type": "shell",
+      "command": "npm run typecheck",
+      "problemMatcher": ["$tsc"],
+      "presentation": {
+        "reveal": "never",
+        "panel": "dedicated"
+      }
+    },
+    {
       "label": "eslint-check",
       "type": "process",
       "command": "sh",
