@@ -51,6 +51,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
   - `src/lib/__tests__/directory-utils.test.ts` _(alterado)_ — adicionados testes unitários cobrindo `isPublicDirectoryEntryEligible` e guarda de regressão contra `crpDocumentData` em `getPublicDirectoryProfessionals`.
   - Banco `Psiquia-Dev` (`cwmgqjupqixzhggozzfb`) — criada conta `psico.pendente@psiquia.test` (`CRP 06/500005`, status `SUBMITTED` com anexos CRP/RG para revisão no `/admin`), ajustada modalidade (`AMBOS`) e especialidade (`Estresse e Burnout`) da `Dra. Clara Ultra QA` e desmarcada Vitrine na conta Free (`psico.free@psiquia.test`).
   - `docs/QA-USER-STORIES.md` _(alterado · v2.0)_ e `docs/DEV-ENVIRONMENT.md` _(alterado)_ — documento oficial reescrito com 33 User Stories (`US-01` a `US-33`), tabela das 6 contas QA prontas e novos critérios de `/crp-em-analise`, pré-análise IA, PWA v5, CRON `stripe-reconcile`, Vitrine e Modo Manutenção.
+  - `vercel.json` _(alterado)_ — ajustadas expressões dos CRONs (`/api/cron/whatsapp-reminders` para `0 11 * * *` e `/api/cron/google-sync` para `0 12 * * *`, mantendo `/api/cron/stripe-reconcile` em `0 4 * * *`) para atender ao limite diário do plano Vercel Hobby e destravar o deploy automático.
 - **Resultado:** `Concluído` — `npm run typecheck` OK e `npm test` OK (`208/208` testes passando, 0 falhas).
 
 ### [2026-12-15 23:20 UTC-3] Remediação dos 19 achados de QA e correção da pré-análise de CRP por IA (`fix` · `qa`)
