@@ -1,0 +1,456 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: var(--radius-button);
+  --radius-lg: var(--radius-button-lg);
+  --radius-xl: var(--radius-card);
+}
+
+:root {
+  --font-plus-jakarta: "Plus Jakarta Sans";
+
+  /* Brand Primary — Psiquia Blue & Deep Navy */
+  --primary: #005eff;
+  --primary-hover: #004ad4;
+  --primary-navy: #001b5e;
+  --primary-soft: #ebf3ff;
+  --primary-foreground: #ffffff;
+
+  /* Secondary Positive Accent — Teal/Aqua (paid, confirmed, checkmarks, 7-day guarantee) */
+  --accent: #0d9488;
+  --accent-foreground: #0f766e;
+  --accent-soft: #ecfdfb;
+  --accent-border: #99f6e4;
+
+  /* Layered Neutral Surfaces */
+  --surface-canvas: #f5f8fd;
+  --surface: #ffffff;
+  --surface-2: #ebf0f8;
+  --surface-dark: #07163b;
+
+  /* Semantic Aliases */
+  --background: var(--surface-canvas);
+  --foreground: #0f1d3a;
+  --text: #0f1d3a;
+  --muted-text: #51607a;
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--text);
+  --muted: var(--surface-2);
+  --muted-foreground: var(--muted-text);
+  --destructive: #c62828;
+  --destructive-foreground: #ffffff;
+  --border: #dfe6f2;
+  --input: #d2dcec;
+  --ring: #005eff;
+
+  /* Radii */
+  --radius: 0.75rem;
+  --radius-button: 10px;
+  --radius-button-lg: 12px;
+  --radius-card: 16px;
+
+  /* 3-Level Diffuse Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 27, 94, 0.04), 0 1px 3px rgba(0, 27, 94, 0.03);
+  --shadow-md: 0 6px 18px -4px rgba(0, 27, 94, 0.07), 0 2px 6px -2px rgba(0, 27, 94, 0.04);
+  --shadow-lg: 0 18px 42px -10px rgba(0, 27, 94, 0.11), 0 6px 16px -4px rgba(0, 27, 94, 0.05);
+
+  /* Spacing Scale */
+  --space-card: 1.5rem;
+  --space-section: 5rem;
+}
+
+/* Psiquia Dark Theme — Sleek Graphite-Slate with Luminous Psiquia Blue & Teal */
+html.dark {
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --primary-navy: #f1f5f9;
+  --primary-soft: rgba(59, 130, 246, 0.14);
+  --primary-foreground: #ffffff;
+
+  --accent: #14b8a6;
+  --accent-foreground: #5eead4;
+  --accent-soft: rgba(20, 184, 166, 0.14);
+  --accent-border: rgba(45, 212, 191, 0.32);
+
+  --surface-canvas: #090d16;
+  --surface: #111827;
+  --surface-2: #1a2335;
+  --surface-dark: #060911;
+
+  --background: var(--surface-canvas);
+  --foreground: #f1f5f9;
+  --text: #f1f5f9;
+  --muted-text: #94a3b8;
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--text);
+  --muted: var(--surface-2);
+  --muted-foreground: var(--muted-text);
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #243047;
+  --input: #2e3d59;
+  --ring: #3b82f6;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 8px 24px -4px rgba(0, 0, 0, 0.5), 0 2px 8px -2px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 20px 48px -12px rgba(0, 0, 0, 0.65), 0 8px 18px -4px rgba(0, 0, 0, 0.45);
+}
+
+/* Exact-class dark overrides (never match hover:/focus:/disabled: prefixes) */
+html.dark .bg-white,
+html.dark .bg-\[\#FFFFFF\],
+html.dark .bg-\[\#ffffff\] {
+  background-color: var(--surface);
+}
+
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-\[\#FFFFFF\]\/90,
+html.dark .bg-\[\#FFFFFF\]\/95,
+html.dark .bg-\[\#FFFFFF\]\/96 {
+  background-color: rgba(17, 24, 39, 0.92);
+}
+
+html.dark .bg-\[\#F5F8FD\],
+html.dark .bg-\[\#F5F8FC\],
+html.dark .bg-\[\#F6F5FA\],
+html.dark .bg-\[\#FAF9FC\] {
+  background-color: var(--surface-canvas);
+}
+
+html.dark .bg-\[\#F5F8FD\]\/85,
+html.dark .bg-\[\#F5F8FD\]\/80,
+html.dark .bg-\[\#F5F8FD\]\/75,
+html.dark .bg-\[\#F5F8FD\]\/70,
+html.dark .bg-\[\#F5F8FD\]\/65,
+html.dark .bg-\[\#F5F8FD\]\/60,
+html.dark .bg-\[\#F5F8FD\]\/50 {
+  background-color: rgba(26, 35, 53, 0.68);
+}
+
+html.dark .bg-\[\#EBF0F8\],
+html.dark .bg-\[\#EBF0F8\]\/80,
+html.dark .bg-\[\#EBF0F8\]\/70,
+html.dark .bg-\[\#EBF0F8\]\/60,
+html.dark .bg-\[\#DFE6F2\],
+html.dark .bg-\[\#E5E5E5\],
+html.dark .bg-\[\#E5E5E5\]\/70,
+html.dark .bg-\[\#E5E5E5\]\/60,
+html.dark .bg-\[\#E5E5E5\]\/45,
+html.dark .bg-\[\#E5E5E5\]\/40,
+html.dark .bg-\[\#E5E5E5\]\/30,
+html.dark .bg-\[\#E5E5E5\]\/25,
+html.dark .bg-\[\#E5E5E5\]\/20,
+html.dark .bg-\[\#282828\]\/8 {
+  background-color: var(--surface-2);
+}
+
+html.dark .bg-\[\#EBF3FF\],
+html.dark .bg-\[\#EBF3FF\]\/75,
+html.dark .bg-\[\#EBF3FF\]\/70,
+html.dark .bg-\[\#EBF3FF\]\/60,
+html.dark .bg-\[\#EBF3FF\]\/55,
+html.dark .bg-\[\#EBF3FF\]\/50,
+html.dark .bg-\[\#EBF3FF\]\/40,
+html.dark .bg-\[\#EBF3FF\]\/30,
+html.dark .bg-\[\#EBF3FF\]\/22,
+html.dark .bg-\[\#ebd7f8\],
+html.dark .bg-\[\#005EFF\]\/15,
+html.dark .bg-\[\#005EFF\]\/10,
+html.dark .bg-\[\#005EFF\]\/5,
+html.dark .bg-\[\#005EFF\]\/4,
+html.dark .bg-\[\#005EFF\]\/3 {
+  background-color: rgba(59, 130, 246, 0.16);
+}
+
+html.dark .bg-\[\#ECFDFB\],
+html.dark .bg-\[\#ECFDFB\]\/70,
+html.dark .bg-\[\#ECFDFB\]\/65,
+html.dark .bg-\[\#ECFDFB\]\/60 {
+  background-color: rgba(20, 184, 166, 0.16);
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/70,
+html.dark .bg-amber-50\/75,
+html.dark .bg-\[\#FFFBEB\],
+html.dark .bg-\[\#FEF3C7\] {
+  background-color: rgba(245, 158, 11, 0.15);
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/70 {
+  background-color: rgba(16, 185, 129, 0.15);
+}
+
+html.dark .bg-red-50,
+html.dark .bg-red-50\/60,
+html.dark .bg-\[\#C62828\]\/12,
+html.dark .bg-\[\#C62828\]\/8,
+html.dark .bg-\[\#C62828\]\/6 {
+  background-color: rgba(239, 68, 68, 0.15);
+}
+
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/80 {
+  background-color: rgba(99, 102, 241, 0.16);
+}
+
+/* Hover surface overrides (applied strictly on :hover) */
+html.dark .hover\:bg-\[\#F5F8FD\]:hover,
+html.dark .hover\:bg-\[\#EBF0F8\]:hover {
+  background-color: var(--surface-2);
+}
+
+html.dark .hover\:bg-\[\#EBF3FF\]:hover {
+  background-color: rgba(59, 130, 246, 0.22);
+}
+
+html.dark .hover\:bg-\[\#ECFDFB\]:hover {
+  background-color: rgba(20, 184, 166, 0.22);
+}
+
+html.dark .hover\:bg-red-50:hover {
+  background-color: rgba(239, 68, 68, 0.2);
+}
+
+html.dark .hover\:bg-amber-50:hover {
+  background-color: rgba(245, 158, 11, 0.2);
+}
+
+/* Exact ink overrides */
+html.dark .text-\[\#0F1D3A\],
+html.dark .text-\[\#001B5E\],
+html.dark .text-\[\#282828\],
+html.dark .text-\[\#1E1B29\] {
+  color: var(--text);
+}
+
+html.dark .text-\[\#0F1D3A\]\/85,
+html.dark .text-\[\#0F1D3A\]\/80,
+html.dark .text-\[\#282828\]\/85,
+html.dark .text-\[\#282828\]\/80,
+html.dark .text-\[\#282828\]\/75,
+html.dark .text-\[\#282828\]\/70,
+html.dark .text-\[\#282828\]\/65,
+html.dark .text-\[\#282828\]\/60,
+html.dark .text-\[\#282828\]\/55,
+html.dark .text-\[\#282828\]\/50,
+html.dark .text-\[\#282828\]\/45,
+html.dark .text-\[\#282828\]\/40,
+html.dark .text-\[\#51607A\],
+html.dark .text-\[\#51607A\]\/75,
+html.dark .text-\[\#51607A\]\/70,
+html.dark .text-\[\#51607A\]\/65,
+html.dark .text-\[\#51607A\]\/60,
+html.dark .text-\[\#51607A\]\/50,
+html.dark .text-\[\#5B566E\] {
+  color: var(--muted-text);
+}
+
+html.dark .text-\[\#005EFF\],
+html.dark .text-\[\#005EFF\]\/80,
+html.dark .text-\[\#005EFF\]\/75,
+html.dark .text-\[\#005EFF\]\/50,
+html.dark .text-\[\#004AD4\] {
+  color: #60a5fa;
+}
+
+html.dark .text-\[\#0F766E\],
+html.dark .text-\[\#0D9488\] {
+  color: #5eead4;
+}
+
+html.dark .text-amber-950,
+html.dark .text-amber-900,
+html.dark .text-amber-900\/85,
+html.dark .text-amber-800,
+html.dark .text-\[\#92400E\],
+html.dark .text-\[\#92400E\]\/90 {
+  color: #fcd34d;
+}
+
+html.dark .text-red-800,
+html.dark .text-red-700,
+html.dark .text-\[\#C62828\] {
+  color: #fca5a5;
+}
+
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #6ee7b7;
+}
+
+html.dark .text-indigo-700 {
+  color: #a5b4fc;
+}
+
+/* Exact border overrides */
+html.dark .border-\[\#DFE6F2\],
+html.dark .border-\[\#E5E5E5\],
+html.dark .border-\[\#E4E2EE\] {
+  border-color: var(--border);
+}
+
+html.dark .border-\[\#99F6E4\] {
+  border-color: rgba(45, 212, 191, 0.32);
+}
+
+html.dark .border-amber-200,
+html.dark .border-amber-300,
+html.dark .border-amber-300\/70,
+html.dark .border-amber-300\/80 {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+html.dark .border-red-200,
+html.dark .border-red-300 {
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+html.dark .border-indigo-200 {
+  border-color: rgba(99, 102, 241, 0.35);
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #2e3d59;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #41557a;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--surface-canvas);
+    color: var(--text);
+    @apply antialiased selection:bg-[#005EFF] selection:text-[#FFFFFF];
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+/* Marketing-only subtle slow mesh drift (never used inside /dashboard) */
+@keyframes psiquia-mesh-drift-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, 4%, 0) scale(1.06);
+  }
+}
+
+@keyframes psiquia-mesh-drift-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-4%, -3%, 0) scale(1.05);
+  }
+}
+
+.animate-mesh-a {
+  animation: psiquia-mesh-drift-a 26s ease-in-out infinite;
+}
+
+.animate-mesh-b {
+  animation: psiquia-mesh-drift-b 30s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-mesh-a,
+  .animate-mesh-b {
+    animation: none !important;
+  }
+}
+
+/* Subtle neutral scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--surface-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd7eb;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a8bcde;
+}
+
+/* Privacy-first Modo Discreto: instantly blurs all sensitive PII, CPF, CRP, Pix keys, notes, and R$ values */
+.discreet-blur,
+[data-privacy-blur="true"] {
+  transition: filter 150ms ease;
+}
+
+html[data-discreet="true"] .discreet-blur,
+html[data-discreet="true"] [data-privacy-blur="true"] {
+  filter: blur(6px);
+  user-select: none;
+}
+
+/* Mobile & installed PWA (standalone) refinements */
+@media (max-width: 768px) {
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: none;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

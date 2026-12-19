@@ -1,0 +1,38 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# env files
+!.env.example
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# prisma generated client
+/src/generated/prisma
+
+# local editor / extension files
+.github/instructions/postman-*.instructions.md
+config.bat
+
+# editor helper scripts that must never be executed by the editor task
+
+.vercel

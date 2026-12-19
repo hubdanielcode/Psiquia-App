@@ -1,0 +1,102 @@
+// Copy to src/actions/<entity>.ts and rename "entity" / "Entity" / fields.
+// Mirrors src/actions/appointments.ts.
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
+import { entityInputSchema } from "@/lib/validations";
+import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import type { ActionResult } from "@/actions/auth";
+
+export interface EntityDTO {
+  id: string;
+  name: string;
+  notes: string | null;
+  created_at: string; // ISO
+  updated_at: string; // ISO
+}
+
+function serializeEntity(row: {
+  id: string;
+  name: string;
+  notes: string | null;
+  created_at: Date;
+  updated_at: Date;
+}): EntityDTO {
+  return {
+    ...row,
+    created_at: row.created_at.toISOString(),
+    updated_at: row.updated_at.toISOString(),
+  };
+}
+
+async function requireUserId(): Promise<string | null> {
+  const session = await auth();
+  return session?.user?.id ?? null;
+}
+
+const SESSION_EXPIRED = "Sessão expirada. Faça login novamente.";
+
+export async function getEntitiesForCurrentUser(): Promise<EntityDTO[]> {
+  const userId = await requireUserId();
+  if (!userId) return [];
+  const rows = await prisma.entity.findMany({
+    where: { userId },
+    orderBy: { created_at: "desc" },
+  });
+  return rows.map(serializeEntity);
+}
+
+export async function createEntityAction(
+  input: { name: string; notes?: string | null }
+): Promise<ActionResult<EntityDTO>> {
+  const userId = await requireUserId();
+  if (!userId) return { success: false, message: SESSION_EXPIRED };
+
+  const parsed = entityInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: "Revise os dados informados.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  try {
+    const created = await prisma.entity.create({
+      data: { ...parsed.data, userId },
+    });
+    revalidatePath("/dashboard");
+    return { success: true, message: "Salvo com sucesso!", data: serializeEntity(created) };
+  } catch (error) {
+    console.error("createEntityAction error:", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível salvar agora. Tente novamente em instantes."),
+    };
+  }
+}
+
+export async function deleteEntityAction(id: string): Promise<ActionResult> {
+  const userId = await requireUserId();
+  if (!userId) return { success: false, message: SESSION_EXPIRED };
+
+  try {
+    // Ownership check: only touch rows that belong to the session user.
+    const existing = await prisma.entity.findFirst({ where: { id, userId } });
+    if (!existing) return { success: false, message: "Registro não encontrado." };
+
+    await prisma.entity.delete({ where: { id: existing.id } });
+    revalidatePath("/dashboard");
+    return { success: true, message: "Excluído com sucesso." };
+  } catch (error) {
+    console.error("deleteEntityAction error:", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível excluir agora. Tente novamente em instantes."),
+    };
+  }
+}
+
+// updateEntityAction: same shape as create, but findFirst({ id, userId }) first, then update({ where: { id: existing.id } }).
