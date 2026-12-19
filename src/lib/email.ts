@@ -1,0 +1,447 @@
+export interface PasswordResetEmailPayload {
+  to: string;
+  recipientName?: string | null;
+  resetUrl: string;
+}
+
+/** Closed set of codes returned when a transactional e-mail cannot be sent. */
+export const EMAIL_ERROR_CODES = [
+  "EMAIL_NOT_CONFIGURED",
+  "PROVIDER_REJECTED",
+  "PROVIDER_TIMEOUT",
+  "PROVIDER_UNAVAILABLE",
+  "UNKNOWN",
+] as const;
+
+export type EmailErrorCode = (typeof EMAIL_ERROR_CODES)[number];
+
+export interface SendEmailResult {
+  sent: boolean;
+  provider: "resend" | "dev-console" | "unconfigured";
+  messageId?: string;
+  errorCode?: EmailErrorCode;
+}
+
+function classifyEmailError(status: number | null, error?: unknown): EmailErrorCode {
+  if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+    return "PROVIDER_TIMEOUT";
+  }
+  if (status === 429 || (typeof status === "number" && status >= 400 && status < 500)) {
+    return "PROVIDER_REJECTED";
+  }
+  if (typeof status === "number" && status >= 500) {
+    return "PROVIDER_UNAVAILABLE";
+  }
+  if (status === null && error) return "PROVIDER_UNAVAILABLE";
+  return "UNKNOWN";
+}
+
+/**
+ * Reports whether transactional e-mail (Resend) is configured.
+ *
+ * @returns `true` when a Resend API key is present.
+ */
+export function isTransactionalEmailConfigured(): boolean {
+  return Boolean(process.env.RESEND_API_KEY?.trim());
+}
+
+/**
+ * Builds the PT-BR HTML and plain-text password reset email content.
+ *
+ * @param input - Recipient email, optional display name, and password reset URL.
+ * @returns Object containing `subject`, escaped `html`, and plain `text` bodies.
+ */
+export function buildPasswordResetEmailContent(input: PasswordResetEmailPayload): { subject: string; html: string; text: string } {
+  const firstName = input.recipientName?.trim().split(/\s+/)[0] || "Profissional";
+  const subject = "Redefinição de senha — Psiquia";
+
+  const text = [
+    `Olá, ${firstName}!`,
+    "",
+    "Recebemos uma solicitação para redefinir a senha da sua conta no Psiquia.",
+    `Acesse o link abaixo (válido por 1 hora):`,
+    input.resetUrl,
+    "",
+    "Se você não solicitou esta alteração, pode ignorar este e-mail com segurança.",
+    "— Equipe Psiquia",
+  ].join("\n");
+
+  const safeUrl = input.resetUrl.replace(/"/g, "&quot;");
+  const safeName = firstName.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+  <body style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; background:#F5F8FD; color:#0F1D3A; padding:32px 16px;">
+    <div style="max-width:520px; margin:0 auto; background:#FFFFFF; border:1px solid #DFE6F2; border-radius:16px; padding:28px;">
+      <p style="font-size:13px; font-weight:700; color:#005EFF; margin:0 0 12px;">Psiquia</p>
+      <h1 style="font-size:20px; margin:0 0 12px; color:#0F1D3A;">Redefinição de senha</h1>
+      <p style="font-size:14px; line-height:1.6; color:#51607A; margin:0 0 20px;">
+        Olá, ${safeName}! Recebemos uma solicitação para redefinir a senha da sua conta. Clique no botão abaixo para criar uma nova senha (link válido por 1 hora):
+      </p>
+      <p style="margin:0 0 24px;">
+        <a href="${safeUrl}" style="display:inline-block; background:#005EFF; color:#FFFFFF; text-decoration:none; font-weight:600; font-size:14px; padding:12px 22px; border-radius:10px;">
+          Redefinir minha senha
+        </a>
+      </p>
+      <p style="font-size:12px; line-height:1.5; color:#51607A; margin:0;">
+        Se você não solicitou esta alteração, basta ignorar este e-mail.
+      </p>
+    </div>
+  </body>
+</html>`;
+
+  return { subject, html, text };
+}
+
+/**
+ * Dispatches a transactional password reset email via Resend REST API when `RESEND_API_KEY` is configured.
+ * Falls back to console logging in development without crashing.
+ *
+ * @param input - Recipient details and reset link payload.
+ * @param options - Optional dependency overrides (`apiKey`, `from`, `nodeEnv`, `fetchImpl`) for tests.
+ * @returns {@link SendEmailResult} indicating whether delivery succeeded, the provider, and any error code.
+ */
+export async function sendPasswordResetEmail(
+  input: PasswordResetEmailPayload,
+  options?: {
+    apiKey?: string;
+    from?: string;
+    nodeEnv?: string;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<SendEmailResult> {
+  const apiKey = options?.apiKey ?? process.env.RESEND_API_KEY?.trim();
+  const from = options?.from ?? process.env.EMAIL_FROM?.trim() ?? "Psiquia <onboarding@resend.dev>";
+  const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV ?? "development";
+  const fetchFn = options?.fetchImpl ?? fetch;
+
+  const content = buildPasswordResetEmailContent(input);
+
+  if (!apiKey) {
+    if (nodeEnv !== "production") {
+      console.info(`[Psiquia Dev] Link de recuperação de senha (${input.to}): ${input.resetUrl}`);
+      return { sent: false, provider: "dev-console" };
+    }
+    console.warn("[email] RESEND_API_KEY não configurada em produção — e-mail de recuperação não enviado.");
+    return {
+      sent: false,
+      provider: "unconfigured",
+      errorCode: "EMAIL_NOT_CONFIGURED",
+    };
+  }
+
+  try {
+    const res = await fetchFn("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [input.to],
+        subject: content.subject,
+        html: content.html,
+        text: content.text,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    const json = (await res.json().catch(() => null)) as {
+      id?: string;
+    } | null;
+
+    if (!res.ok) {
+      return {
+        sent: false,
+        provider: "resend",
+        errorCode: classifyEmailError(res.status),
+      };
+    }
+
+    return {
+      sent: true,
+      provider: "resend",
+      messageId: json?.id,
+    };
+  } catch (error) {
+    return {
+      sent: false,
+      provider: "resend",
+      errorCode: classifyEmailError(null, error),
+    };
+  }
+}
+
+export interface ClinicalDocumentEmailPayload {
+  to: string;
+  patientName: string;
+  professionalName: string;
+  professionalRegistry?: string | null;
+  documentTypeLabel: string;
+  documentCode: string;
+  shareUrl: string;
+  requiresCpfCheck: boolean;
+}
+
+/**
+ * Builds privacy-safe PT-BR HTML and plain-text email content to deliver a psychological document link.
+ * Never embeds clinical body text inside the email body (LGPD / CFP sigilo).
+ */
+export function buildClinicalDocumentEmailContent(input: ClinicalDocumentEmailPayload): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const firstName = input.patientName.trim().split(/\s+/)[0] || "Paciente";
+  const subject = `${input.documentTypeLabel} disponível (${input.documentCode}) — Psiquia`;
+  const registryLine = input.professionalRegistry ? ` (${input.professionalRegistry})` : "";
+  const cpfHint = input.requiresCpfCheck
+    ? "Por segurança, ao abrir o link será solicitado que você informe os 4 últimos dígitos do seu CPF para liberar o download do PDF."
+    : "Clique no link abaixo para visualizar e baixar o PDF do seu documento.";
+
+  const text = [
+    `Olá, ${firstName}!`,
+    "",
+    `${input.professionalName}${registryLine} disponibilizou um documento para você: ${input.documentTypeLabel} (${input.documentCode}).`,
+    cpfHint,
+    "",
+    `Acessar documento: ${input.shareUrl}`,
+    "",
+    "Este link é pessoal e válido por 30 dias.",
+    "— Enviado via Psiquia",
+  ].join("\n");
+
+  const escapeHtml = (val: string) =>
+    val.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  const safeUrl = input.shareUrl.replace(/"/g, "&quot;");
+  const safeFirstName = escapeHtml(firstName);
+  const safeProf = escapeHtml(`${input.professionalName}${registryLine}`);
+  const safeType = escapeHtml(input.documentTypeLabel);
+  const safeCode = escapeHtml(input.documentCode);
+  const safeHint = escapeHtml(cpfHint);
+
+  const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+  <body style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; background:#F5F8FD; color:#0F1D3A; padding:32px 16px;">
+    <div style="max-width:520px; margin:0 auto; background:#FFFFFF; border:1px solid #DFE6F2; border-radius:16px; padding:28px;">
+      <p style="font-size:13px; font-weight:700; color:#005EFF; margin:0 0 12px;">Psiquia</p>
+      <h1 style="font-size:20px; margin:0 0 10px; color:#0F1D3A;">${safeType}</h1>
+      <p style="font-size:12px; color:#51607A; margin:0 0 18px;">Código de referência: <strong>${safeCode}</strong></p>
+      <p style="font-size:14px; line-height:1.6; color:#51607A; margin:0 0 16px;">
+        Olá, ${safeFirstName}! <strong>${safeProf}</strong> disponibilizou um documento para você. ${safeHint}
+      </p>
+      <p style="margin:0 0 24px;">
+        <a href="${safeUrl}" style="display:inline-block; background:#005EFF; color:#FFFFFF; text-decoration:none; font-weight:600; font-size:14px; padding:12px 22px; border-radius:10px;">
+          Acessar e baixar PDF
+        </a>
+      </p>
+      <p style="font-size:12px; line-height:1.5; color:#51607A; margin:0;">
+        Este link é pessoal, protegido e válido por 30 dias.
+      </p>
+    </div>
+  </body>
+</html>`;
+
+  return { subject, html, text };
+}
+
+/**
+ * Dispatches a psychological document link email via Resend REST API when `RESEND_API_KEY` is configured.
+ */
+export async function sendClinicalDocumentEmail(
+  input: ClinicalDocumentEmailPayload,
+  options?: {
+    apiKey?: string;
+    from?: string;
+    nodeEnv?: string;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<SendEmailResult> {
+  const apiKey = options?.apiKey ?? process.env.RESEND_API_KEY?.trim();
+  const from = options?.from ?? process.env.EMAIL_FROM?.trim() ?? "Psiquia <onboarding@resend.dev>";
+  const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV ?? "development";
+  const fetchFn = options?.fetchImpl ?? fetch;
+
+  const content = buildClinicalDocumentEmailContent(input);
+
+  if (!apiKey) {
+    if (nodeEnv !== "production") {
+      console.info(`[Psiquia Dev] Link de documento psicológico (${input.to}): ${input.shareUrl}`);
+      return { sent: true, provider: "dev-console" };
+    }
+    return {
+      sent: false,
+      provider: "unconfigured",
+      errorCode: "EMAIL_NOT_CONFIGURED",
+    };
+  }
+
+  try {
+    const res = await fetchFn("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [input.to],
+        subject: content.subject,
+        html: content.html,
+        text: content.text,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    const json = (await res.json().catch(() => null)) as { id?: string } | null;
+
+    if (!res.ok) {
+      return {
+        sent: false,
+        provider: "resend",
+        errorCode: classifyEmailError(res.status),
+      };
+    }
+
+    return {
+      sent: true,
+      provider: "resend",
+      messageId: json?.id,
+    };
+  } catch (error) {
+    return {
+      sent: false,
+      provider: "resend",
+      errorCode: classifyEmailError(null, error),
+    };
+  }
+}
+
+export interface EmailVerificationPayload {
+  to: string;
+  recipientName?: string | null;
+  verifyUrl: string;
+}
+
+/**
+ * Builds the PT-BR HTML and plain-text email verification content for new email/password sign-ups.
+ */
+export function buildEmailVerificationContent(input: EmailVerificationPayload): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const firstName = input.recipientName?.trim().split(/\s+/)[0] || "Olá";
+  const subject = "Confirme seu e-mail — Psiquia";
+
+  const text = [
+    `Olá, ${firstName}!`,
+    "",
+    "Falta só um passo para ativar sua conta no Psiquia.",
+    "Confirme seu endereço de e-mail clicando no link abaixo (válido por 24 horas):",
+    input.verifyUrl,
+    "",
+    "Se você não criou esta conta, pode ignorar este e-mail com segurança.",
+    "— Equipe Psiquia",
+  ].join("\n");
+
+  const safeUrl = input.verifyUrl.replace(/"/g, "&quot;");
+  const safeName = firstName.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+  <body style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; background:#F5F8FD; color:#0F1D3A; padding:32px 16px;">
+    <div style="max-width:520px; margin:0 auto; background:#FFFFFF; border:1px solid #DFE6F2; border-radius:16px; padding:28px;">
+      <p style="font-size:13px; font-weight:700; color:#005EFF; margin:0 0 12px;">Psiquia</p>
+      <h1 style="font-size:20px; margin:0 0 12px; color:#0F1D3A;">Confirme seu e-mail</h1>
+      <p style="font-size:14px; line-height:1.6; color:#51607A; margin:0 0 20px;">
+        Olá, ${safeName}! Para proteger sua conta e liberar seu acesso ao Psiquia, confirme seu endereço de e-mail clicando no botão abaixo (válido por 24 horas):
+      </p>
+      <p style="margin:0 0 24px;">
+        <a href="${safeUrl}" style="display:inline-block; background:#005EFF; color:#FFFFFF; text-decoration:none; font-weight:600; font-size:14px; padding:12px 22px; border-radius:10px;">
+          Confirmar meu e-mail
+        </a>
+      </p>
+      <p style="font-size:12px; line-height:1.5; color:#51607A; margin:0;">
+        Se você não criou esta conta, basta ignorar este e-mail.
+      </p>
+    </div>
+  </body>
+</html>`;
+
+  return { subject, html, text };
+}
+
+/**
+ * Dispatches an email verification message via Resend REST API when `RESEND_API_KEY` is configured.
+ */
+export async function sendEmailVerificationEmail(
+  input: EmailVerificationPayload,
+  options?: {
+    apiKey?: string;
+    from?: string;
+    nodeEnv?: string;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<SendEmailResult> {
+  const apiKey = options?.apiKey ?? process.env.RESEND_API_KEY?.trim();
+  const from = options?.from ?? process.env.EMAIL_FROM?.trim() ?? "Psiquia <onboarding@resend.dev>";
+  const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV ?? "development";
+  const fetchFn = options?.fetchImpl ?? fetch;
+
+  const content = buildEmailVerificationContent(input);
+
+  if (!apiKey) {
+    if (nodeEnv !== "production") {
+      console.info(`[Psiquia Dev] Link de confirmação de e-mail (${input.to}): ${input.verifyUrl}`);
+      return { sent: false, provider: "dev-console" };
+    }
+    return {
+      sent: false,
+      provider: "unconfigured",
+      errorCode: "EMAIL_NOT_CONFIGURED",
+    };
+  }
+
+  try {
+    const res = await fetchFn("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [input.to],
+        subject: content.subject,
+        html: content.html,
+        text: content.text,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    const json = (await res.json().catch(() => null)) as { id?: string } | null;
+
+    if (!res.ok) {
+      return {
+        sent: false,
+        provider: "resend",
+        errorCode: classifyEmailError(res.status),
+      };
+    }
+
+    return {
+      sent: true,
+      provider: "resend",
+      messageId: json?.id,
+    };
+  } catch (error) {
+    return {
+      sent: false,
+      provider: "resend",
+      errorCode: classifyEmailError(null, error),
+    };
+  }
+}

@@ -1,0 +1,361 @@
+# Changelog — psiquia
+
+Registro cronológico (mais recente no topo) das alterações do projeto para retomada rápida de contexto.
+
+## Índice Rápido
+
+| Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
+| :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 16/12/2026 01:35 | `fix`   | `build-vitrine` | Desbloqueia `next build` na Vercel (exportações `"use server"`/`route.ts`) para publicar a correção da Vitrine e aceita fallback `professionalRegistry` | Concluído |
+| 16/12/2026 00:12 | `fix`   | `vitrine-qa` | Corrige filtro da Vitrine (`/psicologos`), cria conta QA sem CRP verificado e reescreve `docs/QA-USER-STORIES.md` | Concluído |
+| 15/12/2026 23:20 | `fix`   | `qa`       | Corrige 19 achados de QA: executáveis maliciosos removidos, segurança, PWA, CRONs e validação de CRP por IA | Concluído |
+| 15/12/2026 16:51 | `feat`  | `infra`    | Zera banco de Produção e ativa Modo Manutenção (`MAINTENANCE_MODE=true`) só em Produção mantendo `develop` no ar  | Concluído |
+| 15/12/2026 16:33 | `infra` | `qa`       | Provisiona banco isolado `Psiquia-Dev` (Supabase `sa-east-1`, 18 tabelas + RLS) e configura `Preview` na Vercel   | Concluído |
+| 15/12/2026 16:18 | `feat`  | `admin`    | Libera acesso total ao `/admin`, APIs admin e link no header imediatamente ao atribuir a role `Admin` no site      | Concluído |
+| 15/12/2026 16:08 | `docs`  | `qa`       | Cria ambiente de desenvolvimento (`develop` + guia `docs/DEV-ENVIRONMENT.md`) e documento oficial de User Stories (`docs/QA-USER-STORIES.md`) | Concluído |
+| 15/12/2026 15:35 | `fix`   | `billing`  | Aplica taxa de 15% na indicação para Ultra/Admin e substitui termo interno "Fiscal" nas mensagens de documentos   | Concluído |
+| 15/12/2026 15:14 | `fix`   | `docs-pdf` | Usa fallback de `User.cpf` para profissional e paciente nos PDFs e exige CRP + CPFs ao emitir documentos CFP      | Concluído |
+| 15/12/2026 14:44 | `fix`   | `admin`    | Libera Minha Agenda, Modo Discreto e downloads de PDF/APIs para Admin e usa apenas primeiro nome nas mensagens    | Concluído |
+| 15/12/2026 03:45 | `feat`  | `admin`    | Adiciona coluna `Role` entre `Usuário` e `Plano` e centraliza o traço/conteúdo da coluna `CRP / Vitrine` no `/admin` | Concluído |
+| 15/12/2026 02:10 | `feat`  | `admin`    | Cria perfil/tag `Admin` com acesso completo Psiquia Ultra e recursos de psicólogo sem CRP, isolado por conta      | Concluído |
+| 15/12/2026 01:53 | `feat`  | `auth`     | Exige foto/PDF do CRP e da Carteira de Identidade (RG/CNH) no cadastro de psicólogos com revisão no `/admin`      | Concluído |
+| 15/12/2026 01:41 | `feat`  | `admin`    | Lista automaticamente na Moderação CRP todos os psicólogos com CRP do cadastro e permite aprovação direta via CFP | Concluído |
+| 15/12/2026 01:27 | `test`  | `qa`       | Adiciona testes unitários para Modo Discreto, CPF obrigatório no agendamento público, CRP e documentos            | Concluído |
+| 15/12/2026 01:10 | `fix`   | `admin`    | Salva documento CRP antes da pré-análise IA, revalida `/admin` e garante exibição na fila Moderação CRP           | Concluído |
+| 15/12/2026 01:05 | `fix`   | `privacy`  | Expande Modo Discreto para todos os dados sensíveis e corrige WhatsApp, tags, conversão de paciente e CPF público | Concluído |
+| 14/12/2026 23:04 | `feat`  | `patients` | Permite redimensionamento horizontal arrastando a borda esquerda do painel de Sessões/Prontuário/Documentos       | Concluído |
+| 14/12/2026 23:03 | `fix`   | `patients` | Garante vínculo e contagem de sessões retroativas ao sincronizar, cadastrar, editar ou abrir histórico            | Concluído |
+| 14/12/2026 22:57 | `fix`   | `app`      | Corrige 9 itens de UX/bugs: header, landing, especialidades, datepicker Windows, cadastro, pacientes e documentos | Concluído |
+| 14/12/2026 21:14 | `style` | `billing`  | Padroniza bulletpoints (`Check`) do Psiquia Ultra no mesmo verde-água (`#0D9488`) dos demais planos               | Concluído |
+| 14/12/2026 21:06 | `style` | `billing`  | Troca dos tons roxos (`indigo`) do card Psiquia Ultra para o azul oficial da marca (`#005EFF`)                    | Concluído |
+| 14/12/2026 20:55 | `fix`   | `navbar`   | Mantém links de âncora na landing page (`/`) com scroll suave até a seção correspondente                          | Concluído |
+| 14/12/2026 20:51 | `fix`   | `copilot`  | Endurecimento do gravador de voz pós code review (cancelamento, throttle 75ms, `onerror` e deps estáveis)         | Concluído |
+| 14/12/2026 20:50 | `fix`   | `billing`  | Alinhamento, proporção e hierarquia visual da grade de 3 planos                                                   | Concluído |
+| 14/12/2026 20:50 | `fix`   | `billing`  | Alinhamento, proporção e hierarquia visual da grade de 3 planos                                                   | Concluído |
+| 14/12/2026 20:29 | `fix`   | `billing`  | Exibição correta do selo Psiquia Ultra no Painel, Perfil e Cobrança                                               | Concluído |
+| 14/12/2026 20:10 | `feat`  | `admin`    | Separação de assinantes Pro e Ultra nos gráficos e KPIs do Painel Admin                                           | Concluído |
+| 14/12/2026 20:09 | `feat`  | `copilot`  | Reconhecimento de voz no Copiloto IA para agendamento por voz em 1 toque                                          | Concluído |
+| 14/12/2026 17:22 | `skill` | `agents`   | Criação da skill automática `generate-changelog` e registro no `GEMINI.md`                                        | Concluído |
+
+---
+
+## Histórico de Alterações
+
+### [2026-12-16 01:35 UTC-3] Desbloqueio do `next build` na Vercel e consistência na Vitrine (`fix` · `build-vitrine`)
+
+- **O quê:** Corrigidos os dois erros de compilação que impediam o deploy na Vercel desde o commit `5986889` (mantendo `/psicologos` no deploy antigo `84d50d6` sem a correção da Vitrine) e alinhado o filtro Prisma da Vitrine ao helper `isPublicDirectoryEntryEligible`.
+- **Quando:** 16/12/2026 às 01:35 (UTC-3).
+- **Como:**
+  - `src/lib/clinical-crypto.ts` e `src/actions/clinical-notes.ts` _(alterados)_ — movida a constante `CLINICAL_NOTE_UNDECRYPTABLE_PLACEHOLDER` para `src/lib/clinical-crypto.ts` (módulos `"use server"` só podem exportar funções `async`).
+  - `src/lib/stripe-reconcile.ts` _(criado)_ e `src/app/api/cron/stripe-reconcile/route.ts` _(alterado)_ — extraída `reconcileStripeSubscriptions` do `route.ts` para `src/lib/stripe-reconcile.ts`, deixando o Route Handler apenas com `runtime`, `dynamic`, `GET` e `POST`.
+  - `src/actions/directory.ts` _(alterado)_ — `getPublicDirectoryProfessionals` agora aceita `crpCode` ou `professionalRegistry` preenchidos no filtro Prisma (em paridade com `isPublicDirectoryEntryEligible`).
+  - `src/lib/__tests__/qa-remediation.test.ts` _(alterado)_ — atualizados os testes de `CLINICAL_NOTE_UNDECRYPTABLE_PLACEHOLDER` e `stripe-reconcile` e adicionada guarda automática impedindo exportações inválidas em `"use server"` e `route.ts`.
+- **Resultado:** `Concluído` — `pre-commit-check.ps1` (`tsc --noEmit` + `209/209` testes passando) e `npm run build` (`next build`) concluídos com saída `0`.
+- **Retomada:** Fazer commit e `git push` para `develop` (e `main` após QA) para que a Vercel publique o novo build e os psicólogos listados apareçam imediatamente em `/psicologos`.
+
+### [2026-12-16 00:12 UTC-3] Correção da Vitrine (`/psicologos`), conta QA sem CRP verificado e User Stories v2.0 (`fix` · `vitrine-qa`)
+
+- **O quê:** Corrigido o bug que ocultava psicólogos verificados com `directoryListed = true` da Vitrine (`/psicologos`), adicionadas travas coerentes ao toggle Vitrine no `/admin`, criada conta QA sem CRP verificado no `Psiquia-Dev` e reescrito integralmente `docs/QA-USER-STORIES.md` (v2.0).
+- **Quando:** 16/12/2026 às 00:12 (UTC-3) · branches `main` e `develop`.
+- **Como:**
+  - `src/lib/directory-utils.ts` _(alterado)_ — criado helper puro `isPublicDirectoryEntryEligible` validando elegibilidade de exibição na Vitrine (profissionais Pro/Ultra com CRP `VERIFIED` e link ativo, ou Admins com agenda ativa) sem exigir `crpDocumentData` binário após aprovação.
+  - `src/actions/directory.ts` _(alterado)_ — removida exigência `crpDocumentData: { not: null }` em `getPublicDirectoryProfessionals`, corrigida composição `AND`/`OR` (busca `q` não sobrescreve filtro de elegibilidade), liberados Admins na Vitrine e aplicado `isPublicDirectoryEntryEligible`.
+  - `src/actions/admin.ts` e `src/components/admin/admin-hub-client.tsx` _(alterados)_ — `adminToggleDirectoryListingAction` passou a validar CRP `VERIFIED`, plano Pro/Ultra (exceto Admin) e `/agendar/[slug]` antes de marcar `directoryListed = true`, e tabela exibe badge `Na Vitrine` também para Admins listados.
+  - `src/lib/__tests__/directory-utils.test.ts` _(alterado)_ — adicionados testes unitários cobrindo `isPublicDirectoryEntryEligible` e guarda de regressão contra `crpDocumentData` em `getPublicDirectoryProfessionals`.
+  - Banco `Psiquia-Dev` (`cwmgqjupqixzhggozzfb`) — criada conta `psico.pendente@psiquia.test` (`CRP 06/500005`, status `SUBMITTED` com anexos CRP/RG para revisão no `/admin`), ajustada modalidade (`AMBOS`) e especialidade (`Estresse e Burnout`) da `Dra. Clara Ultra QA` e desmarcada Vitrine na conta Free (`psico.free@psiquia.test`).
+  - `docs/QA-USER-STORIES.md` _(alterado · v2.0)_ e `docs/DEV-ENVIRONMENT.md` _(alterado)_ — documento oficial reescrito com 33 User Stories (`US-01` a `US-33`), tabela das 6 contas QA prontas e novos critérios de `/crp-em-analise`, pré-análise IA, PWA v5, CRON `stripe-reconcile`, Vitrine e Modo Manutenção.
+  - `vercel.json` _(alterado)_ — ajustadas expressões dos CRONs (`/api/cron/whatsapp-reminders` para `0 11 * * *` e `/api/cron/google-sync` para `0 12 * * *`, mantendo `/api/cron/stripe-reconcile` em `0 4 * * *`) para atender ao limite diário do plano Vercel Hobby e destravar o deploy automático.
+- **Resultado:** `Concluído` — `npm run typecheck` OK e `npm test` OK (`208/208` testes passando, 0 falhas).
+
+### [2026-12-15 23:20 UTC-3] Remediação dos 19 achados de QA e correção da pré-análise de CRP por IA (`fix` · `qa`)
+
+- **O quê:** Remediação completa da auditoria de QA (BUG-01 a BUG-19) — remoção de dois payloads executáveis maliciosos (`init` e `.vscode/eslint`), endurecimento de segurança/auth/rate-limit, correção da PWA, crons agendados na Vercel, e a correção que devolveu a pré-análise de CRP por IA ao ar.
+- **Quando:** 15/12/2026 às 23:20 (UTC-3) · branch `develop`.
+- **Como:**
+  - `init` e `.vscode/eslint` _(removidos/reescritos)_ — carga remota ofuscada que alcançava RPC Ethereum e reexecutava `node -i`; `init` reduziu a 1.272 bytes limpos e `.vscode/eslint` (16 KB) foi deletado, com `.vscode/eslint-check.*` limitado a rodar `tsc --noEmit` local.
+  - `src/lib/assistant-copilot.ts` — `gemini-4-argon` (404 "no longer available") fora da cadeia de failover; 503/429 passaram a ser reconhecidos como transitórios, inclusive quando o SDK aninha o status na mensagem.
+  - `src/lib/crp-ai-check.ts` — orçamento total de 20 s (8 s por tentativa) e logs `[crp-ai-check]` de latência/status por modelo; garantido o envio do anexo como conteúdo multimodal (imagem e PDF).
+  - `src/actions/auth.ts` / `src/actions/directory.ts` — o `Promise.race` do cadastro/reenvio passou de 8 s para 12 s, para o prazo da própria IA vencer e o card mostrar o motivo real.
+  - `src/lib/professional-access{,.server}.ts` + `src/app/(main)/crp-em-analise/` — BUG-05 (opção A): workspace bloqueado até CRP `VERIFIED`, com tela de análise/recusa e guards que redirecionam explicando o motivo.
+  - `src/actions/appointments.ts` (limite de sessões gratuitas sob advisory lock), `clinical-notes.ts` (decrypt por linha), `whatsapp-dispatcher.ts` (recuperação de claims travados), `rate-limit.ts`/`env.server.ts` (Upstash obrigatório em produção), `tax-utils.ts` (WinAnsi no PDF), entre outros.
+  - `src/app/robots.ts`, `src/app/sitemap.ts`, `loading.tsx` em painel/pacientes/fiscal/admin, `eslint.config.mjs` e `vercel.json` com os três crons (`whatsapp-reminders`, `google-sync`, `stripe-reconcile`).
+- **Resultado:** `Concluído` — `npx tsc --noEmit` OK e `npm test` OK (`207/207` testes passando, 0 falhas).
+
+### [2026-12-15 16:51 UTC-3] Limpeza do banco de Produção e Modo Manutenção exclusivo para Produção (`feat` · `infra`)
+
+- **O quê:** Zerados todos os dados do banco Supabase de Produção (`Psiquia`, mantendo estrutura e RLS), criada a página `/manutencao` com rewrite controlado por `MAINTENANCE_MODE=true` em `next.config.ts`, e ativada `MAINTENANCE_MODE=true` exclusivamente no target `Production` da Vercel (mantendo `develop` 100% ativo para o QA).
+- **Quando:** 15/12/2026 às 16:51 (UTC-3).
+- **Como:**
+  - `src/app/manutencao/page.tsx` _(criado)_ — tela de manutenção programada com identidade visual do Psiquia (`noindex, nofollow`).
+  - `next.config.ts` _(alterado)_ — `rewrites().beforeFiles` redireciona internamente todas as rotas para `/manutencao` quando `MAINTENANCE_MODE=true`.
+  - Vercel (`psiquia-app`) — adicionada variável `MAINTENANCE_MODE=true` apenas em `target=["production"]`; para reabrir Produção, basta alterar para `false` ou remover e fazer Redeploy.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0) e `npm test` OK (`190/190` testes passando, 0 falhas).
+
+### [2026-12-15 16:33 UTC-3] Provisionamento do banco isolado `Psiquia-Dev` e env vars de Preview na Vercel (`infra` · `qa`)
+
+- **O quê:** Criado projeto Supabase dedicado **`Psiquia-Dev`** (`cwmgqjupqixzhggozzfb`, `sa-east-1`) com todas as 18 tabelas Prisma + RLS lockdown aplicados, e isoladas as variáveis `DATABASE_URL`, `DIRECT_URL`, `NEXT_PUBLIC_APP_URL` e `AUTH_URL` na Vercel para que `Preview` (`develop`) use exclusivamente o ambiente de QA sem tocar em Produção (`main`).
+- **Quando:** 15/12/2026 às 16:33 (UTC-3) · branch `develop`.
+- **Como:**
+  - Supabase `Psiquia-Dev` (`cwmgqjupqixzhggozzfb`) — aplicadas migrations `init_psiquia_schema` e `apply_rls_lockdown` + role dedicada `psiquia_dev_app` (`BYPASSRLS`) validada via pooler `aws-1-sa-east-1.pooler.supabase.com` (`:6543` e `:5432`).
+  - Vercel (`psiquia-app`) — `DATABASE_URL`, `DIRECT_URL`, `NEXT_PUBLIC_APP_URL` e `AUTH_URL` de Produção restritas a `target=["production"]`; novas variáveis criadas em `target=["preview"]` apontando para `Psiquia-Dev` e `https://psiquia-app-git-develop-daniel-lorenzos-projects.vercel.app`.
+  - `docs/DEV-ENVIRONMENT.md` e `docs/QA-USER-STORIES.md` _(alterados)_ — documentada a URL oficial de QA e o banco isolado `Psiquia-Dev`.
+- **Resultado:** `Concluído` — ambiente `develop` isolado e redeploy disparado na Vercel.
+
+### [2026-12-15 16:18 UTC-3] Role `Admin` concede acesso completo ao `/admin` sem precisar editar `ADMIN_EMAILS` (`feat` · `admin`)
+
+- **O quê:** Atribuir a tag/role **Admin** pela tabela de usuários no site agora concede acesso real e imediato ao Painel `/admin`, moderação de CRP/RG, exportação de leads e ao link **Painel Admin** no dropdown do cabeçalho (mantendo `ADMIN_EMAILS` como fallback de super-admin).
+- **Quando:** 15/12/2026 às 16:18 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/lib/professional-access.server.ts` _(alterado)_ — criado helper centralizado `requireAdminSessionContext()` validando `User.role === "ADMIN"` ou `ADMIN_EMAILS`.
+  - `src/app/(main)/layout.tsx`, `src/actions/admin.ts`, `src/actions/admin-crp.ts`, `src/app/api/admin/crp/[configId]/route.ts` e `src/app/api/admin/export/leads/route.ts` _(alterados)_ — migrados para validar admin via `isAdminAccount` / `requireAdminSessionContext` / `getCurrentUserAccessContext`.
+  - `docs/QA-USER-STORIES.md` _(alterado)_ — atualizada a matriz de perfis e `US-25` refletindo o novo comportamento.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0) e `npm test` OK (`190/190` testes passando, 0 falhas).
+
+### [2026-12-15 16:08 UTC-3] Ambiente de Desenvolvimento (`develop`) e Documento Oficial de User Stories para QA (`docs` · `qa`)
+
+- **O quê:** Criada a branch dedicada `develop` (Preview automático na Vercel isolado de `main`), documentado o setup de isolamento do ambiente de desenvolvimento/QA e criado o documento oficial com 30 User Stories (`US-01` a `US-30`), critérios de aceite e smoke test para envio ao QA.
+- **Quando:** 15/12/2026 às 16:08 (UTC-3) · branch `develop`.
+- **Como:**
+  - `docs/DEV-ENVIRONMENT.md` _(criado)_ — fluxo `develop` → `main`, guia de isolamento de banco (`Psiquia-Dev` no Supabase) e Stripe Test Mode no target `Preview` da Vercel, execução local e contas de teste recomendadas.
+  - `docs/QA-USER-STORIES.md` _(criado)_ — matriz de perfis/planos, 11 épicos com 30 User Stories em formato Dado/Quando/Então, checklist de Smoke Test pré-release e modelo de reporte de bugs para QA.
+  - Branch `develop` criada e publicada em `origin/develop` para gerar deploy Preview contínuo na Vercel.
+- **Resultado:** `Concluído` — branch `develop` publicada na origin e documentação pronta para envio ao QA.
+
+### [2026-12-15 15:35 UTC-3] Comissão de 15% para Ultra/Admin e mensagens claras sem jargão "Fiscal" (`fix` · `billing`)
+
+- **O quê:** Corrigida a taxa de indicação da Vitrine para refletir **15%** em contas **Ultra** e **Admin** (que possuem acesso Ultra), e melhoradas as mensagens de erro ao emitir documentos psicológicos para orientar o usuário pelo nome real do menu (**Meu Perfil → Recibos e Agenda Online**) em vez do termo interno `"Fiscal"`.
+- **Quando:** 15/12/2026 às 15:35 (UTC-3).
+- **Como:**
+  - `src/actions/directory.ts`, `src/actions/billing.ts` e `src/actions/booking.ts` _(alterados)_ — aplicado `ULTRA_MARKETPLACE_COMMISSION_PERCENT` (`15%`) sempre que `isUltra` / `ownerIsAdmin` for verdadeiro, mantendo `20%` para planos Free/Pro.
+  - `src/actions/clinical-documents.ts` _(alterado)_ — substituída a menção a `"Fiscal"` por `"Meu Perfil → Recibos e Agenda Online"` nas mensagens de CRP e CPF obrigatórios.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0) e `npm test` OK (`190/190` testes passando, 0 falhas).
+
+### [2026-12-15 15:14 UTC-3] Fallback de CPF nos PDFs e validação obrigatória de CRP/CPF na emissão de documentos (`fix` · `docs-pdf`)
+
+- **O quê:** Corrigida a exibição de `"Não informado"` para CPF do profissional e do paciente em PDFs de documentos psicológicos e recibos (usando `User.cpf` como fallback automático), e adicionada validação obrigatória de CRP/Registro Profissional, CPF do profissional e CPF do paciente ao emitir documentos oficiais (CFP nº 06/2019).
+- **Quando:** 15/12/2026 às 15:14 (UTC-3).
+- **Como:**
+  - `src/lib/clinical-documents-pdf.server.ts` _(alterado)_ — adicionados helpers `withProfessionalCpfFallback` (`ClinicScheduleConfig.professionalCpf` → `User.cpf`) e `resolvePatientCpfWithUserFallback` (`Patient.cpf` → `User.cpf` por e-mail).
+  - `src/app/api/documents/[documentId]/pdf/route.ts`, `src/app/api/patient/documents/[documentId]/pdf/route.ts`, `src/app/api/public/documents/[token]/route.ts`, `src/app/documentos/[token]/page.tsx`, `src/actions/document-verification.ts` e `src/app/api/receipts/[appointmentId]/route.ts` _(alterados)_ — aplicados os mesmos fallbacks de CPF e CRP em todas as rotas de PDF, link público, recibos e validação SHA-256.
+  - `src/actions/clinical-documents.ts` _(alterado)_ — `createClinicalDocumentAction` agora exige CRP/Registro Profissional, CPF do profissional e CPF do paciente (sincronizando `Patient.cpf` automaticamente a partir de `User.cpf` quando existir) antes de emitir novos documentos oficiais.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0) e `npm test` OK (`190/190` testes passando, 0 falhas).
+
+### [2026-12-15 14:44 UTC-3] Interface Admin (Minha Agenda + Modo Discreto), PDFs liberados e primeiro nome nas mensagens (`fix` · `admin`)
+
+- **O quê:** Corrigida a propagação de privilégios `Admin` no layout/header (liberando **Minha Agenda**, **Pacientes** e **Modo Discreto** no topo/dropdown), corrigido o bloqueio 403 ao baixar PDFs de documentos e recibos (e rotas Google/WhatsApp) para contas Admin sem CRP, e padronizadas todas as mensagens de lembretes, avisos e cobranças para usarem apenas o primeiro nome do paciente.
+- **Quando:** 15/12/2026 às 14:44 (UTC-3).
+- **Como:**
+  - `src/app/(main)/layout.tsx` e `src/components/layout/header.tsx` _(alterados)_ — propagado `isAdmin` para `canAccessProfessionalWorkspace` e usado `hasProfessionalAccess = canAccessProfessional || isAdmin` para exibir **Modo Discreto**, **Abrir Agenda**/**Assistente**, **Minha Agenda** e **Pacientes**.
+  - `src/app/api/documents/[documentId]/pdf/route.ts`, `src/app/api/receipts/[appointmentId]/route.ts`, `src/app/api/integrations/google/connect/route.ts`, `src/app/api/integrations/google/callback/route.ts`, `src/app/api/cron/google-sync/route.ts` e `src/lib/whatsapp-dispatcher.ts` _(alterados)_ — passado `isAdmin` para `canAccessProfessionalWorkspace` e liberado o gate de assinatura Pro/Ultra para contas Admin.
+  - `src/lib/assistant-utils.ts`, `src/components/patients/patients-workspace.tsx` e `src/actions/assistant.ts` _(alterados)_ — adicionado `extractFirstName` e aplicado em `buildWhatsAppMessage` (`confirm`, `reschedule`, `payment` com/sem Pix), no atalho WhatsApp de pacientes e na instrução `whatsappDraft` do Copiloto IA.
+  - `src/lib/__tests__/assistant-utils.test.ts` e `src/lib/__tests__/dashboard-behaviors.test.ts` _(alterados)_ — atualizados e reforçados os testes validando o uso exclusivo do primeiro nome nas mensagens.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0) e `npm test` OK (`190/190` testes passando, 0 falhas).
+
+### [2026-12-15 03:45 UTC-3] Coluna `Role` dedicada e centralização de `CRP / Vitrine` na tabela do Admin (`feat` · `admin`)
+
+- **O quê:** Adicionada a coluna **Role** entre **Usuário** e **Plano** na tabela de usuários do `/admin` exibindo o perfil (`Admin`, `Psicólogo` ou `Paciente`) com edição ao clicar, e centralizado o traço (`—`) e o conteúdo da coluna **CRP / Vitrine**.
+- **Quando:** 15/12/2026 às 03:45 (UTC-3).
+- **Como:**
+  - `src/components/admin/admin-hub-client.tsx` _(alterado)_ — movido o botão/badge clicável de perfil (`Admin`, `Psicólogo`, `Paciente`) da célula **Usuário** para a nova coluna **Role** (entre **Usuário** e **Plano**), e aplicado `text-center` / `justify-center` no cabeçalho e nas células da coluna **CRP / Vitrine** para centralizar o traço `—` e os selos.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0) e `npm test` OK (`190/190` testes passando, 0 falhas).
+
+### [2026-12-15 02:10 UTC-3] Perfil e tag `Admin` com acesso completo Ultra sem CRP (`feat` · `admin`)
+
+- **O quê:** Adicionado o papel/tag **`Admin`** (junto a `Paciente` e `Psicólogo`), liberando acesso total a todas as funcionalidades do plano **Psiquia Ultra** e à área profissional (agenda, pacientes, prontuário, documentos, fiscal, link público `/agendar/[slug]`, integrações e Vitrine) mesmo sem CRP cadastrado, mantendo isolamento estrito de dados por `userId` (admins não visualizam dados clínicos de outros psicólogos e o painel `/admin` permanece restrito a `ADMIN_EMAILS`).
+- **Quando:** 15/12/2026 às 02:10 (UTC-3).
+- **Onde:** `src/lib/professional-access.ts`, `src/lib/professional-access.server.ts`, `src/lib/admin-validations.ts`, `src/actions/admin.ts`, `src/actions/billing.ts`, `src/actions/appointments.ts`, `src/actions/assistant.ts`, `src/actions/booking.ts`, `src/actions/clinical-documents.ts`, `src/actions/clinical-notes.ts`, `src/actions/directory.ts`, `src/actions/integrations.ts`, `src/actions/profile.ts`, `src/actions/tax.ts`, `src/components/admin/admin-hub-client.tsx`, `src/components/profile/profile-hub-client.tsx`, `src/lib/__tests__/privacy-and-qa-fixes.test.ts`.
+- **Por quê:** Permitir que administradores testem e utilizem todas as funcionalidades da plataforma (incluindo Ultra e Vitrine) sem precisar cadastrar CRP e sem quebrar o isolamento de dados clínicos de outros psicólogos.
+- **Verificação:** `npm run typecheck` e `npm test` (`190/190` testes passando).
+- **Status:** Concluído.
+
+### [2026-12-15 01:53 UTC-3] Anexo obrigatório de CRP e Carteira de Identidade no cadastro de psicólogos (`feat` · `auth`)
+
+- **O quê:** Adicionado upload obrigatório da foto/PDF da **Carteira do CRP** e da **Carteira de Identidade (RG ou CNH)** no cadastro de psicólogos, com pré-análise automática por IA no cadastro e visualização segura de ambos os documentos na aba **Moderação CRP** em `/admin`.
+- **Quando:** 15/12/2026 às 01:53 (UTC-3).
+- **Como:**
+  - `prisma/schema.prisma` e `next.config.ts` _(alterados)_ — adicionadas colunas `identityDocumentData`, `identityDocumentName` e `identityDocumentMimeType` em `ClinicScheduleConfig` (`npm run db:generate` executado) e ampliado `serverActions.bodySizeLimit` para `6mb`.
+  - `src/components/auth/auth-form.tsx` e `src/actions/auth.ts` _(alterados)_ — adicionados 2 campos obrigatórios de upload (`JPG/PNG/WebP/PDF`, máx. 2 MB cada com validação de magic bytes), salvamento imediato dos anexos no banco e pré-análise por IA com timeout seguro de `8s` (`clearTimeout`) + `revalidatePath("/admin")`.
+  - `src/app/api/admin/crp/[configId]/route.ts`, `src/actions/admin-crp.ts` e `src/components/admin/admin-crp-queue-client.tsx` _(alterados)_ — suporte a `?doc=identity` para visualizar a identidade, exibição dos botões **Ver CRP** e **Ver Identidade**, e ocultação do selo amarelo `IA: Não analisado` quando não há documento anexado.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (189/189 testes passando, 0 falhas).
+- **Retomada:** Executar `npm run db:push` para aplicar as colunas `identityDocument*` (e `users.cpf`/`users.phone`) no banco PostgreSQL/Supabase.
+
+### [2026-12-15 01:41 UTC-3] Moderação direta de CRPs informados no cadastro (`feat` · `admin`)
+
+- **O quê:** Psicólogos que informaram o CRP no cadastro agora entram automaticamente na aba **Moderação CRP → Pendentes** em `/admin` e podem ser aprovados diretamente após conferência no CFP, sem precisarem reenviar foto/PDF.
+- **Quando:** 15/12/2026 às 01:41 (UTC-3).
+- **Como:**
+  - `src/actions/admin-crp.ts` _(alterado)_ — `getAdminCrpQueueForCurrentUser` inclui qualquer registro com `crpCode != null`, expõe `hasCrpDocument`, e `reviewCrpVerificationAction` permite aprovar (`VERIFIED`) apenas com `crpCode` válido.
+  - `src/components/admin/admin-crp-queue-client.tsx` _(alterado)_ — oculta o checkbox/botão de anexo quando `hasCrpDocument` é falso, exibindo o selo "CRP informado no cadastro (valide no CFP)" e exigindo apenas as 2 checagens no CFP.
+  - `src/actions/auth.ts` _(alterado)_ — novos cadastros de psicólogo já criam `scheduleConfig` com `crpVerificationStatus: "SUBMITTED"` e `crpSubmittedAt`.
+  - `src/lib/crp-validation.ts` e `src/lib/__tests__/crp-validation.test.ts` _(alterados)_ — `canPublishToDirectory` libera publicação na Vitrine para perfis `VERIFIED` mesmo sem arquivo anexado.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (189/189 testes passando, 0 falhas).
+
+### [2026-12-15 01:27 UTC-3] Testes unitários de Modo Discreto, CPF obrigatório, CRP e documentos (`test` · `qa`)
+
+- **O quê:** Adicionada suíte de regressão cobrindo regras de CPF obrigatório no agendamento público, cobertura CSS/UI do Modo Discreto, persistência de CRP antes da IA e resolução de link de documentos clínicos.
+- **Quando:** 15/12/2026 às 01:27 (UTC-3).
+- **Como:**
+  - `src/lib/__tests__/privacy-and-qa-fixes.test.ts` _(criado)_ — 4 testes cobrindo `.discreet-blur`/`[data-privacy-blur="true"]`, campos sensíveis (fiscal, Pix, CRP, perfil, marketing, logs WhatsApp), ordem `upsert` antes da IA + `revalidatePath("/admin")` e `getAppBaseUrl()` + regex `/documentos/`.
+  - `src/lib/__tests__/phase2.test.ts` _(alterado)_ — adicionadas rejeições explícitas para CPF ausente ou vazio em `publicBookingRequestSchema`.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (189/189 testes passando, 0 falhas).
+
+### [2026-12-15 01:10 UTC-3] Garantia de chegada dos documentos CRP na fila de moderação (`/admin`) (`fix` · `admin`)
+
+- **O quê:** Corrigido o fluxo de envio e listagem de documentos de CRP para que nenhuma solicitação se perca por timeout da IA ou falta de revalidação de `/admin`.
+- **Quando:** 15/12/2026 às 01:10 (UTC-3).
+- **Como:**
+  - `src/actions/directory.ts` _(alterado)_ — `submitCrpVerificationAction` agora persiste `crpDocumentData` e `crpVerificationStatus: "SUBMITTED"` no banco **antes** da pré-análise por IA (que passa a rodar com limite de 8s em `Promise.race` e atualização não bloqueante) e chama `revalidatePath("/admin")`.
+  - `src/actions/admin-crp.ts` _(alterado)_ — `getAdminCrpQueueForCurrentUser` inclui qualquer registro com `crpDocumentData` anexado (mesmo sem `crpCode` ou com status `UNSUBMITTED`), e `reviewCrpVerificationAction` também chama `revalidatePath("/admin")`.
+  - `src/components/admin/admin-crp-queue-client.tsx` _(alterado)_ — sincronização de `initialItems` via `useEffect` e botão **Atualizar fila** (`router.refresh()`).
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-15 01:05 UTC-3] Cobertura total do Modo Discreto + 4 ajustes de QA (`fix` · `privacy`)
+
+- **O quê:** Garantida cobertura completa do **Modo Discreto** (`discreet-blur` + `[data-privacy-blur="true"]`) para todos os dados sensíveis (CPF, valores em R$, CRP, chave Pix, telefones, e-mails, nomes de pacientes, notas, documentos e logs WhatsApp) e corrigidos 4 itens dos prints de QA (feedback de falhas WhatsApp, todas as tags na landing, botão de converter agendamento em paciente e CPF obrigatório no agendamento público).
+- **Quando:** 15/12/2026 às 01:05 (UTC-3).
+- **Como:**
+  - `src/app/globals.css` _(alterado)_ — incluído seletor `[data-privacy-blur="true"]` junto a `.discreet-blur` sob `html[data-discreet="true"]`.
+  - `src/components/tax/tax-workspace.tsx`, `src/components/profile/profile-hub-client.tsx`, `src/components/marketing/marketing-dashboard-client.tsx`, `src/components/integrations/integrations-workspace.tsx`, `src/components/dashboard/appointment-dialog.tsx`, `src/components/patients/patients-workspace.tsx`, `src/components/patients/document-send-dialog.tsx` _(alterados)_ — aplicado `discreet-blur` em CRP, CPF profissional/paciente, chave/recebedor Pix, valores R$, e-mails, telefones, nomes, observações, códigos/títulos de documentos e histórico de lembretes WhatsApp.
+  - `src/lib/whatsapp-dispatcher.ts`, `src/actions/integrations.ts`, `src/components/integrations/integrations-workspace.tsx` _(alterados)_ — adicionado `skippedMaxRetries`, feedback de erro/aviso honesto quando há falhas ou limite de 3 tentativas atingido, e `router.refresh()` para atualizar o histórico imediatamente.
+  - `src/app/(main)/page.tsx` _(alterado)_ — `PATIENT_QUICK_FILTERS` agora exibe todas as especialidades de `DIRECTORY_SPECIALTIES`.
+  - `src/actions/patients.ts` e `src/components/dashboard/appointment-dialog.tsx` _(alterados)_ — criada `convertAppointmentToPatientAction` e botão **Converter em paciente** no modal de agendamento.
+  - `src/lib/validations.ts` e `src/components/booking/public-booking-client.tsx` _(alterados)_ — CPF e WhatsApp tornados obrigatórios no agendamento público (`/agendar/[slug]`).
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-14 23:04 UTC-3] Redimensionamento horizontal do painel do paciente (`feat` · `patients`)
+
+- **O quê:** Adicionada alça lateral (`cursor-ew-resize`) na borda esquerda do painel lateral de **Sessões / Prontuário / Documentos** para permitir redimensionar a largura arrastando para o lado (com duplo clique para restaurar a largura padrão de `512px`).
+- **Quando:** 14/12/2026 às 23:04 (UTC-3).
+- **Como:**
+  - `src/components/patients/patients-workspace.tsx` _(alterado)_ — removida trava `sm:max-w-lg`, adicionados estado `sheetWidth` (`380px` a `1120px`, respeitando `100vw` no mobile), handler `handleSheetResizeStart` via `pointermove`/`pointerup` e separador visual na borda esquerda.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-14 23:03 UTC-3] Vínculo e contagem de sessões retroativas em Pacientes (`fix` · `patients`)
+
+- **O quê:** Corrigida a exibição de `0 sessões` para pacientes com consultas marcadas de maneira retroativa, garantindo vínculo automático em todas as operações de pacientes e agendamentos.
+- **Quando:** 14/12/2026 às 23:03 (UTC-3).
+- **Como:**
+  - `src/actions/patients.ts` _(alterado)_ — removida seleção de colunas ainda não migradas (`users.cpf`/`users.phone`) em `syncUnlinkedAgendaPatients`, adicionada normalização de nome sem acentos (`NFD`) e criado `linkUnlinkedAppointmentsToPatient` chamado em `createPatientAction`, `updatePatientAction` e `getPatientHistoryAction` (recontando `appointmentCount` e `unpaidCount`).
+  - `src/actions/appointments.ts` _(alterado)_ — normalização sem acentos em `resolveOrCreatePatientIdInTx` e vínculo automático preservado também em `updateAppointmentAction`.
+  - `src/components/patients/patients-workspace.tsx` _(alterado)_ — atualiza o card do paciente na lista ao abrir o histórico com a contagem sincronizada.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-14 22:57 UTC-3] Pacote de 9 correções de UX, cadastro, agenda e documentos (`fix` · `app`)
+
+- **O quê:** Resolvidos 9 itens pendentes de interface, validação e fluxo clínico: remoção da duplicação de **Minhas Consultas**, exibição completa das especialidades nos cards, landing page fixa no fluxo de etapas (sem listar psicólogos), calendário datepicker estilo Windows no agendamento, campos obrigatórios (nome completo, CPF e telefone) no cadastro, conversão automática de pacientes da agenda para **Pacientes Cadastrados**, remoção do placeholder de foto no card de paciente e correção da emissão/envio por WhatsApp e atualização automática da aba **Documentos**.
+- **Quando:** 14/12/2026 às 22:57 (UTC-3).
+- **Como:**
+  - `src/components/layout/header.tsx` _(alterado)_ — removido link duplicado **Minhas Consultas** do `visibleNavLinks` e do dropdown do usuário, mantendo apenas o botão principal no header.
+  - `src/app/(main)/page.tsx` e `src/components/landing/calendar-mockup.tsx` _(alterados)_ — removida busca/exibição de psicólogos na página inicial, exibindo sempre o passo a passo de agendamento na aba **Para Pacientes** e mantendo a grade semanal na aba **Para Psicólogos**.
+  - `src/components/directory/directory-workspace.tsx` _(alterado)_ — removidos `.slice(0, 4)` e o badge `+N` para exibir todas as especialidades no card.
+  - `src/components/ui/calendar-date-picker.tsx` _(criado)_, `src/components/dashboard/appointment-dialog.tsx` e `src/components/booking/public-booking-client.tsx` _(alterados)_ — criado datepicker estilo Windows 11 100% em UTC-3 (popover no modal do psicólogo e inline com dias livres na página pública do paciente).
+  - `prisma/schema.prisma`, `src/lib/validations.ts`, `src/actions/auth.ts`, `src/components/auth/auth-form.tsx` _(alterados)_ — adicionados `cpf` e `phone` em `User` e tornados obrigatórios junto ao nome completo no cadastro de qualquer conta; cliente Prisma regerado via `npm run db:generate`.
+  - `src/actions/patients.ts`, `src/actions/appointments.ts` e `src/components/patients/patients-workspace.tsx` _(alterados)_ — criada sincronização automática `syncUnlinkedAgendaPatients` (para agendamentos existentes sem `patientId`), auto-criação/vínculo em `createAppointmentAction` e `createAppointmentSeriesAction`, e removido o placeholder de avatar/foto do card de paciente cadastrado.
+  - `src/actions/clinical-documents.ts`, `src/components/patients/document-send-dialog.tsx` e `src/components/patients/patients-workspace.tsx` _(alterados)_ — substituído `getPublicAppUrl()` por `getAppBaseUrl()` (calculado antes do `create` no banco), corrigida a regex `/documentos/` em `extractShareToken` e adicionado refetch automático da aba **Documentos** ao emitir ou alternar de aba.
+  - `src/lib/__tests__/validations.test.ts` e `src/lib/__tests__/masks-and-regex.test.ts` _(alterados)_ — atualizados testes de `signUpSchema` cobrindo obrigatoriedade de CPF e telefone.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+- **Retomada:** Executar `npm run db:push` no banco de dados alvo para aplicar as colunas `cpf` e `phone` na tabela `users`.
+
+### [2026-12-14 21:14 UTC-3] Padronização dos bulletpoints do card Psiquia Ultra (`style` · `billing`)
+
+- **O quê:** Alterada a cor dos ícones `Check` (bulletpoints) do card **Psiquia Ultra** para o mesmo verde-água (`bg-[#ECFDFB] text-[#0D9488]`) usado nos cards Gratuito e Psiquia Pro.
+- **Quando:** 14/12/2026 às 21:14 (UTC-3).
+- **Como:**
+  - `src/components/billing/pricing-section.tsx` _(alterado)_ — trocado `bg-[#EBF3FF] text-[#005EFF]` por `bg-[#ECFDFB] text-[#0D9488]` nos itens da lista de recursos do Psiquia Ultra.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-14 21:06 UTC-3] Remoção dos tons roxos (`indigo`) no card Psiquia Ultra (`style` · `billing`)
+
+- **O quê:** Substituídos os detalhes em `indigo` (que puxavam para roxo no modo escuro) no card do plano **Psiquia Ultra** pela paleta oficial azul do Psiquia (`#005EFF` / `#EBF3FF`).
+- **Quando:** 14/12/2026 às 21:06 (UTC-3).
+- **Como:**
+  - `src/components/billing/pricing-section.tsx` _(alterado)_ — atualizados a borda gradiente (`from-[#005EFF] via-[#005EFF]/70 to-[#0D9488]`), o ícone `Zap` (`text-[#005EFF]`), a tag **Mais completo** (variante `default` azul), os bulletpoints `Check` (`bg-[#EBF3FF] text-[#005EFF]`) e o botão de gerenciamento do portal Stripe para o azul oficial.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-14 20:55 UTC-3] Navegação por âncora com scroll suave na navbar (`fix` · `navbar`)
+
+- **O quê:** Removida a sobrescrita que redirecionava o link **Planos** da navbar para `/planos` quando o psicólogo estava logado, garantindo permanência na página principal (`/`) com rolagem suave até cada seção correspondente (`#para-pacientes`, `#para-psicologos`, `#planos`).
+- **Quando:** 14/12/2026 às 20:55 (UTC-3).
+- **Como:**
+  - `src/components/layout/header.tsx` _(alterado)_ — mantido `NAV_LINKS` com `/#planos` também para psicólogos autenticados e adicionado `handleAnchorClick` para realizar `scrollIntoView({ behavior: "smooth", block: "start" })` e `history.replaceState` sem navegação de página quando já estiver em `/`.
+  - `src/app/(main)/page.tsx` _(alterado)_ — adicionado `scroll-mt-16` nas seções `#para-pacientes`, `#para-psicologos`, `#planos` e `#como-funciona` para compensar a altura do header fixo.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-14 20:51 UTC-3] Endurecimento do gravador de voz pós code review (`fix` · `copilot`)
+
+- **O quê:** Corrigidos 4 pontos levantados no code review do agendamento por voz para evitar vazamento de microfone, re-renderizações excessivas e travamento em erro de hardware.
+- **Quando:** 14/12/2026 às 20:51 (UTC-3).
+- **Como:**
+  - `src/hooks/use-voice-recorder.ts` _(alterado)_ — checagem `cancelledRef.current` logo após `getUserMedia` (evita microfone aberto se o drawer fechar durante o prompt de permissão), handler `recorder.onerror` para desconexão de microfone/Bluetooth e throttle de `75ms` no medidor `audioLevel`.
+  - `src/components/dashboard/virtual-assistant-drawer.tsx` _(alterado)_ — desestruturação de `status`, `startRecording` e `cancelRecording` nas dependências dos `useEffect` e garantia de troca para aba `copilot` antes de disparar `startVoiceRecording()`.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-14 20:50 UTC-3] Ajuste de layout e alinhamento dos cards de planos (`fix` · `billing`)
+
+- **O quê:** Corrigidos a quebra de linha nos títulos/badges ("Psiquia Pro" e "Oferta de Fundador"), o desalinhamento vertical entre preços/divisórias e a largura apertada dos 3 cards de planos em `/planos` e na landing page.
+- **Quando:** 14/12/2026 às 20:50 (UTC-3).
+- **Como:**
+  - `src/components/billing/billing-panel.tsx` _(alterado)_ — container ampliado de `max-w-5xl` para `max-w-6xl` para dar respiro aos 3 cards lado a lado.
+  - `src/components/billing/pricing-section.tsx` _(alterado)_ — `whitespace-nowrap` nos títulos e badges, substituição do selo redundante "Oferta de Fundador" por "Essencial", alturas mínimas sincronizadas no cabeçalho (`lg:min-h-[88px]`) e bloco de preço (`lg:min-h-[104px]`) com linha superior ("Grátis para sempre") no plano Gratuito para alinhar todos os preços e linhas divisórias na mesma linha base, identidade visual índigo no Psiquia Ultra e rodapés padronizados para alinhar os botões CTA.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-14 20:50 UTC-3] Ajuste de layout e alinhamento dos cards de planos (`fix` · `billing`)
+
+- **O quê:** Corrigidos a quebra de linha nos títulos/badges ("Psiquia Pro" e "Oferta de Fundador"), o desalinhamento vertical entre preços/divisórias e a largura apertada dos 3 cards de planos em `/planos` e na landing page.
+- **Quando:** 14/12/2026 às 20:50 (UTC-3).
+- **Como:**
+  - `src/components/billing/billing-panel.tsx` _(alterado)_ — container ampliado de `max-w-5xl` para `max-w-6xl` para dar respiro aos 3 cards lado a lado.
+  - `src/components/billing/pricing-section.tsx` _(alterado)_ — `whitespace-nowrap` nos títulos e badges, substituição do selo redundante "Oferta de Fundador" por "Essencial", alturas mínimas sincronizadas no cabeçalho (`lg:min-h-[88px]`) e bloco de preço (`lg:min-h-[104px]`) com linha superior ("Grátis para sempre") no plano Gratuito para alinhar todos os preços e linhas divisórias na mesma linha base, identidade visual índigo no Psiquia Ultra e rodapés padronizados para alinhar os botões CTA.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-14 20:29 UTC-3] Exibição correta do selo Psiquia Ultra no Painel, Perfil e Cobrança (`fix` · `billing`)
+
+- **O quê:** Corrigida a exibição do badge **Psiquia Pro** para usuários com assinatura **Psiquia Ultra** no `/painel`, `/perfil` e `/planos`, pois `billing.isPro` é verdadeiro para ambos os planos pagos (`PRO` e `ULTRA`) e a interface não verificava `isUltra` antes.
+- **Quando:** 14/12/2026 às 20:29 (UTC-3).
+- **Como:**
+  - `src/components/ui/badge.tsx` _(alterado)_ — adicionada a variante `ultraSoft` (índigo compatível com modo claro e escuro).
+  - `src/components/dashboard/dashboard-workspace.tsx` _(alterado)_ — verificação de `billing.isUltra` antes de `billing.isPro` para exibir o badge **Psiquia Ultra** com ícone `Zap`, além de mensagens de confirmação de checkout neutras.
+  - `src/actions/profile.ts` e `src/components/profile/profile-hub-client.tsx` _(alterados)_ — adicionado `isUltra` ao `ProfileHubDTO` para exibir **Psiquia Ultra** no cartão de Plano e Cobrança.
+  - `src/components/billing/billing-panel.tsx` _(alterado)_ — ícone `Zap`, destaque índigo (`ultraSoft`) e texto de renovação/cancelamento diferenciando Ultra de Pro.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-14 20:10 UTC-3] Separação de usuários Pro e Ultra no Analytics Admin (`feat` · `admin`)
+
+- **O quê:** Diferenciados assinantes **Psiquia Pro** e **Psiquia Ultra** (pagos mensais, anuais e cortesia) no motor de analytics e nos gráficos/KPIs do `/admin`, evitando que usuários Ultra sejam agrupados como Pro.
+- **Quando:** 14/12/2026 às 20:10 (UTC-3).
+- **Como:**
+  - `src/lib/analytics-utils.ts` _(alterado)_ — uso de `resolveActivePlan` para separar contadores `proUsers` / `paidProUsers` / `compedProUsers` e `ultraUsers` / `paidUltraUsers` / `compedUltraUsers`, adição de `ultraUsers` em `PlatformGrowthPoint`, `costPerUltraUserBrlCents` nos KPIs e fatias dedicadas (`ULTRA_MONTHLY`, `ULTRA_YEARLY`, `ULTRA_COMPED`) em `planBreakdown`.
+  - `src/components/admin/admin-hub-client.tsx` _(alterado)_ — adicionada a série **Usuários Ultra** (`#6366F1`) no gráfico de crescimento mensal, atualizada a descrição do gráfico **Distribuição de Planos** e ajustados os cards de KPI (`MRR Estimado`, `Custo IA por Usuário Ultra` e `Total de Usuários`) para exibir Pro e Ultra separadamente.
+  - `src/lib/__tests__/admin-analytics.test.ts` _(alterado)_ — adicionado teste unitário cobrindo separação de Pro e Ultra (pagos e cortesia) em KPIs, série de crescimento, MRR e `planBreakdown`.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
+
+### [2026-12-14 20:09 UTC-3] Reconhecimento de voz no Copiloto IA para agendamentos rápidos (`feat` · `copilot`)
+
+- **O quê:** Adicionado agendamento por voz no Assistente Virtual (Psiquia Ultra) usando gravação via `MediaRecorder` e processamento multimodal inline no Gemini (`@google/genai` Interactions API), com botão rápido de voz no `/painel` e confirmação segura em 1 toque.
+- **Quando:** 14/12/2026 às 20:09 (UTC-3).
+- **Como:**
+  - `next.config.ts` _(alterado)_ — `Permissions-Policy` atualizado de `microphone=()` para `microphone=(self)`.
+  - `src/lib/voice-utils.ts` _(criado)_ — normalização de MIME types (`webm`/`mp4`/`m4a`/`ogg`/`aac`/`wav`/`mpeg`), seleção de codec por navegador, cálculo de bytes base64, limites (45s / 1,5 MB), formatação `MM:SS` e mensagens de erro de microfone em PT-BR.
+  - `src/lib/assistant-copilot.ts` _(alterado)_ — adicionado `copilotVoiceRequestSchema` e suporte retrocompatível ao campo opcional `transcript` em `rawCopilotResponseSchema` e `CopilotReplyDTO`.
+  - `src/lib/ai-pricing.ts` _(alterado)_ — adicionada a chave `COPILOT_VOICE` ("Copiloto IA (Voz)") para telemetria separada de custos/uso.
+  - `src/actions/assistant.ts` _(alterado)_ — extraído helper compartilhado `executeCopilotTurn`, adicionada lista compacta de pacientes cadastrados (sem CPF/notas clínicas, preservando LGPD/CFP) e criada a Server Action `askAssistantCopilotWithAudioAction` (`store: false`, áudio inline + transcrição e ação estruturada na mesma chamada).
+  - `src/hooks/use-voice-recorder.ts` _(criado)_ — hook cliente com `MediaRecorder`, nível de áudio ao vivo (`AnalyserNode`), limite automático de 45s e encerramento garantido das trilhas do microfone ao cancelar, enviar ou fechar o drawer.
+  - `src/components/layout/assistant-context.tsx` _(alterado)_ — adicionados `autoStartVoice`, `openWithVoice()` e `consumeAutoStartVoice()`.
+  - `src/components/dashboard/virtual-assistant-drawer.tsx` _(alterado)_ — botão de microfone no compositor, barra de gravação com timer/nível de áudio/cancelar/enviar, bolha otimista atualizada com a transcrição (`discreet-blur`) e auto-start vindo do Painel.
+  - `src/components/dashboard/dashboard-workspace.tsx` _(alterado)_ — adicionado atalho rápido **Voz** ao lado de **Assistente Virtual** na barra de ações do `/painel`.
+  - `src/lib/__tests__/voice-utils.test.ts` _(criado)_ e `src/lib/__tests__/assistant-copilot.test.ts` _(alterado)_ — 7 novos testes cobrindo validação de áudio, MIME types, erros de microfone e `transcript`.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (184/184 testes passando, 0 falhas).
+- **Retomada:** Realizar teste manual no navegador (Desktop e Safari/iOS PWA) validando permissão de microfone, agendamento por voz com paciente cadastrado, bloqueio de conflito e Modo Discreto (`Alt+D`).
+
+### [2026-12-14 17:22 UTC-3] Skill automática `generate-changelog` e inicialização do `CHANGELOG.md` (`skill` · `agents`)
+
+- **O quê:** Criada a skill `generate-changelog` para registrar automaticamente (sem perguntar) todas as alterações relevantes do projeto em `CHANGELOG.md`, facilitando retomadas rápidas de contexto em sessões futuras.
+- **Quando:** 14/12/2026 às 17:22 (UTC-3).
+- **Como:**
+  - Definido formato padronizado com **Índice Rápido** + blocos **O quê / Quando / Como / Resultado / Retomada** em ordem cronológica reversa (UTC-3).
+  - `.agents/skills/generate-changelog/SKILL.md` _(criado)_ — instruções de disparo automático, critérios de inclusão/exclusão, fluxo de retomada e checklist de verificação.
+  - `.agents/skills/generate-changelog/assets/entry.template.md` _(criado)_ — template reutilizável para entradas do changelog.
+  - `GEMINI.md` _(alterado)_ — skill adicionada à tabela `## Skills` e regra de disparo automático + leitura na retomada adicionada em `## Verification`.
+  - `CHANGELOG.md` _(criado)_ — inicializado na raiz do projeto com esta primeira entrada validada.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (177/177 testes passando, 0 falhas).
+- **Retomada:** Nas próximas tarefas implementadas ou modificadas, a skill será acionada automaticamente ao final da verificação para pré-pender novas entradas no topo de `CHANGELOG.md`.

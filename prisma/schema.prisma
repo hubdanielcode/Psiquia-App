@@ -1,0 +1,475 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id             String    @id @default(uuid()) @db.Uuid
+  name           String?
+  email          String    @unique
+  emailVerified  DateTime? @db.Timestamptz(6)
+  image          String?
+  cpf            String?
+  phone          String?
+  passwordHash   String?
+  role           String    @default("PATIENT")
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime  @updatedAt @db.Timestamptz(6)
+  sessionVersion Int       @default(0)
+
+  accounts                  Account[]
+  appointments              Appointment[]
+  bookedAppointments        Appointment[] @relation("BookedByUser")
+  patients                  Patient[]
+  clinicalNotes             ClinicalNote[]
+  clinicalDocuments         ClinicalDocument[]
+  clinicalDocumentDeliveries ClinicalDocumentDeliveryLog[]
+  appointmentSeries         AppointmentSeries[]
+  blockedSlots      BlockedSlot[]
+  scheduleConfig    ClinicScheduleConfig?
+  subscription      Subscription?
+  whatsappLogs      WhatsAppReminderLog[]
+  googleCalendar    GoogleCalendarIntegration?
+  acquisitionLeads  AcquisitionLead[]
+  aiUsageLogs       AiUsageLog[]
+  receivedReviews   ProfessionalReview[] @relation("ProfessionalReviewsReceived")
+  authoredReviews   ProfessionalReview[] @relation("ProfessionalReviewsAuthored")
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(uuid()) @db.Uuid
+  userId            String  @db.Uuid
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model PasswordResetToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  email      String
+  tokenHash  String    @unique
+  expiresAt  DateTime  @db.Timestamptz(6)
+  usedAt     DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([email])
+  @@map("password_reset_tokens")
+}
+
+model EmailVerificationToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  email      String
+  tokenHash  String    @unique
+  expiresAt  DateTime  @db.Timestamptz(6)
+  usedAt     DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([email])
+  @@map("email_verification_tokens")
+}
+
+model Appointment {
+  id                 String    @id @default(uuid()) @db.Uuid
+  name               String
+  date               DateTime  @db.Timestamptz(6)
+  durationMinutes    Int       @default(60)
+  isPaid             Boolean   @default(false)
+  priceCents         Int?
+  phone              String?
+  notes              String?
+  confirmationStatus String    @default("PENDING")
+  confirmedAt        DateTime? @db.Timestamptz(6)
+  reminderSentAt     DateTime? @db.Timestamptz(6)
+  googleEventId           String?
+  meetLink                String?
+  whatsappCallLink        String?
+  acquisitionSource       String    @default("MANUAL")
+  stripeCheckoutSessionId String?   @unique
+  stripePaymentIntentId   String?   @unique
+  paymentHoldExpiresAt    DateTime? @db.Timestamptz(6)
+  userId                  String    @db.Uuid
+  patientId          String?   @db.Uuid
+  bookedByUserId     String?   @db.Uuid
+  seriesId           String?   @db.Uuid
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime  @updatedAt @db.Timestamptz(6)
+
+  user              User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookedByUser      User?                 @relation("BookedByUser", fields: [bookedByUserId], references: [id], onDelete: SetNull)
+  patient           Patient?              @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  series            AppointmentSeries?    @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  clinicalNotes     ClinicalNote[]
+  clinicalDocuments ClinicalDocument[]
+  whatsappLogs      WhatsAppReminderLog[]
+  acquisitionLead   AcquisitionLead?
+  review            ProfessionalReview?
+
+  @@unique([userId, googleEventId])
+  @@index([userId, date])
+  @@index([userId, isPaid])
+  @@index([patientId])
+  @@index([bookedByUserId, date])
+  @@index([seriesId])
+  @@map("appointments")
+}
+
+model Patient {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @db.Uuid
+  name              String
+  phone             String?
+  email             String?
+  cpf               String?
+  defaultPriceCents Int?
+  packageCredits    Int      @default(0)
+  packageTotal      Int      @default(0)
+  notes             String?
+  acquisitionSource String   @default("MANUAL")
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime @updatedAt @db.Timestamptz(6)
+
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointments      Appointment[]
+  series            AppointmentSeries[]
+  clinicalNotes     ClinicalNote[]
+  clinicalDocuments ClinicalDocument[]
+  acquisitionLeads  AcquisitionLead[]
+
+  @@index([userId, name])
+  @@index([userId, email])
+  @@index([userId, cpf])
+  @@index([userId, phone])
+  @@map("patients")
+}
+
+model ClinicScheduleConfig {
+  id                        String   @id @default(uuid()) @db.Uuid
+  userId                    String   @unique @db.Uuid
+  workStartMinutes          Int      @default(480)
+  workEndMinutes            Int      @default(1200)
+  slotDurationMinutes       Int      @default(60)
+  workingDays               Int[]    @default([1, 2, 3, 4, 5, 6, 0])
+  bookingSlug               String?  @unique
+  bookingEnabled            Boolean  @default(false)
+  clinicName                String?
+  professionalTitle         String?
+  professionalRegistry      String?
+  professionalCpf           String?
+  defaultBookingPriceCents  Int?
+  bookingDescription        String?
+  whatsappRemindersEnabled  Boolean  @default(false)
+  whatsappLeadHours         Int      @default(24)
+  whatsappTemplateName      String?
+  whatsappNeutralCopy       Boolean  @default(false)
+  whatsappVideoCallsEnabled Boolean  @default(false)
+  defaultWhatsappCallLink   String?
+  pixKey                    String?
+  pixReceiverName           String?
+  pixCity                   String?
+  directoryListed           Boolean   @default(false)
+  crpCode                   String?
+  crpDocumentData           String?   @db.Text
+  crpDocumentName           String?
+  crpDocumentMimeType       String?
+  identityDocumentData      String?   @db.Text
+  identityDocumentName      String?
+  identityDocumentMimeType  String?
+  crpVerificationStatus     String    @default("UNSUBMITTED")
+  crpRejectionReason        String?
+  crpAiCheckStatus          String?
+  crpAiCheckSummary         String?
+  crpSubmittedAt            DateTime? @db.Timestamptz(6)
+  crpVerifiedAt             DateTime? @db.Timestamptz(6)
+  commissionOptIn                 Boolean   @default(false)
+  stripeConnectAccountId          String?   @unique
+  stripeConnectOnboardingComplete Boolean   @default(false)
+  stripeConnectChargesEnabled     Boolean   @default(false)
+  stripeConnectPayoutsEnabled     Boolean   @default(false)
+  specialties                     String[]  @default([])
+  approach                  String?
+  modality                  String   @default("ONLINE")
+  city                      String?
+  state                     String?
+  acceptingNewPatients      Boolean  @default(true)
+  profileViews              Int      @default(0)
+  created_at                DateTime @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([directoryListed, bookingEnabled])
+  @@index([whatsappRemindersEnabled])
+  @@index([crpVerificationStatus])
+  @@map("clinic_schedule_configs")
+}
+
+model ClinicalNote {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @db.Uuid
+  patientId        String   @db.Uuid
+  appointmentId    String?  @db.Uuid
+  sessionDate      DateTime @db.Timestamptz(6)
+  title            String
+  encryptedContent String   @db.Text
+  iv               String
+  authTag          String
+  keyVersion       Int      @default(1)
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime @updatedAt @db.Timestamptz(6)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patient     Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, patientId, sessionDate])
+  @@index([appointmentId])
+  @@map("clinical_notes")
+}
+
+model ClinicalDocument {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  patientId        String    @db.Uuid
+  appointmentId    String?   @db.Uuid
+  documentType     String
+  documentCode     String
+  status           String    @default("ISSUED")
+  title            String
+  sessionDate      DateTime  @db.Timestamptz(6)
+  encryptedPayload String    @db.Text
+  iv               String
+  authTag          String
+  keyVersion       Int       @default(1)
+  shareTokenHash   String?   @unique
+  shareExpiresAt   DateTime? @db.Timestamptz(6)
+  issuedAt         DateTime  @default(now()) @db.Timestamptz(6)
+  sentAt           DateTime? @db.Timestamptz(6)
+  revokedAt        DateTime? @db.Timestamptz(6)
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime  @updatedAt @db.Timestamptz(6)
+
+  user         User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patient      Patient                       @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  appointment  Appointment?                  @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  deliveryLogs ClinicalDocumentDeliveryLog[]
+
+  @@index([userId, patientId, issuedAt])
+  @@index([appointmentId])
+  @@index([documentCode])
+  @@map("clinical_documents")
+}
+
+model ClinicalDocumentDeliveryLog {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @db.Uuid
+  documentId        String   @db.Uuid
+  channel           String
+  recipient         String
+  status            String   @default("SENT")
+  providerMessageId String?
+  errorMessage      String?  @db.Text
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document ClinicalDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId, created_at])
+  @@index([userId, created_at])
+  @@map("clinical_document_delivery_logs")
+}
+
+model BlockedSlot {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  title        String
+  dayOfWeek    Int?
+  dateIso      String?
+  startMinutes Int
+  endMinutes   Int
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, dayOfWeek])
+  @@index([userId, dateIso])
+  @@map("blocked_slots")
+}
+
+model AppointmentSeries {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @db.Uuid
+  patientId       String?  @db.Uuid
+  frequency       String
+  durationMinutes Int      @default(60)
+  occurrences     Int
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patient      Patient?      @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  appointments Appointment[]
+
+  @@index([userId])
+  @@index([patientId])
+  @@map("appointment_series")
+}
+
+model Subscription {
+  id                   String    @id @default(uuid()) @db.Uuid
+  userId               String    @unique @db.Uuid
+  stripeCustomerId     String    @unique
+  stripeSubscriptionId String?   @unique
+  stripePriceId        String?
+  plan                 String    @default("FREE")
+  interval             String?
+  status               String    @default("INACTIVE")
+  currentPeriodEnd     DateTime? @db.Timestamptz(6)
+  cancelAtPeriodEnd    Boolean   @default(false)
+  created_at           DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime  @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("subscriptions")
+}
+
+model WhatsAppReminderLog {
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @db.Uuid
+  appointmentId     String    @db.Uuid
+  phoneE164         String
+  providerMessageId String?   @unique
+  status            String    @default("QUEUED")
+  direction         String    @default("OUTBOUND")
+  bodyPreview       String?   @db.Text
+  errorMessage      String?   @db.Text
+  sentAt            DateTime? @db.Timestamptz(6)
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime  @updatedAt @db.Timestamptz(6)
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, created_at])
+  @@index([appointmentId])
+  @@index([phoneE164, created_at])
+  @@index([status, created_at])
+  @@index([created_at])
+  @@map("whatsapp_reminder_logs")
+}
+
+model GoogleCalendarIntegration {
+  id                    String    @id @default(uuid()) @db.Uuid
+  userId                String    @unique @db.Uuid
+  googleAccountEmail    String
+  calendarId            String    @default("primary")
+  encryptedAccessToken  String    @db.Text
+  accessTokenIv         String
+  accessTokenAuthTag    String
+  encryptedRefreshToken String    @db.Text
+  refreshTokenIv        String
+  refreshTokenAuthTag   String
+  tokenExpiresAt        DateTime  @db.Timestamptz(6)
+  syncEnabled           Boolean   @default(true)
+  autoCreateMeetLinks   Boolean   @default(true)
+  syncToken             String?   @db.Text
+  lastSyncedAt          DateTime? @db.Timestamptz(6)
+  lastSyncError         String?   @db.Text
+  created_at            DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime  @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([syncEnabled, lastSyncedAt])
+  @@map("google_calendar_integrations")
+}
+
+model AcquisitionLead {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @db.Uuid
+  patientId         String?  @db.Uuid
+  appointmentId     String?  @unique @db.Uuid
+  source            String   @default("MARKETPLACE")
+  sessionPriceCents Int
+  commissionPercent         Int      @default(20)
+  commissionCents           Int
+  stripePaymentIntentId     String?  @unique
+  stripeApplicationFeeCents Int?
+  status                    String   @default("BOOKED")
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime @updatedAt @db.Timestamptz(6)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patient     Patient?     @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([userId, created_at])
+  @@index([patientId])
+  @@index([created_at])
+  @@map("acquisition_leads")
+}
+
+model AiUsageLog {
+  id                     String   @id @default(uuid()) @db.Uuid
+  userId                 String?  @db.Uuid
+  feature                String
+  model                  String
+  inputTokens            Int      @default(0)
+  outputTokens           Int      @default(0)
+  thoughtTokens          Int      @default(0)
+  cachedTokens           Int      @default(0)
+  totalTokens            Int      @default(0)
+  estimatedCostUsdMicros Int      @default(0)
+  latencyMs              Int?
+  success                Boolean  @default(true)
+  errorCode              String?
+  created_at             DateTime @default(now()) @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([created_at])
+  @@index([userId, created_at])
+  @@index([feature, created_at])
+  @@index([model, created_at])
+  @@map("ai_usage_logs")
+}
+
+model ProfessionalReview {
+  id                 String   @id @default(uuid()) @db.Uuid
+  appointmentId      String   @unique @db.Uuid
+  professionalUserId String   @db.Uuid
+  reviewerUserId     String   @db.Uuid
+  rating             Int
+  comment            String?  @db.Text
+  sessionOccurred    Boolean  @default(true)
+  created_at         DateTime @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime @updatedAt @db.Timestamptz(6)
+
+  appointment  Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  professional User        @relation("ProfessionalReviewsReceived", fields: [professionalUserId], references: [id], onDelete: Cascade)
+  reviewer     User        @relation("ProfessionalReviewsAuthored", fields: [reviewerUserId], references: [id], onDelete: Cascade)
+
+  @@index([professionalUserId, created_at])
+  @@index([reviewerUserId])
+  @@map("professional_reviews")
+}
