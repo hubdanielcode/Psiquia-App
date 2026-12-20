@@ -6,6 +6,11 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 20/12/2026 01:27 | `fix`   | `booking`      | QA-04: apuração da comissão da Vitrine no servidor, exigência de aceite e Stripe Connect ativo e `directoryListedAt` imutável | Concluído |
+| 19/12/2026 23:02 | `fix`   | `appointments` | QA-03: limite do plano gratuito em séries recorrentes restrito exclusivamente a contas Free                                   | Concluído |
+| 19/12/2026 22:54 | `fix`   | `auth`         | QA-02: ativação de psicólogo exige Carteira CRP e RG/CNH, grava `SUBMITTED` e restringe painel e PDFs a CRP `VERIFIED`        | Concluído |
+| 19/12/2026 22:28 | `fix`   | `auth`         | QA-01: cadastro público passa a aceitar exclusivamente os perfis `PATIENT` e `PROFESSIONAL` com validação no servidor         | Concluído |
+| 19/12/2026 22:18 | `chore` | `config`       | Restaura ambiente de testes (`npm test` operacional em UTF-8 sem BOM) e atualiza testes de proteção do repositório            | Concluído |
 | 16/12/2026 01:35 | `fix`   | `build-vitrine` | Desbloqueia `next build` na Vercel (exportações `"use server"`/`route.ts`) para publicar a correção da Vitrine e aceita fallback `professionalRegistry` | Concluído |
 | 16/12/2026 00:12 | `fix`   | `vitrine-qa` | Corrige filtro da Vitrine (`/psicologos`), cria conta QA sem CRP verificado e reescreve `docs/QA-USER-STORIES.md` | Concluído |
 | 15/12/2026 23:20 | `fix`   | `qa`       | Corrige 19 achados de QA: executáveis maliciosos removidos, segurança, PWA, CRONs e validação de CRP por IA | Concluído |
@@ -40,6 +45,58 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-20 01:27 UTC-3] QA-04: apuração de comissão da Vitrine no servidor e regras de listagem (`fix` · `booking`)
+
+- **O quê:** QA-04 — A comissão da Vitrine passa a ser apurada exclusivamente no servidor a partir do histórico do paciente com aquele psicólogo; a listagem na Vitrine passa a exigir aceite de comissão e Stripe Connect ativo para todos os perfis (inclusive Admin), com registro imutável da data da primeira listagem e proteção contra duas comissões simultâneas do mesmo paciente.
+- **Quando:** 20/12/2026 às 01:27 (UTC-3) · branch `develop` · commit `4497a8c`.
+- **Como:**
+  - `prisma/schema.prisma` _(alterado)_ — adicionada a coluna `directoryListedAt` (`DateTime? @db.Timestamptz(6)`) em `ClinicScheduleConfig`, preenchida uma única vez na primeira listagem e preservada ao deslistar/relistar (exige migração SQL aditiva no banco).
+  - `src/lib/vitrine-commission.ts` _(criado)_ — centralizadas as regras puras de elegibilidade da Vitrine, apuração do histórico do paciente com o psicólogo por critérios internos do servidor e proteção contra duas comissões simultâneas do mesmo paciente.
+  - `src/lib/directory-utils.ts`, `src/actions/directory.ts` e `src/actions/admin.ts` _(alterados)_ — `updateDirectoryProfileAction`, `adminToggleDirectoryListingAction`, `getPublicDirectoryProfessionals` e `isPublicDirectoryEntryEligible` passam a exigir `commissionOptIn: true` e Stripe Connect ativo (`stripeConnectAccountId`, cobranças e repasses habilitados) sem exceção para Admin.
+  - `src/actions/booking.ts` e `src/app/agendar/[slug]/page.tsx` _(alterados)_ — `createPublicBookingAction` apura a comissão estritamente no estado do banco sob `pg_advisory_xact_lock`, protege contra duas comissões simultâneas do mesmo paciente e preserva intacta a exigência de plano Pro, Ultra ou Admin para agendamentos públicos.
+  - `src/lib/__tests__/qa04-vitrine-commission-evasion.test.ts` _(criado)_ e `src/lib/__tests__/directory-utils.test.ts` _(alterado)_ — adicionados 20 novos testes cobrindo as regras de listagem, histórico, concorrência e guarda de plano.
+- **Resultado:** `Concluído` — `+20` testes novos; `npm test` OK (`247/247` testes passando, 0 falhas).
+- **Retomada:** Aplicar a migração aditiva de `directoryListedAt` em cada ambiente antes do deploy e atualizar os textos de interface que descrevem a comissão.
+
+### [2026-12-19 23:02 UTC-3] QA-03: limite do plano gratuito em séries recorrentes restrito a contas Free (`fix` · `appointments`)
+
+- **O quê:** QA-03 — O limite de capacidade do plano gratuito em `createAppointmentSeriesAction` vale exclusivamente para contas Free, mantendo o teto do plano gratuito protegido sob lock transacional enquanto contas Pro, Ultra e Admin criam séries recorrentes sem restrição de quantidade.
+- **Quando:** 19/12/2026 às 23:02 (UTC-3) · branch `develop` · commit `c68a04d`.
+- **Como:**
+  - `src/actions/appointments.ts` _(alterado)_ — `createAppointmentSeriesAction` aplica a verificação de capacidade gratuita exclusivamente a contas Free sob lock transacional, sem limite de quantidade para Pro, Ultra e Admin.
+  - `src/lib/__tests__/qa03-series-limit.test.ts` _(criado)_ — adicionados 3 novos testes validando séries recorrentes para Pro, Ultra e Admin, limites exatos do plano Free sob `pg_advisory_xact_lock` e assinaturas inativas/expiradas.
+- **Resultado:** `Concluído` — `+3` testes novos; `npm test` OK (`227/227` testes passando, 0 falhas).
+
+### [2026-12-19 22:54 UTC-3] QA-02: validação de documentos na ativação de psicólogo e guarda de CRP verificado (`fix` · `auth`)
+
+- **O quê:** QA-02 — A ativação de conta de psicólogo passa a exigir Carteira CRP e documento de identidade (RG/CNH) validados no servidor e grava o status como `SUBMITTED`; o acesso ao painel profissional e ao PDF de documentos clínicos passa a exigir CRP com status `VERIFIED`.
+- **Quando:** 19/12/2026 às 22:54 (UTC-3) · branch `develop` · commit `dffdad3`.
+- **Como:**
+  - `src/actions/patient-portal.ts`, `src/lib/crp-validation.ts` e `src/components/psychologists/activate-psychologist-client.tsx` _(alterados)_ — `activateProfessionalAccountAction` valida Carteira CRP e RG/CNH no servidor, persiste o status `SUBMITTED` e a ativação se aplica apenas a contas elegíveis.
+  - `src/lib/professional-access.ts`, `src/lib/professional-access.server.ts`, `src/app/(main)/ativar-psicologo/page.tsx` e `src/app/(main)/crp-em-analise/page.tsx` _(alterados)_ — `isCrpVerifiedForWorkspace` restringe a liberação do painel a contas `VERIFIED` e introduz o redirecionamento `CRP_UNSUBMITTED` para `/ativar-psicologo`.
+  - `src/app/api/documents/[documentId]/pdf/route.ts`, `src/actions/auth.ts` e `src/actions/admin.ts` _(alterados)_ — guarda do PDF de documentos clínicos passa a respeitar o status do CRP e listagem administrativa mantém coerência de papel para contas pendentes.
+  - `src/lib/__tests__/qa02-crp-bypass.test.ts` _(criado)_ e `src/lib/__tests__/auth-config.test.ts`, `src/lib/__tests__/qa-remediation.test.ts`, `src/lib/__tests__/qa01-role-escalation.test.ts` _(alterados)_ — adicionados 8 novos testes cobrindo validação de documentos, status de CRP, redirecionamentos e guarda do PDF.
+- **Resultado:** `Concluído` — `+8` testes novos; `npm test` OK (`224/224` testes passando, 0 falhas).
+
+### [2026-12-19 22:28 UTC-3] QA-01: restrição de perfis aceitos no cadastro público (`fix` · `auth`)
+
+- **O quê:** QA-01 — O cadastro público passa a aceitar exclusivamente os perfis de paciente (`PATIENT`) e psicólogo (`PROFESSIONAL`), com validação centralizada no servidor e testes cobrindo variações de entrada.
+- **Quando:** 19/12/2026 às 22:28 (UTC-3) · branch `develop` · commit `091e5a8`.
+- **Como:**
+  - `src/lib/professional-access.ts` e `src/actions/auth.ts` _(alterados)_ — introduzida `parsePublicSignUpRole` para validar no servidor que o cadastro público só persiste os papéis `PATIENT` ou `PROFESSIONAL`.
+  - `src/components/auth/auth-form.tsx` _(alterado)_ — formulário público alinhado aos papéis permitidos.
+  - `src/lib/__tests__/qa01-role-escalation.test.ts` _(criado)_ — adicionados 7 novos testes cobrindo variações de entrada, tipos inesperados e isolamento de perfil.
+- **Resultado:** `Concluído` — `+7` testes novos; `npm test` OK (`216/216` testes passando, 0 falhas).
+
+### [2026-12-19 22:18 UTC-3] Restauração do ambiente de testes e atualização das guardas do repositório (`chore` · `config`)
+
+- **O quê:** Ambiente de testes restaurado (`npm test` volta a executar normalmente após padronização de codificação UTF-8 sem BOM) e testes de proteção do repositório atualizados.
+- **Quando:** 19/12/2026 às 22:18 (UTC-3) · branch `develop` · commit `902894c`.
+- **Como:**
+  - `package.json`, `postcss.config.mjs`, `src/lib/auth-cookies.ts`, `src/lib/safe-compare.ts` e `src/lib/session-policy.ts` _(alterados)_ — arquivos padronizados em UTF-8 sem BOM para compatibilidade com o runner `tsx`.
+  - `src/lib/__tests__/qa-remediation.test.ts` _(alterado)_ — testes de proteção do repositório atualizados para refletir a estrutura limpa atual.
+- **Resultado:** `Concluído` — `0` testes novos; `npm test` OK (`209/209` testes passando, 0 falhas).
 
 ### [2026-12-16 01:35 UTC-3] Desbloqueio do `next build` na Vercel e consistência na Vitrine (`fix` · `build-vitrine`)
 
