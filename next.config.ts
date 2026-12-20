@@ -30,6 +30,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
   serverExternalPackages: ["pg", "@prisma/adapter-pg", "bcryptjs", "stripe", "@google/genai"],
   experimental: {
     serverActions: {

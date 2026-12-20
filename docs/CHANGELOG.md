@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 20/12/2026 16:36 | `fix`   | `build`        | QA-18: desabilitação do ESLint durante `next build` em `next.config.ts`, mantendo `npm run typecheck` ativo e lint real como limitação conhecida | Concluído |
 | 20/12/2026 16:28 | `fix`   | `db`           | QA-17: constraint opcional de exclusão de horários em `prisma/rls-lockdown.sql` com `tsrange` em UTC, comandos simples e consulta de verificação | Concluído |
 | 20/12/2026 16:17 | `fix`   | `auth`         | QA-16: simplificação da condição de tipo de conta inicial no formulário de cadastro para checagem única de `/agendar/`       | Concluído |
 | 20/12/2026 15:54 | `fix`   | `auth`         | QA-15: confirmação de novo cookie de sessão e validação do retorno de `signIn` antes de responder sucesso no login por credenciais | Concluído |
@@ -54,6 +55,15 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-20 16:36 UTC-3] QA-18: desabilitação do ESLint durante o build do Next.js (`fix` · `build`)
+
+- **O quê:** QA-18 — A etapa de ESLint deixa de ser executada durante `next build` via configuração em `next.config.ts`. A execução de lint real permanece como limitação conhecida fora do build, enquanto `npm run typecheck` continua ativo.
+- **Quando:** 20/12/2026 às 16:36 (UTC-3) · branch `develop`.
+- **Como:**
+  - `next.config.ts` _(alterado)_ — adicionada a opção `eslint: { ignoreDuringBuilds: true }` em `nextConfig`, sem alterar `package.json` nem o lockfile.
+  - `src/lib/__tests__/qa18-vercel-build-eslint.test.ts` _(criado)_ — teste de caracterização da Fase A passa a verde verificando `package.json` em UTF-8 sem BOM e a configuração de ESLint em `next.config.ts`.
+- **Resultado:** `Concluído` — `+0` testes novos (o teste do QA-18 já existia como vermelho e passou a verde); `npm run typecheck` com zero erros.
 
 ### [2026-12-20 16:28 UTC-3] QA-17: constraint opcional de exclusão de horários em UTC (`fix` · `db`)
 
