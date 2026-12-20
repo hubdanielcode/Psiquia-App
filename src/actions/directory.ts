@@ -40,6 +40,7 @@ import {
 } from "@/lib/crp-validation";
 import { runCrpDocumentAiPreCheck } from "@/lib/crp-ai-check";
 import { isStripeConnectReady } from "@/lib/stripe-connect-utils";
+import { resolveNextDirectoryListedAt } from "@/lib/vitrine-commission";
 import type { ActionResult } from "@/actions/auth";
 
 export interface DirectorySearchFilters {
@@ -104,6 +105,10 @@ export async function getPublicDirectoryProfessionals(
 
   const where: Prisma.ClinicScheduleConfigWhereInput = {
     directoryListed: true,
+    commissionOptIn: true,
+    stripeConnectAccountId: { not: null },
+    stripeConnectChargesEnabled: true,
+    stripeConnectPayoutsEnabled: true,
     bookingEnabled: true,
     acceptingNewPatients: true,
     bookingSlug: { not: null },
@@ -176,6 +181,10 @@ export async function getPublicDirectoryProfessionals(
     select: {
       userId: true,
       directoryListed: true,
+      commissionOptIn: true,
+      stripeConnectAccountId: true,
+      stripeConnectChargesEnabled: true,
+      stripeConnectPayoutsEnabled: true,
       bookingEnabled: true,
       bookingSlug: true,
       clinicName: true,
@@ -220,6 +229,8 @@ export async function getPublicDirectoryProfessionals(
       });
       return isPublicDirectoryEntryEligible({
         directoryListed: row.directoryListed,
+        commissionOptIn: Boolean(row.commissionOptIn),
+        stripeConnectReady: isStripeConnectReady(row),
         bookingEnabled: row.bookingEnabled,
         acceptingNewPatients: row.acceptingNewPatients,
         bookingSlug: row.bookingSlug,
@@ -543,6 +554,7 @@ export async function updateDirectoryProfileAction(
       select: {
         bookingSlug: true,
         bookingEnabled: true,
+        directoryListedAt: true,
         crpCode: true,
         crpDocumentData: true,
         crpVerificationStatus: true,
@@ -552,16 +564,22 @@ export async function updateDirectoryProfileAction(
       },
     });
 
-    if (
-      parsed.data.directoryListed &&
-      parsed.data.commissionOptIn &&
-      process.env.STRIPE_SECRET_KEY?.trim() &&
-      !isStripeConnectReady(existing)
-    ) {
-      return {
-        success: false,
-        message: "Conecte sua conta bancária (Stripe Connect) para receber os 80% da 1ª consulta antes de publicar na Vitrine.",
-      };
+    if (parsed.data.directoryListed) {
+      if (!parsed.data.commissionOptIn) {
+        return {
+          success: false,
+          message:
+            "Para publicar seu perfil na Vitrine de Psicólogos, é obrigatório aceitar os termos de comissão da Vitrine.",
+        };
+      }
+
+      if (!isStripeConnectReady(existing)) {
+        return {
+          success: false,
+          message:
+            "Conecte e conclua sua conta bancária (Stripe Connect) antes de publicar na Vitrine.",
+        };
+      }
     }
 
     if (parsed.data.directoryListed) {
@@ -591,11 +609,17 @@ export async function updateDirectoryProfileAction(
       }
     }
 
+    const nextDirectoryListedAt = resolveNextDirectoryListedAt(
+      existing?.directoryListedAt,
+      parsed.data.directoryListed
+    );
+
     const updated = await prisma.clinicScheduleConfig.upsert({
       where: { userId },
       create: {
         userId,
         directoryListed: parsed.data.directoryListed,
+        directoryListedAt: nextDirectoryListedAt,
         commissionOptIn: parsed.data.commissionOptIn,
         acceptingNewPatients: parsed.data.acceptingNewPatients,
         specialties: parsed.data.specialties,
@@ -606,6 +630,9 @@ export async function updateDirectoryProfileAction(
       },
       update: {
         directoryListed: parsed.data.directoryListed,
+        ...(parsed.data.directoryListed && !existing?.directoryListedAt
+          ? { directoryListedAt: nextDirectoryListedAt }
+          : {}),
         commissionOptIn: parsed.data.commissionOptIn,
         acceptingNewPatients: parsed.data.acceptingNewPatients,
         specialties: parsed.data.specialties,

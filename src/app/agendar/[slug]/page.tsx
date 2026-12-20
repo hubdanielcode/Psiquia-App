@@ -73,7 +73,7 @@ export default async function PublicBookingPage({ params, searchParams }: Public
   }
 
   const rawSource = sp.origem ?? sp.src;
-  const acquisitionSource = normalizeAcquisitionSource(rawSource, "DIRECT_LINK");
+  const acquisitionSource = data.marketplaceOnlinePaymentEnabled ? "MARKETPLACE" : "DIRECT_LINK";
   const rawPayment = sp.pagamento ?? sp.payment;
   const paymentStatus =
     rawPayment === "sucesso" || rawPayment === "success"

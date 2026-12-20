@@ -29,6 +29,8 @@ import {
 } from "@/lib/professional-access";
 import { addDaysUTC3 } from "@/lib/date-utils";
 import type { LeadStatus } from "@/lib/directory-utils";
+import { isStripeConnectReady } from "@/lib/stripe-connect-utils";
+import { resolveNextDirectoryListedAt } from "@/lib/vitrine-commission";
 import { isServerGeminiConfigured } from "@/lib/gemini-env";
 import { isWhatsAppCloudConfigured } from "@/lib/whatsapp-cloud";
 import { isDistributedRateLimitConfigured } from "@/lib/rate-limit";
@@ -726,6 +728,11 @@ export async function adminToggleDirectoryListingAction(
         id: true,
         bookingEnabled: true,
         bookingSlug: true,
+        directoryListedAt: true,
+        commissionOptIn: true,
+        stripeConnectAccountId: true,
+        stripeConnectChargesEnabled: true,
+        stripeConnectPayoutsEnabled: true,
         crpCode: true,
         professionalRegistry: true,
         crpVerificationStatus: true,
@@ -779,6 +786,20 @@ export async function adminToggleDirectoryListingAction(
         };
       }
 
+      if (!config.commissionOptIn) {
+        return {
+          success: false,
+          message: "Este profissional precisa aceitar os termos de comissão da Vitrine antes de ser publicado.",
+        };
+      }
+
+      if (!isStripeConnectReady(config)) {
+        return {
+          success: false,
+          message: "Este profissional precisa concluir o Stripe Connect (cobranças e repasses ativos) antes de aparecer na Vitrine.",
+        };
+      }
+
       if (!config.bookingEnabled || !config.bookingSlug) {
         return {
           success: false,
@@ -787,9 +808,19 @@ export async function adminToggleDirectoryListingAction(
       }
     }
 
+    const nextDirectoryListedAt = resolveNextDirectoryListedAt(
+      config.directoryListedAt,
+      parsed.data.directoryListed
+    );
+
     await prisma.clinicScheduleConfig.update({
       where: { id: config.id },
-      data: { directoryListed: parsed.data.directoryListed },
+      data: {
+        directoryListed: parsed.data.directoryListed,
+        ...(parsed.data.directoryListed && !config.directoryListedAt
+          ? { directoryListedAt: nextDirectoryListedAt }
+          : {}),
+      },
     });
 
     revalidatePath("/admin");

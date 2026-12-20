@@ -29,7 +29,14 @@ import { isValidFullName } from "@/lib/masks-and-regex";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { logSafeError } from "@/lib/log-safe-error";
 import { pushAppointmentToGoogleCalendar } from "@/lib/google-calendar-sync";
-import { DEFAULT_COMMISSION_PERCENT, calculateLeadCommissionCents, normalizeAcquisitionSource } from "@/lib/directory-utils";
+import { DEFAULT_COMMISSION_PERCENT, calculateLeadCommissionCents } from "@/lib/directory-utils";
+import {
+  doesPatientRecordMatchBooking,
+  hasActivePendingMarketplaceHoldForPatient,
+  hasValidPriorHistoryForCommission,
+  isPsychologistListedForCommission,
+  normalizeCpfDigits,
+} from "@/lib/vitrine-commission";
 import {
   BOOKING_HOLD_MINUTES,
   calculateMarketplaceSplitCents,
@@ -364,9 +371,8 @@ export async function getPublicBookingPageData(rawSlug: string): Promise<PublicB
     slotDurationMinutes: configRow.slotDurationMinutes,
     defaultBookingPriceCents: configRow.defaultBookingPriceCents,
     marketplaceOnlinePaymentEnabled:
-      isStripeConnectReady(configRow) &&
+      isPsychologistListedForCommission(configRow) &&
       Boolean(process.env.STRIPE_SECRET_KEY?.trim()) &&
-      Boolean(configRow.commissionOptIn) &&
       (configRow.defaultBookingPriceCents ?? 0) >= MIN_MARKETPLACE_SESSION_CENTS,
     availableDays,
   };
@@ -542,7 +548,9 @@ export async function createPublicBookingAction(input: {
       };
     }
 
-    const acquisitionSource = normalizeAcquisitionSource(input.source, "DIRECT_LINK");
+    // Commission eligibility is decided strictly server-side from database state; client `input.source` is ignored.
+    const isListedForCommission = isPsychologistListedForCommission(configRow);
+    const acquisitionSource = isListedForCommission ? "MARKETPLACE" : "DIRECT_LINK";
     const normalizedPhone = normalizeBrazilWhatsAppPhone(parsed.data.phone) ?? parsed.data.phone;
     const normalizedEmail = bookingUser.email.trim().toLowerCase();
     const sessionPriceCents = configRow.defaultBookingPriceCents ?? 0;
@@ -582,17 +590,93 @@ export async function createPublicBookingAction(input: {
         return { conflict: true as const };
       }
 
-      // Security: Only auto-link to an existing Patient when the stored email already matches
-      // the authenticated caller's email. Never overwrite an empty email via user-supplied phone/CPF.
-      let matchedPatient = await tx.patient.findFirst({
-        where: {
-          userId,
-          email: { equals: normalizedEmail, mode: "insensitive" },
+      const existingPatients = await tx.patient.findMany({
+        where: { userId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          cpf: true,
+          phone: true,
+          acquisitionSource: true,
+          created_at: true,
         },
-        select: { id: true, cpf: true, phone: true, email: true },
       });
 
-      const isBrandNewPatient = !matchedPatient;
+      const matchingPatients = existingPatients.filter((p) =>
+        doesPatientRecordMatchBooking(p, {
+          cpf: parsed.data.cpf,
+          email: normalizedEmail,
+          name: verifiedFullName,
+        }),
+      );
+      const matchingPatientIds = matchingPatients.map((p) => p.id);
+      const matchingPatientIdSet = new Set(matchingPatientIds);
+
+      const priorAppointments = await tx.appointment.findMany({
+        where: {
+          userId,
+          OR: [
+            ...(matchingPatientIds.length > 0 ? [{ patientId: { in: matchingPatientIds } }] : []),
+            { bookedByUserId: bookingUserId },
+            { patientId: null },
+          ],
+        },
+        select: {
+          id: true,
+          patientId: true,
+          bookedByUserId: true,
+          name: true,
+          confirmationStatus: true,
+          isPaid: true,
+          stripePaymentIntentId: true,
+          paymentHoldExpiresAt: true,
+          acquisitionSource: true,
+          created_at: true,
+        },
+      });
+
+      const hasValidPriorHistory =
+        isListedForCommission && configRow.directoryListedAt
+          ? hasValidPriorHistoryForCommission({
+              directoryListedAt: configRow.directoryListedAt,
+              matchingPatients,
+              priorAppointments,
+              bookingUserId,
+              bookingName: verifiedFullName,
+            })
+          : false;
+
+      const isCommissionableNewPatient = isListedForCommission && !hasValidPriorHistory;
+
+      const requiresMarketplacePayment = shouldRequireMarketplaceCheckout({
+        acquisitionSource,
+        isBrandNewPatient: isCommissionableNewPatient,
+        commissionOptIn: configRow.commissionOptIn,
+        sessionPriceCents,
+        stripeConnectReady: isStripeConnectReady(configRow),
+        stripeSecretConfigured: Boolean(process.env.STRIPE_SECRET_KEY?.trim()),
+      });
+
+      // Prevent duplicate simultaneous commission checkouts for the same new patient under the advisory lock.
+      if (
+        requiresMarketplacePayment &&
+        hasActivePendingMarketplaceHoldForPatient({
+          matchingPatientIds: matchingPatientIdSet,
+          bookingUserId,
+          priorAppointments,
+          now,
+        })
+      ) {
+        return { pendingCheckout: true as const };
+      }
+
+      // Link to an existing Patient when CPF or email already matches; never overwrite an empty email via phone.
+      const targetCpfDigits = normalizeCpfDigits(parsed.data.cpf);
+      let matchedPatient =
+        matchingPatients.find((p) => targetCpfDigits && normalizeCpfDigits(p.cpf) === targetCpfDigits) ??
+        matchingPatients.find((p) => p.email?.trim().toLowerCase() === normalizedEmail) ??
+        null;
 
       if (!matchedPatient) {
         matchedPatient = await tx.patient.create({
@@ -605,18 +689,17 @@ export async function createPublicBookingAction(input: {
             defaultPriceCents: configRow.defaultBookingPriceCents,
             acquisitionSource,
           },
-          select: { id: true, cpf: true, phone: true, email: true },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            cpf: true,
+            phone: true,
+            acquisitionSource: true,
+            created_at: true,
+          },
         });
       }
-
-      const requiresMarketplacePayment = shouldRequireMarketplaceCheckout({
-        acquisitionSource,
-        isBrandNewPatient,
-        commissionOptIn: configRow.commissionOptIn,
-        sessionPriceCents,
-        stripeConnectReady: isStripeConnectReady(configRow),
-        stripeSecretConfigured: Boolean(process.env.STRIPE_SECRET_KEY?.trim()),
-      });
 
       const commissionPercent = ownerIsAdmin
         ? ULTRA_MARKETPLACE_COMMISSION_PERCENT
@@ -691,7 +774,7 @@ export async function createPublicBookingAction(input: {
         },
       });
 
-      if (acquisitionSource === "MARKETPLACE" && isBrandNewPatient && configRow.commissionOptIn && sessionPriceCents > 0) {
+      if (isCommissionableNewPatient && configRow.commissionOptIn && sessionPriceCents > 0) {
         await tx.acquisitionLead.create({
           data: {
             userId,
@@ -717,6 +800,14 @@ export async function createPublicBookingAction(input: {
       return {
         success: false,
         message: "Ops! Esse horário acabou de ser reservado. Escolha outro horário livre.",
+      };
+    }
+
+    if ("pendingCheckout" in bookingTx && bookingTx.pendingCheckout) {
+      return {
+        success: false,
+        message:
+          "Você já possui um agendamento aguardando pagamento com este profissional. Conclua o pagamento pendente antes de agendar outro horário.",
       };
     }
 

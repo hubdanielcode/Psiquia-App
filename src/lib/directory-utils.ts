@@ -449,6 +449,8 @@ export function serializeJsonLd(payload: unknown): string {
 
 export interface DirectoryEntryEligibilityInput {
   directoryListed: boolean;
+  commissionOptIn: boolean;
+  stripeConnectReady: boolean;
   bookingEnabled: boolean;
   acceptingNewPatients: boolean;
   bookingSlug: string | null | undefined;
@@ -463,18 +465,25 @@ export interface DirectoryEntryEligibilityInput {
  * Pure gate that decides whether a professional profile is eligible to appear on the public
  * `/psicologos` directory (Vitrine).
  *
+ * Every listed profile (including platform admins) must have `directoryListed`, `commissionOptIn`,
+ * and an active Stripe Connect account (`chargesEnabled` + `payoutsEnabled`).
  * Verified CRPs (`crpVerificationStatus === "VERIFIED"`) do NOT require a stored binary
  * document attachment (`crpDocumentData`) once approved/seeded, preventing approved profiles
- * from silently vanishing from `/psicologos`. Platform admins can also publish without an
- * external Stripe subscription when booking is enabled.
+ * from silently vanishing from `/psicologos`.
  *
- * @param input - Directory, booking, CRP, and subscription/admin flags for the profile.
+ * @param input - Directory, commission, Stripe Connect, booking, CRP, and subscription/admin flags.
  * @returns `true` when the card should be displayed in `/psicologos`.
  */
 export function isPublicDirectoryEntryEligible(
   input: DirectoryEntryEligibilityInput
 ): boolean {
-  if (!input.directoryListed || !input.bookingEnabled || !input.acceptingNewPatients) {
+  if (
+    !input.directoryListed ||
+    !input.commissionOptIn ||
+    !input.stripeConnectReady ||
+    !input.bookingEnabled ||
+    !input.acceptingNewPatients
+  ) {
     return false;
   }
   if (!input.bookingSlug?.trim()) {

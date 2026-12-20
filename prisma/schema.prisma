@@ -186,6 +186,7 @@ model ClinicScheduleConfig {
   pixReceiverName           String?
   pixCity                   String?
   directoryListed           Boolean   @default(false)
+  directoryListedAt         DateTime? @db.Timestamptz(6)
   crpCode                   String?
   crpDocumentData           String?   @db.Text
   crpDocumentName           String?

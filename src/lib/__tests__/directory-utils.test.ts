@@ -217,6 +217,8 @@ test("isPublicDirectoryEntryEligible allows VERIFIED Pro/Ultra and Admins withou
 
   const base = {
     directoryListed: true,
+    commissionOptIn: true,
+    stripeConnectReady: true,
     bookingEnabled: true,
     acceptingNewPatients: true,
     bookingSlug: "dra-marina-qa",
@@ -229,6 +231,8 @@ test("isPublicDirectoryEntryEligible allows VERIFIED Pro/Ultra and Admins withou
 
   assert.equal(isPublicDirectoryEntryEligible(base), true);
   assert.equal(isPublicDirectoryEntryEligible({ ...base, directoryListed: false }), false);
+  assert.equal(isPublicDirectoryEntryEligible({ ...base, commissionOptIn: false }), false);
+  assert.equal(isPublicDirectoryEntryEligible({ ...base, stripeConnectReady: false }), false);
   assert.equal(isPublicDirectoryEntryEligible({ ...base, bookingEnabled: false }), false);
   assert.equal(isPublicDirectoryEntryEligible({ ...base, acceptingNewPatients: false }), false);
   assert.equal(isPublicDirectoryEntryEligible({ ...base, bookingSlug: "" }), false);
@@ -244,7 +248,7 @@ test("isPublicDirectoryEntryEligible allows VERIFIED Pro/Ultra and Admins withou
     false
   );
 
-  // Admins with booking enabled can also appear on Vitrine without an external subscription or CRP
+  // Admins with booking, commissionOptIn and Stripe Connect enabled can appear on Vitrine without an external subscription or CRP
   assert.equal(
     isPublicDirectoryEntryEligible({
       ...base,
@@ -255,6 +259,22 @@ test("isPublicDirectoryEntryEligible allows VERIFIED Pro/Ultra and Admins withou
       isOwnerAdmin: true,
     }),
     true
+  );
+  assert.equal(
+    isPublicDirectoryEntryEligible({
+      ...base,
+      commissionOptIn: false,
+      isOwnerAdmin: true,
+    }),
+    false
+  );
+  assert.equal(
+    isPublicDirectoryEntryEligible({
+      ...base,
+      stripeConnectReady: false,
+      isOwnerAdmin: true,
+    }),
+    false
   );
 
   // Regression guard: getPublicDirectoryProfessionals must never exclude VERIFIED profiles that lack crpDocumentData
