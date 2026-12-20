@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 20/12/2026 15:54 | `fix`   | `auth`         | QA-15: confirmação de novo cookie de sessão e validação do retorno de `signIn` antes de responder sucesso no login por credenciais | Concluído |
 | 20/12/2026 03:02 | `fix`   | `booking`      | QA-06: liberação de holds expirados sob lock, confirmação tardia depende da vaga e sem `payment_intent` preserva hold e responde 500 | Concluído |
 | 20/12/2026 02:01 | `fix`   | `billing`      | QA-05: propagação de erro HTTP 500 e idempotência no estorno automático do webhook Stripe quando o hold já expirou          | Concluído |
 | 20/12/2026 01:27 | `fix`   | `booking`      | QA-04: apuração da comissão da Vitrine no servidor, exigência de aceite e Stripe Connect ativo e `directoryListedAt` imutável | Concluído |
@@ -47,6 +48,15 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-20 15:54 UTC-3] QA-15: confirmação de novo cookie de sessão no login por credenciais (`fix` · `auth`)
+
+- **O quê:** QA-15 — O login por credenciais passa a confirmar sucesso apenas quando uma nova sessão é efetivamente criada e, caso contrário, responde com mensagem genérica.
+- **Quando:** 20/12/2026 às 15:54 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/actions/auth.ts` _(alterado)_ — adicionados `readSessionCookieValue` e `isSignInErrorReturn` em `signInWithCredentialsAction` para ler o cookie de sessão antes e depois de `signIn("credentials", { ..., redirect: false })`, validar o retorno e falhar fechado com mensagem genérica e log sem dados sensíveis quando não há novo cookie de sessão.
+  - `src/lib/__tests__/qa15-signin-session-verification.test.ts` _(criado)_ — adicionados 6 novos testes cobrindo gravação de novo cookie de sessão, cookie ausente ou inalterado, retorno com indicação de erro, tratamento de `AuthError`/`CredentialsSignin` sem vazamento de segredos e preservação de verificação de e-mail e rate limit.
+- **Resultado:** `Concluído` — `+6` testes novos; `npm run typecheck` (0 erros).
 
 ### [2026-12-20 03:02 UTC-3] QA-06: liberação transacional de holds expirados e proteção de horário no webhook (`fix` · `booking`)
 

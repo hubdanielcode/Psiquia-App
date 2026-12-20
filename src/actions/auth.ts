@@ -1,10 +1,11 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { AuthError } from "next-auth";
 import { prisma } from "@/lib/prisma";
 import { signIn, signOut, isGoogleAuthConfigured } from "@/auth";
+import { SESSION_COOKIE_NAME, SESSION_COOKIE_NAME_ALT } from "@/lib/auth-cookies";
 import {
   confirmPasswordResetSchema,
   professionalRegistrationSchema,
@@ -77,6 +78,43 @@ async function issueEmailVerificationToken(email: string, recipientName?: string
   };
 }
 
+function readSessionCookieValue(cookieStore: {
+  get(name: string): { value: string } | undefined;
+}): string | null {
+  const candidates = [
+    SESSION_COOKIE_NAME,
+    SESSION_COOKIE_NAME_ALT,
+    `${SESSION_COOKIE_NAME}.0`,
+    `${SESSION_COOKIE_NAME_ALT}.0`,
+  ];
+  for (const name of candidates) {
+    const value = cookieStore.get(name)?.value?.trim();
+    if (value) {
+      return value;
+    }
+  }
+  return null;
+}
+
+function isSignInErrorReturn(result: unknown): boolean {
+  if (typeof result === "string") {
+    const trimmed = result.trim();
+    if (!trimmed) return false;
+    try {
+      const parsed = new URL(trimmed, "https://psiquia.invalid");
+      if (parsed.searchParams.has("error")) return true;
+      if (parsed.pathname.includes("/api/auth/callback/credentials")) return true;
+    } catch {
+      if (/[?&]error=/.test(trimmed)) return true;
+    }
+    return false;
+  }
+  if (result && typeof result === "object" && "error" in result) {
+    return Boolean((result as { error?: unknown }).error);
+  }
+  return false;
+}
+
 export async function signInWithCredentialsAction(input: {
   email: string;
   password: string;
@@ -131,11 +169,30 @@ export async function signInWithCredentialsAction(input: {
       };
     }
 
-    await signIn("credentials", {
+    const cookieStoreBefore = await cookies();
+    const previousSessionCookie = readSessionCookieValue(cookieStoreBefore);
+
+    const signInResult: unknown = await signIn("credentials", {
       email: parsed.data.email,
       password: parsed.data.password,
       redirect: false,
     });
+
+    const cookieStoreAfter = await cookies();
+    const nextSessionCookie = readSessionCookieValue(cookieStoreAfter);
+
+    if (
+      !nextSessionCookie ||
+      nextSessionCookie === previousSessionCookie ||
+      isSignInErrorReturn(signInResult)
+    ) {
+      console.error("[auth] signInWithCredentialsAction completed without a new session cookie");
+      return {
+        success: false,
+        message: "Não foi possível entrar na sua conta agora. Tente novamente em instantes.",
+      };
+    }
+
     return { success: true, message: "Login realizado com sucesso!" };
   } catch (error) {
     if (isNextRedirectError(error)) {
