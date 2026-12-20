@@ -486,7 +486,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                         : "border-[#DFE6F2] bg-white hover:border-[#0D9488]/45"
                     }`}
                   >
-                    <span className="text-xs font-semibold text-[#0F1D3A]">Sou Paciente</span>
+                    <span className="text-xs font-semibold text-[#0F1D3A] text-center">Sou Paciente</span>
                   </button>
                   <button
                     type="button"
@@ -497,7 +497,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                         : "border-[#DFE6F2] bg-white hover:border-[#005EFF]/45"
                     }`}
                   >
-                    <span className="text-xs font-semibold text-[#0F1D3A]">Sou Psicólogo(a)</span>
+                    <span className="text-xs font-semibold text-[#0F1D3A] text-center">Sou Psicólogo(a)</span>
                   </button>
                 </div>
               </div>
