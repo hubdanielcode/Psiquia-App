@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 20/12/2026 16:28 | `fix`   | `db`           | QA-17: constraint opcional de exclusão de horários em `prisma/rls-lockdown.sql` com `tsrange` em UTC, comandos simples e consulta de verificação | Concluído |
 | 20/12/2026 16:17 | `fix`   | `auth`         | QA-16: simplificação da condição de tipo de conta inicial no formulário de cadastro para checagem única de `/agendar/`       | Concluído |
 | 20/12/2026 15:54 | `fix`   | `auth`         | QA-15: confirmação de novo cookie de sessão e validação do retorno de `signIn` antes de responder sucesso no login por credenciais | Concluído |
 | 20/12/2026 15:37 | `style` | `auth`         | Ajuste complementar de alinhamento dos rótulos do seletor de tipo de conta no formulário de cadastro                               | Concluído |
@@ -53,6 +54,15 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-20 16:28 UTC-3] QA-17: constraint opcional de exclusão de horários em UTC (`fix` · `db`)
+
+- **O quê:** QA-17 — A definição opcional da constraint de exclusão de horários em `prisma/rls-lockdown.sql` passa a usar uma definição compatível com o Postgres, é reexecutável sem bloco `DO $$` e traz consulta de verificação somente leitura.
+- **Quando:** 20/12/2026 às 16:28 (UTC-3) · branch `develop`.
+- **Como:**
+  - `prisma/rls-lockdown.sql` _(alterado)_ — atualizada a seção opcional da constraint `appointments_no_overlapping_active_slots` para `CREATE EXTENSION IF NOT EXISTS btree_gist`, `DROP CONSTRAINT IF EXISTS` e `ADD CONSTRAINT` com `tsrange` sobre `date AT TIME ZONE 'UTC'`, além de comentários sobre caráter opcional, impacto de reexecução e consulta somente leitura em `pg_constraint`.
+  - `src/lib/__tests__/qa17-rls-lockdown-constraint.test.ts` _(criado)_ — teste de caracterização da Fase A passa a verde verificando a estrutura da constraint opcional e a consulta de verificação em `prisma/rls-lockdown.sql`.
+- **Resultado:** `Concluído` — `+0` testes novos (o teste do QA-17 já existia como vermelho e passou a verde); `npm run typecheck` com zero erros.
 
 ### [2026-12-20 16:17 UTC-3] QA-16: simplificação da condição de tipo de conta inicial no cadastro (`fix` · `auth`)
 

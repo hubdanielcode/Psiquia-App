@@ -46,18 +46,23 @@ REVOKE ALL ON TABLE public.professional_reviews FROM anon, authenticated;
 
 -- 3. Optional defense-in-depth PostgreSQL exclusion constraint against double-booking
 -- (Application actions already serialize bookings via `pg_advisory_xact_lock` inside `$transaction`.)
+-- Warning: re-running this section on a database that already has the constraint drops the
+-- protection briefly between DROP and ADD and acquires a brief lock on `public.appointments`.
+-- Read-only verification query:
+--   SELECT conname, pg_get_constraintdef(oid)
+--   FROM pg_constraint
+--   WHERE conname = 'appointments_no_overlapping_active_slots';
 CREATE EXTENSION IF NOT EXISTS btree_gist;
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'appointments_no_overlapping_active_slots'
-  ) THEN
-    ALTER TABLE public.appointments
-      ADD CONSTRAINT appointments_no_overlapping_active_slots
-      EXCLUDE USING gist (
-        "userId" WITH =,
-        tstzrange(date, date + make_interval(mins => GREATEST(15, "durationMinutes")), '[)') WITH &&
-      )
-      WHERE ("confirmationStatus" <> 'CANCELLED');
-  END IF;
-END $$;
+ALTER TABLE public.appointments
+  DROP CONSTRAINT IF EXISTS appointments_no_overlapping_active_slots;
+ALTER TABLE public.appointments
+  ADD CONSTRAINT appointments_no_overlapping_active_slots
+  EXCLUDE USING gist (
+    "userId" WITH =,
+    tsrange(
+      date AT TIME ZONE 'UTC',
+      (date AT TIME ZONE 'UTC') + make_interval(mins => GREATEST(15, "durationMinutes")),
+      '[)'
+    ) WITH &&
+  )
+  WHERE ("confirmationStatus" <> 'CANCELLED');
