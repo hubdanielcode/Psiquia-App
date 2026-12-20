@@ -45,6 +45,7 @@ import {
   MIN_MARKETPLACE_SESSION_CENTS,
   shouldRequireMarketplaceCheckout,
 } from "@/lib/stripe-connect-utils";
+import { releaseExpiredPaymentHoldsInTx } from "@/lib/payment-holds";
 import { createMarketplaceBookingCheckoutSession } from "@/lib/stripe-connect.server";
 import type { ActionResult } from "@/actions/auth";
 
@@ -564,6 +565,9 @@ export async function createPublicBookingAction(input: {
     const bookingTx = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
 
+      const now = new Date();
+      await releaseExpiredPaymentHoldsInTx(tx, userId, now);
+
       const nearby = await tx.appointment.findMany({
         where: {
           userId,
@@ -577,7 +581,6 @@ export async function createPublicBookingAction(input: {
         },
       });
 
-      const now = new Date();
       const sameDayBooked = nearby
         .filter((a) => isActiveAppointmentSlotOccupant(a, now) && formatDateISOKeyUTC3(a.date) === targetIsoKey)
         .map((a) => {

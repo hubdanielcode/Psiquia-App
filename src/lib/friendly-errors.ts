@@ -28,6 +28,41 @@ function getErrorCode(error: unknown): string | null {
 }
 
 /**
+ * Detects PostgreSQL `23P01` (`exclusion_violation`) errors raised by
+ * `appointments_no_overlapping_active_slots`, whether surfaced directly by `pg`
+ * or wrapped inside a Prisma / `@prisma/adapter-pg` error (`P2010`, `meta`, or `cause`).
+ */
+export function isScheduleConflictDatabaseError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+
+  const record = error as {
+    code?: unknown;
+    meta?: {
+      code?: unknown;
+      driverAdapterError?: {
+        cause?: {
+          originalCode?: unknown;
+          code?: unknown;
+        };
+      };
+    };
+    cause?: {
+      code?: unknown;
+      originalCode?: unknown;
+    };
+  };
+
+  if (record.code === "23P01") return true;
+  if (record.meta?.code === "23P01") return true;
+  if (record.meta?.driverAdapterError?.cause?.originalCode === "23P01") return true;
+  if (record.meta?.driverAdapterError?.cause?.code === "23P01") return true;
+  if (record.cause?.code === "23P01" || record.cause?.originalCode === "23P01") return true;
+
+  const raw = getErrorText(error).toLowerCase();
+  return raw.includes("appointments_no_overlapping_active_slots");
+}
+
+/**
  * Extracts text for the network/auth pattern scan.
  *
  * Only `Error` instances (and plain objects that carry a real stack, i.e. thrown
@@ -68,6 +103,10 @@ export function getFriendlyErrorMessage(
   ).toLowerCase();
   const raw = getErrorText(error).toLowerCase();
   const patternSource = `${errorName} ${raw}`;
+
+  if (isScheduleConflictDatabaseError(error)) {
+    return "Este horário acabou de ser ocupado por outro agendamento. Escolha outro horário livre.";
+  }
 
   // Prisma known error codes
   if (code === "P1000") {

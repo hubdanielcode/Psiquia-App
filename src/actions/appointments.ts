@@ -26,6 +26,7 @@ import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { calculateLeadCommissionCents } from "@/lib/directory-utils";
 import { normalizeBrazilWhatsAppPhone } from "@/lib/assistant-utils";
 import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
+import { releaseExpiredPaymentHoldsInTx } from "@/lib/payment-holds";
 import type { ActionResult } from "@/actions/auth";
 
 const CONFLICT_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -427,6 +428,9 @@ export async function createAppointmentAction(input: {
     const txResult = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
 
+      const now = new Date();
+      await releaseExpiredPaymentHoldsInTx(tx, userId, now);
+
       if (!isPro) {
         const limitError = await assertFreeAppointmentCapacity(tx, userId, 1);
         if (limitError) {
@@ -452,7 +456,6 @@ export async function createAppointmentAction(input: {
         },
       });
 
-      const now = new Date();
       const activeNearby = nearbyAppointments.filter((a) => isActiveAppointmentSlotOccupant(a, now));
       const conflict = findOverlappingAppointment(parsed.data.date, effectiveDuration, activeNearby);
       if (conflict) {
@@ -612,6 +615,9 @@ export async function createAppointmentSeriesAction(input: {
     const seriesTx = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
 
+      const now = new Date();
+      await releaseExpiredPaymentHoldsInTx(tx, userId, now);
+
       // Defense-in-depth: if a Free account ever reaches this transaction, enforce the
       // 25-appointment ceiling under the advisory lock; Pro, Ultra, and Admin are unlimited.
       if (!isPro) {
@@ -639,7 +645,6 @@ export async function createAppointmentSeriesAction(input: {
         },
       });
 
-      const now = new Date();
       const activeExisting = existingInRange.filter((a) => isActiveAppointmentSlotOccupant(a, now));
 
       for (const occurrenceDate of dates) {
@@ -816,6 +821,8 @@ export async function updateAppointmentAction(
 
       if (slotChanged) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
+        const now = new Date();
+        await releaseExpiredPaymentHoldsInTx(tx, userId, now, { excludeAppointmentId: existing.id });
         const nearbyAppointments = await tx.appointment.findMany({
           where: {
             userId,
@@ -833,7 +840,6 @@ export async function updateAppointmentAction(
             paymentHoldExpiresAt: true,
           },
         });
-        const now = new Date();
         const activeNearby = nearbyAppointments.filter((a) => isActiveAppointmentSlotOccupant(a, now));
         const conflict = findOverlappingAppointment(parsed.data.date, effectiveDuration, activeNearby, existing.id);
         if (conflict) {

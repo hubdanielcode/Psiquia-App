@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 20/12/2026 03:02 | `fix`   | `booking`      | QA-06: liberação de holds expirados sob lock, confirmação tardia depende da vaga e sem `payment_intent` preserva hold e responde 500 | Concluído |
 | 20/12/2026 02:01 | `fix`   | `billing`      | QA-05: propagação de erro HTTP 500 e idempotência no estorno automático do webhook Stripe quando o hold já expirou          | Concluído |
 | 20/12/2026 01:27 | `fix`   | `booking`      | QA-04: apuração da comissão da Vitrine no servidor, exigência de aceite e Stripe Connect ativo e `directoryListedAt` imutável | Concluído |
 | 19/12/2026 23:02 | `fix`   | `appointments` | QA-03: limite do plano gratuito em séries recorrentes restrito exclusivamente a contas Free                                   | Concluído |
@@ -46,6 +47,18 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-20 03:02 UTC-3] QA-06: liberação transacional de holds expirados e proteção de horário no webhook (`fix` · `booking`)
+
+- **O quê:** QA-06 — Reservas temporárias `AWAITING_PAYMENT` expiradas passam a ser liberadas de forma transacional sob lock de agenda antes de novas criações ou remarcações, mantendo o banco coerente com ou sem exclusion constraint; pagamentos tardios no webhook passam a validar a disponibilidade do horário sob o mesmo lock, confirmando quando livre, acionando estorno automático idempotente quando já ocupado ou preservando o hold e respondendo HTTP `500` quando não há `payment_intent` reembolsável.
+- **Quando:** 20/12/2026 às 03:02 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/lib/payment-holds.ts` _(criado)_ — adicionados `isExpiredPaymentHold` e `releaseExpiredPaymentHoldsInTx` para remover holds `AWAITING_PAYMENT` vencidos e cancelar leads `PENDING_PAYMENT` vinculados sob `pg_advisory_xact_lock`.
+  - `src/actions/booking.ts` e `src/actions/appointments.ts` _(alterados)_ — `createPublicBookingAction`, `createAppointmentAction`, `createAppointmentSeriesAction` e `updateAppointmentAction` passam a liberar holds vencidos sob lock antes de gravar ou mover agendamentos, mantendo a janela de 30 minutos inalterada.
+  - `src/app/api/stripe/webhook/route.ts` _(alterado)_ — confirmação de checkout de marketplace passa a adquirir `pg_advisory_xact_lock`, reler o agendamento após o lock e verificar disponibilidade do horário antes de confirmar, acionando estorno automático idempotente caso o horário já tenha sido ocupado ou preservando o hold e respondendo `500` com log saneado quando não houver `payment_intent`.
+  - `src/lib/friendly-errors.ts` _(alterado)_ — adicionado tratamento amigável para erros de conflito de horário do banco (`SQLSTATE 23P01`, direto ou encapsulado pelo Prisma) sem expor códigos internos.
+  - `src/lib/__tests__/qa06-expired-hold.test.ts` _(criado)_ e `src/lib/__tests__/qa05-stripe-autorefund.test.ts` _(alterado)_ — adicionados 16 novos testes cobrindo liberação de holds vencidos, confirmação tardia (horário livre, ocupado e sem `payment_intent`), `already_paid` (manual e reentrega), concorrência sob lock, reentrega idempotente e tratamento de `23P01`.
+- **Resultado:** `Concluído` — `+16` testes novos; `npm run typecheck` (0 erros) e `npm test` OK (`269/269` testes passando, 0 falhas).
 
 ### [2026-12-20 02:01 UTC-3] QA-05: propagação de erro e idempotência no estorno automático do webhook Stripe (`fix` · `billing`)
 

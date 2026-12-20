@@ -127,6 +127,7 @@ async function withMockedWebhookEnv(
     };
 
     const txMock = {
+      $executeRaw: async () => 1,
       appointment: {
         findUnique: async () => options.existingAppt ?? null,
         updateMany: async () => {

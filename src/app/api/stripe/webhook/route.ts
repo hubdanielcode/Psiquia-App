@@ -3,8 +3,13 @@ import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { getStripe, syncSubscriptionFromStripe } from "@/lib/stripe";
 import { syncConnectAccountToDb } from "@/lib/stripe-connect.server";
+import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
+import { findOverlappingAppointment } from "@/lib/clinic-utils";
+import { releaseExpiredPaymentHoldsInTx } from "@/lib/payment-holds";
 import { pushAppointmentToGoogleCalendar } from "@/lib/google-calendar-sync";
 import { logSafeError } from "@/lib/log-safe-error";
+
+const CONFLICT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -111,6 +116,21 @@ export async function POST(request: Request) {
               : session.payment_intent?.id ?? null;
 
           const txResult = await prisma.$transaction(async (tx) => {
+            let lockUserId = professionalUserId;
+            if (!lockUserId) {
+              const precheck = await tx.appointment.findUnique({
+                where: { id: appointmentId },
+                select: { userId: true },
+              });
+              if (!precheck) {
+                return { status: "missing" as const };
+              }
+              lockUserId = precheck.userId;
+            }
+
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${lockUserId}`}))`;
+
+            // Re-read appointment AFTER acquiring the schedule advisory lock to avoid stale state.
             const existingAppt = await tx.appointment.findUnique({
               where: { id: appointmentId },
             });
@@ -126,12 +146,75 @@ export async function POST(request: Request) {
               return { status: "mismatch" as const };
             }
 
+            if (existingAppt.isPaid) {
+              return { status: "already_paid" as const };
+            }
+
+            const now = new Date();
+            await releaseExpiredPaymentHoldsInTx(tx, existingAppt.userId, now, {
+              excludeAppointmentId: existingAppt.id,
+            });
+
+            const nearby = await tx.appointment.findMany({
+              where: {
+                userId: existingAppt.userId,
+                id: { not: existingAppt.id },
+                confirmationStatus: { not: "CANCELLED" },
+                date: {
+                  gte: new Date(existingAppt.date.getTime() - CONFLICT_WINDOW_MS),
+                  lte: new Date(existingAppt.date.getTime() + CONFLICT_WINDOW_MS),
+                },
+              },
+              select: {
+                id: true,
+                name: true,
+                date: true,
+                durationMinutes: true,
+                confirmationStatus: true,
+                paymentHoldExpiresAt: true,
+              },
+            });
+
+            const activeNearby = nearby.filter(
+              (a) =>
+                a.id !== existingAppt.id &&
+                a.confirmationStatus !== "CANCELLED" &&
+                isActiveAppointmentSlotOccupant(a, now),
+            );
+            const conflict = findOverlappingAppointment(
+              existingAppt.date,
+              existingAppt.durationMinutes,
+              activeNearby,
+              existingAppt.id,
+            );
+
+            if (conflict) {
+              if (!paymentIntentId) {
+                return { status: "slot_taken_unrefundable" as const };
+              }
+              await tx.appointment.deleteMany({
+                where: { id: existingAppt.id, confirmationStatus: "AWAITING_PAYMENT", isPaid: false },
+              });
+              if (leadId) {
+                await tx.acquisitionLead.updateMany({
+                  where: { id: leadId, status: "PENDING_PAYMENT" },
+                  data: { status: "CANCELLED" },
+                });
+              } else {
+                await tx.acquisitionLead.updateMany({
+                  where: { appointmentId: existingAppt.id, status: "PENDING_PAYMENT" },
+                  data: { status: "CANCELLED" },
+                });
+              }
+              return { status: "slot_taken" as const };
+            }
+
             const updated = await tx.appointment.updateMany({
               where: { id: appointmentId, isPaid: false },
               data: {
                 isPaid: true,
                 confirmationStatus: "CONFIRMED",
-                confirmedAt: new Date(),
+                confirmedAt: now,
                 paymentHoldExpiresAt: null,
                 ...(paymentIntentId ? { stripePaymentIntentId: paymentIntentId } : {}),
               },
@@ -155,7 +238,12 @@ export async function POST(request: Request) {
             return { status: "confirmed" as const, confirmed };
           });
 
-          if (txResult.status === "missing") {
+          if (txResult.status === "slot_taken_unrefundable") {
+            console.error("[stripeWebhook] Paid marketplace checkout conflicted with an occupied slot without a payment intent");
+            throw new Error("Marketplace checkout conflicted without a refundable payment intent.");
+          }
+
+          if (txResult.status === "missing" || txResult.status === "slot_taken") {
             console.error("[stripeWebhook] Paid marketplace checkout arrived after hold deletion; issuing auto-refund");
             if (paymentIntentId) {
               try {
