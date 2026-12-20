@@ -576,7 +576,8 @@ export async function createAppointmentSeriesAction(input: {
   try {
     const [subscription, scheduleGuard] = await Promise.all([prisma.subscription.findUnique({ where: { userId } }), loadUserScheduleGuard(userId)]);
     const access = await requireProfessionalActionContext();
-    if (!access.ok || (!access.isAdmin && !isProSubscription(subscription))) {
+    const isPro = access.ok && (access.isAdmin || isProSubscription(subscription));
+    if (!access.ok || !isPro) {
       return {
         success: false,
         message: "Séries recorrentes (semanais e quinzenais) são exclusivas do Psiquia Pro.",
@@ -611,11 +612,13 @@ export async function createAppointmentSeriesAction(input: {
     const seriesTx = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
 
-      // Recurring series must respect the Free plan ceiling too: without this check a
-      // single series could create dozens of appointments past the 25-appointment limit.
-      const limitError = await assertFreeAppointmentCapacity(tx, userId, dates.length);
-      if (limitError) {
-        return { error: limitError };
+      // Defense-in-depth: if a Free account ever reaches this transaction, enforce the
+      // 25-appointment ceiling under the advisory lock; Pro, Ultra, and Admin are unlimited.
+      if (!isPro) {
+        const limitError = await assertFreeAppointmentCapacity(tx, userId, dates.length);
+        if (limitError) {
+          return { error: limitError };
+        }
       }
 
       const existingInRange = await tx.appointment.findMany({
