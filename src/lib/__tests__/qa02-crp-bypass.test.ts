@@ -16,8 +16,16 @@ let mockedSession: { user?: { id?: string; email?: string } } | null = null;
 
 // Stub Next.js request-scoped modules and `@/auth` before loading server actions/routes so
 // they execute end-to-end against mocked Prisma edges without a Next.js HTTP server.
-const origLoad = (Module as unknown as { _load: (...args: unknown[]) => unknown })._load;
-(Module as unknown as { _load: (...args: unknown[]) => unknown })._load = function patchedLoad(
+const origLoad = (
+  Module as unknown as {
+    _load: (request: string, parent: unknown, isMain: boolean) => unknown;
+  }
+)._load;
+(
+  Module as unknown as {
+    _load: (request: string, parent: unknown, isMain: boolean) => unknown;
+  }
+)._load = function patchedLoad(
   request: string,
   parent: unknown,
   isMain: boolean,
