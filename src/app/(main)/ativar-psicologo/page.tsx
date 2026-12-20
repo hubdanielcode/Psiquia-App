@@ -17,6 +17,12 @@ export default async function AtivarPsicologoPage() {
   if (access.canAccessProfessional) {
     redirect("/painel");
   }
+  if (access.professionalDenial === "CRP_PENDING") {
+    redirect("/crp-em-analise");
+  }
+  if (access.professionalDenial === "CRP_REJECTED") {
+    redirect("/crp-em-analise?estado=rejeitado");
+  }
 
   return <ActivatePsychologistClient />;
 }

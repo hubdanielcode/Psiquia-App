@@ -228,8 +228,8 @@ test("workspace access requires an approved CRP, not just a well-formed one", as
   const base = { role: "PROFESSIONAL" as const, crpCode: "06/123456", professionalRegistry: "06/123456" };
 
   assert.equal(canAccessProfessionalWorkspace({ ...base, crpVerificationStatus: "VERIFIED" }), true);
-  assert.equal(canAccessProfessionalWorkspace({ ...base, crpVerificationStatus: "UNSUBMITTED" }), true);
-  assert.equal(canAccessProfessionalWorkspace(base), true, "sem status deve manter compatibilidade");
+  assert.equal(canAccessProfessionalWorkspace({ ...base, crpVerificationStatus: "UNSUBMITTED" }), false);
+  assert.equal(canAccessProfessionalWorkspace(base), false, "sem status verificado deve falhar fechado");
 
   // O bug: CRP sintaticamente válido mas ainda em análise abria o painel e barrava toda edição.
   assert.equal(canAccessProfessionalWorkspace({ ...base, crpVerificationStatus: "SUBMITTED" }), false);
@@ -242,6 +242,7 @@ test("workspace access requires an approved CRP, not just a well-formed one", as
   );
 
   // A recusa precisa ter um motivo explícito para a UI mostrar a tela certa.
+  assert.equal(explainProfessionalWorkspaceDenial({ ...base, crpVerificationStatus: "UNSUBMITTED" }), "CRP_UNSUBMITTED");
   assert.equal(explainProfessionalWorkspaceDenial({ ...base, crpVerificationStatus: "SUBMITTED" }), "CRP_PENDING");
   assert.equal(explainProfessionalWorkspaceDenial({ ...base, crpVerificationStatus: "REJECTED" }), "CRP_REJECTED");
   assert.equal(explainProfessionalWorkspaceDenial({ ...base, crpVerificationStatus: "VERIFIED" }), null);

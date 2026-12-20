@@ -248,35 +248,54 @@ test("QA-01: adminUpdateUserRoleAction rejects non-admin caller trying to self-p
 test("QA-01: activateProfessionalAccountAction ignores injected role ADMIN and only writes PROFESSIONAL", async () => {
   const { activateProfessionalAccountAction } = await import("../../actions/patient-portal");
 
+  const validPngDataUrl =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
   let writtenRole: string | undefined;
+  const origUserFindUnique = prisma.user.findUnique;
   const origUserUpdate = prisma.user.update;
   const origConfigUpsert = prisma.clinicScheduleConfig.upsert;
+  const origConfigUpdate = prisma.clinicScheduleConfig.update;
   const origTransaction = prisma.$transaction;
 
   mockedSession = {
     user: { id: "00000000-0000-4000-8000-000000000011", email: "paciente.ativacao@psiquia.test" },
   };
+  (prisma.user as unknown as Record<string, unknown>).findUnique = async () => ({
+    role: "PATIENT",
+    email: "paciente.ativacao@psiquia.test",
+    scheduleConfig: null,
+  });
   (prisma.user as unknown as Record<string, unknown>).update = (args: { data: { role?: string } }) => {
     writtenRole = args.data.role;
-    return Promise.resolve({ id: "00000000-0000-4000-8000-000000000011" });
+    return Promise.resolve({ id: "00000000-0000-4000-8000-000000000011", name: "Paciente Ativacao" });
   };
-  (prisma.clinicScheduleConfig as unknown as Record<string, unknown>).upsert = () => Promise.resolve({});
+  (prisma.clinicScheduleConfig as unknown as Record<string, unknown>).upsert = () =>
+    Promise.resolve({ id: "00000000-0000-4000-8000-000000000012" });
+  (prisma.clinicScheduleConfig as unknown as Record<string, unknown>).update = async () => ({
+    id: "00000000-0000-4000-8000-000000000012",
+  });
   (prisma as unknown as Record<string, unknown>).$transaction = async (ops: Promise<unknown>[]) => Promise.all(ops);
 
   try {
     const res = await activateProfessionalAccountAction({
       crpCode: "06/123456",
       cpf: "52998224725",
+      crpDocumentDataUrl: validPngDataUrl,
+      crpDocumentName: "crp.png",
+      identityDocumentDataUrl: validPngDataUrl,
+      identityDocumentName: "rg.png",
       role: "ADMIN",
-    } as { crpCode: string; cpf: string });
+    } as Parameters<typeof activateProfessionalAccountAction>[0]);
 
     assert.equal(res.success, true);
     assert.equal(writtenRole, "PROFESSIONAL");
     assert.notEqual(writtenRole, "ADMIN");
   } finally {
     mockedSession = null;
+    (prisma.user as unknown as Record<string, unknown>).findUnique = origUserFindUnique;
     (prisma.user as unknown as Record<string, unknown>).update = origUserUpdate;
     (prisma.clinicScheduleConfig as unknown as Record<string, unknown>).upsert = origConfigUpsert;
+    (prisma.clinicScheduleConfig as unknown as Record<string, unknown>).update = origConfigUpdate;
     (prisma as unknown as Record<string, unknown>).$transaction = origTransaction;
   }
 });

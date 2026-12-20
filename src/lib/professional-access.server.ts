@@ -104,11 +104,13 @@ export async function requireProfessionalActionContext(): Promise<
     return {
       ok: false,
       message:
-        denial === "CRP_PENDING"
-          ? "Seu CRP está em análise. O painel é liberado automaticamente assim que a verificação for aprovada."
-          : denial === "CRP_REJECTED"
-            ? "Seu CRP não foi aprovado. Reenvie o documento em Perfil para liberar o painel."
-            : "Recurso exclusivo para psicólogos com CRP cadastrado.",
+        denial === "CRP_UNSUBMITTED"
+          ? "Envie sua Carteira do CRP e documento de identidade em Ativar Psicólogo para liberar o painel."
+          : denial === "CRP_PENDING"
+            ? "Seu CRP está em análise. O painel é liberado automaticamente assim que a verificação for aprovada."
+            : denial === "CRP_REJECTED"
+              ? "Seu CRP não foi aprovado. Reenvie o documento em Perfil para liberar o painel."
+              : "Recurso exclusivo para psicólogos com CRP cadastrado.",
     };
   }
   return { ok: true, userId: ctx.userId, isAdmin: ctx.isAdmin };
@@ -123,6 +125,7 @@ export async function requireProfessionalActionContext(): Promise<
 const PROFESSIONAL_DENIAL_ROUTES: Record<ProfessionalWorkspaceDenial, string> = {
   NOT_AUTHENTICATED: "/entrar?modo=entrar&sessao=invalida",
   NOT_A_PROFESSIONAL: "/consultas",
+  CRP_UNSUBMITTED: "/ativar-psicologo",
   CRP_PENDING: "/crp-em-analise",
   CRP_REJECTED: "/crp-em-analise?estado=rejeitado",
 };

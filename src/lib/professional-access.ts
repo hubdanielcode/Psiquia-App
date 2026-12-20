@@ -70,13 +70,12 @@ export function hasValidProfessionalCrp(config: {
 /**
  * Whether a professional's CRP passed moderation.
  *
- * `undefined`/`null` is treated as verified for backwards compatibility with callers that do
- * not select the column (and with accounts created before moderation existed). Only an explicit
- * `SUBMITTED` or `REJECTED` holds the account back.
+ * Fail-closed allowlist: only `"VERIFIED"` (case-insensitive) grants workspace access.
+ * `UNSUBMITTED`, `SUBMITTED`, `REJECTED`, `null`, `undefined`, empty, and unknown values
+ * are all treated as unverified.
  */
 export function isCrpVerifiedForWorkspace(status: string | null | undefined): boolean {
-  const normalized = status?.trim().toUpperCase();
-  return normalized !== "SUBMITTED" && normalized !== "REJECTED";
+  return status?.trim().toUpperCase() === "VERIFIED";
 }
 
 /**
@@ -85,8 +84,7 @@ export function isCrpVerifiedForWorkspace(status: string | null | undefined): bo
  *
  * Admins always have access (even without a CRP) scoped to their own account.
  * Regular professionals need `role === "PROFESSIONAL"`, a syntactically valid CRP **and** a
- * CRP that is not still pending/rejected moderation — otherwise the workspace would open and
- * every single action inside it would be refused, which is worse than not opening at all.
+ * verified CRP (`crpVerificationStatus === "VERIFIED"`).
  */
 export function canAccessProfessionalWorkspace(input: ProfessionalAccessInput | null | undefined): boolean {
   if (!input) return false;
@@ -98,7 +96,12 @@ export function canAccessProfessionalWorkspace(input: ProfessionalAccessInput | 
   );
 }
 
-export type ProfessionalWorkspaceDenial = "NOT_AUTHENTICATED" | "NOT_A_PROFESSIONAL" | "CRP_PENDING" | "CRP_REJECTED";
+export type ProfessionalWorkspaceDenial =
+  | "NOT_AUTHENTICATED"
+  | "NOT_A_PROFESSIONAL"
+  | "CRP_UNSUBMITTED"
+  | "CRP_PENDING"
+  | "CRP_REJECTED";
 
 /**
  * Explains why a workspace request is being refused, so the UI can show the right screen
@@ -116,7 +119,45 @@ export function explainProfessionalWorkspaceDenial(
     return "NOT_A_PROFESSIONAL";
   }
   const status = input.crpVerificationStatus?.trim().toUpperCase();
+  if (status === "VERIFIED") return null;
   if (status === "SUBMITTED") return "CRP_PENDING";
   if (status === "REJECTED") return "CRP_REJECTED";
+  return "CRP_UNSUBMITTED";
+}
+
+export type GuardedProfessionalRoute = "/painel" | "/crp-em-analise" | "/ativar-psicologo";
+
+/**
+ * Computes the single-hop redirect destination (or `null` when the page should render)
+ * for `/painel`, `/crp-em-analise`, and `/ativar-psicologo`, guaranteeing a loop-free DAG.
+ */
+export function resolveProfessionalRouteRedirect(
+  route: GuardedProfessionalRoute,
+  input: ProfessionalAccessInput | null | undefined,
+): string | null {
+  const denial = explainProfessionalWorkspaceDenial(input);
+
+  if (route === "/painel") {
+    if (denial === null) return null;
+    if (denial === "NOT_AUTHENTICATED") return "/entrar?modo=entrar&sessao=invalida";
+    if (denial === "NOT_A_PROFESSIONAL") return "/consultas";
+    if (denial === "CRP_UNSUBMITTED") return "/ativar-psicologo";
+    if (denial === "CRP_REJECTED") return "/crp-em-analise?estado=rejeitado";
+    return "/crp-em-analise";
+  }
+
+  if (route === "/crp-em-analise") {
+    if (denial === "NOT_AUTHENTICATED") return "/entrar?modo=entrar&sessao=invalida";
+    if (denial === null) return "/painel";
+    if (denial === "NOT_A_PROFESSIONAL") return "/consultas";
+    if (denial === "CRP_UNSUBMITTED") return "/ativar-psicologo";
+    return null;
+  }
+
+  // `/ativar-psicologo`
+  if (denial === "NOT_AUTHENTICATED") return "/entrar?modo=cadastro";
+  if (denial === null) return "/painel";
+  if (denial === "CRP_PENDING") return "/crp-em-analise";
+  if (denial === "CRP_REJECTED") return "/crp-em-analise?estado=rejeitado";
   return null;
 }

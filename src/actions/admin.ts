@@ -22,9 +22,9 @@ import type { PlatformAnalyticsInput } from "@/lib/analytics-utils";
 import { resolveUsdToBrlRate } from "@/lib/ai-pricing";
 import { isProSubscription, resolveActivePlan } from "@/lib/billing";
 import {
-  canAccessProfessionalWorkspace,
   hasValidProfessionalCrp,
   isAdminAccount,
+  normalizeAccountRole,
   type AccountRole,
 } from "@/lib/professional-access";
 import { addDaysUTC3 } from "@/lib/date-utils";
@@ -288,12 +288,9 @@ export async function getAdminHubDataForCurrentUser(): Promise<AdminHubDataDTO |
     const activePlan = isAdmin ? "ULTRA" : resolveActivePlan(sub, now);
     const isPro = activePlan !== "FREE";
     const isUltra = activePlan === "ULTRA";
-    const isPsychologist = canAccessProfessionalWorkspace({
-      role: u.role,
-      isAdmin,
-      crpCode: u.scheduleConfig?.crpCode,
-      professionalRegistry: u.scheduleConfig?.professionalRegistry,
-    });
+    const isPsychologist =
+      normalizeAccountRole(u.role) === "PROFESSIONAL" &&
+      hasValidProfessionalCrp(u.scheduleConfig);
     const aiStats = userAiSummary.get(u.id);
     return {
       id: u.id,

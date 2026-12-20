@@ -60,6 +60,7 @@ export async function GET(_request: Request, context: { params: Promise<{ docume
         isAdmin,
         crpCode: configRow?.crpCode,
         professionalRegistry: configRow?.professionalRegistry,
+        crpVerificationStatus: configRow?.crpVerificationStatus,
       })
     ) {
       return NextResponse.json(

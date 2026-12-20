@@ -228,6 +228,68 @@ export function validateCrpDocumentDataUrl(
   return { valid: true, mimeType, byteSize };
 }
 
+export type ProfessionalIdentityDocumentsResult =
+  | {
+      valid: true;
+      crpDocumentData: string;
+      crpDocumentName: string;
+      crpDocumentMimeType: CrpDocumentMimeType;
+      identityDocumentData: string;
+      identityDocumentName: string;
+      identityDocumentMimeType: CrpDocumentMimeType;
+    }
+  | {
+      valid: false;
+      message: string;
+      fieldErrors: {
+        crpDocument?: string[];
+        identityDocument?: string[];
+      };
+    };
+
+/**
+ * Validates both mandatory documents for psychologist onboarding/activation
+ * (CRP card and RG/CNH) with identical MIME allowlist, size, and magic-byte rigor.
+ */
+export function validateProfessionalIdentityDocuments(input: {
+  crpDocumentDataUrl?: string | null;
+  crpDocumentName?: string | null;
+  identityDocumentDataUrl?: string | null;
+  identityDocumentName?: string | null;
+}): ProfessionalIdentityDocumentsResult {
+  const crpDocCheck = validateCrpDocumentDataUrl(input.crpDocumentDataUrl);
+  if (!crpDocCheck.valid) {
+    return {
+      valid: false,
+      message: crpDocCheck.reason,
+      fieldErrors: { crpDocument: [crpDocCheck.reason] },
+    };
+  }
+
+  const idDocCheck = validateCrpDocumentDataUrl(input.identityDocumentDataUrl);
+  if (!idDocCheck.valid) {
+    const idMsg = !input.identityDocumentDataUrl?.trim()
+      ? "Anexe a foto ou PDF da sua Carteira de Identidade (RG ou CNH)."
+      : idDocCheck.reason.replace(/do CRP/gi, "de identidade");
+    return {
+      valid: false,
+      message: idMsg,
+      fieldErrors: { identityDocument: [idMsg] },
+    };
+  }
+
+  return {
+    valid: true,
+    crpDocumentData: input.crpDocumentDataUrl!.trim(),
+    crpDocumentName: sanitizeCrpDocumentFileName(input.crpDocumentName) ?? "documento-crp",
+    crpDocumentMimeType: crpDocCheck.mimeType,
+    identityDocumentData: input.identityDocumentDataUrl!.trim(),
+    identityDocumentName:
+      sanitizeCrpDocumentFileName(input.identityDocumentName) ?? "carteira-identidade",
+    identityDocumentMimeType: idDocCheck.mimeType,
+  };
+}
+
 export const CRP_AI_CHECK_STATUSES = [
   "MATCH",
   "MISMATCH",

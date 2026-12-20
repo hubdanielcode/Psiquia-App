@@ -3,7 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { formatCrpRegistryLabel } from "@/lib/crp-validation";
+import { isAdminEmail } from "@/lib/admin-auth";
+import { isAdminAccount, normalizeAccountRole } from "@/lib/professional-access";
+import {
+  formatCrpRegistryLabel,
+  validateProfessionalIdentityDocuments,
+} from "@/lib/crp-validation";
+import { runCrpDocumentAiPreCheck } from "@/lib/crp-ai-check";
 import { professionalRegistrationSchema } from "@/lib/validations";
 import type { ClinicalDocumentType } from "@/lib/clinical-documents";
 import type { AppointmentReviewDTO } from "@/lib/reviews";
@@ -180,12 +186,17 @@ export async function getPatientPortalDocumentsForCurrentUser(): Promise<Patient
 }
 
 /**
- * Upgrades an authenticated account to `PROFESSIONAL` after validating a Brazilian CRP code and CPF.
+ * Upgrades an authenticated account to `PROFESSIONAL` after validating a Brazilian CRP code, CPF,
+ * and both mandatory documents (CRP card + RG/CNH), placing the account in `SUBMITTED` moderation.
  */
 export async function activateProfessionalAccountAction(input: {
   crpCode: string;
   cpf: string;
-}): Promise<ActionResult<{ crpCode: string }>> {
+  crpDocumentDataUrl?: string | null;
+  crpDocumentName?: string | null;
+  identityDocumentDataUrl?: string | null;
+  identityDocumentName?: string | null;
+}): Promise<ActionResult<{ crpCode: string; crpVerificationStatus: "SUBMITTED" }>> {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) {
@@ -202,16 +213,75 @@ export async function activateProfessionalAccountAction(input: {
     };
   }
 
+  const docsCheck = validateProfessionalIdentityDocuments({
+    crpDocumentDataUrl: input.crpDocumentDataUrl,
+    crpDocumentName: input.crpDocumentName,
+    identityDocumentDataUrl: input.identityDocumentDataUrl,
+    identityDocumentName: input.identityDocumentName,
+  });
+  if (!docsCheck.valid) {
+    return {
+      success: false,
+      message: docsCheck.message,
+      fieldErrors: docsCheck.fieldErrors,
+    };
+  }
+
   const normalizedCrp = parsed.data.crpCode;
   const cleanedCpf = parsed.data.cpf;
+  const submittedAt = new Date();
 
   try {
+    const currentUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        role: true,
+        email: true,
+        scheduleConfig: {
+          select: { crpVerificationStatus: true },
+        },
+      },
+    });
+    if (!currentUser) {
+      return { success: false, message: "Sessão expirada. Faça login novamente." };
+    }
+
+    if (isAdminAccount({ role: currentUser.role, isAdmin: isAdminEmail(currentUser.email) })) {
+      return {
+        success: false,
+        message: "Contas de administrador já possuem acesso profissional completo.",
+      };
+    }
+
+    const currentRole = normalizeAccountRole(currentUser.role);
+    const currentCrpStatus =
+      currentUser.scheduleConfig?.crpVerificationStatus?.trim().toUpperCase() ?? "UNSUBMITTED";
+    if (currentRole === "PROFESSIONAL" && currentCrpStatus !== "UNSUBMITTED") {
+      if (currentCrpStatus === "VERIFIED") {
+        return {
+          success: false,
+          message: "Sua conta profissional já está verificada.",
+        };
+      }
+      if (currentCrpStatus === "SUBMITTED") {
+        return {
+          success: false,
+          message: "Seus documentos de CRP já estão em análise.",
+        };
+      }
+      return {
+        success: false,
+        message: "Seu CRP foi recusado. Reenvie os documentos pelo fluxo de revisão em Meu Perfil.",
+      };
+    }
+
     const registryLabel = formatCrpRegistryLabel(normalizedCrp);
 
-    await prisma.$transaction([
+    const [updatedUser, savedConfig] = await prisma.$transaction([
       prisma.user.update({
         where: { id: userId },
         data: { role: "PROFESSIONAL" },
+        select: { id: true, name: true },
       }),
       prisma.clinicScheduleConfig.upsert({
         where: { userId },
@@ -220,24 +290,87 @@ export async function activateProfessionalAccountAction(input: {
           crpCode: normalizedCrp,
           professionalRegistry: registryLabel,
           professionalCpf: cleanedCpf,
+          crpDocumentData: docsCheck.crpDocumentData,
+          crpDocumentName: docsCheck.crpDocumentName,
+          crpDocumentMimeType: docsCheck.crpDocumentMimeType,
+          identityDocumentData: docsCheck.identityDocumentData,
+          identityDocumentName: docsCheck.identityDocumentName,
+          identityDocumentMimeType: docsCheck.identityDocumentMimeType,
+          crpVerificationStatus: "SUBMITTED",
+          crpRejectionReason: null,
+          crpAiCheckStatus: "SKIPPED",
+          crpAiCheckSummary: "Pré-análise por IA em processamento ou aguardando revisão manual.",
+          crpSubmittedAt: submittedAt,
+          crpVerifiedAt: null,
+          directoryListed: false,
         },
         update: {
           crpCode: normalizedCrp,
           professionalRegistry: registryLabel,
           professionalCpf: cleanedCpf,
+          crpDocumentData: docsCheck.crpDocumentData,
+          crpDocumentName: docsCheck.crpDocumentName,
+          crpDocumentMimeType: docsCheck.crpDocumentMimeType,
+          identityDocumentData: docsCheck.identityDocumentData,
+          identityDocumentName: docsCheck.identityDocumentName,
+          identityDocumentMimeType: docsCheck.identityDocumentMimeType,
+          crpVerificationStatus: "SUBMITTED",
+          crpRejectionReason: null,
+          crpAiCheckStatus: "SKIPPED",
+          crpAiCheckSummary: "Pré-análise por IA em processamento ou aguardando revisão manual.",
+          crpSubmittedAt: submittedAt,
+          crpVerifiedAt: null,
+          directoryListed: false,
         },
+        select: { id: true },
       }),
     ]);
+
+    if (savedConfig?.id) {
+      let aiTimeoutId: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const aiCheck = await Promise.race([
+          runCrpDocumentAiPreCheck({
+            userId,
+            documentDataUrl: docsCheck.crpDocumentData,
+            mimeType: docsCheck.crpDocumentMimeType,
+            submittedCrpCode: normalizedCrp,
+            accountName: updatedUser?.name ?? null,
+          }),
+          new Promise<null>((resolve) => {
+            aiTimeoutId = setTimeout(() => resolve(null), 12_000);
+          }),
+        ]);
+        if (aiCheck) {
+          await prisma.clinicScheduleConfig.update({
+            where: { id: savedConfig.id },
+            data: {
+              crpAiCheckStatus: aiCheck.status,
+              crpAiCheckSummary: aiCheck.summary,
+            },
+          });
+        }
+      } catch (aiError) {
+        logSafeError("activateProfessionalAccountAction.crpAiPreCheck", aiError);
+      } finally {
+        if (aiTimeoutId !== undefined) {
+          clearTimeout(aiTimeoutId);
+        }
+      }
+    }
 
     revalidatePath("/");
     revalidatePath("/painel");
     revalidatePath("/consultas");
     revalidatePath("/perfil");
+    revalidatePath("/crp-em-analise");
+    revalidatePath("/admin");
+    revalidatePath("/admin/crp");
 
     return {
       success: true,
-      message: "Conta profissional ativada! Redirecionando para sua agenda...",
-      data: { crpCode: normalizedCrp },
+      message: "Documentos enviados para análise! Você será avisado assim que seu CRP for aprovado.",
+      data: { crpCode: normalizedCrp, crpVerificationStatus: "SUBMITTED" },
     };
   } catch (error) {
     logSafeError("activateProfessionalAccountAction", error);

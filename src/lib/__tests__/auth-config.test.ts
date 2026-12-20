@@ -248,7 +248,11 @@ test("canAccessProfessionalWorkspace requires PROFESSIONAL role plus a valid CRP
   assert.equal(hasValidProfessionalCrp({ crpCode: null, professionalRegistry: null }), false);
 
   assert.equal(
-    canAccessProfessionalWorkspace({ role: "PROFESSIONAL", crpCode: "06/123456" }),
+    canAccessProfessionalWorkspace({
+      role: "PROFESSIONAL",
+      crpCode: "06/123456",
+      crpVerificationStatus: "VERIFIED",
+    }),
     true,
   );
   assert.equal(

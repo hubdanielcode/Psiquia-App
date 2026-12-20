@@ -29,9 +29,7 @@ import { logSafeError } from "@/lib/log-safe-error";
 import { normalizeSafeNextPath } from "@/lib/auth-utils";
 import {
   formatCrpRegistryLabel,
-  normalizeCrpCode,
-  sanitizeCrpDocumentFileName,
-  validateCrpDocumentDataUrl,
+  validateProfessionalIdentityDocuments,
   type CrpDocumentMimeType,
 } from "@/lib/crp-validation";
 import { runCrpDocumentAiPreCheck } from "@/lib/crp-ai-check";
@@ -232,32 +230,26 @@ export async function signUpAction(input: {
     }
     normalizedCrp = profParsed.data.crpCode;
 
-    const crpDocCheck = validateCrpDocumentDataUrl(input.crpDocumentDataUrl);
-    if (!crpDocCheck.valid) {
+    const docsCheck = validateProfessionalIdentityDocuments({
+      crpDocumentDataUrl: input.crpDocumentDataUrl,
+      crpDocumentName: input.crpDocumentName,
+      identityDocumentDataUrl: input.identityDocumentDataUrl,
+      identityDocumentName: input.identityDocumentName,
+    });
+    if (!docsCheck.valid) {
       return {
         success: false,
-        message: crpDocCheck.reason,
-        fieldErrors: { crpDocument: [crpDocCheck.reason] },
-      };
-    }
-    const idDocCheck = validateCrpDocumentDataUrl(input.identityDocumentDataUrl);
-    if (!idDocCheck.valid) {
-      const idMsg = !input.identityDocumentDataUrl?.trim()
-        ? "Anexe a foto ou PDF da sua Carteira de Identidade (RG ou CNH)."
-        : idDocCheck.reason.replace(/do CRP/gi, "de identidade");
-      return {
-        success: false,
-        message: idMsg,
-        fieldErrors: { identityDocument: [idMsg] },
+        message: docsCheck.message,
+        fieldErrors: docsCheck.fieldErrors,
       };
     }
 
-    crpDocData = input.crpDocumentDataUrl!.trim();
-    crpDocName = sanitizeCrpDocumentFileName(input.crpDocumentName) ?? "documento-crp";
-    crpDocMimeType = crpDocCheck.mimeType;
-    identityDocData = input.identityDocumentDataUrl!.trim();
-    identityDocName = sanitizeCrpDocumentFileName(input.identityDocumentName) ?? "carteira-identidade";
-    identityDocMimeType = idDocCheck.mimeType;
+    crpDocData = docsCheck.crpDocumentData;
+    crpDocName = docsCheck.crpDocumentName;
+    crpDocMimeType = docsCheck.crpDocumentMimeType;
+    identityDocData = docsCheck.identityDocumentData;
+    identityDocName = docsCheck.identityDocumentName;
+    identityDocMimeType = docsCheck.identityDocumentMimeType;
   }
 
   const reqHeaders = await headers();

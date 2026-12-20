@@ -42,6 +42,11 @@ export default async function CrpPendingPage({ searchParams }: CrpPendingPagePro
     redirect("/consultas");
   }
 
+  // A professional who has not submitted documents yet must upload them in `/ativar-psicologo`.
+  if (access.professionalDenial === "CRP_UNSUBMITTED") {
+    redirect("/ativar-psicologo");
+  }
+
   const title = rejected ? "Seu CRP não foi aprovado" : "Seu CRP está em análise";
   const Icon = rejected ? ShieldAlert : Clock3;
 
