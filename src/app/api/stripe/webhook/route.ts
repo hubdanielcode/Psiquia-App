@@ -278,18 +278,78 @@ export async function POST(request: Request) {
       case "checkout.session.expired": {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.metadata?.kind === "marketplace_booking") {
-          const appointmentId = session.metadata.appointmentId;
-          const leadId = session.metadata.leadId;
-          if (leadId) {
-            await prisma.acquisitionLead.updateMany({
-              where: { id: leadId, status: "PENDING_PAYMENT" },
+          const appointmentId = session.metadata.appointmentId?.trim();
+          const leadId = session.metadata.leadId?.trim();
+          const professionalUserId = session.metadata.professionalUserId?.trim();
+
+          if (!appointmentId || !professionalUserId) {
+            console.warn("[stripeWebhook] Ignoring checkout.session.expired with missing metadata", {
+              reason: !appointmentId ? "missing_appointment_id" : "missing_professional_user_id",
+            });
+            break;
+          }
+
+          const expiredResult = await prisma.$transaction(async (tx) => {
+            const existingAppt = await tx.appointment.findUnique({
+              where: { id: appointmentId },
+              select: {
+                id: true,
+                userId: true,
+                stripeCheckoutSessionId: true,
+                confirmationStatus: true,
+                isPaid: true,
+              },
+            });
+
+            if (!existingAppt) {
+              return { status: "missing" as const };
+            }
+
+            if (
+              existingAppt.stripeCheckoutSessionId !== session.id ||
+              existingAppt.userId !== professionalUserId
+            ) {
+              return {
+                status: "mismatch" as const,
+                reason:
+                  existingAppt.userId !== professionalUserId
+                    ? ("professional_mismatch" as const)
+                    : ("session_mismatch" as const),
+              };
+            }
+
+            if (existingAppt.confirmationStatus !== "AWAITING_PAYMENT" || existingAppt.isPaid) {
+              return { status: "not_awaiting_payment" as const };
+            }
+
+            await tx.acquisitionLead.updateMany({
+              where: {
+                ...(leadId ? { id: leadId } : {}),
+                userId: existingAppt.userId,
+                appointmentId: existingAppt.id,
+                status: "PENDING_PAYMENT",
+              },
               data: { status: "CANCELLED" },
             });
-          }
-          if (appointmentId) {
-            await prisma.appointment.deleteMany({
-              where: { id: appointmentId, confirmationStatus: "AWAITING_PAYMENT", isPaid: false },
+
+            await tx.appointment.deleteMany({
+              where: {
+                id: existingAppt.id,
+                userId: existingAppt.userId,
+                stripeCheckoutSessionId: session.id,
+                confirmationStatus: "AWAITING_PAYMENT",
+                isPaid: false,
+              },
             });
+
+            return { status: "released" as const };
+          });
+
+          if (expiredResult.status === "mismatch") {
+            console.warn(
+              "[stripeWebhook] Ignoring checkout.session.expired due to ownership or session mismatch",
+              { reason: expiredResult.reason },
+            );
           }
         }
         break;
@@ -302,17 +362,6 @@ export async function POST(request: Request) {
       }
 
       case "charge.refunded": {
-        const charge = event.data.object as Stripe.Charge;
-        const paymentIntentId =
-          typeof charge.payment_intent === "string"
-            ? charge.payment_intent
-            : charge.payment_intent?.id ?? null;
-        if (paymentIntentId) {
-          await prisma.acquisitionLead.updateMany({
-            where: { stripePaymentIntentId: paymentIntentId },
-            data: { status: "REFUNDED" },
-          });
-        }
         break;
       }
 

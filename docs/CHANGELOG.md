@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 20/12/2026 17:16 | `fix`   | `stripe`       | QA-07: validação de sessão e titularidade em `checkout.session.expired` e preservação da comissão e do agendamento em `charge.refunded` | Concluído |
 | 20/12/2026 16:36 | `fix`   | `build`        | QA-18: desabilitação do ESLint durante `next build` em `next.config.ts`, mantendo `npm run typecheck` ativo e lint real como limitação conhecida | Concluído |
 | 20/12/2026 16:28 | `fix`   | `db`           | QA-17: constraint opcional de exclusão de horários em `prisma/rls-lockdown.sql` com `tsrange` em UTC, comandos simples e consulta de verificação | Concluído |
 | 20/12/2026 16:17 | `fix`   | `auth`         | QA-16: simplificação da condição de tipo de conta inicial no formulário de cadastro para checagem única de `/agendar/`       | Concluído |
@@ -55,6 +56,15 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-20 17:16 UTC-3] QA-07: validação de sessões expiradas e preservação de comissão em reembolsos (`fix` · `stripe`)
+
+- **O quê:** QA-07 — O tratamento de `checkout.session.expired` exige correspondência de sessão e titularidade antes de liberar o hold e cancelar o lead, e eventos de reembolso (`charge.refunded`) não alteram o status de comissão nem o agendamento.
+- **Quando:** 20/12/2026 às 17:16 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/app/api/stripe/webhook/route.ts` _(alterado)_ — em `checkout.session.expired`, validação de `appointmentId`, `professionalUserId` e `stripeCheckoutSessionId === session.id` dentro de `$transaction` com atualização do `AcquisitionLead` antes da remoção do `Appointment`, respondendo 200 com `console.warn` saneado em divergências; em `charge.refunded`, resposta 200 sem alterar `AcquisitionLead` nem `Appointment`.
+  - `src/lib/__tests__/qa07-webhook-expired-and-refund.test.ts` _(criado)_ — 8 testes automatizados cobrindo validação de sessão, titularidade e metadata em `checkout.session.expired`, e preservação de `AcquisitionLead` e `Appointment` em `charge.refunded` (parcial, total único, parciais acumulados e `amount` ausente ou zero).
+- **Resultado:** `Concluído` — `+8` testes novos (286 passando, 0 falhando); `npm run typecheck` com zero erros.
 
 ### [2026-12-20 16:36 UTC-3] QA-18: desabilitação do ESLint durante o build do Next.js (`fix` · `build`)
 
