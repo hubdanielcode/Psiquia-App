@@ -7,6 +7,10 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
 | 20/12/2026 15:54 | `fix`   | `auth`         | QA-15: confirmação de novo cookie de sessão e validação do retorno de `signIn` antes de responder sucesso no login por credenciais | Concluído |
+| 20/12/2026 15:37 | `style` | `auth`         | Ajuste complementar de alinhamento dos rótulos do seletor de tipo de conta no formulário de cadastro                               | Concluído |
+| 20/12/2026 15:29 | `style` | `auth`         | Ajuste de alinhamento dos rótulos do seletor de tipo de conta no formulário de cadastro                                            | Concluído |
+| 20/12/2026 03:31 | `feat`  | `auth`         | Remoção dos subtítulos descritivos dos cartões de tipo de conta no formulário de cadastro                                          | Concluído |
+| 20/12/2026 03:27 | `feat`  | `auth`         | Divisão do cadastro de psicólogo em duas etapas no formulário de autenticação                                                      | Concluído |
 | 20/12/2026 03:02 | `fix`   | `booking`      | QA-06: liberação de holds expirados sob lock, confirmação tardia depende da vaga e sem `payment_intent` preserva hold e responde 500 | Concluído |
 | 20/12/2026 02:01 | `fix`   | `billing`      | QA-05: propagação de erro HTTP 500 e idempotência no estorno automático do webhook Stripe quando o hold já expirou          | Concluído |
 | 20/12/2026 01:27 | `fix`   | `booking`      | QA-04: apuração da comissão da Vitrine no servidor, exigência de aceite e Stripe Connect ativo e `directoryListedAt` imutável | Concluído |
@@ -57,6 +61,38 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
   - `src/actions/auth.ts` _(alterado)_ — adicionados `readSessionCookieValue` e `isSignInErrorReturn` em `signInWithCredentialsAction` para ler o cookie de sessão antes e depois de `signIn("credentials", { ..., redirect: false })`, validar o retorno e falhar fechado com mensagem genérica e log sem dados sensíveis quando não há novo cookie de sessão.
   - `src/lib/__tests__/qa15-signin-session-verification.test.ts` _(criado)_ — adicionados 6 novos testes cobrindo gravação de novo cookie de sessão, cookie ausente ou inalterado, retorno com indicação de erro, tratamento de `AuthError`/`CredentialsSignin` sem vazamento de segredos e preservação de verificação de e-mail e rate limit.
 - **Resultado:** `Concluído` — `+6` testes novos; `npm run typecheck` (0 erros).
+
+### [2026-12-20 15:37 UTC-3] Ajuste complementar de alinhamento nos rótulos de tipo de conta (`style` · `auth`)
+
+- **O quê:** Ajuste complementar de alinhamento dos rótulos do seletor de tipo de conta no formulário de cadastro.
+- **Quando:** 20/12/2026 às 15:37 (UTC-3) · branch `develop` · commit `081c4d7`.
+- **Como:**
+  - `src/components/auth/auth-form.tsx` _(alterado)_ — refinado o alinhamento visual dos rótulos `"Sou Paciente"` e `"Sou Psicólogo(a)"` nos botões do seletor de tipo de conta.
+- **Resultado:** `Concluído` — ajuste visual em `src/components/auth/auth-form.tsx` (sem novos testes).
+
+### [2026-12-20 15:29 UTC-3] Ajuste de alinhamento nos rótulos de tipo de conta (`style` · `auth`)
+
+- **O quê:** Ajuste de alinhamento dos rótulos do seletor de tipo de conta no formulário de cadastro.
+- **Quando:** 20/12/2026 às 15:29 (UTC-3) · branch `develop` · commit `8229002`.
+- **Como:**
+  - `src/components/auth/auth-form.tsx` _(alterado)_ — ajustado o alinhamento visual dos rótulos `"Sou Paciente"` e `"Sou Psicólogo(a)"` nos botões do seletor de tipo de conta.
+- **Resultado:** `Concluído` — ajuste visual em `src/components/auth/auth-form.tsx` (sem novos testes).
+
+### [2026-12-20 03:31 UTC-3] Remoção dos subtítulos nos cartões de tipo de conta (`feat` · `auth`)
+
+- **O quê:** Simplificado o seletor de tipo de conta no cadastro removendo os subtítulos descritivos abaixo dos rótulos principais.
+- **Quando:** 20/12/2026 às 03:31 (UTC-3) · branch `develop` · commit `bf95053`.
+- **Como:**
+  - `src/components/auth/auth-form.tsx` _(alterado)_ — removidos os subtítulos dos cartões `"Sou Paciente"` e `"Sou Psicólogo(a)"` e padronizada a formatação do componente.
+- **Resultado:** `Concluído` — ajuste de interface em `src/components/auth/auth-form.tsx` (sem novos testes).
+
+### [2026-12-20 03:27 UTC-3] Cadastro de psicólogo dividido em duas etapas (`feat` · `auth`)
+
+- **O quê:** O formulário de cadastro de psicólogo passa a ser apresentado em duas etapas sequenciais, separando os dados iniciais da conta dos dados profissionais e envio de documentos.
+- **Quando:** 20/12/2026 às 03:27 (UTC-3) · branch `develop` · commit `e7fc91f`.
+- **Como:**
+  - `src/components/auth/auth-form.tsx` _(alterado)_ — reestruturado o fluxo de cadastro de psicólogo em duas etapas com navegação de avançar/voltar e validação por etapa antes do envio.
+- **Resultado:** `Concluído` — alteração de fluxo de interface em `src/components/auth/auth-form.tsx` (sem novos testes).
 
 ### [2026-12-20 03:02 UTC-3] QA-06: liberação transacional de holds expirados e proteção de horário no webhook (`fix` · `booking`)
 
