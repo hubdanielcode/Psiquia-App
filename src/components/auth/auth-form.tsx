@@ -53,7 +53,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
 
   const [name, setName] = React.useState("");
   const [accountType, setAccountType] = React.useState<PublicSignUpRole>(() =>
-    nextPath.startsWith("/agendar/") || nextPath.startsWith("/agendar/") ? "PATIENT" : "PROFESSIONAL",
+    nextPath.startsWith("/agendar/") ? "PATIENT" : "PROFESSIONAL",
   );
   const [signupStep, setSignupStep] = React.useState<1 | 2>(1);
   const [crpCode, setCrpCode] = React.useState("");

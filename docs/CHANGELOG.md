@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 20/12/2026 16:17 | `fix`   | `auth`         | QA-16: simplificação da condição de tipo de conta inicial no formulário de cadastro para checagem única de `/agendar/`       | Concluído |
 | 20/12/2026 15:54 | `fix`   | `auth`         | QA-15: confirmação de novo cookie de sessão e validação do retorno de `signIn` antes de responder sucesso no login por credenciais | Concluído |
 | 20/12/2026 15:37 | `style` | `auth`         | Ajuste complementar de alinhamento dos rótulos do seletor de tipo de conta no formulário de cadastro                               | Concluído |
 | 20/12/2026 15:29 | `style` | `auth`         | Ajuste de alinhamento dos rótulos do seletor de tipo de conta no formulário de cadastro                                            | Concluído |
@@ -52,6 +53,15 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-20 16:17 UTC-3] QA-16: simplificação da condição de tipo de conta inicial no cadastro (`fix` · `auth`)
+
+- **O quê:** QA-16 — A definição do tipo de conta inicial no formulário de cadastro passa a avaliar o prefixo `/agendar/` em uma única checagem direta, preservando o comportamento esperado para fluxos de agendamento e cadastro padrão.
+- **Quando:** 20/12/2026 às 16:17 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/components/auth/auth-form.tsx` _(alterado)_ — removida a condição duplicada na inicialização de `accountType`, mantendo `nextPath.startsWith("/agendar/") ? "PATIENT" : "PROFESSIONAL"`.
+  - `src/lib/__tests__/qa16-auth-form-account-type.test.ts` _(criado)_ — teste de caracterização da Fase A passa a verde verificando a ausência da condição duplicada em `AuthForm`.
+- **Resultado:** `Concluído` — `+0` testes novos (o teste do QA-16 já existia como vermelho e passou a verde); `npm run typecheck` com zero erros.
 
 ### [2026-12-20 15:54 UTC-3] QA-15: confirmação de novo cookie de sessão no login por credenciais (`fix` · `auth`)
 
