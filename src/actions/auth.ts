@@ -35,7 +35,7 @@ import {
   type CrpDocumentMimeType,
 } from "@/lib/crp-validation";
 import { runCrpDocumentAiPreCheck } from "@/lib/crp-ai-check";
-import { normalizeAccountRole, type AccountRole } from "@/lib/professional-access";
+import { parsePublicSignUpRole, type PublicSignUpRole } from "@/lib/professional-access";
 
 export interface ActionResult<T = undefined> {
   success: boolean;
@@ -179,13 +179,22 @@ export async function signUpAction(input: {
   email: string;
   password: string;
   confirmPassword: string;
-  accountType?: AccountRole;
+  accountType?: PublicSignUpRole;
   crpCode?: string | null;
   crpDocumentDataUrl?: string | null;
   crpDocumentName?: string | null;
   identityDocumentDataUrl?: string | null;
   identityDocumentName?: string | null;
-}): Promise<ActionResult<{ role: AccountRole; requiresEmailVerification: boolean; devVerifyUrl?: string }>> {
+}): Promise<ActionResult<{ role: PublicSignUpRole; requiresEmailVerification: boolean; devVerifyUrl?: string }>> {
+  const role = parsePublicSignUpRole(input.accountType);
+  if (!role) {
+    return {
+      success: false,
+      message: "Tipo de conta inválido.",
+      fieldErrors: { accountType: ["Selecione Paciente ou Psicólogo."] },
+    };
+  }
+
   const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -195,7 +204,6 @@ export async function signUpAction(input: {
     };
   }
 
-  const role = normalizeAccountRole(input.accountType ?? "PATIENT");
   const { name, cpf: cleanedCpf, phone, email, password } = parsed.data;
   let normalizedCrp: string | null = null;
   let crpDocData: string | null = null;

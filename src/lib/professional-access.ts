@@ -3,6 +3,23 @@ import { isValidCrpCode } from "./crp-validation";
 export const ACCOUNT_ROLES = ["PATIENT", "PROFESSIONAL", "ADMIN"] as const;
 export type AccountRole = (typeof ACCOUNT_ROLES)[number];
 
+export const PUBLIC_SIGNUP_ROLES = ["PATIENT", "PROFESSIONAL"] as const;
+export type PublicSignUpRole = (typeof PUBLIC_SIGNUP_ROLES)[number];
+
+/**
+ * Parses an untrusted public signup `accountType` value.
+ * Only `"PATIENT"` (or `undefined`) and `"PROFESSIONAL"` are accepted; any other value
+ * (including `"ADMIN"` in any case/whitespace or non-string types) returns `null`.
+ */
+export function parsePublicSignUpRole(raw: unknown): PublicSignUpRole | null {
+  if (raw === undefined) return "PATIENT";
+  if (typeof raw !== "string") return null;
+  const upper = raw.trim().toUpperCase();
+  if (upper === "PATIENT") return "PATIENT";
+  if (upper === "PROFESSIONAL") return "PROFESSIONAL";
+  return null;
+}
+
 export interface ProfessionalAccessInput {
   role: string | null | undefined;
   isAdmin?: boolean;

@@ -21,7 +21,7 @@ import { detectInAppBrowser } from "@/lib/auth-utils";
 import { isValidEmail, isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
 import { ALLOWED_CRP_DOCUMENT_MIME_TYPES, isValidCrpCode, MAX_CRP_DOCUMENT_BYTES } from "@/lib/crp-validation";
 import { isValidCPF } from "@/lib/clinic-utils";
-import type { AccountRole } from "@/lib/professional-access";
+import type { PublicSignUpRole } from "@/lib/professional-access";
 import { newPasswordSchema } from "@/lib/validations";
 import { masks } from "@/lib/masks";
 
@@ -41,7 +41,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
   const [copiedLink, setCopiedLink] = React.useState(false);
 
   const [name, setName] = React.useState("");
-  const [accountType, setAccountType] = React.useState<AccountRole>(() =>
+  const [accountType, setAccountType] = React.useState<PublicSignUpRole>(() =>
     nextPath.startsWith("/agendar/") || nextPath.startsWith("/agendar/") ? "PATIENT" : "PROFESSIONAL",
   );
   const [crpCode, setCrpCode] = React.useState("");
