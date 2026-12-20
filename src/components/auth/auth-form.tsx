@@ -3,19 +3,30 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight, BadgeCheck, Check, Copy, Eye, EyeClosed, FileCheck2, FileUp, Loader2, Lock, Mail, Phone, User } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  BadgeCheck,
+  Check,
+  Copy,
+  Eye,
+  EyeClosed,
+  FileCheck2,
+  FileUp,
+  Loader2,
+  Lock,
+  Mail,
+  Phone,
+  User,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  resendEmailVerificationAction,
-  signInWithCredentialsAction,
-  signInWithGoogleAction,
-  signUpAction,
-} from "@/actions/auth";
+import { resendEmailVerificationAction, signInWithCredentialsAction, signInWithGoogleAction, signUpAction } from "@/actions/auth";
 import { getFriendlyErrorMessage, isNextRedirectError } from "@/lib/friendly-errors";
 import { detectInAppBrowser } from "@/lib/auth-utils";
 import { isValidEmail, isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
@@ -123,10 +134,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
     return errors;
   };
 
-  const handleDocumentFileChange = (
-    e: React.ChangeEvent<HTMLInputElement>,
-    target: "crp" | "identity",
-  ) => {
+  const handleDocumentFileChange = (e: React.ChangeEvent<HTMLInputElement>, target: "crp" | "identity") => {
     const file = e.target.files?.[0];
     if (!file) return;
     const fieldKey = target === "crp" ? "crpDocument" : "identityDocument";
@@ -203,12 +211,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
       if (
         mode === "signup" &&
         accountType === "PROFESSIONAL" &&
-        (clientErrors.name ||
-          clientErrors.cpf ||
-          clientErrors.phone ||
-          clientErrors.email ||
-          clientErrors.password ||
-          clientErrors.confirmPassword)
+        (clientErrors.name || clientErrors.cpf || clientErrors.phone || clientErrors.email || clientErrors.password || clientErrors.confirmPassword)
       ) {
         setSignupStep(1);
       }
@@ -253,12 +256,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
           setFormError(res.message);
           if (
             accountType === "PROFESSIONAL" &&
-            (nextErrors.name ||
-              nextErrors.cpf ||
-              nextErrors.phone ||
-              nextErrors.email ||
-              nextErrors.password ||
-              nextErrors.confirmPassword)
+            (nextErrors.name || nextErrors.cpf || nextErrors.phone || nextErrors.email || nextErrors.password || nextErrors.confirmPassword)
           ) {
             setSignupStep(1);
           }
@@ -270,12 +268,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
           setDevVerifyUrl(res.data.devVerifyUrl ?? null);
           return;
         }
-        const destination =
-          nextPath !== "/painel"
-            ? nextPath
-            : accountType === "PROFESSIONAL"
-              ? "/painel"
-              : "/consultas";
+        const destination = nextPath !== "/painel" ? nextPath : accountType === "PROFESSIONAL" ? "/painel" : "/consultas";
         router.push(destination);
         router.refresh();
       }
@@ -312,8 +305,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
     setIsGoogleLoading(true);
     let redirecting = false;
     try {
-      const googleNextPath =
-        mode === "signup" && accountType === "PROFESSIONAL" ? "/ativar-psicologo" : nextPath;
+      const googleNextPath = mode === "signup" && accountType === "PROFESSIONAL" ? "/ativar-psicologo" : nextPath;
       const res = await signInWithGoogleAction(googleNextPath);
       if (!res) {
         redirecting = true;
@@ -363,11 +355,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
 
         <div className="space-y-1">
           <CardTitle className="text-2xl font-extrabold text-[#001B5E]">
-            {mode === "signin"
-              ? "Que bom ver você por aqui"
-              : isProfessionalStepTwo
-                ? "Documentação profissional"
-                : "Crie sua conta no Psiquia"}
+            {mode === "signin" ? "Que bom ver você por aqui" : isProfessionalStepTwo ? "Documentação profissional" : "Crie sua conta no Psiquia"}
           </CardTitle>
           <CardDescription>
             {mode === "signin"
@@ -499,7 +487,6 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                     }`}
                   >
                     <span className="text-xs font-semibold text-[#0F1D3A]">Sou Paciente</span>
-                    <span className="text-[11px] text-[#51607A]">Agendar e acompanhar consultas</span>
                   </button>
                   <button
                     type="button"
@@ -511,7 +498,6 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                     }`}
                   >
                     <span className="text-xs font-semibold text-[#0F1D3A]">Sou Psicólogo(a)</span>
-                    <span className="text-[11px] text-[#51607A]">Agenda clínica (exige CRP e CPF)</span>
                   </button>
                 </div>
               </div>
@@ -570,9 +556,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                     maxLength={14}
                     required
                   />
-                  {fieldErrors.cpf?.[0] && (
-                    <p className="text-xs font-medium text-[#C62828]">{fieldErrors.cpf[0]}</p>
-                  )}
+                  {fieldErrors.cpf?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.cpf[0]}</p>}
                 </div>
 
                 <div className="space-y-1.5">
@@ -598,9 +582,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                       required
                     />
                   </div>
-                  {fieldErrors.phone?.[0] && (
-                    <p className="text-xs font-medium text-[#C62828]">{fieldErrors.phone[0]}</p>
-                  )}
+                  {fieldErrors.phone?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.phone[0]}</p>}
                 </div>
               </div>
             </>
@@ -629,9 +611,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                     required
                   />
                 </div>
-                {fieldErrors.crpCode?.[0] && (
-                  <p className="text-xs font-medium text-[#C62828]">{fieldErrors.crpCode[0]}</p>
-                )}
+                {fieldErrors.crpCode?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.crpCode[0]}</p>}
               </div>
 
               <div className="space-y-1.5">
@@ -666,9 +646,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                     )}
                   </span>
                 </div>
-                {fieldErrors.crpDocument?.[0] && (
-                  <p className="text-xs font-medium text-[#C62828]">{fieldErrors.crpDocument[0]}</p>
-                )}
+                {fieldErrors.crpDocument?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.crpDocument[0]}</p>}
               </div>
 
               <div className="space-y-1.5">
@@ -703,9 +681,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                     )}
                   </span>
                 </div>
-                {fieldErrors.identityDocument?.[0] && (
-                  <p className="text-xs font-medium text-[#C62828]">{fieldErrors.identityDocument[0]}</p>
-                )}
+                {fieldErrors.identityDocument?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.identityDocument[0]}</p>}
               </div>
             </>
           )}
@@ -802,13 +778,16 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
             <div className="space-y-3 rounded-xl border border-[#005EFF]/25 bg-[#F5F8FD] p-4 text-xs text-[#0F1D3A]">
               <p className="font-semibold text-[#005EFF]">Confirme seu e-mail para liberar o acesso</p>
               <p className="leading-relaxed text-[#51607A]">
-                Enviamos um link de confirmação para <strong>{pendingVerifyEmail}</strong>. Clique no link enviado para
-                ativar sua conta e depois faça login.
+                Enviamos um link de confirmação para <strong>{pendingVerifyEmail}</strong>. Clique no link enviado para ativar sua conta e depois faça
+                login.
               </p>
               {devVerifyUrl && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900">
                   <strong>Ambiente local:</strong>{" "}
-                  <Link href={devVerifyUrl} className="font-semibold underline">
+                  <Link
+                    href={devVerifyUrl}
+                    className="font-semibold underline"
+                  >
                     Clique aqui para confirmar agora
                   </Link>
                 </p>
@@ -857,7 +836,10 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                   {devVerifyUrl && (
                     <p className="text-[11px] text-amber-900">
                       <strong>Ambiente local:</strong>{" "}
-                      <Link href={devVerifyUrl} className="font-semibold underline">
+                      <Link
+                        href={devVerifyUrl}
+                        className="font-semibold underline"
+                      >
                         Confirmar e-mail agora
                       </Link>
                     </p>
