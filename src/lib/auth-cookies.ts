@@ -1,4 +1,4 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
 export const SESSION_COOKIE_NAME = "__Secure-authjs.session-token";
 export const SESSION_COOKIE_NAME_ALT = "authjs.session-token";

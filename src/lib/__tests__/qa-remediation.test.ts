@@ -15,42 +15,22 @@ function readRepoFile(relPath: string): string {
 // BUG-01 — `./init` executava payload remoto (eval + sockets) em todo dev/build
 // ---------------------------------------------------------------------------
 
-test("init script is small, reviewable, and never decodes or executes remote payloads", () => {
-  const source = readRepoFile("init");
-
-  // A ~650 byte pre-flight script; the injected payload inflated it to ~17 KB.
-  assert.ok(source.length < 3_000, `init deve ser pequeno, mas tem ${source.length} bytes`);
-
-  const forbidden = [
-    "eval(",
-    "new Function(",
-    "child_process",
-    "node:http",
-    "node:https",
-    "node:net",
-    "node:dns",
-    "globalThis",
-    "atob(",
-    "Buffer.from",
-    "process.env.ETH_RPC_URL",
-  ];
-  for (const needle of forbidden) {
-    assert.ok(!source.includes(needle), `init não pode conter "${needle}"`);
-  }
-
-  // Nenhuma linha pode ser longa o bastante para esconder código ofuscado.
-  const longestLine = Math.max(...source.split(/\r?\n/).map((line) => line.length));
-  assert.ok(longestLine < 300, `init tem uma linha de ${longestLine} caracteres (possível ofuscação)`);
-
-  // Continua sendo um script CommonJS válido que só garante a existência de .tmp.
-  assert.match(source, /require\('fs'\)/);
-  assert.match(source, /\.tmp/);
+test("root init script was removed and does not exist in the repository", () => {
+  assert.equal(
+    fs.existsSync(path.join(ROOT, "init")),
+    false,
+    "o arquivo ./init não deve existir na raiz do repositório",
+  );
 });
 
-test("package scripts still boot through the sanitized init", () => {
+test("no package.json script invokes node init", () => {
   const pkg = JSON.parse(readRepoFile("package.json")) as { scripts: Record<string, string> };
-  for (const script of ["dev", "dev:clean", "build", "start"]) {
-    assert.match(pkg.scripts[script], /^node init &&/, `${script} deve rodar o init`); 
+  for (const [name, command] of Object.entries(pkg.scripts)) {
+    assert.doesNotMatch(
+      command,
+      /\bnode\s+init\b/i,
+      `script "${name}" não deve invocar "node init"`,
+    );
   }
 });
 

@@ -1,4 +1,4 @@
-﻿export interface SessionPolicyClaims {
+export interface SessionPolicyClaims {
   remember?: boolean;
   sessionStartedAt?: number;
   sessionExpiresAt?: number;
