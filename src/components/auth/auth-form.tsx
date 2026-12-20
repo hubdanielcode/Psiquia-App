@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BadgeCheck, Check, Copy, Eye, EyeClosed, FileCheck2, FileUp, Loader2, Lock, Mail, Phone, User } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, BadgeCheck, Check, Copy, Eye, EyeClosed, FileCheck2, FileUp, Loader2, Lock, Mail, Phone, User } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
   const [accountType, setAccountType] = React.useState<PublicSignUpRole>(() =>
     nextPath.startsWith("/agendar/") || nextPath.startsWith("/agendar/") ? "PATIENT" : "PROFESSIONAL",
   );
+  const [signupStep, setSignupStep] = React.useState<1 | 2>(1);
   const [crpCode, setCrpCode] = React.useState("");
   const [crpDocumentDataUrl, setCrpDocumentDataUrl] = React.useState<string | null>(null);
   const [crpDocumentName, setCrpDocumentName] = React.useState<string | null>(null);
@@ -86,6 +87,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
   const handleModeChange = (nextMode: string) => {
     const normalized = nextMode === "signup" ? "signup" : "signin";
     setMode(normalized);
+    setSignupStep(1);
     setShowPassword(false);
     setShowConfirmPassword(false);
     setFieldErrors({});
@@ -93,6 +95,32 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
     const nextQuery = nextPath && nextPath !== "/painel" ? `&proximo=${encodeURIComponent(nextPath)}` : "";
     const modeQuery = normalized === "signup" ? "cadastro" : "entrar";
     router.replace(`/entrar?modo=${modeQuery}${nextQuery}`, { scroll: false });
+  };
+
+  const isProfessionalStepTwo = mode === "signup" && accountType === "PROFESSIONAL" && signupStep === 2;
+
+  const validateStepOneFields = (): Record<string, string[]> => {
+    const errors: Record<string, string[]> = {};
+    if (!isValidFullName(name)) {
+      errors.name = ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."];
+    }
+    if (!isValidCPF(cpf)) {
+      errors.cpf = ["Informe um CPF válido (11 dígitos)."];
+    }
+    if (!isValidPhoneBR(phone)) {
+      errors.phone = ["Informe um telefone válido com DDD (ex: (00) 90000-0000)."];
+    }
+    if (!isValidEmail(email)) {
+      errors.email = ["Informe um endereço de e-mail válido."];
+    }
+    const passwordCheck = newPasswordSchema.safeParse(password);
+    if (!passwordCheck.success) {
+      errors.password = [passwordCheck.error.issues[0]?.message ?? "Senha inválida."];
+    }
+    if (password !== confirmPassword) {
+      errors.confirmPassword = ["As senhas não coincidem."];
+    }
+    return errors;
   };
 
   const handleDocumentFileChange = (
@@ -145,15 +173,21 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
     setFieldErrors({});
     setFormError(null);
 
+    if (mode === "signup" && accountType === "PROFESSIONAL" && signupStep === 1) {
+      const stepOneErrors = validateStepOneFields();
+      if (Object.keys(stepOneErrors).length > 0) {
+        setFieldErrors(stepOneErrors);
+        return;
+      }
+      setSignupStep(2);
+      return;
+    }
+
     const clientErrors: Record<string, string[]> = {};
-    if (mode === "signup" && !isValidFullName(name)) {
-      clientErrors.name = ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."];
-    }
-    if (mode === "signup" && !isValidCPF(cpf)) {
-      clientErrors.cpf = ["Informe um CPF válido (11 dígitos)."];
-    }
-    if (mode === "signup" && !isValidPhoneBR(phone)) {
-      clientErrors.phone = ["Informe um telefone válido com DDD (ex: (00) 90000-0000)."];
+    if (mode === "signup") {
+      Object.assign(clientErrors, validateStepOneFields());
+    } else if (!isValidEmail(email)) {
+      clientErrors.email = ["Informe um endereço de e-mail válido."];
     }
     if (mode === "signup" && accountType === "PROFESSIONAL" && !isValidCrpCode(crpCode)) {
       clientErrors.crpCode = ["Informe um CRP válido no formato XX/NNNNN (ex.: 06/123456)."];
@@ -164,20 +198,20 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
     if (mode === "signup" && accountType === "PROFESSIONAL" && !identityDocumentDataUrl) {
       clientErrors.identityDocument = ["Anexe a foto ou PDF da sua Carteira de Identidade (RG ou CNH)."];
     }
-    if (!isValidEmail(email)) {
-      clientErrors.email = ["Informe um endereço de e-mail válido."];
-    }
-    if (mode === "signup") {
-      const passwordCheck = newPasswordSchema.safeParse(password);
-      if (!passwordCheck.success) {
-        clientErrors.password = [passwordCheck.error.issues[0]?.message ?? "Senha inválida."];
-      }
-      if (password !== confirmPassword) {
-        clientErrors.confirmPassword = ["As senhas não coincidem."];
-      }
-    }
     if (Object.keys(clientErrors).length > 0) {
       setFieldErrors(clientErrors);
+      if (
+        mode === "signup" &&
+        accountType === "PROFESSIONAL" &&
+        (clientErrors.name ||
+          clientErrors.cpf ||
+          clientErrors.phone ||
+          clientErrors.email ||
+          clientErrors.password ||
+          clientErrors.confirmPassword)
+      ) {
+        setSignupStep(1);
+      }
       return;
     }
 
@@ -214,8 +248,20 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
           identityDocumentName: accountType === "PROFESSIONAL" ? identityDocumentName : null,
         });
         if (!res.success) {
-          setFieldErrors(res.fieldErrors ?? {});
+          const nextErrors = res.fieldErrors ?? {};
+          setFieldErrors(nextErrors);
           setFormError(res.message);
+          if (
+            accountType === "PROFESSIONAL" &&
+            (nextErrors.name ||
+              nextErrors.cpf ||
+              nextErrors.phone ||
+              nextErrors.email ||
+              nextErrors.password ||
+              nextErrors.confirmPassword)
+          ) {
+            setSignupStep(1);
+          }
           return;
         }
         toast.success(res.message);
@@ -316,13 +362,41 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
         </Tabs>
 
         <div className="space-y-1">
-          <CardTitle className="text-2xl font-extrabold text-[#001B5E]">{mode === "signin" ? "Que bom ver você por aqui" : "Crie sua conta no Psiquia"}</CardTitle>
+          <CardTitle className="text-2xl font-extrabold text-[#001B5E]">
+            {mode === "signin"
+              ? "Que bom ver você por aqui"
+              : isProfessionalStepTwo
+                ? "Documentação profissional"
+                : "Crie sua conta no Psiquia"}
+          </CardTitle>
           <CardDescription>
             {mode === "signin"
               ? "Acesse suas consultas e documentos ou sua agenda clínica."
-              : "Escolha seu perfil de paciente ou psicólogo(a) e comece em segundos."}
+              : isProfessionalStepTwo
+                ? "Informe seu CRP e envie seus documentos para validação da conta de psicólogo(a)."
+                : "Escolha seu perfil de paciente ou psicólogo(a) e comece em segundos."}
           </CardDescription>
         </div>
+
+        {mode === "signup" && accountType === "PROFESSIONAL" && (
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#51607A]">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${
+                signupStep === 1 ? "bg-[#EBF3FF] text-[#005EFF]" : "bg-[#ECFDFB] text-[#0F766E]"
+              }`}
+            >
+              {signupStep === 2 ? <Check className="h-3.5 w-3.5" /> : "1."} Dados da conta
+            </span>
+            <span className="text-[#51607A]/50">→</span>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${
+                signupStep === 2 ? "bg-[#EBF3FF] text-[#005EFF]" : "bg-[#F5F8FD] text-[#51607A]"
+              }`}
+            >
+              2. CRP e documentos
+            </span>
+          </div>
+        )}
       </CardHeader>
 
       <CardContent className="space-y-5">
@@ -351,7 +425,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
           </div>
         )}
 
-        {googleEnabled && (
+        {googleEnabled && !isProfessionalStepTwo && (
           <>
             <Button
               type="button"
@@ -401,7 +475,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
           onSubmit={handleSubmit}
           className="space-y-4"
         >
-          {mode === "signup" && (
+          {mode === "signup" && !isProfessionalStepTwo && (
             <>
               <div className="space-y-1.5">
                 <Label>Tipo de conta</Label>
@@ -410,7 +484,13 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                     type="button"
                     onClick={() => {
                       setAccountType("PATIENT");
-                      setFieldErrors((prev) => ({ ...prev, crpCode: undefined }));
+                      setSignupStep(1);
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        crpCode: undefined,
+                        crpDocument: undefined,
+                        identityDocument: undefined,
+                      }));
                     }}
                     className={`flex flex-col items-start rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
                       accountType === "PATIENT"
@@ -523,195 +603,199 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                   )}
                 </div>
               </div>
-
-              {accountType === "PROFESSIONAL" && (
-                <>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="crpCode">Registro CRP *</Label>
-                    <div className="relative">
-                      <BadgeCheck className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#005EFF]" />
-                      <Input
-                        id="crpCode"
-                        type="text"
-                        placeholder="06/123456"
-                        value={crpCode}
-                        onChange={(e) => {
-                          const val = e.target.value.toUpperCase().slice(0, 16);
-                          setCrpCode(val);
-                          if (fieldErrors.crpCode && isValidCrpCode(val)) {
-                            setFieldErrors((prev) => ({ ...prev, crpCode: undefined }));
-                          }
-                        }}
-                        aria-invalid={Boolean(fieldErrors.crpCode?.[0])}
-                        className="pl-9 tabular-nums"
-                        required
-                      />
-                    </div>
-                    {fieldErrors.crpCode?.[0] && (
-                      <p className="text-xs font-medium text-[#C62828]">{fieldErrors.crpCode[0]}</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="signup-crp-doc">Foto ou PDF da Carteira do CRP *</Label>
-                    <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-[#DFE6F2] bg-[#F5F8FD]/70 px-3.5 py-2.5">
-                      <input
-                        ref={crpFileInputRef}
-                        id="signup-crp-doc"
-                        type="file"
-                        accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-                        onChange={(e) => handleDocumentFileChange(e, "crp")}
-                        className="hidden"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => crpFileInputRef.current?.click()}
-                        className="h-8 gap-1.5 rounded-lg border-[#DFE6F2] bg-white text-xs font-semibold text-[#0F1D3A]"
-                      >
-                        <FileUp className="h-3.5 w-3.5 text-[#005EFF]" />
-                        {crpDocumentName ? "Trocar arquivo" : "Anexar CRP"}
-                      </Button>
-                      <span className="min-w-0 flex-1 truncate text-xs text-[#51607A]">
-                        {crpDocumentName ? (
-                          <span className="inline-flex items-center gap-1 font-medium text-[#0F766E]">
-                            <FileCheck2 className="h-3.5 w-3.5 shrink-0" />
-                            {crpDocumentName}
-                          </span>
-                        ) : (
-                          "JPG, PNG, WebP ou PDF (máx. 2 MB)"
-                        )}
-                      </span>
-                    </div>
-                    {fieldErrors.crpDocument?.[0] && (
-                      <p className="text-xs font-medium text-[#C62828]">{fieldErrors.crpDocument[0]}</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="signup-id-doc">Foto ou PDF da Carteira de Identidade (RG ou CNH) *</Label>
-                    <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-[#DFE6F2] bg-[#F5F8FD]/70 px-3.5 py-2.5">
-                      <input
-                        ref={identityFileInputRef}
-                        id="signup-id-doc"
-                        type="file"
-                        accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-                        onChange={(e) => handleDocumentFileChange(e, "identity")}
-                        className="hidden"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => identityFileInputRef.current?.click()}
-                        className="h-8 gap-1.5 rounded-lg border-[#DFE6F2] bg-white text-xs font-semibold text-[#0F1D3A]"
-                      >
-                        <FileUp className="h-3.5 w-3.5 text-[#005EFF]" />
-                        {identityDocumentName ? "Trocar arquivo" : "Anexar RG/CNH"}
-                      </Button>
-                      <span className="min-w-0 flex-1 truncate text-xs text-[#51607A]">
-                        {identityDocumentName ? (
-                          <span className="inline-flex items-center gap-1 font-medium text-[#0F766E]">
-                            <FileCheck2 className="h-3.5 w-3.5 shrink-0" />
-                            {identityDocumentName}
-                          </span>
-                        ) : (
-                          "JPG, PNG, WebP ou PDF (máx. 2 MB)"
-                        )}
-                      </span>
-                    </div>
-                    {fieldErrors.identityDocument?.[0] && (
-                      <p className="text-xs font-medium text-[#C62828]">{fieldErrors.identityDocument[0]}</p>
-                    )}
-                  </div>
-                </>
-              )}
             </>
           )}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="email">E-mail</Label>
-            <div className="relative">
-              <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
-              <Input
-                id="email"
-                type="email"
-                placeholder="voce@exemplo.com.br"
-                value={email}
-                onChange={(e) => setEmail(masks.email(e.target.value))}
-                className="pl-9"
-                maxLength={120}
-                required
-              />
-            </div>
-            {fieldErrors.email?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.email[0]}</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="password">Senha</Label>
-              {mode === "signin" && (
-                <Link
-                  href="/recuperar-senha"
-                  className="text-xs font-semibold text-[#005EFF] hover:underline"
-                >
-                  Esqueceu a senha?
-                </Link>
-              )}
-            </div>
-            <div className="relative">
-              <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#51607A]/70" />
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                placeholder={mode === "signup" ? "Mínimo 8 caracteres, com maiúscula e número" : "••••••••"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="pl-9 pr-10"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                aria-pressed={showPassword}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#51607A] transition-colors hover:bg-[#EBF0F8]/70 hover:text-[#0F1D3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005EFF]/35 cursor-pointer"
-              >
-                {showPassword ? <EyeClosed className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-            {fieldErrors.password?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.password[0]}</p>}
-          </div>
-
-          {mode === "signup" && (
-            <div className="space-y-1.5">
-              <Label htmlFor="confirmPassword">Confirmar senha</Label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#51607A]/70" />
-                <Input
-                  id="confirmPassword"
-                  type={showConfirmPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  placeholder="••••••••"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="pl-9 pr-10"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword((prev) => !prev)}
-                  aria-label={showConfirmPassword ? "Ocultar confirmação de senha" : "Mostrar confirmação de senha"}
-                  aria-pressed={showConfirmPassword}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#51607A] transition-colors hover:bg-[#EBF0F8]/70 hover:text-[#0F1D3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005EFF]/35 cursor-pointer"
-                >
-                  {showConfirmPassword ? <EyeClosed className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+          {isProfessionalStepTwo && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="crpCode">Registro CRP *</Label>
+                <div className="relative">
+                  <BadgeCheck className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#005EFF]" />
+                  <Input
+                    id="crpCode"
+                    type="text"
+                    placeholder="06/123456"
+                    value={crpCode}
+                    onChange={(e) => {
+                      const val = e.target.value.toUpperCase().slice(0, 16);
+                      setCrpCode(val);
+                      if (fieldErrors.crpCode && isValidCrpCode(val)) {
+                        setFieldErrors((prev) => ({ ...prev, crpCode: undefined }));
+                      }
+                    }}
+                    aria-invalid={Boolean(fieldErrors.crpCode?.[0])}
+                    className="pl-9 tabular-nums"
+                    required
+                  />
+                </div>
+                {fieldErrors.crpCode?.[0] && (
+                  <p className="text-xs font-medium text-[#C62828]">{fieldErrors.crpCode[0]}</p>
+                )}
               </div>
-              {fieldErrors.confirmPassword?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.confirmPassword[0]}</p>}
-            </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="signup-crp-doc">Foto ou PDF da Carteira do CRP *</Label>
+                <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-[#DFE6F2] bg-[#F5F8FD]/70 px-3.5 py-2.5">
+                  <input
+                    ref={crpFileInputRef}
+                    id="signup-crp-doc"
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                    onChange={(e) => handleDocumentFileChange(e, "crp")}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => crpFileInputRef.current?.click()}
+                    className="h-8 gap-1.5 rounded-lg border-[#DFE6F2] bg-white text-xs font-semibold text-[#0F1D3A]"
+                  >
+                    <FileUp className="h-3.5 w-3.5 text-[#005EFF]" />
+                    {crpDocumentName ? "Trocar arquivo" : "Anexar CRP"}
+                  </Button>
+                  <span className="min-w-0 flex-1 truncate text-xs text-[#51607A]">
+                    {crpDocumentName ? (
+                      <span className="inline-flex items-center gap-1 font-medium text-[#0F766E]">
+                        <FileCheck2 className="h-3.5 w-3.5 shrink-0" />
+                        {crpDocumentName}
+                      </span>
+                    ) : (
+                      "JPG, PNG, WebP ou PDF (máx. 2 MB)"
+                    )}
+                  </span>
+                </div>
+                {fieldErrors.crpDocument?.[0] && (
+                  <p className="text-xs font-medium text-[#C62828]">{fieldErrors.crpDocument[0]}</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="signup-id-doc">Foto ou PDF da Carteira de Identidade (RG ou CNH) *</Label>
+                <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-dashed border-[#DFE6F2] bg-[#F5F8FD]/70 px-3.5 py-2.5">
+                  <input
+                    ref={identityFileInputRef}
+                    id="signup-id-doc"
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                    onChange={(e) => handleDocumentFileChange(e, "identity")}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => identityFileInputRef.current?.click()}
+                    className="h-8 gap-1.5 rounded-lg border-[#DFE6F2] bg-white text-xs font-semibold text-[#0F1D3A]"
+                  >
+                    <FileUp className="h-3.5 w-3.5 text-[#005EFF]" />
+                    {identityDocumentName ? "Trocar arquivo" : "Anexar RG/CNH"}
+                  </Button>
+                  <span className="min-w-0 flex-1 truncate text-xs text-[#51607A]">
+                    {identityDocumentName ? (
+                      <span className="inline-flex items-center gap-1 font-medium text-[#0F766E]">
+                        <FileCheck2 className="h-3.5 w-3.5 shrink-0" />
+                        {identityDocumentName}
+                      </span>
+                    ) : (
+                      "JPG, PNG, WebP ou PDF (máx. 2 MB)"
+                    )}
+                  </span>
+                </div>
+                {fieldErrors.identityDocument?.[0] && (
+                  <p className="text-xs font-medium text-[#C62828]">{fieldErrors.identityDocument[0]}</p>
+                )}
+              </div>
+            </>
+          )}
+
+          {!isProfessionalStepTwo && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="email">E-mail</Label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#282828]/45" />
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="voce@exemplo.com.br"
+                    value={email}
+                    onChange={(e) => setEmail(masks.email(e.target.value))}
+                    className="pl-9"
+                    maxLength={120}
+                    required
+                  />
+                </div>
+                {fieldErrors.email?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.email[0]}</p>}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password">Senha</Label>
+                  {mode === "signin" && (
+                    <Link
+                      href="/recuperar-senha"
+                      className="text-xs font-semibold text-[#005EFF] hover:underline"
+                    >
+                      Esqueceu a senha?
+                    </Link>
+                  )}
+                </div>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#51607A]/70" />
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                    placeholder={mode === "signup" ? "Mínimo 8 caracteres, com maiúscula e número" : "••••••••"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="pl-9 pr-10"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                    aria-pressed={showPassword}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#51607A] transition-colors hover:bg-[#EBF0F8]/70 hover:text-[#0F1D3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005EFF]/35 cursor-pointer"
+                  >
+                    {showPassword ? <EyeClosed className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {fieldErrors.password?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.password[0]}</p>}
+              </div>
+
+              {mode === "signup" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="confirmPassword">Confirmar senha</Label>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#51607A]/70" />
+                    <Input
+                      id="confirmPassword"
+                      type={showConfirmPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder="••••••••"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="pl-9 pr-10"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      aria-label={showConfirmPassword ? "Ocultar confirmação de senha" : "Mostrar confirmação de senha"}
+                      aria-pressed={showConfirmPassword}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[#51607A] transition-colors hover:bg-[#EBF0F8]/70 hover:text-[#0F1D3A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005EFF]/35 cursor-pointer"
+                    >
+                      {showConfirmPassword ? <EyeClosed className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {fieldErrors.confirmPassword?.[0] && <p className="text-xs font-medium text-[#C62828]">{fieldErrors.confirmPassword[0]}</p>}
+                </div>
+              )}
+            </>
           )}
 
           {pendingVerifyEmail && (
@@ -783,22 +867,60 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
             </div>
           )}
 
-          <Button
-            type="submit"
-            disabled={isPending}
-            className="h-11 w-full rounded-xl text-sm font-bold"
-          >
-            {isPending ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {mode === "signin" ? "Entrando..." : "Criando conta..."}
-              </>
-            ) : mode === "signin" ? (
-              "Entrar na minha conta"
-            ) : (
-              "Criar conta gratuita"
-            )}
-          </Button>
+          {isProfessionalStepTwo ? (
+            <div className="flex gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isPending}
+                onClick={() => {
+                  setFieldErrors({});
+                  setFormError(null);
+                  setSignupStep(1);
+                }}
+                className="h-11 rounded-xl px-4 text-sm font-semibold"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Voltar
+              </Button>
+              <Button
+                type="submit"
+                disabled={isPending}
+                className="h-11 flex-1 rounded-xl text-sm font-bold"
+              >
+                {isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Criando conta...
+                  </>
+                ) : (
+                  "Criar conta gratuita"
+                )}
+              </Button>
+            </div>
+          ) : (
+            <Button
+              type="submit"
+              disabled={isPending}
+              className="h-11 w-full rounded-xl text-sm font-bold"
+            >
+              {isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {mode === "signin" ? "Entrando..." : "Criando conta..."}
+                </>
+              ) : mode === "signin" ? (
+                "Entrar na minha conta"
+              ) : accountType === "PROFESSIONAL" ? (
+                <>
+                  Continuar para documentos
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              ) : (
+                "Criar conta gratuita"
+              )}
+            </Button>
+          )}
 
           <p className="pt-1 text-center text-[11px] leading-relaxed text-[#282828]/60">
             {mode === "signup" ? "Ao criar sua conta, você concorda com nossos " : "Ao continuar, você concorda com nossos "}
