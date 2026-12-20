@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 20/12/2026 02:01 | `fix`   | `billing`      | QA-05: propagação de erro HTTP 500 e idempotência no estorno automático do webhook Stripe quando o hold já expirou          | Concluído |
 | 20/12/2026 01:27 | `fix`   | `booking`      | QA-04: apuração da comissão da Vitrine no servidor, exigência de aceite e Stripe Connect ativo e `directoryListedAt` imutável | Concluído |
 | 19/12/2026 23:02 | `fix`   | `appointments` | QA-03: limite do plano gratuito em séries recorrentes restrito exclusivamente a contas Free                                   | Concluído |
 | 19/12/2026 22:54 | `fix`   | `auth`         | QA-02: ativação de psicólogo exige Carteira CRP e RG/CNH, grava `SUBMITTED` e restringe painel e PDFs a CRP `VERIFIED`        | Concluído |
@@ -45,6 +46,15 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-20 02:01 UTC-3] QA-05: propagação de erro e idempotência no estorno automático do webhook Stripe (`fix` · `billing`)
+
+- **O quê:** QA-05 — O estorno automático do webhook do Stripe para pagamentos recebidos após a expiração do hold passa a propagar falhas como HTTP `500` (com mensagem genérica e logs saneados) para permitir reenvio automático pela Stripe, preservando a idempotência do reembolso e sem marcar agendamentos como pagos ou confirmados.
+- **Quando:** 20/12/2026 às 02:01 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/app/api/stripe/webhook/route.ts` _(alterado)_ — falhas em `stripe.refunds.create` no ramo de hold ausente sobem para o tratamento externo (`500` sem dados sensíveis), mantendo a `idempotencyKey` derivada da sessão, tratando `charge_already_refunded` de forma idempotente (`200`) e removendo identificadores da Stripe do log de aviso.
+  - `src/lib/__tests__/qa05-stripe-autorefund.test.ts` _(criado)_ — adicionados 6 testes unitários executando a rota real com assinatura válida e inválida, falha transitória com retry, duplicidade de eventos, ausência de vazamento em resposta/logs e casos de contorno.
+- **Resultado:** `Concluído` — `+6` testes novos; `npm run typecheck` (0 erros) e `npm test` OK (`253/253` testes passando, 0 falhas).
 
 ### [2026-12-20 01:27 UTC-3] QA-04: apuração de comissão da Vitrine no servidor e regras de listagem (`fix` · `booking`)
 

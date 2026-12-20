@@ -156,13 +156,10 @@ export async function POST(request: Request) {
           });
 
           if (txResult.status === "missing") {
-            console.error("[stripeWebhook] Paid marketplace checkout arrived after hold deletion; issuing auto-refund", {
-              appointmentId,
-              sessionId: session.id,
-            });
+            console.error("[stripeWebhook] Paid marketplace checkout arrived after hold deletion; issuing auto-refund");
             if (paymentIntentId) {
-              await stripe.refunds
-                .create(
+              try {
+                await stripe.refunds.create(
                   {
                     payment_intent: paymentIntentId,
                     reason: "requested_by_customer",
@@ -170,8 +167,16 @@ export async function POST(request: Request) {
                     reverse_transfer: true,
                   },
                   { idempotencyKey: `psiquia-expired-refund-${session.id}` },
-                )
-                .catch((err) => logSafeError("stripeWebhook.autoRefundMissingAppt", err));
+                );
+              } catch (err) {
+                const stripeCode =
+                  typeof err === "object" && err !== null && "code" in err
+                    ? (err as { code?: unknown }).code
+                    : undefined;
+                if (stripeCode !== "charge_already_refunded") {
+                  throw err;
+                }
+              }
             }
           } else if (txResult.status === "confirmed" && txResult.confirmed && professionalUserId) {
             await pushAppointmentToGoogleCalendar(professionalUserId, txResult.confirmed).catch((err) => {
