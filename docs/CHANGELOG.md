@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 20/12/2026 20:41 | `fix`   | `appointments` | QA-07c: bloqueio de exclusão, edição e alteração de status em agendamentos com reserva de pagamento online ativa | Concluído |
 | 20/12/2026 17:16 | `fix`   | `stripe`       | QA-07: validação de sessão e titularidade em `checkout.session.expired` e preservação da comissão e do agendamento em `charge.refunded` | Concluído |
 | 20/12/2026 16:36 | `fix`   | `build`        | QA-18: desabilitação do ESLint durante `next build` em `next.config.ts`, mantendo `npm run typecheck` ativo e lint real como limitação conhecida | Concluído |
 | 20/12/2026 16:28 | `fix`   | `db`           | QA-17: constraint opcional de exclusão de horários em `prisma/rls-lockdown.sql` com `tsrange` em UTC, comandos simples e consulta de verificação | Concluído |
@@ -56,6 +57,17 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-20 20:41 UTC-3] QA-07c: bloqueio de alterações em reservas de pagamento online ativas (`fix` · `appointments`)
+
+- **O quê:** QA-07c — Um agendamento aguardando pagamento online não pode ser excluído, editado nem ter o status alterado enquanto a reserva estiver ativa.
+- **Quando:** 20/12/2026 às 20:41 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/lib/payment-holds.ts` _(alterado)_ — adicionados o helper `isActivePaymentHold` e a mensagem padrão `ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE`.
+  - `src/actions/appointments.ts` _(alterado)_ — aplicada a guarda `isActivePaymentHold` em `updateAppointmentAction`, `toggleAppointmentPaidAction` e `deleteAppointmentAction` (incluindo verificação de todos os alvos em `scope === "future"`).
+  - `src/actions/integrations.ts` _(alterado)_ — aplicada a guarda `isActivePaymentHold` em `updateAppointmentConfirmationStatusAction`.
+  - `src/lib/__tests__/qa07c-awaiting-payment-hold-guard.test.ts` _(criado)_ — 11 testes automatizados cobrindo bloqueio em hold ativo e preservação do comportamento atual em hold expirado, agendamento `CONFIRMED` pago e outra conta.
+- **Resultado:** `Concluído` — `+11` testes novos (297 passando, 0 falhando); `npm run typecheck` com zero erros.
 
 ### [2026-12-20 17:16 UTC-3] QA-07: validação de sessões expiradas e preservação de comissão em reembolsos (`fix` · `stripe`)
 

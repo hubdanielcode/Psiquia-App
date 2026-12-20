@@ -20,6 +20,7 @@ import { dispatchDueWhatsAppReminders, type ReminderDispatchSummary } from "@/li
 import { whatsappErrorText } from "@/lib/whatsapp-errors";
 import { googleCalendarSettingsSchema, isGoogleCalendarOAuthConfigured } from "@/lib/google-calendar";
 import { syncGoogleCalendarTwoWay, type GoogleTwoWaySyncSummary } from "@/lib/google-calendar-sync";
+import { ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE, isActivePaymentHold } from "@/lib/payment-holds";
 import type { ActionResult } from "@/actions/auth";
 
 export interface WhatsAppLogDTO {
@@ -467,6 +468,10 @@ export async function updateAppointmentConfirmationStatusAction(
     });
     if (!existing) {
       return { success: false, message: "Agendamento não encontrado." };
+    }
+
+    if (isActivePaymentHold(existing)) {
+      return { success: false, message: ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE };
     }
 
     await prisma.appointment.update({

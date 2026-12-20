@@ -26,7 +26,11 @@ import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { calculateLeadCommissionCents } from "@/lib/directory-utils";
 import { normalizeBrazilWhatsAppPhone } from "@/lib/assistant-utils";
 import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
-import { releaseExpiredPaymentHoldsInTx } from "@/lib/payment-holds";
+import {
+  ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE,
+  isActivePaymentHold,
+  releaseExpiredPaymentHoldsInTx,
+} from "@/lib/payment-holds";
 import type { ActionResult } from "@/actions/auth";
 
 const CONFLICT_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -778,6 +782,10 @@ export async function updateAppointmentAction(
       return { success: false, message: "Agendamento não encontrado." };
     }
 
+    if (isActivePaymentHold(existing)) {
+      return { success: false, message: ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE };
+    }
+
     const effectiveDuration =
       input.durationMinutes !== undefined ? parsed.data.durationMinutes : existing.durationMinutes;
     const slotChanged = parsed.data.date.getTime() !== existing.date.getTime() || effectiveDuration !== existing.durationMinutes;
@@ -917,6 +925,10 @@ export async function toggleAppointmentPaidAction(id: string, isPaid: boolean): 
       return { success: false, message: "Agendamento não encontrado." };
     }
 
+    if (isActivePaymentHold(existing)) {
+      return { success: false, message: ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE };
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       const row = await tx.appointment.update({
         where: { id: existing.id },
@@ -965,6 +977,10 @@ export async function deleteAppointmentAction(id: string, scope: "single" | "fut
       return { success: false, message: "Agendamento não encontrado." };
     }
 
+    if (isActivePaymentHold(existing)) {
+      return { success: false, message: ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE };
+    }
+
     if (scope === "future" && existing.seriesId) {
       const targets = await prisma.appointment.findMany({
         where: {
@@ -972,8 +988,17 @@ export async function deleteAppointmentAction(id: string, scope: "single" | "fut
           seriesId: existing.seriesId,
           date: { gte: existing.date },
         },
-        select: { id: true, googleEventId: true },
+        select: {
+          id: true,
+          googleEventId: true,
+          confirmationStatus: true,
+          isPaid: true,
+          paymentHoldExpiresAt: true,
+        },
       });
+      if (targets.some((t) => isActivePaymentHold(t))) {
+        return { success: false, message: ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE };
+      }
       const deletedIds = targets.map((t) => t.id);
 
       await prisma.$transaction(async (tx) => {
