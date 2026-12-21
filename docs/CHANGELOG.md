@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 21/12/2026 16:36 | `fix`   | `pix`             | QA-13: validação de formato de chaves Pix e confirmação inline antes de salvar em `/fiscal` | Concluído |
 | 21/12/2026 16:13 | `fix`   | `tests`           | Isolamento central dos testes contra leitura de `.env` e chamadas reais à API do Gemini | Concluído |
 | 21/12/2026 03:50 | `fix`   | `vitrine`         | QA-12: a Vitrine mostra a comissão do plano atual, registra o aceite e não promete mais taxa zero no link direto | Concluído |
 | 21/12/2026 03:05 | `fix`   | `documents`       | QA-11: um documento com erro não esconde mais os outros documentos do paciente | Concluído |
@@ -65,6 +66,16 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-21 16:36 UTC-3] QA-13: validação de formato de chaves Pix e confirmação inline em `/fiscal` (`fix` · `pix`)
+
+- **O quê:** QA-13: validação de formato para todos os tipos de chave Pix (CNPJ numérico e alfanumérico Módulo 11, CPF, telefone, e-mail e chave aleatória) e etapa de confirmação inline antes de gravar nova chave ou alteração em `/fiscal`, mantendo `generatePixBrCode` inalterado.
+- **Quando:** 21/12/2026 às 16:36 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/lib/pix-brcode.ts` _(alterado)_ — adicionadas `isValidCNPJ` (Módulo 11 com `ASCII - 48`, IN RFB nº 2.229/2024), `detectPixKeyType` e `getPixKeyConfirmationPreview`; endurecidas `isValidPixKey` e `normalizePixKey` para CNPJ numérico/alfanumérico (maiúsculas sem máscara), CPF (sem letras misturadas e mantendo recusa a dígitos repetidos), telefone (máscara aceita, celular brasileiro obrigatório para `+55` e E.164 para outros países), e-mail (ASCII estrito preservando `+`, `_` e `-`) e chave aleatória (recusa UUID zerado e usa regex completa de UUID em `normalizePixKey`).
+  - `src/components/tax/tax-workspace.tsx` _(alterado)_ — validação client-side com erro inline em `#pix-key`, bloco inline de confirmação exibindo tipo detectado, chave normalizada, aviso de não verificação bancária e botões `"Confirmar"`/`"Corrigir"` apenas quando a chave é cadastrada ou alterada, e sincronização do campo `pixKey` com o valor normalizado salvo.
+  - `src/lib/__tests__/qa13-pix-cnpj-validation.test.ts` e `src/lib/__tests__/qa13-fiscal-pix-confirmation.test.ts` _(criados)_ — 9 testes cobrindo validação de formato/normalização de todos os tipos de chave, fluxo de confirmação e salvamento em `updateBookingAndFiscalProfileAction` com banco simulado.
+- **Resultado:** `Concluído` — `+9` testes novos (364 passando, 0 falhando); `npm run typecheck` com zero erros. **Observação:** a tela `/fiscal` ainda não foi conferida no navegador.
 
 ### [2026-12-21 16:13 UTC-3] Isolamento central dos testes contra `.env` e chamadas reais ao Gemini (`fix` · `tests`)
 

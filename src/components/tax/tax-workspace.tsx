@@ -37,6 +37,11 @@ import { masks } from "@/lib/masks";
 import { buildReceitaSaudeCsv } from "@/lib/tax-utils";
 import { formatDateDDMMYY, formatHourUTC3, getUTC3Parts } from "@/lib/date-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import {
+  getPixKeyConfirmationPreview,
+  isValidPixKey,
+  type PixKeyConfirmationPreview,
+} from "@/lib/pix-brcode";
 
 interface FiscalWorkspaceProps {
   data: FiscalPageDataDTO;
@@ -55,6 +60,9 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
   const [pixKey, setPixKey] = React.useState(data.profile.pixKey ?? "");
   const [pixReceiverName, setPixReceiverName] = React.useState(data.profile.pixReceiverName ?? data.profile.clinicName ?? data.userName);
   const [pixCity, setPixCity] = React.useState(data.profile.pixCity ?? "");
+  const [pendingPixConfirmation, setPendingPixConfirmation] = React.useState<PixKeyConfirmationPreview | null>(null);
+  const [pixKeyError, setPixKeyError] = React.useState<string | null>(null);
+  const pixKeyInputRef = React.useRef<HTMLInputElement | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [copiedLink, setCopiedLink] = React.useState(false);
 
@@ -91,6 +99,47 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
     return `/agendar/${profile.bookingSlug}`;
   }, [profile.bookingSlug]);
 
+  const executeSaveProfile = async (parsedPriceCents: number | null) => {
+    setSaving(true);
+    try {
+      const res = await updateBookingAndFiscalProfileAction({
+        bookingEnabled,
+        bookingSlug: bookingSlug.trim() || null,
+        clinicName: clinicName.trim() || null,
+        professionalTitle: professionalTitle.trim() || null,
+        professionalRegistry: professionalRegistry.trim() || null,
+        professionalCpf: professionalCpf.trim() || null,
+        defaultBookingPriceCents: parsedPriceCents,
+        bookingDescription: bookingDescription.trim() || null,
+        pixKey: pixKey.trim() || null,
+        pixReceiverName: pixReceiverName.trim() || null,
+        pixCity: pixCity.trim() || null,
+      });
+
+      if (!res.success || !res.data) {
+        if (res.fieldErrors?.pixKey?.[0]) {
+          setPixKeyError(res.fieldErrors.pixKey[0]);
+        }
+        toast.error(res.message);
+        return;
+      }
+
+      toast.success(res.message);
+      setProfile(res.data);
+      setBookingSlug(res.data.bookingSlug ?? "");
+      setBookingEnabled(res.data.bookingEnabled);
+      setPixKey(res.data.pixKey ?? "");
+      setPixReceiverName(res.data.pixReceiverName ?? res.data.clinicName ?? data.userName);
+      setPixCity(res.data.pixCity ?? "");
+      setPendingPixConfirmation(null);
+      setPixKeyError(null);
+    } catch (error) {
+      toast.error(getFriendlyErrorMessage(error, "Não foi possível salvar agora."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsedPrice = parseBRLInputToCents(bookingPriceInput);
@@ -110,37 +159,37 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
       toast.error("CPF do profissional inválido. Confira os 11 dígitos.");
       return;
     }
-
-    setSaving(true);
-    try {
-      const res = await updateBookingAndFiscalProfileAction({
-        bookingEnabled,
-        bookingSlug: bookingSlug.trim() || null,
-        clinicName: clinicName.trim() || null,
-        professionalTitle: professionalTitle.trim() || null,
-        professionalRegistry: professionalRegistry.trim() || null,
-        professionalCpf: professionalCpf.trim() || null,
-        defaultBookingPriceCents: parsedPrice.cents,
-        bookingDescription: bookingDescription.trim() || null,
-        pixKey: pixKey.trim() || null,
-        pixReceiverName: pixReceiverName.trim() || null,
-        pixCity: pixCity.trim() || null,
-      });
-
-      if (!res.success || !res.data) {
-        toast.error(res.message);
-        return;
-      }
-
-      toast.success(res.message);
-      setProfile(res.data);
-      setBookingSlug(res.data.bookingSlug ?? "");
-      setBookingEnabled(res.data.bookingEnabled);
-    } catch (error) {
-      toast.error(getFriendlyErrorMessage(error, "Não foi possível salvar agora."));
-    } finally {
-      setSaving(false);
+    if (pixKey.trim().length > 0 && !isValidPixKey(pixKey)) {
+      const msg = "Informe uma chave Pix válida (CPF, CNPJ, e-mail, telefone +55... ou chave aleatória).";
+      setPixKeyError(msg);
+      setPendingPixConfirmation(null);
+      toast.error(msg);
+      return;
     }
+
+    setPixKeyError(null);
+    const confirmation = getPixKeyConfirmationPreview(pixKey, profile.pixKey);
+    if (confirmation) {
+      setPendingPixConfirmation(confirmation);
+      return;
+    }
+
+    await executeSaveProfile(parsedPrice.cents);
+  };
+
+  const handlePixKeyChange = (value: string) => {
+    setPixKey(value);
+    if (pendingPixConfirmation) setPendingPixConfirmation(null);
+    if (pixKeyError) setPixKeyError(null);
+  };
+
+  const handleConfirmPixAndSave = async () => {
+    const parsedPrice = parseBRLInputToCents(bookingPriceInput);
+    if (!parsedPrice.valid) {
+      toast.error("Informe um valor de consulta válido em reais (ex: 200,00).");
+      return;
+    }
+    await executeSaveProfile(parsedPrice.cents);
   };
 
   const handleCopyBookingLink = async () => {
@@ -406,14 +455,79 @@ export function FiscalWorkspace({ data }: FiscalWorkspaceProps) {
                   <div className="space-y-1.5">
                     <Label htmlFor="pix-key">Chave Pix (CPF, CNPJ, e-mail, +55... ou aleatória)</Label>
                     <Input
+                      ref={pixKeyInputRef}
                       id="pix-key"
-                      value={pixKey}
-                      onChange={(e) => setPixKey(e.target.value)}
-                      placeholder="ex: dra.camila@clinica.com ou +5500900000000"
-                      maxLength={77}
                       className="discreet-blur"
+                      value={pixKey}
+                      onChange={(e) => handlePixKeyChange(e.target.value)}
+                      placeholder="ex: 12.ABC.345/01DE-35, +55 (11) 99999-8888 ou dra.camila@clinica.com"
+                      maxLength={77}
+                      aria-invalid={Boolean(pixKeyError)}
                     />
+                    {pixKeyError && (
+                      <p role="alert" className="text-xs font-medium text-rose-600">
+                        {pixKeyError}
+                      </p>
+                    )}
                   </div>
+                  {pendingPixConfirmation && (
+                    <div
+                      role="region"
+                      aria-live="polite"
+                      className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 space-y-2.5 text-xs text-amber-950"
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                        <div className="space-y-1">
+                          <p className="font-bold">Confirme a chave Pix antes de salvar</p>
+                          <p>
+                            Tipo detectado:{" "}
+                            <span className="font-semibold">{pendingPixConfirmation.type}</span>
+                          </p>
+                          <p>
+                            Chave como será gravada:{" "}
+                            <code className="discreet-blur rounded bg-white/80 px-1.5 py-0.5 font-mono font-semibold text-amber-950 break-all">
+                              {pendingPixConfirmation.normalizedKey}
+                            </code>
+                          </p>
+                          <p className="text-amber-900/90">
+                            Confira com atenção antes de confirmar. O Psiquia não verifica no banco se esta chave Pix existe ou a quem ela pertence.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={saving}
+                          onClick={handleConfirmPixAndSave}
+                          className="rounded-lg font-bold"
+                        >
+                          {saving ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              Salvando...
+                            </>
+                          ) : (
+                            "Confirmar"
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={saving}
+                          onClick={() => {
+                            setPendingPixConfirmation(null);
+                            pixKeyInputRef.current?.focus();
+                          }}
+                          className="rounded-lg bg-white font-semibold"
+                        >
+                          Corrigir
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="pix-receiver">Nome do recebedor (BR Code)</Label>
