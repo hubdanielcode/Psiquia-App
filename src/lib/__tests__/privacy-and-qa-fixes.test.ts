@@ -51,10 +51,10 @@ test("Modo Discreto covers sensitive fiscal, Pix, CRP, profile, marketing, and W
 test("CRP submission persists to DB before AI pre-check and revalidates /admin", () => {
   const directory = readRepoFile("src/actions/directory.ts");
   const upsertIdx = directory.indexOf("prisma.clinicScheduleConfig.upsert");
-  const aiCheckIdx = directory.indexOf("runCrpDocumentAiPreCheck(");
+  const aiCheckIdx = directory.indexOf("runDualCrpDocumentAiCheck(");
 
   assert.ok(upsertIdx !== -1, "Expected prisma.clinicScheduleConfig.upsert in directory.ts");
-  assert.ok(aiCheckIdx !== -1, "Expected runCrpDocumentAiPreCheck in directory.ts");
+  assert.ok(aiCheckIdx !== -1, "Expected runDualCrpDocumentAiCheck in directory.ts");
   assert.ok(
     upsertIdx < aiCheckIdx,
     "CRP document must be persisted before running AI pre-check so serverless timeouts cannot drop submissions",

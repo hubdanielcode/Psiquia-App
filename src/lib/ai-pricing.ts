@@ -7,7 +7,7 @@
 
 export const DEFAULT_USD_TO_BRL_RATE = 5.8;
 
-export type AiFeatureKey = "COPILOT" | "COPILOT_VOICE" | "CRP_CHECK";
+export type AiFeatureKey = "COPILOT" | "COPILOT_VOICE" | "CRP_CHECK" | "CRP_CHECK_CLAUDE";
 
 export interface GeminiModelRate {
   /** USD per 1,000,000 input tokens */
@@ -54,6 +54,21 @@ export const GEMINI_MODEL_RATES: Record<string, GeminiModelRate> = {
     outputUsdPer1M: 0.4,
     cachedUsdPer1M: 0.025,
     label: "Gemini 2.5 Flash-Lite",
+  },
+  // ESTIMATIVA NÃO CONFIRMADA: valores abaixo não foram lidos diretamente na página oficial
+  // de preços da Anthropic nesta sessão; confirme em https://docs.anthropic.com/en/docs/about-claude/pricing
+  // (e https://www.anthropic.com/pricing) antes de usar para apuração financeira exata.
+  "claude-haiku-5-5": {
+    inputUsdPer1M: 0.1,
+    outputUsdPer1M: 0.5,
+    cachedUsdPer1M: 0.01,
+    label: "Claude Haiku 5.5 (estimativa)",
+  },
+  "claude-sonnet-5-5": {
+    inputUsdPer1M: 2.0,
+    outputUsdPer1M: 10.0,
+    cachedUsdPer1M: 0.2,
+    label: "Claude Sonnet 5.5 (estimativa)",
   },
 };
 
@@ -187,7 +202,9 @@ export function formatAiFeatureLabel(feature: string): string {
     case "COPILOT_VOICE":
       return "Copiloto IA (Voz)";
     case "CRP_CHECK":
-      return "Pré-análise CRP";
+      return "Pré-análise CRP (IA 1)";
+    case "CRP_CHECK_CLAUDE":
+      return "Perícia CRP (IA 2 - Claude)";
     default:
       return feature;
   }

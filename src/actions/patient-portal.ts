@@ -9,7 +9,7 @@ import {
   formatCrpRegistryLabel,
   validateProfessionalIdentityDocuments,
 } from "@/lib/crp-validation";
-import { runCrpDocumentAiPreCheck } from "@/lib/crp-ai-check";
+import { runDualCrpDocumentAiCheck } from "@/lib/crp-ai-check";
 import { professionalRegistrationSchema } from "@/lib/validations";
 import type { ClinicalDocumentType } from "@/lib/clinical-documents";
 import type { AppointmentReviewDTO } from "@/lib/reviews";
@@ -299,7 +299,16 @@ export async function activateProfessionalAccountAction(input: {
           crpVerificationStatus: "SUBMITTED",
           crpRejectionReason: null,
           crpAiCheckStatus: "SKIPPED",
-          crpAiCheckSummary: "Pré-análise por IA em processamento ou aguardando revisão manual.",
+          crpAiCheckSummary: "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução.",
+          crpAiCheck1Model: null,
+          crpAiCheck2Status: "SKIPPED",
+          crpAiCheck2Summary: "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução.",
+          crpAiCheck2Model: null,
+          crpAiConsensusStatus: "PENDING",
+          cfpCheckStatus: null,
+          cfpNameMatches: null,
+          cfpCheckedAt: null,
+          cfpCheckedByUserId: null,
           crpSubmittedAt: submittedAt,
           crpVerifiedAt: null,
           directoryListed: false,
@@ -317,7 +326,16 @@ export async function activateProfessionalAccountAction(input: {
           crpVerificationStatus: "SUBMITTED",
           crpRejectionReason: null,
           crpAiCheckStatus: "SKIPPED",
-          crpAiCheckSummary: "Pré-análise por IA em processamento ou aguardando revisão manual.",
+          crpAiCheckSummary: "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução.",
+          crpAiCheck1Model: null,
+          crpAiCheck2Status: "SKIPPED",
+          crpAiCheck2Summary: "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução.",
+          crpAiCheck2Model: null,
+          crpAiConsensusStatus: "PENDING",
+          cfpCheckStatus: null,
+          cfpNameMatches: null,
+          cfpCheckedAt: null,
+          cfpCheckedByUserId: null,
           crpSubmittedAt: submittedAt,
           crpVerifiedAt: null,
           directoryListed: false,
@@ -329,24 +347,38 @@ export async function activateProfessionalAccountAction(input: {
     if (savedConfig?.id) {
       let aiTimeoutId: ReturnType<typeof setTimeout> | undefined;
       try {
-        const aiCheck = await Promise.race([
-          runCrpDocumentAiPreCheck({
+        const dualCheck = await Promise.race([
+          runDualCrpDocumentAiCheck({
             userId,
-            documentDataUrl: docsCheck.crpDocumentData,
-            mimeType: docsCheck.crpDocumentMimeType,
+            crpDocumentDataUrl: docsCheck.crpDocumentData,
+            crpMimeType: docsCheck.crpDocumentMimeType,
+            identityDocumentDataUrl: docsCheck.identityDocumentData,
+            identityMimeType: docsCheck.identityDocumentMimeType,
             submittedCrpCode: normalizedCrp,
             accountName: updatedUser?.name ?? null,
           }),
           new Promise<null>((resolve) => {
-            aiTimeoutId = setTimeout(() => resolve(null), 12_000);
+            aiTimeoutId = setTimeout(() => resolve(null), 25_000);
           }),
         ]);
-        if (aiCheck) {
+        if (dualCheck) {
           await prisma.clinicScheduleConfig.update({
             where: { id: savedConfig.id },
             data: {
-              crpAiCheckStatus: aiCheck.status,
-              crpAiCheckSummary: aiCheck.summary,
+              crpAiCheckStatus: dualCheck.ai1.status,
+              crpAiCheckSummary: dualCheck.ai1.summary,
+              crpAiCheck1Model: dualCheck.ai1.model ?? null,
+              crpAiCheck2Status: dualCheck.ai2.status,
+              crpAiCheck2Summary: dualCheck.ai2.summary,
+              crpAiCheck2Model: dualCheck.ai2.model ?? null,
+              crpAiConsensusStatus: dualCheck.consensus,
+            },
+          });
+        } else {
+          await prisma.clinicScheduleConfig.update({
+            where: { id: savedConfig.id },
+            data: {
+              crpAiConsensusStatus: "FAILED",
             },
           });
         }

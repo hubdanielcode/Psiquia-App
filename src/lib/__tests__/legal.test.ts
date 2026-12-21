@@ -43,7 +43,8 @@ test("lists all required subprocessors with HTTPS privacy links including Gemini
   assert.ok(names.some((n) => n.includes("supabase")));
   assert.ok(names.some((n) => n.includes("stripe")));
   assert.ok(names.some((n) => n.includes("google") && n.includes("gemini")));
-  assert.equal(LEGAL_SUBPROCESSORS.length, 4);
+  assert.ok(names.some((n) => n.includes("anthropic") && n.includes("claude")));
+  assert.equal(LEGAL_SUBPROCESSORS.length, 5);
 
   for (const sub of LEGAL_SUBPROCESSORS) {
     assert.ok(sub.role.trim().length > 0);

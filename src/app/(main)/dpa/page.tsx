@@ -173,7 +173,9 @@ export default function DataProcessingAgreementPage() {
 
         <p>
           Eventuais transferências internacionais realizadas por esses suboperadores observam o Art. 33 da LGPD e cláusulas contratuais padrão de
-          proteção de dados. Caso incluamos novos suboperadores relevantes para dados de pacientes, atualizaremos esta lista com aviso prévio.
+          proteção de dados. Ressaltamos que a <strong>Anthropic, PBC (Claude API)</strong> atua exclusivamente na verificação cadastral de
+          documentos do próprio profissional (Controlador: Psiquia) e <strong>nunca</strong> recebe dados de pacientes. Caso incluamos novos
+          suboperadores relevantes para dados de pacientes, atualizaremos esta lista com aviso prévio.
         </p>
       </LegalSection>
 

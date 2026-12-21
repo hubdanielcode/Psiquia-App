@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 21/12/2026 20:16 | `feat`  | `crp`             | Validação sequencial de CRP e RG/CNH por duas IAs (Gemini + Claude) e conferência manual obrigatória no CFP antes da aprovação | Concluído |
 | 21/12/2026 16:36 | `fix`   | `pix`             | QA-13: validação de formato de chaves Pix e confirmação inline antes de salvar em `/fiscal` | Concluído |
 | 21/12/2026 16:13 | `fix`   | `tests`           | Isolamento central dos testes contra leitura de `.env` e chamadas reais à API do Gemini | Concluído |
 | 21/12/2026 03:50 | `fix`   | `vitrine`         | QA-12: a Vitrine mostra a comissão do plano atual, registra o aceite e não promete mais taxa zero no link direto | Concluído |
@@ -66,6 +67,20 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-21 20:16 UTC-3] Validação sequencial de CRP por duas IAs (Gemini + Claude) e conferência manual no CFP (`feat` · `crp`)
+
+- **O quê:** Implementado o fluxo obrigatório **IA 1 (Gemini: formato, dados, nomes e legitimidade aparente) → IA 2 (Claude: sinais de falsificação/alteração) → Conferência manual no Cadastro Nacional do CFP → Decisão final do Admin**, com bloqueio no servidor, reexecução de falhas e atualização da Política de Privacidade/DPA.
+- **Quando:** 21/12/2026 às 20:16 (UTC-3) · branch `develop`.
+- **Como:**
+  - `prisma/schema.prisma` _(alterado)_ — adicionadas colunas aditivas de IA 1/IA 2/consenso e auditoria da conferência manual no CFP (`cfpCheckStatus`, `cfpNameMatches`, `cfpCheckedAt`, `cfpCheckedByUserId`).
+  - `src/lib/anthropic-env.ts` _(criado)_, `src/lib/env.server.ts`, `test-setup.cjs`, `src/lib/ai-pricing.ts` e `src/lib/crp-ai-check.ts` _(alterados)_ — pipeline sequencial Gemini → Claude (`claude-haiku-5-5` via `fetch` nativo) lendo CRP e RG/CNH, tipagem de `ANTHROPIC_API_KEY`/`ANTHROPIC_CRP_MODEL`, isolamento central bloqueando `.env` e chamadas reais em testes e tabela de preços Claude marcada como estimativa não confirmada.
+  - `src/lib/crp-validation.ts` _(alterado)_ — mapa de regiões do CRP, avaliação de adulteração da IA 2 com aviso explícito de que "nenhum sinal encontrado" não significa autêntico, consenso e guardas de servidor para aprovação/recusa.
+  - `src/actions/auth.ts`, `src/actions/patient-portal.ts`, `src/actions/directory.ts` _(alterados)_ — execução sequencial das duas IAs (limite de 25 s) e limpeza da conferência anterior no reenvio.
+  - `src/actions/admin-crp.ts`, `src/actions/admin.ts` e `src/components/admin/admin-crp-queue-client.tsx` _(alterados)_ — aba separada para falhas de IA com botão de reexecução, registro de conferência no CFP (quem e quando), bloqueio de aprovação sem 2 IAs + CFP ativo + nome conferido, `ANTHROPIC_API_KEY` na Saúde do Sistema e bloqueio de troca de CRP em conta já `VERIFIED`.
+  - `src/lib/legal.ts`, `src/app/(main)/privacidade/page.tsx` e `src/app/(main)/dpa/page.tsx` _(alterados)_ — inclusão da Anthropic PBC e transparência LGPD sobre a dupla pré-análise de CRP/RG, sem afirmar prazos de retenção/treino além dos termos vigentes dos provedores.
+  - `src/lib/__tests__/qa-crp-dual-ai-and-cfp.test.ts` _(criado)_ e ajustes em `crp-validation.test.ts`, `legal.test.ts`, `privacy-and-qa-fixes.test.ts`, `qa10-crp-resubmission.test.ts` — 10 testes novos cobrindo o código real da IA 1 e da IA 2 com bordas simuladas (sucesso, sinais/divergência, malformada, erro HTTP, sem chave, timeout), bloqueios no servidor, auditoria CFP, reenvio e isolamento contra chamadas reais.
+- **Resultado:** `Concluído` — `npm run typecheck` OK (0 erros) e `npm test` OK (`374/374` passando, 0 falhas). **Observação:** a tela do Admin e as chamadas reais às IAs (Gemini + Claude) ainda **não foram testadas no Preview** (dependem da execução do SQL aditivo no `Psiquia-Dev` e da configuração de `ANTHROPIC_API_KEY` na Vercel).
 
 ### [2026-12-21 16:36 UTC-3] QA-13: validação de formato de chaves Pix e confirmação inline em `/fiscal` (`fix` · `pix`)
 

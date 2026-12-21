@@ -38,6 +38,7 @@ model User {
   aiUsageLogs       AiUsageLog[]
   receivedReviews   ProfessionalReview[] @relation("ProfessionalReviewsReceived")
   authoredReviews   ProfessionalReview[] @relation("ProfessionalReviewsAuthored")
+  cfpCheckedConfigs ClinicScheduleConfig[] @relation("CfpCheckedByUser")
 
   @@map("users")
 }
@@ -198,6 +199,15 @@ model ClinicScheduleConfig {
   crpRejectionReason        String?
   crpAiCheckStatus          String?
   crpAiCheckSummary         String?
+  crpAiCheck1Model          String?
+  crpAiCheck2Status         String?
+  crpAiCheck2Summary        String?
+  crpAiCheck2Model          String?
+  crpAiConsensusStatus      String?
+  cfpCheckStatus            String?
+  cfpNameMatches            Boolean?
+  cfpCheckedAt              DateTime? @db.Timestamptz(6)
+  cfpCheckedByUserId        String?   @db.Uuid
   crpSubmittedAt            DateTime? @db.Timestamptz(6)
   crpVerifiedAt             DateTime? @db.Timestamptz(6)
   commissionOptIn                 Boolean   @default(false)
@@ -217,11 +227,13 @@ model ClinicScheduleConfig {
   created_at                DateTime @default(now()) @db.Timestamptz(6)
   updated_at                DateTime @updatedAt @db.Timestamptz(6)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user             User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cfpCheckedByUser User? @relation("CfpCheckedByUser", fields: [cfpCheckedByUserId], references: [id], onDelete: SetNull)
 
   @@index([directoryListed, bookingEnabled])
   @@index([whatsappRemindersEnabled])
   @@index([crpVerificationStatus])
+  @@index([crpAiConsensusStatus])
   @@map("clinic_schedule_configs")
 }
 

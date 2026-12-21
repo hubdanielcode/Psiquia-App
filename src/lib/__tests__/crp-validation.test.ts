@@ -255,8 +255,8 @@ test("crpReviewDecisionSchema and admin-auth enforce fail-closed rules", () => {
   assert.equal(isAdminEmail("admin@example.test", null), false);
   assert.equal(isAdminEmail("ADMIN@example.test", " owner@example.test , admin@example.test "), true);
   assert.equal(isAdminEmail("other@example.test", "owner@example.test"), false);
-  assert.equal(formatCrpAiCheckStatusLabel("MATCH"), "IA: Compatível");
-  assert.equal(formatCrpAiCheckStatusLabel("MISMATCH"), "IA: Divergência detectada");
+  assert.equal(formatCrpAiCheckStatusLabel("MATCH"), "IA 1 (Gemini): Dados compatíveis");
+  assert.equal(formatCrpAiCheckStatusLabel("MISMATCH"), "IA 1 (Gemini): Divergência detectada");
 });
 
 test("crpSubmissionSchema, sanitizeCrpDocumentFileName, and status labels work cleanly", () => {

@@ -32,6 +32,7 @@ import type { LeadStatus } from "@/lib/directory-utils";
 import { isStripeConnectReady } from "@/lib/stripe-connect-utils";
 import { resolveNextDirectoryListedAt } from "@/lib/vitrine-commission";
 import { isServerGeminiConfigured } from "@/lib/gemini-env";
+import { isServerAnthropicConfigured } from "@/lib/anthropic-env";
 import { isWhatsAppCloudConfigured } from "@/lib/whatsapp-cloud";
 import { isDistributedRateLimitConfigured } from "@/lib/rate-limit";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
@@ -380,7 +381,8 @@ export async function getAdminHubDataForCurrentUser(): Promise<AdminHubDataDTO |
     { key: "DATABASE_URL", label: "Banco de Dados (PostgreSQL)", configured: Boolean(process.env.DATABASE_URL), category: "core" },
     { key: "AUTH_SECRET", label: "Auth.js Secret", configured: Boolean(process.env.AUTH_SECRET), category: "core" },
     { key: "CLINICAL_NOTES_ENCRYPTION_KEY", label: "Chave AES-256-GCM (Prontuários)", configured: Boolean(process.env.CLINICAL_NOTES_ENCRYPTION_KEY), category: "core" },
-    { key: "GEMINI_API_KEY", label: "Google Gemini AI", configured: isServerGeminiConfigured(), category: "ai" },
+    { key: "GEMINI_API_KEY", label: "Google Gemini AI (IA 1)", configured: isServerGeminiConfigured(), category: "ai" },
+    { key: "ANTHROPIC_API_KEY", label: "Anthropic Claude AI (IA 2)", configured: isServerAnthropicConfigured(), category: "ai" },
     { key: "STRIPE_SECRET_KEY", label: "Stripe Pagamentos", configured: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET), category: "payments" },
     { key: "WHATSAPP_CLOUD_ACCESS_TOKEN", label: "WhatsApp Cloud API (Meta)", configured: isWhatsAppCloudConfigured(), category: "integrations" },
     { key: "UPSTASH_REDIS_REST_URL", label: "Upstash Redis (Rate Limit Distribuído)", configured: isDistributedRateLimitConfigured(), category: "core" },
@@ -545,6 +547,7 @@ export async function adminUpdateUserRoleAction(
           select: {
             crpCode: true,
             professionalRegistry: true,
+            crpVerificationStatus: true,
           },
         },
       },
@@ -586,6 +589,19 @@ export async function adminUpdateUserRoleAction(
 
       const existingValid = hasValidProfessionalCrp(targetUser.scheduleConfig);
       const effectiveCrp = providedCrp ?? targetUser.scheduleConfig?.crpCode ?? null;
+
+      if (
+        providedCrp &&
+        targetUser.scheduleConfig?.crpVerificationStatus === "VERIFIED" &&
+        targetUser.scheduleConfig?.crpCode &&
+        providedCrp !== targetUser.scheduleConfig.crpCode
+      ) {
+        return {
+          success: false,
+          message:
+            "Não é possível alterar o código de CRP de uma conta já verificada por aqui. O novo CRP precisa passar pelas duas validações de IA e conferência no CFP.",
+        };
+      }
 
       if (!providedCrp && !existingValid) {
         return {

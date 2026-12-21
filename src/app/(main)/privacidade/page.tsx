@@ -74,6 +74,11 @@ export default function PrivacyPolicyPage() {
             foto de perfil).
           </li>
           <li>
+            <strong>Documentos de verificação profissional (psicólogos):</strong> número do CRP, CPF, foto ou PDF da Carteira de Identidade
+            Profissional (CRP) e documento de identidade (RG ou CNH), utilizados exclusivamente para validar a habilitação profissional, prevenir
+            fraudes e apoiar a conferência manual no Cadastro Nacional do CFP.
+          </li>
+          <li>
             <strong>Dados de assinatura e faturamento:</strong> plano ativo (Gratuito ou Psiquia Pro), periodicidade (mensal ou anual), status da
             assinatura, data de renovação e identificadores técnicos gerados pelo <strong>Stripe</strong>. Não temos acesso nem armazenamos o número
             completo do seu cartão de crédito ou CVV.
@@ -162,8 +167,12 @@ export default function PrivacyPolicyPage() {
         </div>
 
         <p className="text-xs text-[#282828]/65">
-          Nota sobre o <strong>Google Gemini API</strong>: no plano Psiquia Pro, somente o contexto estritamente necessário da agenda é enviado à API
-          quando o usuário interage com o Copiloto IA. Os dados são utilizados exclusivamente para gerar a resposta solicitada no momento.
+          Nota sobre <strong>Google Gemini API</strong> e <strong>Anthropic Claude API</strong>: no Copiloto IA, somente o contexto estritamente
+          necessário da agenda é enviado ao Google Gemini no momento do comando. Na verificação cadastral de psicólogos, os anexos do CRP e RG/CNH
+          passam por dupla pré-análise automatizada (<strong>IA 1 — Google Gemini</strong> para formato/dados/nomes e{" "}
+          <strong>IA 2 — Anthropic Claude</strong> para detecção de sinais de alteração) antes da conferência manual obrigatória no Cadastro Nacional
+          do CFP e decisão final humana por administrador. Dados de pacientes nunca são enviados à Anthropic; prazos de retenção e regras de uso de
+          dados da API seguem os Termos Comerciais e a Política de Privacidade vigentes de cada provedor.
         </p>
       </LegalSection>
 

@@ -80,6 +80,30 @@ const origLoad = (
         aiPreCheckCalls.push(input);
         return nextAiPreCheckResult;
       },
+      runDualCrpDocumentAiCheck: async (input: {
+        userId: string;
+        crpDocumentDataUrl: string;
+        crpMimeType: string;
+        submittedCrpCode: string;
+        accountName: string | null;
+      }) => {
+        aiPreCheckCalls.push({
+          userId: input.userId,
+          documentDataUrl: input.crpDocumentDataUrl,
+          mimeType: input.crpMimeType,
+          submittedCrpCode: input.submittedCrpCode,
+          accountName: input.accountName,
+        });
+        return {
+          ai1: { ...nextAiPreCheckResult, model: "gemini-4-hydrogen" },
+          ai2: {
+            status: "NO_SIGNALS",
+            summary: "Nenhum sinal de adulteração encontrado.",
+            model: "claude-haiku-5-5",
+          },
+          consensus: nextAiPreCheckResult.status === "MATCH" ? "BOTH_OK" : "DISAGREEMENT",
+        };
+      },
     };
   }
   return origLoad.call(this, request, parent, isMain);

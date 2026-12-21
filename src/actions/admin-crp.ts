@@ -4,11 +4,22 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSessionContext } from "@/lib/professional-access.server";
 import {
+  areBothCrpAiChecksComplete,
+  canApproveCrpOnServer,
+  canRejectCrpOnServer,
+  cfpManualCheckSchema,
+  computeCrpAiConsensus,
   crpReviewDecisionSchema,
+  type CfpCheckStatus,
+  type CfpManualCheckInput,
   type CrpAiCheckStatus,
+  type CrpAiConsensusStatus,
+  type CrpAiFraudCheckStatus,
+  type CrpDocumentMimeType,
   type CrpReviewDecisionInput,
   type CrpVerificationStatus,
 } from "@/lib/crp-validation";
+import { runDualCrpDocumentAiCheck } from "@/lib/crp-ai-check";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { logSafeError } from "@/lib/log-safe-error";
 import type { ActionResult } from "@/actions/auth";
@@ -28,6 +39,17 @@ export interface AdminCrpSubmissionDTO {
   crpRejectionReason: string | null;
   crpAiCheckStatus: CrpAiCheckStatus | null;
   crpAiCheckSummary: string | null;
+  crpAiCheck1Model: string | null;
+  crpAiCheck2Status: CrpAiFraudCheckStatus | null;
+  crpAiCheck2Summary: string | null;
+  crpAiCheck2Model: string | null;
+  crpAiConsensusStatus: CrpAiConsensusStatus;
+  bothAiChecksComplete: boolean;
+  cfpCheckStatus: CfpCheckStatus | null;
+  cfpNameMatches: boolean | null;
+  cfpCheckedAtIso: string | null;
+  cfpCheckedByName: string | null;
+  cfpCheckedByEmail: string | null;
   crpSubmittedAtIso: string | null;
   crpVerifiedAtIso: string | null;
   stripeConnectOnboardingComplete: boolean;
@@ -37,10 +59,8 @@ export interface AdminCrpSubmissionDTO {
 
 /**
  * Fetches all psychologist CRP verification submissions for the admin review queue.
- * Fails closed and returns `null` if the caller is not an authenticated admin in `ADMIN_EMAILS`.
- * Never returns raw document bytes (`crpDocumentData`).
- *
- * @returns Ordered list of {@link AdminCrpSubmissionDTO} records, or `null` when unauthorized.
+ * Fails closed and returns `null` if the caller is not an authenticated admin.
+ * Never returns raw document bytes (`crpDocumentData` / `identityDocumentData`).
  */
 export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissionDTO[] | null> {
   const admin = await requireAdminSessionContext();
@@ -75,6 +95,20 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
       crpRejectionReason: true,
       crpAiCheckStatus: true,
       crpAiCheckSummary: true,
+      crpAiCheck1Model: true,
+      crpAiCheck2Status: true,
+      crpAiCheck2Summary: true,
+      crpAiCheck2Model: true,
+      crpAiConsensusStatus: true,
+      cfpCheckStatus: true,
+      cfpNameMatches: true,
+      cfpCheckedAt: true,
+      cfpCheckedByUser: {
+        select: {
+          name: true,
+          email: true,
+        },
+      },
       crpSubmittedAt: true,
       crpVerifiedAt: true,
       professionalCpf: true,
@@ -100,6 +134,13 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
         ? row.crpVerificationStatus
         : "SUBMITTED";
 
+    const ai1Status = (row.crpAiCheckStatus as CrpAiCheckStatus | null) ?? null;
+    const ai2Status = (row.crpAiCheck2Status as CrpAiFraudCheckStatus | null) ?? null;
+    const bothAiChecksComplete = areBothCrpAiChecksComplete(ai1Status, ai2Status);
+    const consensus =
+      (row.crpAiConsensusStatus as CrpAiConsensusStatus | null) ??
+      computeCrpAiConsensus(ai1Status, ai2Status);
+
     return {
       configId: row.id,
       userName: row.user.name?.trim() || "Sem nome",
@@ -113,8 +154,19 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
       identityDocumentName: row.identityDocumentName ?? null,
       crpVerificationStatus: resolvedStatus,
       crpRejectionReason: row.crpRejectionReason ?? null,
-      crpAiCheckStatus: (row.crpAiCheckStatus as CrpAiCheckStatus | null) ?? null,
+      crpAiCheckStatus: ai1Status,
       crpAiCheckSummary: row.crpAiCheckSummary ?? null,
+      crpAiCheck1Model: row.crpAiCheck1Model ?? null,
+      crpAiCheck2Status: ai2Status,
+      crpAiCheck2Summary: row.crpAiCheck2Summary ?? null,
+      crpAiCheck2Model: row.crpAiCheck2Model ?? null,
+      crpAiConsensusStatus: consensus,
+      bothAiChecksComplete,
+      cfpCheckStatus: (row.cfpCheckStatus as CfpCheckStatus | null) ?? null,
+      cfpNameMatches: typeof row.cfpNameMatches === "boolean" ? row.cfpNameMatches : null,
+      cfpCheckedAtIso: row.cfpCheckedAt ? row.cfpCheckedAt.toISOString() : null,
+      cfpCheckedByName: row.cfpCheckedByUser?.name?.trim() || null,
+      cfpCheckedByEmail: row.cfpCheckedByUser?.email ?? null,
       crpSubmittedAtIso: row.crpSubmittedAt ? row.crpSubmittedAt.toISOString() : null,
       crpVerifiedAtIso: row.crpVerifiedAt ? row.crpVerifiedAt.toISOString() : null,
       stripeConnectOnboardingComplete: Boolean(row.stripeConnectOnboardingComplete),
@@ -129,11 +181,208 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
 }
 
 /**
+ * Records the admin's manual lookup result on https://cadastro.cfp.org.br/
+ * (status, whether the full name matches, who checked, and when).
+ */
+export async function recordCfpManualCheckAction(
+  input: CfpManualCheckInput
+): Promise<ActionResult<{ cfpCheckStatus: CfpCheckStatus; cfpNameMatches: boolean; cfpCheckedAtIso: string }>> {
+  const admin = await requireAdminSessionContext();
+  if (!admin) {
+    return {
+      success: false,
+      message: "Acesso restrito a administradores.",
+    };
+  }
+
+  const parsed = cfpManualCheckSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: parsed.error.issues[0]?.message ?? "Revise os dados da conferência no CFP.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  try {
+    const existing = await prisma.clinicScheduleConfig.findUnique({
+      where: { id: parsed.data.configId },
+      select: {
+        id: true,
+        crpAiCheckStatus: true,
+        crpAiCheck2Status: true,
+      },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Solicitação de CRP não encontrada." };
+    }
+
+    if (!areBothCrpAiChecksComplete(existing.crpAiCheckStatus, existing.crpAiCheck2Status)) {
+      return {
+        success: false,
+        message:
+          "As duas validações por IA (Gemini e Claude) precisam terminar antes de registrar a conferência do CFP.",
+      };
+    }
+
+    const checkedAt = new Date();
+    await prisma.clinicScheduleConfig.update({
+      where: { id: existing.id },
+      data: {
+        cfpCheckStatus: parsed.data.cfpCheckStatus,
+        cfpNameMatches: parsed.data.cfpNameMatches,
+        cfpCheckedAt: checkedAt,
+        cfpCheckedByUserId: admin.userId,
+      },
+    });
+
+    revalidatePath("/admin");
+    revalidatePath("/admin/crp");
+
+    return {
+      success: true,
+      message: "Conferência manual do CFP registrada com sucesso.",
+      data: {
+        cfpCheckStatus: parsed.data.cfpCheckStatus,
+        cfpNameMatches: parsed.data.cfpNameMatches,
+        cfpCheckedAtIso: checkedAt.toISOString(),
+      },
+    };
+  } catch (error) {
+    logSafeError("recordCfpManualCheckAction", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(
+        error,
+        "Não foi possível registrar a conferência no CFP agora."
+      ),
+    };
+  }
+}
+
+/**
+ * Reruns the sequential dual-AI validation (IA 1 Gemini -> IA 2 Claude) for a submission
+ * whose AI checks failed, timed out, or were skipped.
+ */
+export async function rerunCrpAiValidationAction(
+  configId: string
+): Promise<ActionResult<{ consensus: CrpAiConsensusStatus; bothAiChecksComplete: boolean }>> {
+  const admin = await requireAdminSessionContext();
+  if (!admin) {
+    return {
+      success: false,
+      message: "Acesso restrito a administradores.",
+    };
+  }
+
+  if (!configId || typeof configId !== "string") {
+    return { success: false, message: "Solicitação de CRP inválida." };
+  }
+
+  try {
+    const existing = await prisma.clinicScheduleConfig.findUnique({
+      where: { id: configId },
+      select: {
+        id: true,
+        userId: true,
+        crpCode: true,
+        crpDocumentData: true,
+        crpDocumentMimeType: true,
+        identityDocumentData: true,
+        identityDocumentMimeType: true,
+        user: {
+          select: { name: true },
+        },
+      },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Solicitação de CRP não encontrada." };
+    }
+
+    if (!existing.crpCode || !existing.crpDocumentData || !existing.crpDocumentMimeType) {
+      return {
+        success: false,
+        message: "Este registro não possui código e anexo de CRP válidos para reexecutar as IAs.",
+      };
+    }
+
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const dualCheck = await Promise.race([
+      runDualCrpDocumentAiCheck({
+        userId: existing.userId,
+        crpDocumentDataUrl: existing.crpDocumentData,
+        crpMimeType: existing.crpDocumentMimeType as CrpDocumentMimeType,
+        identityDocumentDataUrl: existing.identityDocumentData,
+        identityMimeType: (existing.identityDocumentMimeType as CrpDocumentMimeType | null) ?? null,
+        submittedCrpCode: existing.crpCode,
+        accountName: existing.user?.name ?? null,
+      }),
+      new Promise<null>((resolve) => {
+        timeoutId = setTimeout(() => resolve(null), 25_000);
+      }),
+    ]).finally(() => {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+    });
+
+    if (!dualCheck) {
+      await prisma.clinicScheduleConfig.update({
+        where: { id: existing.id },
+        data: { crpAiConsensusStatus: "FAILED" },
+      });
+      revalidatePath("/admin");
+      revalidatePath("/admin/crp");
+      return {
+        success: false,
+        message: "A reexecução das IAs excedeu o tempo limite (25 s). Tente novamente.",
+      };
+    }
+
+    await prisma.clinicScheduleConfig.update({
+      where: { id: existing.id },
+      data: {
+        crpAiCheckStatus: dualCheck.ai1.status,
+        crpAiCheckSummary: dualCheck.ai1.summary,
+        crpAiCheck1Model: dualCheck.ai1.model ?? null,
+        crpAiCheck2Status: dualCheck.ai2.status,
+        crpAiCheck2Summary: dualCheck.ai2.summary,
+        crpAiCheck2Model: dualCheck.ai2.model ?? null,
+        crpAiConsensusStatus: dualCheck.consensus,
+      },
+    });
+
+    revalidatePath("/admin");
+    revalidatePath("/admin/crp");
+
+    const bothComplete = areBothCrpAiChecksComplete(dualCheck.ai1.status, dualCheck.ai2.status);
+    return {
+      success: bothComplete,
+      message: bothComplete
+        ? "Validação concluída pelas duas IAs (Gemini e Claude). Envio liberado para a fila de decisão."
+        : "Uma ou ambas as IAs não concluíram a análise. Verifique as chaves/status e tente novamente.",
+      data: {
+        consensus: dualCheck.consensus,
+        bothAiChecksComplete: bothComplete,
+      },
+    };
+  } catch (error) {
+    logSafeError("rerunCrpAiValidationAction", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(
+        error,
+        "Não foi possível reexecutar a validação das IAs agora."
+      ),
+    };
+  }
+}
+
+/**
  * Approves (`VERIFIED`) or rejects (`REJECTED`) a psychologist's CRP submission.
- * Restricted strictly to authenticated admins listed in `ADMIN_EMAILS`.
- *
- * @param input - Target `configId`, decision (`VERIFIED` or `REJECTED`), and required reason on rejection.
- * @returns {@link ActionResult} with a PT-BR confirmation or error message.
+ * Server-side enforcement:
+ * - Approving requires BOTH AIs complete + manual CFP status `ACTIVE` + `cfpNameMatches === true`.
+ * - Rejecting requires BOTH AIs complete + rejection reason (>= 5 chars).
  */
 export async function reviewCrpVerificationAction(
   input: CrpReviewDecisionInput
@@ -158,21 +407,49 @@ export async function reviewCrpVerificationAction(
   try {
     const existing = await prisma.clinicScheduleConfig.findUnique({
       where: { id: parsed.data.configId },
-      select: { id: true, bookingSlug: true, crpCode: true, crpDocumentData: true },
+      select: {
+        id: true,
+        bookingSlug: true,
+        crpCode: true,
+        crpDocumentData: true,
+        crpAiCheckStatus: true,
+        crpAiCheck2Status: true,
+        cfpCheckStatus: true,
+        cfpNameMatches: true,
+      },
     });
 
     if (!existing) {
       return { success: false, message: "Solicitação de CRP não encontrada." };
     }
 
-    if (parsed.data.decision === "VERIFIED" && !existing.crpCode) {
-      return {
-        success: false,
-        message: "Não é possível aprovar um cadastro sem código de CRP informado.",
-      };
-    }
-
     const isApproved = parsed.data.decision === "VERIFIED";
+    if (isApproved) {
+      const approvalGuard = canApproveCrpOnServer({
+        crpCode: existing.crpCode,
+        crpAiCheckStatus: existing.crpAiCheckStatus,
+        crpAiCheck2Status: existing.crpAiCheck2Status,
+        cfpCheckStatus: existing.cfpCheckStatus,
+        cfpNameMatches: existing.cfpNameMatches,
+      });
+      if (!approvalGuard.allowed) {
+        return {
+          success: false,
+          message: approvalGuard.reason,
+        };
+      }
+    } else {
+      const rejectGuard = canRejectCrpOnServer({
+        crpAiCheckStatus: existing.crpAiCheckStatus,
+        crpAiCheck2Status: existing.crpAiCheck2Status,
+      });
+      if (!rejectGuard.allowed) {
+        return {
+          success: false,
+          message: rejectGuard.reason,
+        };
+      }
+    }
 
     await prisma.clinicScheduleConfig.update({
       where: { id: existing.id },

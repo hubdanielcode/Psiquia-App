@@ -33,7 +33,7 @@ import {
   validateProfessionalIdentityDocuments,
   type CrpDocumentMimeType,
 } from "@/lib/crp-validation";
-import { runCrpDocumentAiPreCheck } from "@/lib/crp-ai-check";
+import { runDualCrpDocumentAiCheck } from "@/lib/crp-ai-check";
 import { parsePublicSignUpRole, type PublicSignUpRole } from "@/lib/professional-access";
 
 export interface ActionResult<T = undefined> {
@@ -356,7 +356,16 @@ export async function signUpAction(input: {
                   identityDocumentMimeType: identityDocMimeType,
                   crpVerificationStatus: "SUBMITTED",
                   crpAiCheckStatus: "SKIPPED",
-                  crpAiCheckSummary: "Pré-análise por IA em processamento ou aguardando revisão manual.",
+                  crpAiCheckSummary: "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução.",
+                  crpAiCheck1Model: null,
+                  crpAiCheck2Status: "SKIPPED",
+                  crpAiCheck2Summary: "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução.",
+                  crpAiCheck2Model: null,
+                  crpAiConsensusStatus: "PENDING",
+                  cfpCheckStatus: null,
+                  cfpNameMatches: null,
+                  cfpCheckedAt: null,
+                  cfpCheckedByUserId: null,
                   crpSubmittedAt: new Date(),
                 },
               },
@@ -372,26 +381,38 @@ export async function signUpAction(input: {
     if (role === "PROFESSIONAL" && createdUser.scheduleConfig?.id && normalizedCrp && crpDocData && crpDocMimeType) {
       let aiTimeoutId: ReturnType<typeof setTimeout> | undefined;
       try {
-        const aiCheck = await Promise.race([
-          runCrpDocumentAiPreCheck({
+        const dualCheck = await Promise.race([
+          runDualCrpDocumentAiCheck({
             userId: createdUser.id,
-            documentDataUrl: crpDocData,
-            mimeType: crpDocMimeType,
+            crpDocumentDataUrl: crpDocData,
+            crpMimeType: crpDocMimeType,
+            identityDocumentDataUrl: identityDocData,
+            identityMimeType: identityDocMimeType,
             submittedCrpCode: normalizedCrp,
             accountName: name,
           }),
           new Promise<null>((resolve) => {
-            // Slightly above the pre-check's own budget, so the AI's own deadline wins and the
-            // card shows the real reason (rate limit, unreadable) instead of a blank timeout.
-            aiTimeoutId = setTimeout(() => resolve(null), 12_000);
+            aiTimeoutId = setTimeout(() => resolve(null), 25_000);
           }),
         ]);
-        if (aiCheck) {
+        if (dualCheck) {
           await prisma.clinicScheduleConfig.update({
             where: { id: createdUser.scheduleConfig.id },
             data: {
-              crpAiCheckStatus: aiCheck.status,
-              crpAiCheckSummary: aiCheck.summary,
+              crpAiCheckStatus: dualCheck.ai1.status,
+              crpAiCheckSummary: dualCheck.ai1.summary,
+              crpAiCheck1Model: dualCheck.ai1.model ?? null,
+              crpAiCheck2Status: dualCheck.ai2.status,
+              crpAiCheck2Summary: dualCheck.ai2.summary,
+              crpAiCheck2Model: dualCheck.ai2.model ?? null,
+              crpAiConsensusStatus: dualCheck.consensus,
+            },
+          });
+        } else {
+          await prisma.clinicScheduleConfig.update({
+            where: { id: createdUser.scheduleConfig.id },
+            data: {
+              crpAiConsensusStatus: "FAILED",
             },
           });
         }

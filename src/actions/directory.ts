@@ -42,7 +42,7 @@ import {
   type CrpSubmissionInput,
   type CrpVerificationStatus,
 } from "@/lib/crp-validation";
-import { runCrpDocumentAiPreCheck } from "@/lib/crp-ai-check";
+import { runDualCrpDocumentAiCheck } from "@/lib/crp-ai-check";
 import { isStripeConnectReady } from "@/lib/stripe-connect-utils";
 import { resolveNextDirectoryListedAt } from "@/lib/vitrine-commission";
 import type { ActionResult } from "@/actions/auth";
@@ -854,7 +854,16 @@ export async function submitCrpVerificationAction(
         crpVerificationStatus: "SUBMITTED",
         crpRejectionReason: null,
         crpAiCheckStatus: "SKIPPED",
-        crpAiCheckSummary: "Pré-análise por IA em processamento ou aguardando revisão manual.",
+        crpAiCheckSummary: "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução.",
+        crpAiCheck1Model: null,
+        crpAiCheck2Status: "SKIPPED",
+        crpAiCheck2Summary: "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução.",
+        crpAiCheck2Model: null,
+        crpAiConsensusStatus: "PENDING",
+        cfpCheckStatus: null,
+        cfpNameMatches: null,
+        cfpCheckedAt: null,
+        cfpCheckedByUserId: null,
         crpSubmittedAt: submittedAt,
         crpVerifiedAt: null,
         directoryListed: false,
@@ -871,7 +880,16 @@ export async function submitCrpVerificationAction(
         crpVerificationStatus: "SUBMITTED",
         crpRejectionReason: null,
         crpAiCheckStatus: "SKIPPED",
-        crpAiCheckSummary: "Pré-análise por IA em processamento ou aguardando revisão manual.",
+        crpAiCheckSummary: "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução.",
+        crpAiCheck1Model: null,
+        crpAiCheck2Status: "SKIPPED",
+        crpAiCheck2Summary: "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução.",
+        crpAiCheck2Model: null,
+        crpAiConsensusStatus: "PENDING",
+        cfpCheckStatus: null,
+        cfpNameMatches: null,
+        cfpCheckedAt: null,
+        cfpCheckedByUserId: null,
         crpSubmittedAt: submittedAt,
         crpVerifiedAt: null,
         directoryListed: false,
@@ -882,30 +900,42 @@ export async function submitCrpVerificationAction(
       },
     });
 
-    // 2. Run best-effort AI pre-check with a strict 8s cap so serverless timeouts never lose the uploaded document.
+    // 2. Run sequential dual-AI validation (IA 1 Gemini -> IA 2 Claude) with a 25s cap so serverless timeouts never lose the uploaded documents.
     let aiTimeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
-      const aiCheck = await Promise.race([
-        runCrpDocumentAiPreCheck({
+      const dualCheck = await Promise.race([
+        runDualCrpDocumentAiCheck({
           userId,
-          documentDataUrl: nextDocumentData,
-          mimeType: nextDocumentMimeType as CrpDocumentMimeType,
+          crpDocumentDataUrl: nextDocumentData,
+          crpMimeType: nextDocumentMimeType as CrpDocumentMimeType,
+          identityDocumentDataUrl: nextIdentityDocumentData,
+          identityMimeType: (nextIdentityDocumentMimeType as CrpDocumentMimeType | null) ?? null,
           submittedCrpCode: parsed.data.crpCode,
           accountName: user?.name ?? null,
         }),
         new Promise<null>((resolve) => {
-          // Slightly above the pre-check's own budget, so the AI's own deadline wins and the
-          // card shows the real reason (rate limit, unreadable) instead of a blank timeout.
-          aiTimeoutId = setTimeout(() => resolve(null), 12_000);
+          aiTimeoutId = setTimeout(() => resolve(null), 25_000);
         }),
       ]);
 
-      if (aiCheck) {
+      if (dualCheck) {
         await prisma.clinicScheduleConfig.update({
           where: { id: updated.id },
           data: {
-            crpAiCheckStatus: aiCheck.status,
-            crpAiCheckSummary: aiCheck.summary,
+            crpAiCheckStatus: dualCheck.ai1.status,
+            crpAiCheckSummary: dualCheck.ai1.summary,
+            crpAiCheck1Model: dualCheck.ai1.model ?? null,
+            crpAiCheck2Status: dualCheck.ai2.status,
+            crpAiCheck2Summary: dualCheck.ai2.summary,
+            crpAiCheck2Model: dualCheck.ai2.model ?? null,
+            crpAiConsensusStatus: dualCheck.consensus,
+          },
+        });
+      } else {
+        await prisma.clinicScheduleConfig.update({
+          where: { id: updated.id },
+          data: {
+            crpAiConsensusStatus: "FAILED",
           },
         });
       }

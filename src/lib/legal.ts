@@ -87,11 +87,19 @@ export const LEGAL_SUBPROCESSORS: readonly SubprocessorItem[] = [
   },
   {
     name: "Google LLC (Google OAuth e Google Gemini API)",
-    role: "Autenticação social opcional ('Continuar com Google') e Copiloto IA do Psiquia Pro",
+    role: "Autenticação social opcional ('Continuar com Google'), Copiloto IA do Psiquia Ultra e IA 1 na pré-análise cadastral de documentos de psicólogos (CRP e RG/CNH)",
     dataProcessed:
-      "Na autenticação OAuth: nome, e-mail e foto de perfil. No Assistente Virtual (Psiquia Pro): comandos e contexto estritamente necessário da agenda para gerar respostas e sugestões ao profissional.",
+      "Na autenticação OAuth: nome, e-mail e foto de perfil. No Assistente Virtual: comandos e contexto estritamente necessário da agenda. Na verificação profissional (IA 1): imagem/PDF da Carteira do CRP e RG/CNH, código do CRP e nome cadastrado, exclusivamente para conferir formato, validade e consistência de dados antes da revisão humana.",
     location: "Estados Unidos / rede global Google Cloud",
     privacyUrl: "https://policies.google.com/privacy",
+  },
+  {
+    name: "Anthropic, PBC (Claude API)",
+    role: "IA 2 na verificação cadastral de documentos de psicólogos (detecção visual de sinais de alteração ou falsificação em CRP e RG/CNH)",
+    dataProcessed:
+      "Apenas no cadastro/reenvio de psicólogos (nunca dados de pacientes): imagem/PDF da Carteira do CRP e do documento de identidade (RG/CNH) para análise visual de integridade, sujeito aos Termos Comerciais e Política de Privacidade da API da Anthropic.",
+    location: "Estados Unidos",
+    privacyUrl: "https://www.anthropic.com/legal/privacy",
   },
   {
     name: LEGAL_OPERATOR.hostProvider,

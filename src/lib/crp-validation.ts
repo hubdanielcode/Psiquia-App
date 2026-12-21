@@ -30,6 +30,58 @@ const REPEATED_DIGITS_PATTERN = /^(\d)\1+$/;
 const DATA_URL_PATTERN =
   /^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+/=]+)$/;
 
+export const CRP_REGION_UF_MAP: Record<string, string> = {
+  "01": "DF",
+  "02": "PE",
+  "03": "BA",
+  "04": "MG",
+  "05": "RJ",
+  "06": "SP",
+  "07": "RS",
+  "08": "PR",
+  "09": "GO",
+  "10": "PA/AP",
+  "11": "CE",
+  "12": "SC",
+  "13": "PB",
+  "14": "MS",
+  "15": "AL",
+  "16": "ES",
+  "17": "RN",
+  "18": "MT",
+  "19": "SE",
+  "20": "AM/RR",
+  "21": "PI",
+  "22": "MA",
+  "23": "TO",
+  "24": "RO/AC",
+};
+
+export interface CrpRegionInfo {
+  regionCode: string;
+  registrationNumber: string;
+  ufLabel: string;
+  label: string;
+}
+
+/**
+ * Extracts the CRP region code, UF label, and registration number (without region prefix)
+ * to assist manual lookup on https://cadastro.cfp.org.br/.
+ */
+export function getCrpRegionInfo(raw: string | null | undefined): CrpRegionInfo | null {
+  const normalized = normalizeCrpCode(raw);
+  if (!normalized) return null;
+  const [regionCode, registrationNumber] = normalized.split("/");
+  if (!regionCode || !registrationNumber) return null;
+  const ufLabel = CRP_REGION_UF_MAP[regionCode] ?? `Região ${regionCode}`;
+  return {
+    regionCode,
+    registrationNumber,
+    ufLabel,
+    label: `CRP-${regionCode} (${ufLabel})`,
+  };
+}
+
 /**
  * Normalizes a Brazilian CRP (Conselho Regional de Psicologia) code into canonical `XX/NNNNN` format.
  * Accepts prefixes like `CRP`, region numbers `01` through `24`, and 4 to 6 non-trivial registration digits.
@@ -300,6 +352,84 @@ export const CRP_AI_CHECK_STATUSES = [
 
 export type CrpAiCheckStatus = (typeof CRP_AI_CHECK_STATUSES)[number];
 
+export const CRP_AI_FRAUD_STATUSES = [
+  "NO_SIGNALS",
+  "SUSPICIOUS",
+  "UNREADABLE",
+  "SKIPPED",
+  "ERROR",
+] as const;
+
+export type CrpAiFraudCheckStatus = (typeof CRP_AI_FRAUD_STATUSES)[number];
+
+export const CRP_AI_CONSENSUS_STATUSES = [
+  "PENDING",
+  "BOTH_OK",
+  "DISAGREEMENT",
+  "BOTH_ALERT",
+  "UNREADABLE",
+  "FAILED",
+] as const;
+
+export type CrpAiConsensusStatus = (typeof CRP_AI_CONSENSUS_STATUSES)[number];
+
+export const CFP_CHECK_STATUSES = [
+  "ACTIVE",
+  "OTHER_STATUS",
+  "NOT_FOUND",
+] as const;
+
+export type CfpCheckStatus = (typeof CFP_CHECK_STATUSES)[number];
+
+export function isCrpAi1Complete(status: string | null | undefined): boolean {
+  return status === "MATCH" || status === "MISMATCH" || status === "UNREADABLE";
+}
+
+export function isCrpAi2Complete(status: string | null | undefined): boolean {
+  return status === "NO_SIGNALS" || status === "SUSPICIOUS" || status === "UNREADABLE";
+}
+
+export function areBothCrpAiChecksComplete(
+  ai1Status: string | null | undefined,
+  ai2Status: string | null | undefined
+): boolean {
+  return isCrpAi1Complete(ai1Status) && isCrpAi2Complete(ai2Status);
+}
+
+export function computeCrpAiConsensus(
+  ai1Status: string | null | undefined,
+  ai2Status: string | null | undefined
+): CrpAiConsensusStatus {
+  if (!ai1Status && !ai2Status) {
+    return "PENDING";
+  }
+  if (!areBothCrpAiChecksComplete(ai1Status, ai2Status)) {
+    if (
+      ai1Status === "ERROR" ||
+      ai1Status === "SKIPPED" ||
+      ai2Status === "ERROR" ||
+      ai2Status === "SKIPPED"
+    ) {
+      return "FAILED";
+    }
+    return "PENDING";
+  }
+
+  if (ai1Status === "MATCH" && ai2Status === "NO_SIGNALS") {
+    return "BOTH_OK";
+  }
+  if (ai1Status === "MISMATCH" && ai2Status === "SUSPICIOUS") {
+    return "BOTH_ALERT";
+  }
+  if (
+    (ai1Status === "MATCH" && ai2Status !== "NO_SIGNALS") ||
+    (ai1Status !== "MATCH" && ai2Status === "NO_SIGNALS")
+  ) {
+    return "DISAGREEMENT";
+  }
+  return "UNREADABLE";
+}
+
 export interface DirectoryEligibilityInput {
   bookingEnabled: boolean;
   bookingSlug: string | null;
@@ -387,15 +517,66 @@ export function formatCrpAiCheckStatusLabel(
 ): string {
   switch (status) {
     case "MATCH":
-      return "IA: Compatível";
+      return "IA 1 (Gemini): Dados compatíveis";
     case "MISMATCH":
-      return "IA: Divergência detectada";
+      return "IA 1 (Gemini): Divergência detectada";
     case "UNREADABLE":
-      return "IA: Documento ilegível";
+      return "IA 1 (Gemini): Documento ilegível";
     case "ERROR":
-      return "IA: Erro na leitura";
+      return "IA 1 (Gemini): Erro na leitura";
     default:
-      return "IA: Não analisado";
+      return "IA 1 (Gemini): Não analisado";
+  }
+}
+
+export function formatCrpAiFraudStatusLabel(
+  status: string | null | undefined
+): string {
+  switch (status) {
+    case "NO_SIGNALS":
+      return "IA 2 (Claude): Nenhum sinal de adulteração encontrado";
+    case "SUSPICIOUS":
+      return "IA 2 (Claude): Sinais de alteração/falsificação";
+    case "UNREADABLE":
+      return "IA 2 (Claude): Ilegível para perícia";
+    case "ERROR":
+      return "IA 2 (Claude): Erro na análise";
+    default:
+      return "IA 2 (Claude): Não analisado";
+  }
+}
+
+export function formatCrpAiConsensusStatusLabel(
+  status: string | null | undefined
+): string {
+  switch (status) {
+    case "BOTH_OK":
+      return "Consenso: Sem bloqueios nas IAs (conferir CFP)";
+    case "DISAGREEMENT":
+      return "Consenso: Divergência entre IA 1 e IA 2";
+    case "BOTH_ALERT":
+      return "Consenso: Alerta em ambas as IAs";
+    case "UNREADABLE":
+      return "Consenso: Leitura parcial/ilegível";
+    case "FAILED":
+      return "Validação IA incompleta (reexecutar)";
+    default:
+      return "Aguardando validação das IAs";
+  }
+}
+
+export function formatCfpCheckStatusLabel(
+  status: string | null | undefined
+): string {
+  switch (status) {
+    case "ACTIVE":
+      return "CFP: Registro ATIVO";
+    case "OTHER_STATUS":
+      return "CFP: Outra situação (não ativo)";
+    case "NOT_FOUND":
+      return "CFP: Não encontrado";
+    default:
+      return "CFP: Pendente de conferência";
   }
 }
 
@@ -403,8 +584,23 @@ export interface CrpAiExtractionPayload {
   isOfficialCrpDocument: boolean;
   extractedCrpCode: string | null;
   extractedName: string | null;
+  isOfficialIdentityDocument?: boolean | null;
+  extractedIdentityName?: string | null;
   confidence: "high" | "medium" | "low";
   notes: string;
+}
+
+export interface CrpAiFraudPayload {
+  tamperingDetected: boolean;
+  documentsReadable: boolean;
+  findings: string[];
+  confidence: "high" | "medium" | "low";
+  notes: string;
+}
+
+export interface CrpAiFraudEvaluationResult {
+  status: Extract<CrpAiFraudCheckStatus, "NO_SIGNALS" | "SUSPICIOUS" | "UNREADABLE">;
+  summary: string;
 }
 
 export interface CrpAiEvaluationResult {
@@ -424,13 +620,8 @@ function normalizePersonNameTokens(value: string | null | undefined): string[] {
 }
 
 /**
- * Compares structured Gemini extraction output from a CRP document against the submitted CRP code
- * and account name, producing a deterministic pre-check verdict for the admin reviewer.
- *
- * @param extraction - Structured extraction returned by Gemini.
- * @param submittedCrpCode - Canonical CRP code entered by the psychologist.
- * @param accountName - Account display name of the psychologist.
- * @returns Evaluated status (`MATCH`, `MISMATCH`, or `UNREADABLE`) and a concise PT-BR summary.
+ * Compares structured Gemini (IA 1) extraction output from CRP + optional RG/CNH documents
+ * against the submitted CRP code and account name, producing a deterministic verdict.
  */
 export function evaluateCrpAiCheckResult(
   extraction: CrpAiExtractionPayload,
@@ -447,6 +638,15 @@ export function evaluateCrpAiCheckResult(
       summary:
         cleanNotes ||
         "O arquivo enviado não aparenta ser uma Carteira de Identidade Profissional ou declaração oficial do CRP.",
+    };
+  }
+
+  if (extraction.isOfficialIdentityDocument === false) {
+    return {
+      status: "MISMATCH",
+      summary:
+        cleanNotes ||
+        "O documento de identidade (RG/CNH) enviado não aparenta ser um documento oficial válido.",
     };
   }
 
@@ -484,11 +684,133 @@ export function evaluateCrpAiCheckResult(
     }
   }
 
+  const identityTokens = normalizePersonNameTokens(extraction.extractedIdentityName);
+  if (identityTokens.length > 0) {
+    if (expectedTokens.length > 0) {
+      const sharedWithAccount = expectedTokens.filter((token) => identityTokens.includes(token));
+      if (sharedWithAccount.length === 0) {
+        return {
+          status: "MISMATCH",
+          summary: `Nome no RG/CNH (${extraction.extractedIdentityName}) diverge do nome da conta.${cleanNotes ? ` ${cleanNotes}` : ""}`,
+        };
+      }
+    }
+    if (extractedTokens.length > 0) {
+      const sharedWithCrp = extractedTokens.filter((token) => identityTokens.includes(token));
+      if (sharedWithCrp.length === 0) {
+        return {
+          status: "MISMATCH",
+          summary: `Nome no RG/CNH (${extraction.extractedIdentityName}) diverge do nome na carteira do CRP (${extraction.extractedName}).${cleanNotes ? ` ${cleanNotes}` : ""}`,
+        };
+      }
+    }
+  }
+
   const namePart = extraction.extractedName ? ` para ${extraction.extractedName}` : "";
+  const idPart =
+    extraction.isOfficialIdentityDocument === true
+      ? " e RG/CNH aparenta compatível"
+      : "";
   return {
     status: "MATCH",
-    summary: `Documento aparenta ser oficial com CRP ${extractedCrp}${namePart} (confiança: ${extraction.confidence}). Confirme situação ativa no Cadastro Nacional do CFP.`,
+    summary: `Documentos parecem legítimos com CRP ${extractedCrp}${namePart}${idPart} (confiança: ${extraction.confidence}). Confirme situação ativa no Cadastro Nacional do CFP.`,
   };
+}
+
+/**
+ * Evaluates structured Claude (IA 2) tampering/forgery inspection output across CRP + RG/CNH.
+ * Explicitly emphasizes that "no signals found" does NOT prove authenticity.
+ */
+export function evaluateCrpFraudAiResult(
+  payload: CrpAiFraudPayload
+): CrpAiFraudEvaluationResult {
+  const cleanNotes = payload.notes.trim().slice(0, 220);
+  const cleanFindings = payload.findings
+    .map((f) => f.trim())
+    .filter((f) => f.length > 0)
+    .slice(0, 5);
+
+  if (!payload.documentsReadable) {
+    return {
+      status: "UNREADABLE",
+      summary:
+        cleanNotes ||
+        "Os anexos estão ilegíveis ou com baixa qualidade para avaliar sinais de adulteração. Exige inspeção manual cuidadosa.",
+    };
+  }
+
+  if (payload.tamperingDetected || cleanFindings.length > 0) {
+    const findingsText =
+      cleanFindings.length > 0 ? ` Sinais observados: ${cleanFindings.join("; ")}.` : "";
+    return {
+      status: "SUSPICIOUS",
+      summary: `Possíveis sinais de alteração ou falsificação detectados (confiança: ${payload.confidence}).${findingsText}${cleanNotes ? ` ${cleanNotes}` : ""}`.slice(0, 500),
+    };
+  }
+
+  return {
+    status: "NO_SIGNALS",
+    summary: `Nenhum sinal evidente de adulteração encontrado (confiança: ${payload.confidence}). Atenção: "nenhum sinal encontrado" não significa que o documento é autêntico — a conferência no CFP e a inspeção humana continuam obrigatórias.${cleanNotes ? ` ${cleanNotes}` : ""}`.slice(0, 500),
+  };
+}
+
+export const cfpManualCheckSchema = z.object({
+  configId: z.string().uuid("Registro inválido."),
+  cfpCheckStatus: z.enum(CFP_CHECK_STATUSES),
+  cfpNameMatches: z.boolean(),
+});
+
+export type CfpManualCheckInput = z.infer<typeof cfpManualCheckSchema>;
+
+export function canApproveCrpOnServer(state: {
+  crpCode: string | null | undefined;
+  crpAiCheckStatus: string | null | undefined;
+  crpAiCheck2Status: string | null | undefined;
+  cfpCheckStatus: string | null | undefined;
+  cfpNameMatches: boolean | null | undefined;
+}): { allowed: true } | { allowed: false; reason: string } {
+  if (!state.crpCode) {
+    return {
+      allowed: false,
+      reason: "Não é possível aprovar um cadastro sem código de CRP informado.",
+    };
+  }
+  if (!areBothCrpAiChecksComplete(state.crpAiCheckStatus, state.crpAiCheck2Status)) {
+    return {
+      allowed: false,
+      reason:
+        "Aprovação bloqueada: as duas validações por IA (Gemini e Claude) precisam estar concluídas antes da decisão.",
+    };
+  }
+  if (state.cfpCheckStatus !== "ACTIVE") {
+    return {
+      allowed: false,
+      reason:
+        "Aprovação bloqueada: registre a conferência manual no Cadastro Nacional do CFP com situação ATIVO antes de aprovar.",
+    };
+  }
+  if (state.cfpNameMatches !== true) {
+    return {
+      allowed: false,
+      reason:
+        "Aprovação bloqueada: confirme na conferência do CFP que o nome completo confere antes de aprovar.",
+    };
+  }
+  return { allowed: true };
+}
+
+export function canRejectCrpOnServer(state: {
+  crpAiCheckStatus: string | null | undefined;
+  crpAiCheck2Status: string | null | undefined;
+}): { allowed: true } | { allowed: false; reason: string } {
+  if (!areBothCrpAiChecksComplete(state.crpAiCheckStatus, state.crpAiCheck2Status)) {
+    return {
+      allowed: false,
+      reason:
+        "Decisão bloqueada: aguarde ou reexecute as duas validações por IA (Gemini e Claude) antes de decidir.",
+    };
+  }
+  return { allowed: true };
 }
 
 export const crpReviewDecisionSchema = z
