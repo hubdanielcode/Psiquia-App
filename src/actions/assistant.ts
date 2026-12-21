@@ -28,7 +28,7 @@ import {
 } from "@/lib/assistant-copilot";
 import type { SupportedVoiceMimeType } from "@/lib/voice-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
-import { getServerGeminiApiKey } from "@/lib/gemini-env";
+import { getServerGeminiApiKey, isTestRuntime } from "@/lib/gemini-env";
 import { recordAiUsageLog } from "@/lib/ai-usage-logger";
 import { getAppBaseUrl } from "@/lib/stripe";
 import { formatLocationLabel } from "@/lib/directory-utils";
@@ -377,6 +377,13 @@ async function executeCopilotTurn(
 
   const feature = payload.kind === "voice" ? "COPILOT_VOICE" : "COPILOT";
   const timeoutMs = payload.kind === "voice" ? 20_000 : 15_000;
+
+  if (isTestRuntime()) {
+    return {
+      success: false,
+      message: "Chamadas reais à API do Gemini são bloqueadas em ambiente de teste.",
+    };
+  }
 
   try {
     const ai = new GoogleGenAI({ apiKey });

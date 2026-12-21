@@ -1,7 +1,7 @@
 import "server-only";
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
-import { getServerGeminiApiKey } from "@/lib/gemini-env";
+import { getServerGeminiApiKey, isTestRuntime } from "@/lib/gemini-env";
 import { getGeminiCandidateModels, isTransientGeminiError } from "@/lib/assistant-copilot";
 import {
   evaluateCrpAiCheckResult,
@@ -80,6 +80,13 @@ export async function runCrpDocumentAiPreCheck(params: {
   submittedCrpCode: string;
   accountName: string | null | undefined;
 }): Promise<RunCrpAiPreCheckResult> {
+  if (isTestRuntime()) {
+    return {
+      status: "SKIPPED",
+      summary: "Pré-análise por IA desabilitada em ambiente de teste.",
+    };
+  }
+
   const apiKey = getServerGeminiApiKey();
   if (!apiKey) {
     return {

@@ -3,9 +3,30 @@ import path from "node:path";
 import dotenv from "dotenv";
 
 /**
+ * Detects whether the current Node.js process is running automated tests
+ * (including tests in subdirectories run directly without `test-setup.cjs`).
+ */
+export function isTestRuntime(): boolean {
+  if (
+    process.env.NODE_ENV === "test" ||
+    process.env.PSIQUIA_TEST_ENV === "1" ||
+    Boolean(process.env.NODE_TEST_CONTEXT) ||
+    Boolean(process.env.VITEST)
+  ) {
+    return true;
+  }
+
+  return (
+    process.execArgv.some((arg) => arg === "--test" || arg.startsWith("--test-")) ||
+    process.argv.some((arg) => arg === "--test" || /\.test\.[cm]?[jt]sx?$/i.test(arg))
+  );
+}
+
+/**
  * Resolves `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) on the Node.js server.
  * Falls back to re-reading `.env` from `process.cwd()` when `process.env` is empty
- * (e.g. when `.env` was edited while `next dev` was already running).
+ * (e.g. when `.env` was edited while `next dev` was already running), except in test
+ * runtimes where reading `.env` from disk is always disabled.
  *
  * @returns Trimmed API key string, or `null` if neither variable is configured.
  */
@@ -16,6 +37,10 @@ export function getServerGeminiApiKey(): string | null {
     "";
   if (existing.length > 0) {
     return existing;
+  }
+
+  if (isTestRuntime()) {
+    return null;
   }
 
   try {

@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 21/12/2026 16:13 | `fix`   | `tests`           | Isolamento central dos testes contra leitura de `.env` e chamadas reais à API do Gemini | Concluído |
 | 21/12/2026 03:50 | `fix`   | `vitrine`         | QA-12: a Vitrine mostra a comissão do plano atual, registra o aceite e não promete mais taxa zero no link direto | Concluído |
 | 21/12/2026 03:05 | `fix`   | `documents`       | QA-11: um documento com erro não esconde mais os outros documentos do paciente | Concluído |
 | 21/12/2026 02:45 | `fix`   | `crp`             | QA-10: psicólogo com CRP recusado consegue reenviar os documentos | Concluído |
@@ -64,6 +65,17 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-21 16:13 UTC-3] Isolamento central dos testes contra `.env` e chamadas reais ao Gemini (`fix` · `tests`)
+
+- **O quê:** Bloqueio central para impedir que testes automatizados (incluindo subpastas) leiam chaves de IA do `.env` ou façam chamadas reais à API do Google Gemini, mantendo o comportamento normal do app fora dos testes.
+- **Quando:** 21/12/2026 às 16:13 (UTC-3) · branch `develop`.
+- **Como:**
+  - `test-setup.cjs` _(alterado)_ — define `PSIQUIA_TEST_ENV=1` e remove `GEMINI_API_KEY` e `GOOGLE_API_KEY` do ambiente antes da execução dos testes.
+  - `src/lib/gemini-env.ts` _(alterado)_ — adicionada `isTestRuntime()` detectando runners de teste (incluindo subpastas sem `test-setup.cjs`) e desabilitado o fallback de leitura do `.env` em disco em `getServerGeminiApiKey()` durante testes.
+  - `src/lib/crp-ai-check.ts` e `src/actions/assistant.ts` _(alterados)_ — adicionada guarda com `isTestRuntime()` antes de instanciar `GoogleGenAI`, garantindo retorno controlado (`SKIPPED` no pré-check de CRP e recusa segura no Copiloto) sem tocar na rede.
+  - `src/lib/__tests__/test-gemini-isolation.test.ts` _(criado)_ — 3 testes provando que `getServerGeminiApiKey()` ignora `.env` em disco durante testes, que `runCrpDocumentAiPreCheck()` não dispara `fetch` mesmo com chave em memória e que `test-setup.cjs` e `src/actions/assistant.ts` mantêm as guardas centrais.
+- **Resultado:** `Concluído` — `+3` testes novos (358 passando, 0 falhando, contagem obtida com as alterações do QA-13 ainda não commitadas presentes; eliminados os erros de rede/timeout de IA e `aiUsageLog` em `QA-01` e `QA-02`); `npm run typecheck` com zero erros.
 
 ### [2026-12-21 03:50 UTC-3] QA-12: a Vitrine mostra a comissão do plano atual, registra o aceite e não promete mais taxa zero no link direto (`fix` · `vitrine`)
 
