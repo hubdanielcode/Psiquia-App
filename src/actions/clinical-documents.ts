@@ -56,7 +56,12 @@ export interface ClinicalDocumentDTO {
   sentAt: string | null;
   revokedAt: string | null;
   shareExpiresAt: string | null;
-  payload: ClinicalDocumentPayload;
+  payload: ClinicalDocumentPayload | null;
+  /**
+   * `true` when the stored payload could not be decrypted or parsed with the current key.
+   * The document stays listed with its non-sensitive metadata so the rest of the list remains usable.
+   */
+  decryptionFailed?: boolean;
   deliveryLogs: ClinicalDocumentDeliveryLogDTO[];
 }
 
@@ -159,32 +164,49 @@ export async function listClinicalDocumentsForPatientAction(
       orderBy: [{ issuedAt: "desc" }, { created_at: "desc" }],
     });
 
-    const documents: ClinicalDocumentDTO[] = rows.map((row) => ({
-      id: row.id,
-      patientId: row.patientId,
-      appointmentId: row.appointmentId,
-      documentType: row.documentType as ClinicalDocumentType,
-      documentCode: row.documentCode,
-      status: row.status as ClinicalDocumentStatus,
-      title: row.title,
-      sessionDate: row.sessionDate.toISOString(),
-      issuedAt: row.issuedAt.toISOString(),
-      sentAt: row.sentAt?.toISOString() ?? null,
-      revokedAt: row.revokedAt?.toISOString() ?? null,
-      shareExpiresAt: row.shareExpiresAt?.toISOString() ?? null,
-      payload: decryptDocumentPayload(row, authCheck.userId, patientId),
-      deliveryLogs: row.deliveryLogs.map((log) => ({
-        id: log.id,
-        channel: log.channel as ClinicalDocumentChannel,
-        recipient: log.recipient,
-        status: log.status,
-        created_at: log.created_at.toISOString(),
-      })),
-    }));
+    let undecryptableCount = 0;
+    const documents: ClinicalDocumentDTO[] = rows.map((row) => {
+      let payload: ClinicalDocumentPayload | null = null;
+      let decryptionFailed = false;
+      try {
+        payload = decryptDocumentPayload(row, authCheck.userId, patientId);
+      } catch (error) {
+        decryptionFailed = true;
+        undecryptableCount += 1;
+        logSafeError("listClinicalDocumentsForPatientAction.decryptRow", error);
+      }
+
+      return {
+        id: row.id,
+        patientId: row.patientId,
+        appointmentId: row.appointmentId,
+        documentType: row.documentType as ClinicalDocumentType,
+        documentCode: row.documentCode,
+        status: row.status as ClinicalDocumentStatus,
+        title: row.title,
+        sessionDate: row.sessionDate.toISOString(),
+        issuedAt: row.issuedAt.toISOString(),
+        sentAt: row.sentAt?.toISOString() ?? null,
+        revokedAt: row.revokedAt?.toISOString() ?? null,
+        shareExpiresAt: row.shareExpiresAt?.toISOString() ?? null,
+        payload,
+        ...(decryptionFailed ? { decryptionFailed: true } : {}),
+        deliveryLogs: row.deliveryLogs.map((log) => ({
+          id: log.id,
+          channel: log.channel as ClinicalDocumentChannel,
+          recipient: log.recipient,
+          status: log.status,
+          created_at: log.created_at.toISOString(),
+        })),
+      };
+    });
 
     return {
       success: true,
-      message: "Documentos carregados.",
+      message:
+        undecryptableCount > 0
+          ? `Documentos carregados com ${undecryptableCount} documento(s) que não pôde(ram) ser aberto(s).`
+          : "Documentos carregados.",
       data: {
         documents,
         whatsappCloudConfigured: isWhatsAppCloudConfigured(),

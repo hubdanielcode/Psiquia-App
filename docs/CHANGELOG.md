@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 21/12/2026 03:05 | `fix`   | `documents`       | QA-11: um documento com erro não esconde mais os outros documentos do paciente | Concluído |
 | 21/12/2026 02:45 | `fix`   | `crp`             | QA-10: psicólogo com CRP recusado consegue reenviar os documentos | Concluído |
 | 21/12/2026 01:51 | `fix`   | `billing`         | Admin acessa recursos de plano sem precisar de assinatura | Concluído |
 | 21/12/2026 01:23 | `fix`   | `google-calendar` | QA-09: Google Calendar e Meet passam a exigir o plano Ultra | Concluído |
@@ -62,6 +63,16 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-21 03:05 UTC-3] QA-11: um documento com erro não esconde mais os outros documentos do paciente (`fix` · `documents`)
+
+- **O quê:** QA-11: um documento com erro não esconde mais os outros documentos do paciente.
+- **Quando:** 21/12/2026 às 03:05 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/actions/clinical-documents.ts` _(alterado)_ — `ClinicalDocumentDTO` passou a aceitar `payload: ClinicalDocumentPayload | null` e `decryptionFailed?: boolean`; em `listClinicalDocumentsForPatientAction`, `decryptDocumentPayload` agora roda dentro de `try/catch` por documento com `logSafeError` (sem dados pessoais ou conteúdo) e preserva o carregamento dos documentos válidos.
+  - `src/components/patients/patients-workspace.tsx` _(alterado)_ — documentos marcados com `decryptionFailed` exibem o aviso `"Não foi possível abrir este documento. Fale com o suporte."`, ocultam os botões de envio e PDF e mantêm a opção de revogar.
+  - `src/lib/__tests__/qa11-clinical-documents-decryption.test.ts` _(criado)_ — 2 testes cobrindo documentos válidos misturados com documento corrompido e JSON inválido, ausência de dados sensíveis no log e bloqueio de acesso por outra conta.
+- **Resultado:** `Concluído` — `+2` testes novos (343 passando, 0 falhando); `npm run typecheck` com zero erros.
 
 ### [2026-12-21 02:45 UTC-3] QA-10: psicólogo com CRP recusado consegue reenviar os documentos (`fix` · `crp`)
 

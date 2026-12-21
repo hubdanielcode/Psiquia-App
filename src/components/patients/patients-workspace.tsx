@@ -1016,6 +1016,7 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                     {clinicalDocs.map((doc) => {
                       const meta = CLINICAL_DOCUMENT_TYPE_META[doc.documentType];
                       const isRevoked = doc.status === "REVOKED";
+                      const isUnreadable = Boolean(doc.decryptionFailed);
                       return (
                         <div
                           key={doc.id}
@@ -1045,8 +1046,14 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                             </div>
                           </div>
 
+                          {isUnreadable && (
+                            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                              Não foi possível abrir este documento. Fale com o suporte.
+                            </p>
+                          )}
+
                           <div className="flex flex-wrap items-center gap-2 pt-1">
-                            {!isRevoked && (
+                            {!isRevoked && !isUnreadable && (
                               <Button
                                 type="button"
                                 size="sm"
@@ -1062,22 +1069,24 @@ export function PatientsWorkspace({ initialPatients, isPro = false }: PatientsWo
                               </Button>
                             )}
 
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              asChild
-                              className="h-8 gap-1.5 rounded-lg px-3 text-xs"
-                            >
-                              <a
-                                href={`/api/documents/${doc.id}/pdf`}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                            {!isUnreadable && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                asChild
+                                className="h-8 gap-1.5 rounded-lg px-3 text-xs"
                               >
-                                <Download className="h-3.5 w-3.5" />
-                                PDF
-                              </a>
-                            </Button>
+                                <a
+                                  href={`/api/documents/${doc.id}/pdf`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  <Download className="h-3.5 w-3.5" />
+                                  PDF
+                                </a>
+                              </Button>
+                            )}
 
                             {!isRevoked && (
                               <Button
