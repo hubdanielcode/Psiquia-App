@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isUltraSubscription } from "@/lib/billing";
-import { isAdminEmail } from "@/lib/admin-auth";
-import { isAdminAccount } from "@/lib/professional-access";
+import { hasUltraAccess } from "@/lib/billing";
+import { parseAdminEmails } from "@/lib/admin-auth";
 import { verifyCronSecret } from "@/lib/whatsapp-cloud";
 import { syncGoogleCalendarTwoWay } from "@/lib/google-calendar-sync";
 import { logSafeError } from "@/lib/log-safe-error";
@@ -26,12 +25,16 @@ async function handleGoogleSyncCron(request: Request) {
   let skippedAccounts = 0;
 
   try {
-    // Matches resolveActivePlan in src/lib/billing.ts: ACTIVE/TRIALING ULTRA with
-    // null currentPeriodEnd or within the 24h grace window past currentPeriodEnd.
+    // Matches resolveEffectivePlan in src/lib/billing.ts: Admin (by role or ADMIN_EMAILS)
+    // or ACTIVE/TRIALING ULTRA with null currentPeriodEnd or within the 24h grace window.
     const graceCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const adminEmailsList = [...parseAdminEmails(process.env.ADMIN_EMAILS)];
     const eligibleUserWhere = {
       OR: [
         { role: "ADMIN" },
+        ...(adminEmailsList.length > 0
+          ? [{ email: { in: adminEmailsList, mode: "insensitive" as const } }]
+          : []),
         {
           subscription: {
             plan: "ULTRA",
@@ -76,11 +79,7 @@ async function handleGoogleSyncCron(request: Request) {
     skippedAccounts = ineligibleCount;
 
     for (const integration of activeIntegrations) {
-      const isAdmin = isAdminAccount({
-        role: integration.user.role,
-        isAdmin: isAdminEmail(integration.user.email),
-      });
-      if (!isAdmin && !isUltraSubscription(integration.user.subscription)) {
+      if (!hasUltraAccess(integration.user.subscription, integration.user)) {
         skippedAccounts += 1;
         continue;
       }

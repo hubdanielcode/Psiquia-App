@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { isUltraSubscription } from "@/lib/billing";
+import { hasUltraAccess } from "@/lib/billing";
 import {
   DEFAULT_SCHEDULE_CONFIG,
   checkScheduleAvailabilityForDate,
@@ -188,9 +188,10 @@ export async function pushAppointmentToGoogleCalendar(
     meetLink: string | null;
   },
 ): Promise<{ googleEventId: string | null; meetLink: string | null }> {
-  const [integration, subscription, linkedPatient] = await Promise.all([
+  const [integration, subscription, user, linkedPatient] = await Promise.all([
     prisma.googleCalendarIntegration.findUnique({ where: { userId } }),
     prisma.subscription.findUnique({ where: { userId } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { role: true, email: true } }),
     !appointment.patientEmail && appointment.patientId
       ? prisma.patient.findFirst({
           where: { id: appointment.patientId, userId },
@@ -199,7 +200,7 @@ export async function pushAppointmentToGoogleCalendar(
       : Promise.resolve(null),
   ]);
 
-  if (!integration || !integration.syncEnabled || !isUltraSubscription(subscription)) {
+  if (!integration || !integration.syncEnabled || !hasUltraAccess(subscription, user)) {
     return {
       googleEventId: appointment.googleEventId,
       meetLink: appointment.meetLink,
@@ -351,9 +352,10 @@ export interface GoogleTwoWaySyncSummary {
  * @throws {Error} When Google Calendar is not connected, the subscription is not Pro, or Google API sync fails.
  */
 export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTwoWaySyncSummary> {
-  const [integration, subscription, scheduleRow, blockRows] = await Promise.all([
+  const [integration, subscription, user, scheduleRow, blockRows] = await Promise.all([
     prisma.googleCalendarIntegration.findUnique({ where: { userId } }),
     prisma.subscription.findUnique({ where: { userId } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { role: true, email: true } }),
     prisma.clinicScheduleConfig.findUnique({ where: { userId } }),
     prisma.blockedSlot.findMany({ where: { userId } }),
   ]);
@@ -361,7 +363,7 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
   if (!integration) {
     throw new Error("Google Calendar não está conectado.");
   }
-  if (!isUltraSubscription(subscription)) {
+  if (!hasUltraAccess(subscription, user)) {
     throw new Error(GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE);
   }
 

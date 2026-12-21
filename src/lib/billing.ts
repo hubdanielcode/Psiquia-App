@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { isAdminEmail } from "@/lib/admin-auth";
+import { isAdminAccount } from "@/lib/professional-access";
+
 export const FREE_APPOINTMENT_LIMIT = 25;
 export const PRO_MARKETPLACE_COMMISSION_PERCENT = 20;
 export const ULTRA_MARKETPLACE_COMMISSION_PERCENT = 15;
@@ -238,6 +241,77 @@ export function isUltraSubscription(
   now: Date = new Date(),
 ): boolean {
   return resolveActivePlan(subscription, now) === "ULTRA";
+}
+
+export interface PlanAccountIdentity {
+  role?: string | null;
+  email?: string | null;
+  isAdmin?: boolean;
+}
+
+/**
+ * Resolves the effective plan tier for an account, granting `ULTRA` to platform Admins
+ * (recognized either by `role === "ADMIN"` or `ADMIN_EMAILS`) regardless of subscription.
+ * Non-admin accounts follow strictly {@link resolveActivePlan}.
+ */
+export function resolveEffectivePlan(
+  subscription:
+    | {
+        plan?: string | null;
+        status?: string | null;
+        currentPeriodEnd?: Date | string | null;
+      }
+    | null
+    | undefined,
+  account?: PlanAccountIdentity | null,
+  now: Date = new Date(),
+): PlanTier {
+  if (
+    account &&
+    isAdminAccount({
+      role: account.role,
+      isAdmin: Boolean(account.isAdmin) || isAdminEmail(account.email),
+    })
+  ) {
+    return "ULTRA";
+  }
+  return resolveActivePlan(subscription, now);
+}
+
+/**
+ * Decides whether an account has at least Psiquia Pro access (Admin or active Pro/Ultra subscription).
+ */
+export function hasProAccess(
+  subscription:
+    | {
+        plan?: string | null;
+        status?: string | null;
+        currentPeriodEnd?: Date | string | null;
+      }
+    | null
+    | undefined,
+  account?: PlanAccountIdentity | null,
+  now: Date = new Date(),
+): boolean {
+  return resolveEffectivePlan(subscription, account, now) !== "FREE";
+}
+
+/**
+ * Decides whether an account has Psiquia Ultra access (Admin or active Ultra subscription).
+ */
+export function hasUltraAccess(
+  subscription:
+    | {
+        plan?: string | null;
+        status?: string | null;
+        currentPeriodEnd?: Date | string | null;
+      }
+    | null
+    | undefined,
+  account?: PlanAccountIdentity | null,
+  now: Date = new Date(),
+): boolean {
+  return resolveEffectivePlan(subscription, account, now) === "ULTRA";
 }
 
 /**

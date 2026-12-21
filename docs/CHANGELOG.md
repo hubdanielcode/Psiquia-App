@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 21/12/2026 01:51 | `fix`   | `billing`         | Admin acessa recursos de plano sem precisar de assinatura | Concluído |
 | 21/12/2026 01:23 | `fix`   | `google-calendar` | QA-09: Google Calendar e Meet passam a exigir o plano Ultra | Concluído |
 | 20/12/2026 22:41 | `fix`   | `stripe`       | QA-08b: releitura da assinatura na Stripe e registro persistente de eventos já processados | Concluído |
 | 20/12/2026 21:18 | `fix`   | `stripe`       | QA-08: eventos de assinatura repetidos ou atrasados não sobrescrevem o estado mais recente da assinatura | Concluído |
@@ -60,6 +61,17 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-21 01:51 UTC-3] Acesso completo de Admin a recursos de plano sem assinatura (`fix` · `billing`)
+
+- **O quê:** Contas Admin (por cargo `ADMIN` ou listadas em `ADMIN_EMAILS`) passam a ter acesso a todas as features dependentes de plano sem precisar de assinatura, corrigindo o bloqueio remanescente no Google Calendar, Google Meet e cron de sincronização.
+- **Quando:** 21/12/2026 às 01:51 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/lib/billing.ts` _(alterado)_ — adicionadas `resolveEffectivePlan`, `hasProAccess` e `hasUltraAccess` centralizando a regra de que Admin tem plano efetivo `ULTRA` e não-admins seguem estritamente `resolveActivePlan`.
+  - `src/lib/google-calendar-sync.ts` _(alterado)_ — `pushAppointmentToGoogleCalendar` e `syncGoogleCalendarTwoWay` passaram a consultar `role`/`email` do usuário e validar via `hasUltraAccess(subscription, user)`.
+  - `src/app/api/cron/google-sync/route.ts` _(alterado)_ — inclusão dos e-mails de `ADMIN_EMAILS` no filtro de contas elegíveis e uso de `hasUltraAccess`.
+  - `src/lib/__tests__/admin-plan-access.test.ts` _(criado)_ — 4 testes cobrindo Admin por cargo e por e-mail sem assinatura em todas as features de plano e mantendo não-admins sem o plano bloqueados.
+- **Resultado:** `Concluído` — `+4` testes novos (336 passando, 0 falhando); `npm run typecheck` com zero erros.
 
 ### [2026-12-21 01:23 UTC-3] QA-09: bloqueio de Google Calendar e Meet após downgrade (`fix` · `google-calendar`)
 
