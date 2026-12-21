@@ -3,35 +3,48 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import type Stripe from "stripe";
-import { prisma } from "../../prisma";
-import { pruneOldProcessedStripeEvents, syncSubscriptionFromStripe } from "../../stripe";
 
 const PSIQUIA_DEV_PROJECT_REF = "cwmgqjupqixzhggozzfb";
+const EXPECTED_POOLER_USER = `postgres.${PSIQUIA_DEV_PROJECT_REF}`;
+const EXPECTED_DIRECT_HOST = `db.${PSIQUIA_DEV_PROJECT_REF}.supabase.co`;
 const SHOULD_RUN = process.env.RUN_DB_INTEGRATION === "1";
 
-function assertPsiquiaDevDatabase(): void {
-  const rawUrl = process.env.DATABASE_URL?.trim();
+function assertPsiquiaDevDatabase(): string {
+  const rawUrl = process.env.QA_INTEGRATION_DATABASE_URL?.trim();
   if (!rawUrl) {
-    throw new Error("DATABASE_URL nao configurada. Recusando rodar teste de integracao.");
+    throw new Error(
+      "QA_INTEGRATION_DATABASE_URL nao configurada. Recusando rodar teste de integracao.",
+    );
   }
 
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
   } catch {
-    throw new Error("DATABASE_URL invalida. Recusando rodar teste de integracao.");
-  }
-
-  const host = parsed.hostname;
-  const user = parsed.username;
-  const isPsiquiaDev =
-    host.includes(PSIQUIA_DEV_PROJECT_REF) || user.includes(PSIQUIA_DEV_PROJECT_REF);
-
-  if (!isPsiquiaDev) {
     throw new Error(
-      `Recusado: DATABASE_URL aponta para o host "${host}", que nao e o banco Psiquia-Dev (${PSIQUIA_DEV_PROJECT_REF}).`,
+      "QA_INTEGRATION_DATABASE_URL invalida. Recusando rodar teste de integracao.",
     );
   }
+
+  const host = parsed.hostname.toLowerCase();
+  let user = "";
+  try {
+    user = decodeURIComponent(parsed.username);
+  } catch {
+    user = parsed.username;
+  }
+
+  const isPoolerPsiquiaDev =
+    user === EXPECTED_POOLER_USER && host.endsWith(".pooler.supabase.com");
+  const isDirectPsiquiaDev = host === EXPECTED_DIRECT_HOST;
+
+  if (!isPoolerPsiquiaDev && !isDirectPsiquiaDev) {
+    throw new Error(
+      `Recusado: QA_INTEGRATION_DATABASE_URL aponta para o host "${host}", que nao corresponde ao banco Psiquia-Dev (${PSIQUIA_DEV_PROJECT_REF}).`,
+    );
+  }
+
+  return rawUrl;
 }
 
 function buildStripeSub(params: {
@@ -79,7 +92,12 @@ test(
       : "Defina RUN_DB_INTEGRATION=1 para executar testes de integracao contra Psiquia-Dev",
   },
   async () => {
-    assertPsiquiaDevDatabase();
+    const integrationDatabaseUrl = assertPsiquiaDevDatabase();
+    const prevDatabaseUrl = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = integrationDatabaseUrl;
+
+    const [{ prisma }, { pruneOldProcessedStripeEvents, syncSubscriptionFromStripe }] =
+      await Promise.all([import("../../prisma"), import("../../stripe")]);
 
     const runId = crypto.randomBytes(6).toString("hex");
     const prefix = `qa08-${runId}`;
@@ -220,6 +238,9 @@ test(
       if (createdUserId) {
         await prisma.user.deleteMany({ where: { id: createdUserId } });
       }
+
+      if (prevDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = prevDatabaseUrl;
     }
   },
 );
