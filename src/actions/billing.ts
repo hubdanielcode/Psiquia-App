@@ -361,20 +361,17 @@ export async function syncCheckoutSessionAction(sessionId: string): Promise<Acti
     }
 
     if (checkoutSession.subscription) {
-      const stripeSub =
+      const subscriptionId =
         typeof checkoutSession.subscription === "string"
-          ? await stripe.subscriptions.retrieve(checkoutSession.subscription)
-          : checkoutSession.subscription;
-      const referenceCreated =
-        typeof checkoutSession.created === "number"
-          ? checkoutSession.created
-          : typeof stripeSub.created === "number"
-            ? stripeSub.created
-            : Math.floor(Date.now() / 1000);
-      await syncSubscriptionFromStripe(stripeSub, userId, {
-        eventCreated: referenceCreated,
-        source: "sync_checkout_session",
-      });
+          ? checkoutSession.subscription
+          : checkoutSession.subscription.id;
+      await syncSubscriptionFromStripe(
+        { subscriptionId, customerId: sessionCustomerId },
+        userId,
+        {
+          source: "sync_checkout_session",
+        },
+      );
     }
 
     revalidatePath("/painel");

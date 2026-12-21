@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import { getStripe, syncSubscriptionFromStripe } from "@/lib/stripe";
+import { syncSubscriptionFromStripe } from "@/lib/stripe";
 import { logSafeError } from "@/lib/log-safe-error";
 
 /** How many local subscriptions are re-checked against Stripe per run. */
@@ -74,8 +74,6 @@ export async function reconcileStripeSubscriptions(options?: {
     take: batchSize,
   });
 
-  const stripe = getStripe();
-
   for (const row of rows) {
     if (!row.stripeSubscriptionId) {
       summary.skippedNoSubscription += 1;
@@ -84,14 +82,14 @@ export async function reconcileStripeSubscriptions(options?: {
     summary.checked += 1;
 
     try {
-      const stripeSub = await stripe.subscriptions.retrieve(row.stripeSubscriptionId);
-
       const before = `${row.plan}:${row.status}:${row.currentPeriodEnd?.toISOString() ?? "null"}`;
-      await syncSubscriptionFromStripe(stripeSub, row.userId, {
-        eventCreated: Math.floor(now.getTime() / 1000),
-        source: "cron_reconcile",
-        persistEventCreated: false,
-      });
+      await syncSubscriptionFromStripe(
+        { subscriptionId: row.stripeSubscriptionId },
+        row.userId,
+        {
+          source: "cron_reconcile",
+        },
+      );
 
       const after = await prisma.subscription.findUnique({
         where: { userId: row.userId },

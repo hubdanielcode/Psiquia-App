@@ -145,54 +145,147 @@ function inferPlanAndIntervalFromStripeSubscription(
   return { paidTier, interval: null };
 }
 
+export const PROCESSED_STRIPE_EVENT_RETENTION_DAYS = 31;
+export const PROCESSED_STRIPE_EVENT_PRUNE_BATCH = 100;
+
+export const STRIPE_LOCK_REQUEST_OPTIONS = {
+  timeout: 4000,
+  maxRetries: 0,
+} as const;
+
+export const SUBSCRIPTION_TX_OPTIONS = {
+  maxWait: 5000,
+  timeout: 10000,
+} as const;
+
+/**
+ * Deletes at most `PROCESSED_STRIPE_EVENT_PRUNE_BATCH` (100) rows from `processed_stripe_events`
+ * older than `PROCESSED_STRIPE_EVENT_RETENTION_DAYS` (31 days).
+ */
+export async function pruneOldProcessedStripeEvents(now: Date = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - PROCESSED_STRIPE_EVENT_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+  const staleRows = await prisma.processedStripeEvent.findMany({
+    where: { processedAt: { lt: cutoff } },
+    select: { eventId: true },
+    orderBy: { processedAt: "asc" },
+    take: PROCESSED_STRIPE_EVENT_PRUNE_BATCH,
+  });
+
+  if (staleRows.length === 0) {
+    return 0;
+  }
+
+  const deleted = await prisma.processedStripeEvent.deleteMany({
+    where: { eventId: { in: staleRows.map((row) => row.eventId) } },
+  });
+  return deleted.count;
+}
+
+export interface SubscriptionSyncRef {
+  subscriptionId: string;
+  customerId?: string | null;
+  fallbackDeletedSub?: Stripe.Subscription;
+}
+
 export interface SubscriptionSyncContext {
   eventId?: string | null;
   eventType?: string | null;
-  eventCreated?: number | null;
   source?: string;
-  /** When `false` (e.g. cron reconcile), checks the ordering guard without advancing `lastStripeEventCreated`. */
-  persistEventCreated?: boolean;
+}
+
+function isSubscriptionSyncRef(
+  value: Stripe.Subscription | SubscriptionSyncRef,
+): value is SubscriptionSyncRef {
+  return "subscriptionId" in value && typeof value.subscriptionId === "string";
+}
+
+function isActiveStatus(status: string | null | undefined): boolean {
+  const normalized = normalizeStripeStatus(status);
+  return normalized === "ACTIVE" || normalized === "TRIALING";
+}
+
+function pickLatestActiveSubscription(
+  candidates: Stripe.Subscription[],
+  currentSubscriptionId: string | null,
+): Stripe.Subscription | null {
+  const active = candidates.filter((sub) => isActiveStatus(sub.status));
+  if (active.length === 0) return null;
+
+  let best = active[0];
+  for (let i = 1; i < active.length; i += 1) {
+    const candidate = active[i];
+    const bestCreated = typeof best.created === "number" ? best.created : 0;
+    const candidateCreated = typeof candidate.created === "number" ? candidate.created : 0;
+
+    if (candidateCreated > bestCreated) {
+      best = candidate;
+    } else if (candidateCreated === bestCreated) {
+      if (currentSubscriptionId && candidate.id === currentSubscriptionId) {
+        best = candidate;
+      } else if ((!currentSubscriptionId || best.id !== currentSubscriptionId) && candidate.id > best.id) {
+        best = candidate;
+      }
+    }
+  }
+
+  return best;
 }
 
 /**
- * Mirrors a Stripe subscription into the local subscription row for the matching user,
- * guarding against duplicate deliveries and out-of-order updates under a per-user
- * PostgreSQL advisory transaction lock.
+ * Mirrors a Stripe subscription into the local subscription row for the matching user.
+ * When passed a `SubscriptionSyncRef`, reads the fresh subscription (and, when needed,
+ * the customer's non-canceled subscriptions) from Stripe *inside* the per-user
+ * `pg_advisory_xact_lock`, after verifying `processed_stripe_events`.
  *
- * @param stripeSub - The subscription object delivered by Stripe.
+ * @param stripeSubOrRef - A `Stripe.Subscription` object or a `{ subscriptionId }` ref to read inside the lock.
  * @param fallbackUserId - The local user to use when the customer is not linked yet.
- * @param context - Optional event or caller metadata (`eventId`, `eventType`, `eventCreated`, `source`).
- * @throws {Error} When the local database write fails.
+ * @param context - Optional event or caller metadata (`eventId`, `eventType`, `source`).
+ * @throws {Error} When the Stripe read or local database write fails.
  */
 export async function syncSubscriptionFromStripe(
-  stripeSub: Stripe.Subscription,
+  stripeSubOrRef: Stripe.Subscription | SubscriptionSyncRef,
   fallbackUserId?: string,
   context?: SubscriptionSyncContext,
 ): Promise<void> {
-  const stripeCustomerId = extractCustomerId(stripeSub.customer);
-  const priceId = stripeSub.items?.data?.[0]?.price?.id ?? null;
-  const status = normalizeStripeStatus(stripeSub.status);
-  const periodEndUnix = extractPeriodEndUnix(stripeSub);
-  const currentPeriodEnd = periodEndUnix ? new Date(periodEndUnix * 1000) : null;
-  const { paidTier, interval } = inferPlanAndIntervalFromStripeSubscription(stripeSub, priceId);
-  const isPaidActive = isProSubscription({ plan: paidTier, status, currentPeriodEnd });
-  const plan: PlanTier = isPaidActive ? paidTier : "FREE";
-
   const eventId = context?.eventId?.trim() || null;
   const eventType = context?.eventType?.trim() || null;
   const source = context?.source?.trim() || (eventId ? "webhook" : "direct_sync");
-  const rawCreated = context?.eventCreated;
-  const referenceCreated =
-    typeof rawCreated === "number" && Number.isFinite(rawCreated) ? Math.floor(rawCreated) : null;
 
-  let userId = stripeSub.metadata?.userId?.trim() || fallbackUserId?.trim() || null;
+  const ref = isSubscriptionSyncRef(stripeSubOrRef) ? stripeSubOrRef : null;
+  const preloadedSub: Stripe.Subscription | null = ref ? null : (stripeSubOrRef as Stripe.Subscription);
 
-  if (!userId) {
+  const initialCustomerId = ref
+    ? (ref.customerId?.trim() || null)
+    : extractCustomerId((stripeSubOrRef as Stripe.Subscription).customer);
+
+  let userId =
+    preloadedSub?.metadata?.userId?.trim() ||
+    ref?.fallbackDeletedSub?.metadata?.userId?.trim() ||
+    fallbackUserId?.trim() ||
+    null;
+
+  if (!userId && initialCustomerId) {
     const existingByCustomer = await prisma.subscription.findUnique({
-      where: { stripeCustomerId },
+      where: { stripeCustomerId: initialCustomerId },
       select: { userId: true },
     });
     userId = existingByCustomer?.userId ?? null;
+  }
+
+  // Rare fallback: caller has neither userId nor a locally linked customer yet (e.g. first invoice event).
+  // Used ONLY to resolve `userId` (lock key); discarded so the authoritative read always occurs inside the lock.
+  if (!userId && ref) {
+    const stripe = getStripe();
+    const fetched = await stripe.subscriptions.retrieve(ref.subscriptionId, undefined, STRIPE_LOCK_REQUEST_OPTIONS);
+    const fetchedCustomerId = extractCustomerId(fetched.customer);
+    userId = fetched.metadata?.userId?.trim() || null;
+    if (!userId) {
+      const existingByCustomer = await prisma.subscription.findUnique({
+        where: { stripeCustomerId: fetchedCustomerId },
+        select: { userId: true },
+      });
+      userId = existingByCustomer?.userId ?? null;
+    }
   }
 
   if (!userId) {
@@ -202,92 +295,173 @@ export async function syncSubscriptionFromStripe(
 
   const resolvedUserId = userId;
 
-  await prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`subscription:${resolvedUserId}`}))`;
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`subscription:${resolvedUserId}`}))`;
 
-    const existing = await tx.subscription.findUnique({
-      where: { userId: resolvedUserId },
-      select: {
-        stripeSubscriptionId: true,
-        status: true,
-        lastStripeEventId: true,
-        lastStripeEventCreated: true,
-      },
-    });
+      if (eventId) {
+        const alreadyProcessed = await tx.processedStripeEvent.findUnique({
+          where: { eventId },
+          select: { eventId: true },
+        });
+        if (alreadyProcessed) {
+          return;
+        }
+      }
 
-    if (eventId && existing?.lastStripeEventId && existing.lastStripeEventId === eventId) {
-      return;
-    }
+      let candidateSub = preloadedSub;
+      if (!candidateSub && ref) {
+        const stripe = getStripe();
+        try {
+          candidateSub = await stripe.subscriptions.retrieve(ref.subscriptionId, undefined, STRIPE_LOCK_REQUEST_OPTIONS);
+        } catch (err) {
+          const stripeCode =
+            typeof err === "object" && err !== null && "code" in err
+              ? (err as { code?: unknown }).code
+              : undefined;
+          if (stripeCode === "resource_missing") {
+            if (eventType === "customer.subscription.deleted" && ref.fallbackDeletedSub) {
+              candidateSub = {
+                ...ref.fallbackDeletedSub,
+                status: "canceled",
+              };
+            } else {
+              console.warn("[stripe] Ignoring subscription event for missing Stripe subscription", {
+                source,
+                eventType,
+                reason: "subscription_resource_missing",
+              });
+              return;
+            }
+          } else {
+            throw err;
+          }
+        }
+      }
 
-    const storedCreated = existing?.lastStripeEventCreated ?? null;
+      if (!candidateSub) {
+        return;
+      }
 
-    if (storedCreated !== null && referenceCreated !== null && referenceCreated < storedCreated) {
-      console.warn("[stripe] Ignoring stale subscription update", {
-        source,
-        eventType,
-        reason: "stale_event_created",
+      const existing = await tx.subscription.findUnique({
+        where: { userId: resolvedUserId },
+        select: {
+          stripeSubscriptionId: true,
+          status: true,
+        },
       });
-      return;
-    }
 
-    if (
-      existing?.stripeSubscriptionId === stripeSub.id &&
-      existing.status === "CANCELED" &&
-      status !== "CANCELED" &&
-      (storedCreated === null || referenceCreated === null || referenceCreated <= storedCreated)
-    ) {
-      console.warn("[stripe] Ignoring subscription update after terminal cancellation", {
-        source,
-        eventType,
-        reason: "already_canceled",
+      const candidateCustomerId = extractCustomerId(candidateSub.customer);
+      const candidateStatus = normalizeStripeStatus(candidateSub.status);
+      const candidateIsActive = candidateStatus === "ACTIVE" || candidateStatus === "TRIALING";
+      const isDifferentSubscription =
+        Boolean(existing?.stripeSubscriptionId) && existing?.stripeSubscriptionId !== candidateSub.id;
+
+      let effectiveSub = candidateSub;
+
+      // When another subscription exists or the read subscription is inactive/canceled,
+      // list the customer's non-canceled subscriptions on Stripe (default excludes canceled, limit 100)
+      // and pick the latest active/trialing subscription by `created`.
+      if ((isDifferentSubscription || !candidateIsActive) && ref) {
+        const stripe = getStripe();
+        const listed = await stripe.subscriptions.list(
+          { customer: candidateCustomerId, limit: 100 },
+          STRIPE_LOCK_REQUEST_OPTIONS,
+        );
+
+        const pool: Stripe.Subscription[] = [...(listed.data ?? [])];
+        if (candidateIsActive && !pool.some((s) => s.id === candidateSub.id)) {
+          pool.push(candidateSub);
+        }
+        const filteredPool = candidateStatus === "CANCELED"
+          ? pool.filter((s) => s.id !== candidateSub.id)
+          : pool;
+
+        const winner = pickLatestActiveSubscription(filteredPool, existing?.stripeSubscriptionId ?? null);
+        if (winner) {
+          effectiveSub = winner;
+        }
+      }
+
+      const stripeCustomerId = extractCustomerId(effectiveSub.customer);
+      const priceId = effectiveSub.items?.data?.[0]?.price?.id ?? null;
+      const status = normalizeStripeStatus(effectiveSub.status);
+      const periodEndUnix = extractPeriodEndUnix(effectiveSub);
+      const currentPeriodEnd = periodEndUnix ? new Date(periodEndUnix * 1000) : null;
+      const { paidTier, interval } = inferPlanAndIntervalFromStripeSubscription(effectiveSub, priceId);
+      const isPaidActive = isProSubscription({ plan: paidTier, status, currentPeriodEnd });
+      const plan: PlanTier = isPaidActive ? paidTier : "FREE";
+
+      if (
+        existing?.stripeSubscriptionId === effectiveSub.id &&
+        existing.status === "CANCELED" &&
+        status !== "CANCELED"
+      ) {
+        console.warn("[stripe] Ignoring subscription update after terminal cancellation", {
+          source,
+          eventType,
+          reason: "already_canceled",
+        });
+        return;
+      }
+
+      if (existing?.stripeSubscriptionId && existing.stripeSubscriptionId !== effectiveSub.id) {
+        const existingIsActive = existing.status === "ACTIVE" || existing.status === "TRIALING";
+        const effectiveIsActive = status === "ACTIVE" || status === "TRIALING";
+
+        if (existingIsActive && !effectiveIsActive) {
+          console.warn("[stripe] Ignoring inactive subscription update while another subscription is active", {
+            source,
+            eventType,
+            reason: "inactive_subscription_cannot_replace_active",
+          });
+          return;
+        }
+
+        if (!existingIsActive && !effectiveIsActive) {
+          console.warn("[stripe] Ignoring inactive update for non-current subscription", {
+            source,
+            eventType,
+            reason: "inactive_subscription_ignored",
+          });
+          return;
+        }
+      }
+
+      await tx.subscription.upsert({
+        where: { userId: resolvedUserId },
+        create: {
+          userId: resolvedUserId,
+          stripeCustomerId,
+          stripeSubscriptionId: effectiveSub.id,
+          stripePriceId: priceId,
+          plan,
+          interval,
+          status,
+          currentPeriodEnd,
+          cancelAtPeriodEnd: Boolean(effectiveSub.cancel_at_period_end),
+        },
+        update: {
+          stripeCustomerId,
+          stripeSubscriptionId: effectiveSub.id,
+          stripePriceId: priceId,
+          plan,
+          interval,
+          status,
+          currentPeriodEnd,
+          cancelAtPeriodEnd: Boolean(effectiveSub.cancel_at_period_end),
+        },
       });
-      return;
-    }
 
-    if (
-      existing?.stripeSubscriptionId &&
-      existing.stripeSubscriptionId !== stripeSub.id &&
-      storedCreated !== null &&
-      (referenceCreated === null || referenceCreated <= storedCreated)
-    ) {
-      console.warn("[stripe] Ignoring update for non-current subscription", {
-        source,
-        eventType,
-        reason: "different_subscription_not_newer",
-      });
-      return;
-    }
-
-    const shouldPersistCreated = context?.persistEventCreated !== false;
-    const nextCreated = shouldPersistCreated ? (referenceCreated ?? storedCreated) : storedCreated;
-
-    await tx.subscription.upsert({
-      where: { userId: resolvedUserId },
-      create: {
-        userId: resolvedUserId,
-        stripeCustomerId,
-        stripeSubscriptionId: stripeSub.id,
-        stripePriceId: priceId,
-        plan,
-        interval,
-        status,
-        currentPeriodEnd,
-        cancelAtPeriodEnd: Boolean(stripeSub.cancel_at_period_end),
-        lastStripeEventId: eventId,
-        lastStripeEventCreated: shouldPersistCreated ? referenceCreated : null,
-      },
-      update: {
-        stripeCustomerId,
-        stripeSubscriptionId: stripeSub.id,
-        stripePriceId: priceId,
-        plan,
-        interval,
-        status,
-        currentPeriodEnd,
-        cancelAtPeriodEnd: Boolean(stripeSub.cancel_at_period_end),
-        ...(eventId ? { lastStripeEventId: eventId } : {}),
-        ...(shouldPersistCreated && nextCreated !== null ? { lastStripeEventCreated: nextCreated } : {}),
-      },
-    });
-  });
+      if (eventId) {
+        await tx.processedStripeEvent.create({
+          data: {
+            eventId,
+            eventType: eventType ?? "unknown",
+          },
+        });
+      }
+    },
+    SUBSCRIPTION_TX_OPTIONS,
+  );
 }

@@ -74,8 +74,12 @@ interface StoredSubscription {
   status: string;
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
-  lastStripeEventId?: string | null;
-  lastStripeEventCreated?: number | null;
+}
+
+interface StoredProcessedEvent {
+  eventId: string;
+  eventType: string;
+  processedAt: Date;
 }
 
 function createSignedRequest(payloadObj: Record<string, unknown>, secret = TEST_WEBHOOK_SECRET): Request {
@@ -187,13 +191,22 @@ async function withMockedSubscriptionEnv(
   initial: StoredSubscription[],
   fn: (ctx: {
     subscriptions: StoredSubscription[];
+    processedEvents: StoredProcessedEvent[];
+    operations: string[];
     upsertCalls: number;
     lockCalls: number;
+    retrieveCalls: number;
+    listCalls: number;
+    lastRetrieveOptions: unknown;
+    lastTxOptions: unknown;
     consoleWarns: unknown[][];
     consoleErrors: unknown[][];
-    setStripeSubscriptionRetrieve: (impl: (id: string) => Promise<Record<string, unknown>>) => void;
+    setFailNextUpsert: (err: Error | null) => void;
+    setStripeSubscriptionRetrieve: (impl: (id: string, opts?: unknown) => Promise<Record<string, unknown>>) => void;
+    setStripeSubscriptionList: (impl: (params: Record<string, unknown>, opts?: unknown) => Promise<{ data: Record<string, unknown>[] }>) => void;
     setStripeCheckoutRetrieve: (impl: (id: string) => Promise<Record<string, unknown>>) => void;
   }) => Promise<void>,
+  initialProcessedEvents: StoredProcessedEvent[] = [],
 ) {
   const prevEnv = {
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
@@ -208,7 +221,18 @@ async function withMockedSubscriptionEnv(
   process.env.STRIPE_PRICE_ID_ULTRA_MONTHLY = PRICE_ULTRA_MONTHLY;
 
   const subscriptions: StoredSubscription[] = initial.map((s) => ({ ...s }));
-  const state = { upsertCalls: 0, lockCalls: 0 };
+  const processedEvents: StoredProcessedEvent[] = initialProcessedEvents.map((e) => ({ ...e }));
+  const state = {
+    upsertCalls: 0,
+    lockCalls: 0,
+    retrieveCalls: 0,
+    listCalls: 0,
+    lastRetrieveOptions: undefined as unknown,
+    lastTxOptions: undefined as unknown,
+    failNextUpsert: null as Error | null,
+  };
+  let txChain: Promise<void> = Promise.resolve();
+  const operations: string[] = [];
   const consoleWarns: unknown[][] = [];
   const consoleErrors: unknown[][] = [];
 
@@ -218,12 +242,43 @@ async function withMockedSubscriptionEnv(
   const origUpsert = prisma.subscription.upsert;
   const origApptCount = prisma.appointment.count;
   const origUserFindUnique = prisma.user.findUnique;
+  const origProcessedDelegate = (prisma as unknown as Record<string, unknown>).processedStripeEvent;
   const origConsoleWarn = console.warn;
   const origConsoleError = console.error;
 
   const stripe = getStripe();
   const origSubRetrieve = stripe.subscriptions.retrieve;
+  const origSubList = stripe.subscriptions.list;
   const origCheckoutRetrieve = stripe.checkout.sessions.retrieve;
+
+  let customRetrieveImpl: ((id: string, opts?: unknown) => Promise<Record<string, unknown>>) | null = null;
+  let customListImpl: ((params: Record<string, unknown>, opts?: unknown) => Promise<{ data: Record<string, unknown>[] }>) | null = null;
+
+  (stripe.subscriptions as unknown as Record<string, unknown>).retrieve = async (
+    id: string,
+    paramsOrOpts?: unknown,
+    maybeOpts?: unknown,
+  ) => {
+    const opts = maybeOpts !== undefined ? maybeOpts : paramsOrOpts;
+    operations.push("retrieve");
+    state.retrieveCalls += 1;
+    state.lastRetrieveOptions = opts;
+    if (!customRetrieveImpl) {
+      throw new Error(`Unexpected stripe.subscriptions.retrieve(${id}) without mock`);
+    }
+    return customRetrieveImpl(id, opts);
+  };
+
+  (stripe.subscriptions as unknown as Record<string, unknown>).list = async (
+    params: Record<string, unknown>,
+    opts?: unknown,
+  ) => {
+    state.listCalls += 1;
+    if (customListImpl) {
+      return customListImpl(params, opts);
+    }
+    return { data: [] };
+  };
 
   console.warn = (...args: unknown[]) => {
     consoleWarns.push(args);
@@ -232,69 +287,162 @@ async function withMockedSubscriptionEnv(
     consoleErrors.push(args);
   };
 
-  const findUniqueMock = async ({
-    where,
-  }: {
-    where: { userId?: string; stripeCustomerId?: string; stripeSubscriptionId?: string };
-  }) => {
-    return (
-      subscriptions.find((row) => {
-        if (where.userId !== undefined && row.userId !== where.userId) return false;
-        if (where.stripeCustomerId !== undefined && row.stripeCustomerId !== where.stripeCustomerId) return false;
-        if (where.stripeSubscriptionId !== undefined && row.stripeSubscriptionId !== where.stripeSubscriptionId) {
-          return false;
+  const makeDelegates = (subsStore: StoredSubscription[], eventsStore: StoredProcessedEvent[]) => {
+    const findUniqueMock = async ({
+      where,
+    }: {
+      where: { userId?: string; stripeCustomerId?: string; stripeSubscriptionId?: string };
+    }) => {
+      return (
+        subsStore.find((row) => {
+          if (where.userId !== undefined && row.userId !== where.userId) return false;
+          if (where.stripeCustomerId !== undefined && row.stripeCustomerId !== where.stripeCustomerId) return false;
+          if (where.stripeSubscriptionId !== undefined && row.stripeSubscriptionId !== where.stripeSubscriptionId) {
+            return false;
+          }
+          return true;
+        }) ?? null
+      );
+    };
+
+    const findManyMock = async () => {
+      return subsStore.filter((row) => row.stripeSubscriptionId !== null);
+    };
+
+    const upsertMock = async ({
+      where,
+      create,
+      update,
+    }: {
+      where: { userId: string };
+      create: StoredSubscription;
+      update: Partial<StoredSubscription>;
+    }) => {
+      if (state.failNextUpsert) {
+        const err = state.failNextUpsert;
+        state.failNextUpsert = null;
+        throw err;
+      }
+      operations.push("upsert");
+      state.upsertCalls += 1;
+      const existing = subsStore.find((row) => row.userId === where.userId);
+      if (existing) {
+        Object.assign(existing, update);
+        return existing;
+      }
+      const created: StoredSubscription = { ...create };
+      subsStore.push(created);
+      return created;
+    };
+
+    const processedDelegate = {
+      findUnique: async ({ where }: { where: { eventId: string } }) => {
+        return eventsStore.find((e) => e.eventId === where.eventId) ?? null;
+      },
+      create: async ({ data }: { data: { eventId: string; eventType: string; processedAt?: Date } }) => {
+        if (eventsStore.some((e) => e.eventId === data.eventId)) {
+          const dupErr = Object.assign(new Error("Unique constraint failed on eventId"), { code: "P2002" });
+          throw dupErr;
         }
-        return true;
-      }) ?? null
-    );
+        const created: StoredProcessedEvent = {
+          eventId: data.eventId,
+          eventType: data.eventType,
+          processedAt: data.processedAt ?? new Date(),
+        };
+        eventsStore.push(created);
+        return created;
+      },
+      findMany: async ({
+        where,
+        orderBy,
+        take,
+      }: {
+        where?: { processedAt?: { lt?: Date } };
+        orderBy?: { processedAt?: "asc" | "desc" };
+        take?: number;
+      }) => {
+        let rows = eventsStore.filter((e) => {
+          if (where?.processedAt?.lt && !(e.processedAt.getTime() < where.processedAt.lt.getTime())) {
+            return false;
+          }
+          return true;
+        });
+        if (orderBy?.processedAt === "asc") {
+          rows = [...rows].sort((a, b) => a.processedAt.getTime() - b.processedAt.getTime());
+        } else if (orderBy?.processedAt === "desc") {
+          rows = [...rows].sort((a, b) => b.processedAt.getTime() - a.processedAt.getTime());
+        }
+        if (typeof take === "number") {
+          rows = rows.slice(0, take);
+        }
+        return rows.map((r) => ({ ...r }));
+      },
+      deleteMany: async ({ where }: { where?: { eventId?: { in?: string[] } } }) => {
+        const ids = where?.eventId?.in;
+        if (!ids) return { count: 0 };
+        const idSet = new Set(ids);
+        let count = 0;
+        for (let i = eventsStore.length - 1; i >= 0; i -= 1) {
+          if (idSet.has(eventsStore[i].eventId)) {
+            eventsStore.splice(i, 1);
+            count += 1;
+          }
+        }
+        return { count };
+      },
+    };
+
+    return {
+      subscription: {
+        findUnique: findUniqueMock,
+        findMany: findManyMock,
+        upsert: upsertMock,
+      },
+      processedStripeEvent: processedDelegate,
+    };
   };
 
-  const findManyMock = async () => {
-    return subscriptions.filter((row) => row.stripeSubscriptionId !== null);
-  };
-
-  const upsertMock = async ({
-    where,
-    create,
-    update,
-  }: {
-    where: { userId: string };
-    create: StoredSubscription;
-    update: Partial<StoredSubscription>;
-  }) => {
-    state.upsertCalls += 1;
-    const existing = subscriptions.find((row) => row.userId === where.userId);
-    if (existing) {
-      Object.assign(existing, update);
-      return existing;
-    }
-    const created: StoredSubscription = { ...create };
-    subscriptions.push(created);
-    return created;
-  };
-
-  const txMock = {
-    $executeRaw: async () => {
-      state.lockCalls += 1;
-      return 1;
-    },
-    subscription: {
-      findUnique: findUniqueMock,
-      findMany: findManyMock,
-      upsert: upsertMock,
-    },
-  };
+  const rootDelegates = makeDelegates(subscriptions, processedEvents);
 
   (prisma as unknown as { $transaction: unknown }).$transaction = async (
-    arg: ((tx: typeof txMock) => Promise<unknown>) | Array<Promise<unknown>>,
+    arg: ((tx: unknown) => Promise<unknown>) | Array<Promise<unknown>>,
+    options?: unknown,
   ) => {
+    state.lastTxOptions = options;
     if (Array.isArray(arg)) return Promise.all(arg);
-    return arg(txMock);
+    // Serializa transacoes concorrentes para simular pg_advisory_xact_lock + atomicidade Postgres.
+    const prev = txChain;
+    let release!: () => void;
+    txChain = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await prev;
+    try {
+      const stagedSubs = subscriptions.map((s) => ({ ...s }));
+      const stagedEvents = processedEvents.map((e) => ({ ...e }));
+      const stagedDelegates = makeDelegates(stagedSubs, stagedEvents);
+      const txMock = {
+        $executeRaw: async () => {
+          operations.push("lock");
+          state.lockCalls += 1;
+          return 1;
+        },
+        subscription: stagedDelegates.subscription,
+        processedStripeEvent: stagedDelegates.processedStripeEvent,
+      };
+      const result = await arg(txMock);
+      subscriptions.splice(0, subscriptions.length, ...stagedSubs);
+      processedEvents.splice(0, processedEvents.length, ...stagedEvents);
+      return result;
+    } finally {
+      release();
+    }
   };
 
-  (prisma.subscription as unknown as Record<string, unknown>).findUnique = findUniqueMock;
-  (prisma.subscription as unknown as Record<string, unknown>).findMany = findManyMock;
-  (prisma.subscription as unknown as Record<string, unknown>).upsert = upsertMock;
+  (prisma.subscription as unknown as Record<string, unknown>).findUnique = rootDelegates.subscription.findUnique;
+  (prisma.subscription as unknown as Record<string, unknown>).findMany = rootDelegates.subscription.findMany;
+  (prisma.subscription as unknown as Record<string, unknown>).upsert = rootDelegates.subscription.upsert;
+  (prisma as unknown as Record<string, unknown>).processedStripeEvent = rootDelegates.processedStripeEvent;
   (prisma.appointment as unknown as Record<string, unknown>).count = async () => 0;
   (prisma.user as unknown as Record<string, unknown>).findUnique = async () => ({
     role: "PROFESSIONAL",
@@ -304,16 +452,36 @@ async function withMockedSubscriptionEnv(
   try {
     await fn({
       subscriptions,
+      processedEvents,
+      operations,
       get upsertCalls() {
         return state.upsertCalls;
       },
       get lockCalls() {
         return state.lockCalls;
       },
+      get retrieveCalls() {
+        return state.retrieveCalls;
+      },
+      get listCalls() {
+        return state.listCalls;
+      },
+      get lastRetrieveOptions() {
+        return state.lastRetrieveOptions;
+      },
+      get lastTxOptions() {
+        return state.lastTxOptions;
+      },
       consoleWarns,
       consoleErrors,
+      setFailNextUpsert: (err) => {
+        state.failNextUpsert = err;
+      },
       setStripeSubscriptionRetrieve: (impl) => {
-        (stripe.subscriptions as unknown as Record<string, unknown>).retrieve = impl;
+        customRetrieveImpl = impl;
+      },
+      setStripeSubscriptionList: (impl) => {
+        customListImpl = impl;
       },
       setStripeCheckoutRetrieve: (impl) => {
         (stripe.checkout.sessions as unknown as Record<string, unknown>).retrieve = impl;
@@ -324,9 +492,15 @@ async function withMockedSubscriptionEnv(
     (prisma.subscription as unknown as Record<string, unknown>).findUnique = origFindUnique;
     (prisma.subscription as unknown as Record<string, unknown>).findMany = origFindMany;
     (prisma.subscription as unknown as Record<string, unknown>).upsert = origUpsert;
+    if (origProcessedDelegate === undefined) {
+      delete (prisma as unknown as Record<string, unknown>).processedStripeEvent;
+    } else {
+      (prisma as unknown as Record<string, unknown>).processedStripeEvent = origProcessedDelegate;
+    }
     (prisma.appointment as unknown as Record<string, unknown>).count = origApptCount;
     (prisma.user as unknown as Record<string, unknown>).findUnique = origUserFindUnique;
     (stripe.subscriptions as unknown as Record<string, unknown>).retrieve = origSubRetrieve;
+    (stripe.subscriptions as unknown as Record<string, unknown>).list = origSubList;
     (stripe.checkout.sessions as unknown as Record<string, unknown>).retrieve = origCheckoutRetrieve;
     console.warn = origConsoleWarn;
     console.error = origConsoleError;
@@ -339,10 +513,21 @@ async function withMockedSubscriptionEnv(
   }
 }
 
-test("QA-08: customer.subscription.deleted seguido por updated mais antigo nao pode reativar o plano", async () => {
+test("QA-08: customer.subscription.deleted seguido por updated nao pode reativar o plano e emite warn saneado", async () => {
   const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
 
-  await withMockedSubscriptionEnv([], async ({ subscriptions, consoleWarns, consoleErrors }) => {
+  await withMockedSubscriptionEnv([], async (ctx) => {
+    // 1. Deleted: Stripe devolve assinatura cancelada
+    ctx.setStripeSubscriptionRetrieve(async () =>
+      buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "canceled",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+
     const deletedRes = await POST(
       createSubscriptionEventRequest({
         eventId: "evt_qa08_deleted_2000",
@@ -356,8 +541,20 @@ test("QA-08: customer.subscription.deleted seguido por updated mais antigo nao p
       }),
     );
     assert.equal(deletedRes.status, 200);
-    assert.equal(subscriptions[0]?.status, "CANCELED");
-    assert.equal(subscriptions[0]?.plan, "FREE");
+    assert.equal(ctx.subscriptions[0]?.status, "CANCELED");
+    assert.equal(ctx.subscriptions[0]?.plan, "FREE");
+
+    // 2. Mesmo que um updated posterior ainda devolva active para a mesma assinatura ja CANCELED,
+    // a regra de cancelado terminal impede reativacao.
+    ctx.setStripeSubscriptionRetrieve(async () =>
+      buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "active",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
 
     const staleUpdatedRes = await POST(
       createSubscriptionEventRequest({
@@ -373,19 +570,15 @@ test("QA-08: customer.subscription.deleted seguido por updated mais antigo nao p
     );
     assert.equal(staleUpdatedRes.status, 200);
     assert.equal(
-      subscriptions[0]?.status,
+      ctx.subscriptions[0]?.status,
       "CANCELED",
-      "evento updated mais antigo (created 1900) nao pode reativar assinatura ja deletada (created 2000)",
+      "updated posterior nao pode reativar assinatura ja CANCELED",
     );
-    assert.equal(
-      subscriptions[0]?.plan,
-      "FREE",
-      "plano deve permanecer FREE apos evento atrasado de assinatura ja cancelada",
-    );
-    assert.equal(consoleWarns.length, 1, "deve registrar warn estruturado ao ignorar evento atrasado");
-    assert.equal(consoleErrors.length, 0);
-    const serializedWarn = JSON.stringify(consoleWarns);
-    assert.match(serializedWarn, /stale_event_created/);
+    assert.equal(ctx.subscriptions[0]?.plan, "FREE");
+    assert.equal(ctx.consoleWarns.length, 1);
+    assert.equal(ctx.consoleErrors.length, 0);
+    const serializedWarn = JSON.stringify(ctx.consoleWarns);
+    assert.match(serializedWarn, /already_canceled/);
     assert.match(serializedWarn, /customer\.subscription\.updated/);
     assert.doesNotMatch(
       serializedWarn,
@@ -394,16 +587,14 @@ test("QA-08: customer.subscription.deleted seguido por updated mais antigo nao p
   });
 });
 
-test("QA-08: customer.subscription.updated antigo depois de updated novo nao pode sobrescrever estado", async () => {
+test("QA-08: customer.subscription.updated com payload velho grava o estado atual lido na Stripe", async () => {
   const newerPeriodEndUnix = Math.floor(Date.now() / 1000) + 60 * 24 * 60 * 60;
   const olderPeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
 
-  await withMockedSubscriptionEnv([], async ({ subscriptions }) => {
-    const newerRes = await POST(
-      createSubscriptionEventRequest({
-        eventId: "evt_qa08_updated_3000",
-        eventType: "customer.subscription.updated",
-        created: 3000,
+  await withMockedSubscriptionEnv([], async (ctx) => {
+    ctx.setStripeSubscriptionRetrieve(async () =>
+      buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
         status: "active",
         priceId: PRICE_PRO_MONTHLY,
         currentPeriodEndUnix: newerPeriodEndUnix,
@@ -411,12 +602,10 @@ test("QA-08: customer.subscription.updated antigo depois de updated novo nao pod
         tierMetadata: "PRO",
       }),
     );
-    assert.equal(newerRes.status, 200);
-    assert.equal(subscriptions[0]?.cancelAtPeriodEnd, true);
 
-    const olderRes = await POST(
+    const olderPayloadRes = await POST(
       createSubscriptionEventRequest({
-        eventId: "evt_qa08_updated_2500",
+        eventId: "evt_qa08_updated_old_payload",
         eventType: "customer.subscription.updated",
         created: 2500,
         status: "active",
@@ -426,24 +615,26 @@ test("QA-08: customer.subscription.updated antigo depois de updated novo nao pod
         tierMetadata: "PRO",
       }),
     );
-    assert.equal(olderRes.status, 200);
-    assert.equal(
-      subscriptions[0]?.cancelAtPeriodEnd,
-      true,
-      "updated mais antigo nao pode sobrescrever cancelAtPeriodEnd mais novo",
-    );
-    assert.equal(
-      subscriptions[0]?.currentPeriodEnd?.getTime(),
-      newerPeriodEndUnix * 1000,
-      "updated mais antigo nao pode regredir currentPeriodEnd",
-    );
+    assert.equal(olderPayloadRes.status, 200);
+    assert.equal(ctx.subscriptions[0]?.cancelAtPeriodEnd, true);
+    assert.equal(ctx.subscriptions[0]?.currentPeriodEnd?.getTime(), newerPeriodEndUnix * 1000);
   });
 });
 
-test("QA-08: troca de Pro para Ultra seguida por evento atrasado do Pro nao pode rebaixar o plano", async () => {
+test("QA-08: troca de Pro para Ultra seguida por evento atrasado do Pro mantem Ultra via leitura na Stripe", async () => {
   const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
 
-  await withMockedSubscriptionEnv([], async ({ subscriptions }) => {
+  await withMockedSubscriptionEnv([], async (ctx) => {
+    ctx.setStripeSubscriptionRetrieve(async () =>
+      buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "active",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "ULTRA",
+      }),
+    );
+
     const ultraRes = await POST(
       createSubscriptionEventRequest({
         eventId: "evt_qa08_upgrade_ultra_4000",
@@ -452,13 +643,11 @@ test("QA-08: troca de Pro para Ultra seguida por evento atrasado do Pro nao pode
         status: "active",
         priceId: PRICE_ULTRA_MONTHLY,
         currentPeriodEndUnix: futurePeriodEndUnix,
-        cancelAtPeriodEnd: false,
         tierMetadata: "ULTRA",
       }),
     );
     assert.equal(ultraRes.status, 200);
-    assert.equal(subscriptions[0]?.plan, "ULTRA");
-    assert.equal(subscriptions[0]?.stripePriceId, PRICE_ULTRA_MONTHLY);
+    assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
 
     const staleProRes = await POST(
       createSubscriptionEventRequest({
@@ -468,21 +657,12 @@ test("QA-08: troca de Pro para Ultra seguida por evento atrasado do Pro nao pode
         status: "active",
         priceId: PRICE_PRO_MONTHLY,
         currentPeriodEndUnix: futurePeriodEndUnix,
-        cancelAtPeriodEnd: false,
         tierMetadata: "PRO",
       }),
     );
     assert.equal(staleProRes.status, 200);
-    assert.equal(
-      subscriptions[0]?.plan,
-      "ULTRA",
-      "evento atrasado do Pro nao pode rebaixar usuario que ja subiu para Ultra",
-    );
-    assert.equal(
-      subscriptions[0]?.stripePriceId,
-      PRICE_ULTRA_MONTHLY,
-      "stripePriceId deve permanecer no preco Ultra",
-    );
+    assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
+    assert.equal(ctx.subscriptions[0]?.stripePriceId, PRICE_ULTRA_MONTHLY);
   });
 });
 
@@ -490,6 +670,16 @@ test("QA-08: entrega duplicada do mesmo evento e idempotente e nao reescreve a a
   const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
 
   await withMockedSubscriptionEnv([], async (ctx) => {
+    ctx.setStripeSubscriptionRetrieve(async () =>
+      buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "active",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "ULTRA",
+      }),
+    );
+
     const buildDupReq = () =>
       createSubscriptionEventRequest({
         eventId: "evt_qa08_duplicate_5000",
@@ -498,7 +688,6 @@ test("QA-08: entrega duplicada do mesmo evento e idempotente e nao reescreve a a
         status: "active",
         priceId: PRICE_ULTRA_MONTHLY,
         currentPeriodEndUnix: futurePeriodEndUnix,
-        cancelAtPeriodEnd: false,
         tierMetadata: "ULTRA",
       });
 
@@ -509,18 +698,24 @@ test("QA-08: entrega duplicada do mesmo evento e idempotente e nao reescreve a a
     const secondRes = await POST(buildDupReq());
     assert.equal(secondRes.status, 200);
     assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
-    assert.equal(
-      ctx.upsertCalls,
-      1,
-      "evento duplicado (mesmo event.id) deve ser ignorado sem reescrever a linha no banco",
-    );
+    assert.equal(ctx.upsertCalls, 1, "evento duplicado (mesmo event.id) nao pode reescrever a linha no banco");
   });
 });
 
-test("QA-08: evento mais novo depois de evento mais velho e aplicado normalmente", async () => {
+test("QA-08: sequencia normal de upgrade (Pro -> Ultra) e aplicada normalmente", async () => {
   const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
 
   await withMockedSubscriptionEnv([], async (ctx) => {
+    ctx.setStripeSubscriptionRetrieve(async () =>
+      buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "active",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+
     const firstRes = await POST(
       createSubscriptionEventRequest({
         eventId: "evt_qa08_seq_1000",
@@ -535,6 +730,16 @@ test("QA-08: evento mais novo depois de evento mais velho e aplicado normalmente
     assert.equal(firstRes.status, 200);
     assert.equal(ctx.subscriptions[0]?.plan, "PRO");
 
+    ctx.setStripeSubscriptionRetrieve(async () =>
+      buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "active",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "ULTRA",
+      }),
+    );
+
     const secondRes = await POST(
       createSubscriptionEventRequest({
         eventId: "evt_qa08_seq_2000",
@@ -548,90 +753,11 @@ test("QA-08: evento mais novo depois de evento mais velho e aplicado normalmente
     );
     assert.equal(secondRes.status, 200);
     assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
-    assert.equal(ctx.subscriptions[0]?.lastStripeEventId, "evt_qa08_seq_2000");
-    assert.equal(ctx.subscriptions[0]?.lastStripeEventCreated, 2000);
+    assert.equal(ctx.processedEvents.some((e) => e.eventId === "evt_qa08_seq_2000"), true);
   });
 });
 
-test("QA-08: primeiro evento em linha existente com lastStripeEventCreated nulo e aplicado e grava metadados", async () => {
-  const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
-
-  await withMockedSubscriptionEnv(
-    [
-      {
-        userId: PROF_USER_ID,
-        stripeCustomerId: CUSTOMER_ID,
-        stripeSubscriptionId: SUB_ID,
-        stripePriceId: PRICE_PRO_MONTHLY,
-        plan: "PRO",
-        interval: "monthly",
-        status: "ACTIVE",
-        currentPeriodEnd: new Date(futurePeriodEndUnix * 1000),
-        cancelAtPeriodEnd: false,
-        lastStripeEventId: null,
-        lastStripeEventCreated: null,
-      },
-    ],
-    async (ctx) => {
-      const res = await POST(
-        createSubscriptionEventRequest({
-          eventId: "evt_qa08_first_after_null",
-          eventType: "customer.subscription.updated",
-          created: 6000,
-          status: "active",
-          priceId: PRICE_ULTRA_MONTHLY,
-          currentPeriodEndUnix: futurePeriodEndUnix,
-          tierMetadata: "ULTRA",
-        }),
-      );
-      assert.equal(res.status, 200);
-      assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
-      assert.equal(ctx.subscriptions[0]?.lastStripeEventId, "evt_qa08_first_after_null");
-      assert.equal(ctx.subscriptions[0]?.lastStripeEventCreated, 6000);
-    },
-  );
-});
-
-test("QA-08: mesmo segundo com customer.subscription.deleted seguido de updated nao reativa a assinatura", async () => {
-  const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
-
-  await withMockedSubscriptionEnv([], async ({ subscriptions }) => {
-    const deletedRes = await POST(
-      createSubscriptionEventRequest({
-        eventId: "evt_qa08_same_sec_deleted",
-        eventType: "customer.subscription.deleted",
-        created: 7000,
-        status: "canceled",
-        priceId: PRICE_PRO_MONTHLY,
-        currentPeriodEndUnix: futurePeriodEndUnix,
-        tierMetadata: "PRO",
-      }),
-    );
-    assert.equal(deletedRes.status, 200);
-    assert.equal(subscriptions[0]?.status, "CANCELED");
-
-    const sameSecondUpdatedRes = await POST(
-      createSubscriptionEventRequest({
-        eventId: "evt_qa08_same_sec_updated",
-        eventType: "customer.subscription.updated",
-        created: 7000,
-        status: "active",
-        priceId: PRICE_PRO_MONTHLY,
-        currentPeriodEndUnix: futurePeriodEndUnix,
-        tierMetadata: "PRO",
-      }),
-    );
-    assert.equal(sameSecondUpdatedRes.status, 200);
-    assert.equal(
-      subscriptions[0]?.status,
-      "CANCELED",
-      "updated no mesmo segundo (created 7000) nao pode reativar assinatura ja CANCELED",
-    );
-    assert.equal(subscriptions[0]?.plan, "FREE");
-  });
-});
-
-test("QA-08: evento de assinatura antiga depois de troca de assinatura nao sobrescreve a nova", async () => {
+test("QA-08: aviso atrasado de assinatura antiga cancelada nao sobrescreve assinatura ativa diferente", async () => {
   const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
 
   await withMockedSubscriptionEnv(
@@ -646,12 +772,19 @@ test("QA-08: evento de assinatura antiga depois de troca de assinatura nao sobre
         status: "ACTIVE",
         currentPeriodEnd: new Date(futurePeriodEndUnix * 1000),
         cancelAtPeriodEnd: false,
-        lastStripeEventId: "evt_qa08_new_sub_8000",
-        lastStripeEventCreated: 8000,
       },
     ],
-    async ({ subscriptions }) => {
-      // Evento da assinatura antiga no mesmo segundo (8000) tentando cancelar a assinatura atual
+    async (ctx) => {
+      ctx.setStripeSubscriptionRetrieve(async () =>
+        buildStripeSubscriptionObject({
+          subscriptionId: SUB_OLD_ID,
+          status: "canceled",
+          priceId: PRICE_PRO_MONTHLY,
+          currentPeriodEndUnix: futurePeriodEndUnix,
+          tierMetadata: "PRO",
+        }),
+      );
+
       const oldSubRes = await POST(
         createSubscriptionEventRequest({
           eventId: "evt_qa08_old_sub_8000",
@@ -665,18 +798,14 @@ test("QA-08: evento de assinatura antiga depois de troca de assinatura nao sobre
         }),
       );
       assert.equal(oldSubRes.status, 200);
-      assert.equal(
-        subscriptions[0]?.stripeSubscriptionId,
-        SUB_NEW_ID,
-        "evento de assinatura antiga nao pode substituir stripeSubscriptionId da assinatura nova",
-      );
-      assert.equal(subscriptions[0]?.plan, "ULTRA");
-      assert.equal(subscriptions[0]?.status, "ACTIVE");
+      assert.equal(ctx.subscriptions[0]?.stripeSubscriptionId, SUB_NEW_ID);
+      assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
+      assert.equal(ctx.subscriptions[0]?.status, "ACTIVE");
     },
   );
 });
 
-test("QA-08: invoice.paid seguido de customer.subscription.updated atrasado nao rebaixa o plano", async () => {
+test("QA-08: invoice.paid seguido de customer.subscription.updated atrasado mantem Ultra", async () => {
   const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
 
   await withMockedSubscriptionEnv([], async (ctx) => {
@@ -712,15 +841,11 @@ test("QA-08: invoice.paid seguido de customer.subscription.updated atrasado nao 
       }),
     );
     assert.equal(staleUpdatedRes.status, 200);
-    assert.equal(
-      ctx.subscriptions[0]?.plan,
-      "ULTRA",
-      "updated atrasado (8900) apos invoice.paid (9000) nao pode rebaixar ULTRA para PRO",
-    );
+    assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
   });
 });
 
-test("QA-08: syncCheckoutSessionAction com sessionId de assinatura antiga nao sobrescreve a assinatura atual", async () => {
+test("QA-08: syncCheckoutSessionAction com sessionId de assinatura antiga cancelada nao sobrescreve a ativa atual", async () => {
   const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
 
   await withMockedSubscriptionEnv(
@@ -735,13 +860,21 @@ test("QA-08: syncCheckoutSessionAction com sessionId de assinatura antiga nao so
         status: "ACTIVE",
         currentPeriodEnd: new Date(futurePeriodEndUnix * 1000),
         cancelAtPeriodEnd: false,
-        lastStripeEventId: "evt_qa08_current_ultra_5000",
-        lastStripeEventCreated: 5000,
       },
     ],
     async (ctx) => {
       mockedSession = { user: { id: PROF_USER_ID, email: "psi-qa08@example.com" } };
 
+      const oldCanceledSub = buildStripeSubscriptionObject({
+        subscriptionId: SUB_OLD_ID,
+        status: "canceled",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+        created: 1000,
+      });
+
+      ctx.setStripeSubscriptionRetrieve(async () => oldCanceledSub);
       ctx.setStripeCheckoutRetrieve(async () => ({
         id: "cs_qa08_old_session",
         object: "checkout.session",
@@ -749,36 +882,21 @@ test("QA-08: syncCheckoutSessionAction com sessionId de assinatura antiga nao so
         customer: CUSTOMER_ID,
         client_reference_id: PROF_USER_ID,
         metadata: { userId: PROF_USER_ID },
-        subscription: buildStripeSubscriptionObject({
-          subscriptionId: SUB_OLD_ID,
-          status: "canceled",
-          priceId: PRICE_PRO_MONTHLY,
-          currentPeriodEndUnix: futurePeriodEndUnix,
-          tierMetadata: "PRO",
-          created: 1000,
-        }),
+        subscription: oldCanceledSub,
       }));
 
       const { syncCheckoutSessionAction } = await billingActionsPromise;
       const result = await syncCheckoutSessionAction("cs_qa08_old_session");
       assert.equal(result.success, true);
-      assert.equal(
-        ctx.subscriptions[0]?.stripeSubscriptionId,
-        SUB_NEW_ID,
-        "syncCheckoutSessionAction com sessionId antigo nao pode sobrescrever assinatura mais nova",
-      );
+      assert.equal(ctx.subscriptions[0]?.stripeSubscriptionId, SUB_NEW_ID);
       assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
       assert.equal(ctx.subscriptions[0]?.status, "ACTIVE");
-      assert.equal(
-        ctx.subscriptions[0]?.lastStripeEventId,
-        "evt_qa08_current_ultra_5000",
-        "syncCheckoutSessionAction nao deve apagar lastStripeEventId",
-      );
+      assert.equal(ctx.processedEvents.length, 0, "syncCheckoutSessionAction nao grava em processed_stripe_events");
     },
   );
 });
 
-test("QA-08: cron reconcileStripeSubscriptions nao sobrescreve uma linha com evento mais novo", async () => {
+test("QA-08: cron reconcileStripeSubscriptions repara a mesma assinatura sem gravar em processed_stripe_events", async () => {
   const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
 
   await withMockedSubscriptionEnv(
@@ -787,16 +905,201 @@ test("QA-08: cron reconcileStripeSubscriptions nao sobrescreve uma linha com eve
         userId: PROF_USER_ID,
         stripeCustomerId: CUSTOMER_ID,
         stripeSubscriptionId: SUB_ID,
-        stripePriceId: PRICE_ULTRA_MONTHLY,
-        plan: "ULTRA",
+        stripePriceId: PRICE_PRO_MONTHLY,
+        plan: "PRO",
         interval: "monthly",
         status: "ACTIVE",
         currentPeriodEnd: new Date(futurePeriodEndUnix * 1000),
         cancelAtPeriodEnd: false,
-        lastStripeEventId: "evt_qa08_newer_webhook_5000",
-        lastStripeEventCreated: 5000,
       },
     ],
+    async (ctx) => {
+      ctx.setStripeSubscriptionRetrieve(async () =>
+        buildStripeSubscriptionObject({
+          subscriptionId: SUB_ID,
+          status: "active",
+          priceId: PRICE_ULTRA_MONTHLY,
+          currentPeriodEndUnix: futurePeriodEndUnix,
+          tierMetadata: "ULTRA",
+        }),
+      );
+
+      const summary = await reconcileStripeSubscriptions({
+        now: new Date(6000 * 1000),
+      });
+
+      assert.equal(summary.checked, 1);
+      assert.equal(summary.repaired, 1);
+      assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
+      assert.equal(ctx.processedEvents.length, 0, "cron nao grava em processed_stripe_events");
+    },
+  );
+});
+
+test("QA-08 (ProcessedStripeEvent): aviso com eventId ja registrado e ignorado mesmo quando nao e o ultimo", async () => {
+  const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+
+  await withMockedSubscriptionEnv([], async (ctx) => {
+    ctx.setStripeSubscriptionRetrieve(async () =>
+      buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "active",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+
+    const res1 = await POST(
+      createSubscriptionEventRequest({
+        eventId: "evt_qa08_hist_1",
+        eventType: "customer.subscription.created",
+        created: 1000,
+        status: "active",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+    assert.equal(res1.status, 200);
+    assert.equal(ctx.subscriptions[0]?.plan, "PRO");
+
+    ctx.setStripeSubscriptionRetrieve(async () =>
+      buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "active",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "ULTRA",
+      }),
+    );
+
+    const res2 = await POST(
+      createSubscriptionEventRequest({
+        eventId: "evt_qa08_hist_2",
+        eventType: "customer.subscription.updated",
+        created: 2000,
+        status: "active",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "ULTRA",
+      }),
+    );
+    assert.equal(res2.status, 200);
+    assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
+
+    // Reentrega do 1o eventId (nao e o ultimo) deve ser barrada pela tabela processed_stripe_events
+    const replayRes = await POST(
+      createSubscriptionEventRequest({
+        eventId: "evt_qa08_hist_1",
+        eventType: "customer.subscription.updated",
+        created: 2500,
+        status: "active",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+    assert.equal(replayRes.status, 200);
+    assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
+    assert.equal(ctx.upsertCalls, 2, "reentrega de eventId ja registrado nao pode reescrever a assinatura");
+  });
+});
+
+test("QA-08 (ProcessedStripeEvent): aviso novo registra o eventId e eventType na tabela", async () => {
+  const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+
+  await withMockedSubscriptionEnv([], async (ctx) => {
+    ctx.setStripeSubscriptionRetrieve(async () =>
+      buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "active",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+
+    const res = await POST(
+      createSubscriptionEventRequest({
+        eventId: "evt_qa08_register_1",
+        eventType: "customer.subscription.created",
+        created: 3000,
+        status: "active",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+    assert.equal(res.status, 200);
+    const saved = ctx.processedEvents.find((e) => e.eventId === "evt_qa08_register_1");
+    assert.ok(saved, "aviso novo deve ser gravado em processed_stripe_events");
+    assert.equal(saved.eventType, "customer.subscription.created");
+  });
+});
+
+test("QA-08 (ProcessedStripeEvent): falha na transacao nao registra o eventId e permite reenvio posterior", async () => {
+  const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+
+  await withMockedSubscriptionEnv([], async (ctx) => {
+    ctx.setStripeSubscriptionRetrieve(async () =>
+      buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "active",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "ULTRA",
+      }),
+    );
+    ctx.setFailNextUpsert(new Error("Simulated transient DB failure"));
+
+    const buildReq = () =>
+      createSubscriptionEventRequest({
+        eventId: "evt_qa08_tx_rollback_1",
+        eventType: "customer.subscription.updated",
+        created: 4000,
+        status: "active",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "ULTRA",
+      });
+
+    const failedRes = await POST(buildReq());
+    assert.equal(failedRes.status, 500, "falha na transacao deve responder 500 para a Stripe reenviar");
+    assert.equal(ctx.processedEvents.some((e) => e.eventId === "evt_qa08_tx_rollback_1"), false);
+    assert.equal(ctx.subscriptions.length, 0);
+
+    const retryRes = await POST(buildReq());
+    assert.equal(retryRes.status, 200);
+    assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
+    assert.equal(ctx.processedEvents.some((e) => e.eventId === "evt_qa08_tx_rollback_1"), true);
+  });
+});
+
+test("QA-08 (ProcessedStripeEvent): limpeza apos sucesso apaga apenas registros com mais de 31 dias e no maximo 100 por chamada", async () => {
+  const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+  const nowMs = Date.now();
+  const thirtyTwoDaysAgo = new Date(nowMs - 32 * 24 * 60 * 60 * 1000);
+  const thirtyDaysAgo = new Date(nowMs - 30 * 24 * 60 * 60 * 1000);
+
+  const seedEvents: StoredProcessedEvent[] = [];
+  for (let i = 0; i < 120; i += 1) {
+    seedEvents.push({
+      eventId: `evt_qa08_old_${i}`,
+      eventType: "customer.subscription.updated",
+      processedAt: new Date(thirtyTwoDaysAgo.getTime() - i * 1000),
+    });
+  }
+  for (let i = 0; i < 5; i += 1) {
+    seedEvents.push({
+      eventId: `evt_qa08_recent_${i}`,
+      eventType: "customer.subscription.updated",
+      processedAt: thirtyDaysAgo,
+    });
+  }
+
+  await withMockedSubscriptionEnv(
+    [],
     async (ctx) => {
       ctx.setStripeSubscriptionRetrieve(async () =>
         buildStripeSubscriptionObject({
@@ -808,47 +1111,577 @@ test("QA-08: cron reconcileStripeSubscriptions nao sobrescreve uma linha com eve
         }),
       );
 
-      // 1. Cron com referencia de tempo (4000s) anterior ao ultimo webhook gravado (5000s): nao sobrescreve
-      const staleSummary = await reconcileStripeSubscriptions({
-        now: new Date(4000 * 1000),
+      const res = await POST(
+        createSubscriptionEventRequest({
+          eventId: "evt_qa08_trigger_cleanup_1",
+          eventType: "customer.subscription.updated",
+          created: 5000,
+          status: "active",
+          priceId: PRICE_PRO_MONTHLY,
+          currentPeriodEndUnix: futurePeriodEndUnix,
+          tierMetadata: "PRO",
+        }),
+      );
+      assert.equal(res.status, 200);
+
+      const remainingOld = ctx.processedEvents.filter((e) => e.eventId.startsWith("evt_qa08_old_"));
+      const remainingRecent = ctx.processedEvents.filter((e) => e.eventId.startsWith("evt_qa08_recent_"));
+      const newlySaved = ctx.processedEvents.find((e) => e.eventId === "evt_qa08_trigger_cleanup_1");
+
+      assert.equal(remainingOld.length, 20, "deve apagar no maximo 100 registros antigos (>31 dias) de 120");
+      assert.equal(remainingRecent.length, 5, "nao pode apagar registros com 30 dias (<=31 dias)");
+      assert.ok(newlySaved, "registro recem-processado deve permanecer salvo");
+    },
+    seedEvents,
+  );
+});
+
+test("QA-08 (ProcessedStripeEvent): deleted e updated no mesmo segundo nas duas ordens nunca reativam a assinatura", async () => {
+  const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+
+  // Ordem A: deleted primeiro, updated depois (mesmo segundo 7500)
+  await withMockedSubscriptionEnv([], async (ctx) => {
+    ctx.setStripeSubscriptionRetrieve(async () =>
+      buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "canceled",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+
+    const res1 = await POST(
+      createSubscriptionEventRequest({
+        eventId: "evt_qa08_order_a_deleted",
+        eventType: "customer.subscription.deleted",
+        created: 7500,
+        status: "canceled",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+    assert.equal(res1.status, 200);
+
+    const res2 = await POST(
+      createSubscriptionEventRequest({
+        eventId: "evt_qa08_order_a_updated",
+        eventType: "customer.subscription.updated",
+        created: 7500,
+        status: "active",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+    assert.equal(res2.status, 200);
+    assert.equal(ctx.subscriptions[0]?.status, "CANCELED");
+    assert.equal(ctx.subscriptions[0]?.plan, "FREE");
+  });
+
+  // Ordem B: updated primeiro, deleted depois (mesmo segundo 7600)
+  await withMockedSubscriptionEnv([], async (ctx) => {
+    ctx.setStripeSubscriptionRetrieve(async () =>
+      buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "active",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+
+    const res1 = await POST(
+      createSubscriptionEventRequest({
+        eventId: "evt_qa08_order_b_updated",
+        eventType: "customer.subscription.updated",
+        created: 7600,
+        status: "active",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+    assert.equal(res1.status, 200);
+    assert.equal(ctx.subscriptions[0]?.status, "ACTIVE");
+
+    ctx.setStripeSubscriptionRetrieve(async () =>
+      buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "canceled",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+
+    const res2 = await POST(
+      createSubscriptionEventRequest({
+        eventId: "evt_qa08_order_b_deleted",
+        eventType: "customer.subscription.deleted",
+        created: 7600,
+        status: "canceled",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+    assert.equal(res2.status, 200);
+    assert.equal(ctx.subscriptions[0]?.status, "CANCELED");
+    assert.equal(ctx.subscriptions[0]?.plan, "FREE");
+  });
+});
+
+test("QA-08b (Opcao C): dois updated diferentes no mesmo segundo, em qualquer ordem, terminam no estado lido na Stripe", async () => {
+  const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+
+  for (const order of ["pro_then_ultra", "ultra_then_pro"] as const) {
+    await withMockedSubscriptionEnv([], async (ctx) => {
+      ctx.setStripeSubscriptionRetrieve(async () =>
+        buildStripeSubscriptionObject({
+          subscriptionId: SUB_ID,
+          status: "active",
+          priceId: PRICE_ULTRA_MONTHLY,
+          currentPeriodEndUnix: futurePeriodEndUnix,
+          tierMetadata: "ULTRA",
+        }),
+      );
+
+      const reqPro = createSubscriptionEventRequest({
+        eventId: `evt_qa08b_${order}_pro`,
+        eventType: "customer.subscription.updated",
+        created: 5000,
+        status: "active",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      });
+      const reqUltra = createSubscriptionEventRequest({
+        eventId: `evt_qa08b_${order}_ultra`,
+        eventType: "customer.subscription.updated",
+        created: 5000,
+        status: "active",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "ULTRA",
       });
 
-      assert.equal(staleSummary.checked, 1);
-      assert.equal(staleSummary.repaired, 0);
-      assert.equal(
-        ctx.subscriptions[0]?.plan,
-        "ULTRA",
-        "cron com referencia mais antiga (4000) nao pode sobrescrever linha mais nova (5000)",
-      );
-      assert.equal(
-        ctx.subscriptions[0]?.lastStripeEventId,
-        "evt_qa08_newer_webhook_5000",
-        "cron nao deve sobrescrever lastStripeEventId",
-      );
-      assert.equal(
-        ctx.subscriptions[0]?.lastStripeEventCreated,
-        5000,
-        "cron nao deve alterar lastStripeEventCreated quando bloqueado",
-      );
+      const [first, second] = order === "pro_then_ultra" ? [reqPro, reqUltra] : [reqUltra, reqPro];
+      assert.equal((await POST(first)).status, 200);
+      assert.equal((await POST(second)).status, 200);
+      assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
+    });
+  }
+});
 
-      // 2. Cron com referencia mais nova (6000s): repara o estado, mas NAO adianta lastStripeEventCreated nem altera lastStripeEventId
-      const repairSummary = await reconcileStripeSubscriptions({
-        now: new Date(6000 * 1000),
+test("QA-08b (Opcao C): assinatura nova ativa criada no mesmo segundo do cancelamento da antiga e aplicada", async () => {
+  const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+
+  await withMockedSubscriptionEnv([], async (ctx) => {
+    ctx.setStripeSubscriptionRetrieve(async (id) =>
+      id === SUB_OLD_ID
+        ? buildStripeSubscriptionObject({
+            subscriptionId: SUB_OLD_ID,
+            status: "canceled",
+            priceId: PRICE_PRO_MONTHLY,
+            currentPeriodEndUnix: futurePeriodEndUnix,
+            tierMetadata: "PRO",
+          })
+        : buildStripeSubscriptionObject({
+            subscriptionId: SUB_NEW_ID,
+            status: "active",
+            priceId: PRICE_ULTRA_MONTHLY,
+            currentPeriodEndUnix: futurePeriodEndUnix,
+            tierMetadata: "ULTRA",
+          }),
+    );
+
+    const deletedOldRes = await POST(
+      createSubscriptionEventRequest({
+        eventId: "evt_qa08b_same_sec_old_del",
+        eventType: "customer.subscription.deleted",
+        created: 7000,
+        subscriptionId: SUB_OLD_ID,
+        status: "canceled",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+      }),
+    );
+    assert.equal(deletedOldRes.status, 200);
+    assert.equal(ctx.subscriptions[0]?.status, "CANCELED");
+
+    const createdNewRes = await POST(
+      createSubscriptionEventRequest({
+        eventId: "evt_qa08b_same_sec_new_created",
+        eventType: "customer.subscription.created",
+        created: 7000,
+        subscriptionId: SUB_NEW_ID,
+        status: "active",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "ULTRA",
+      }),
+    );
+    assert.equal(createdNewRes.status, 200);
+    assert.equal(ctx.subscriptions[0]?.stripeSubscriptionId, SUB_NEW_ID);
+    assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
+    assert.equal(ctx.subscriptions[0]?.status, "ACTIVE");
+  });
+});
+
+test("QA-08b (Opcao C): falha na leitura da Stripe em customer.subscription.updated responde 500 e nao grava nada", async () => {
+  const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+
+  await withMockedSubscriptionEnv([], async (ctx) => {
+    ctx.setStripeSubscriptionRetrieve(async () => {
+      throw new Error("Stripe API timeout");
+    });
+
+    const res = await POST(
+      createSubscriptionEventRequest({
+        eventId: "evt_qa08b_retrieve_fail_1",
+        eventType: "customer.subscription.updated",
+        created: 8000,
+        status: "active",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "ULTRA",
+      }),
+    );
+
+    assert.equal(res.status, 500);
+    assert.equal(ctx.subscriptions.length, 0);
+    assert.equal(ctx.processedEvents.some((e) => e.eventId === "evt_qa08b_retrieve_fail_1"), false);
+  });
+});
+
+test("QA-08b (Opcao C): resource_missing no deleted cancela com fallback seguro e no updated ignora com warn saneado", async () => {
+  const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+
+  await withMockedSubscriptionEnv(
+    [
+      {
+        userId: PROF_USER_ID,
+        stripeCustomerId: CUSTOMER_ID,
+        stripeSubscriptionId: SUB_ID,
+        stripePriceId: PRICE_PRO_MONTHLY,
+        plan: "PRO",
+        interval: "monthly",
+        status: "ACTIVE",
+        currentPeriodEnd: new Date(futurePeriodEndUnix * 1000),
+        cancelAtPeriodEnd: false,
+      },
+    ],
+    async (ctx) => {
+      ctx.setStripeSubscriptionRetrieve(async () => {
+        throw Object.assign(new Error("No such subscription"), { code: "resource_missing" });
       });
 
-      assert.equal(repairSummary.checked, 1);
-      assert.equal(repairSummary.repaired, 1);
-      assert.equal(ctx.subscriptions[0]?.plan, "PRO");
-      assert.equal(
-        ctx.subscriptions[0]?.lastStripeEventId,
-        "evt_qa08_newer_webhook_5000",
-        "cron nao deve sobrescrever lastStripeEventId mesmo ao reparar",
+      const updatedMissingRes = await POST(
+        createSubscriptionEventRequest({
+          eventId: "evt_qa08b_updated_missing",
+          eventType: "customer.subscription.updated",
+          created: 8500,
+          status: "active",
+          priceId: PRICE_ULTRA_MONTHLY,
+          currentPeriodEndUnix: futurePeriodEndUnix,
+          tierMetadata: "ULTRA",
+        }),
       );
-      assert.equal(
-        ctx.subscriptions[0]?.lastStripeEventCreated,
-        5000,
-        "cron nao deve adiantar lastStripeEventCreated com a hora do servidor",
+      assert.equal(updatedMissingRes.status, 200);
+      assert.equal(ctx.subscriptions[0]?.plan, "PRO", "updated com resource_missing nao altera assinatura");
+      assert.equal(ctx.consoleWarns.length, 1);
+
+      const deletedMissingRes = await POST(
+        createSubscriptionEventRequest({
+          eventId: "evt_qa08b_deleted_missing",
+          eventType: "customer.subscription.deleted",
+          created: 8600,
+          status: "canceled",
+          priceId: PRICE_PRO_MONTHLY,
+          currentPeriodEndUnix: futurePeriodEndUnix,
+          tierMetadata: "PRO",
+        }),
       );
+      assert.equal(deletedMissingRes.status, 200);
+      assert.equal(ctx.subscriptions[0]?.status, "CANCELED", "deleted com resource_missing aplica cancelamento");
+      assert.equal(ctx.subscriptions[0]?.plan, "FREE");
     },
   );
+});
+
+test("QA-08b (Item D-a): assinatura A ativa e B ativa diferente criada depois passa para B pelo campo created", async () => {
+  const periodEndA = Math.floor(Date.now() / 1000) + 60 * 24 * 60 * 60; // A tem periodo maior, mas foi criada antes
+  const periodEndB = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60; // B foi criada depois (created maior)
+
+  await withMockedSubscriptionEnv(
+    [
+      {
+        userId: PROF_USER_ID,
+        stripeCustomerId: CUSTOMER_ID,
+        stripeSubscriptionId: SUB_OLD_ID,
+        stripePriceId: PRICE_PRO_MONTHLY,
+        plan: "PRO",
+        interval: "monthly",
+        status: "ACTIVE",
+        currentPeriodEnd: new Date(periodEndA * 1000),
+        cancelAtPeriodEnd: false,
+      },
+    ],
+    async (ctx) => {
+      const subA = buildStripeSubscriptionObject({
+        subscriptionId: SUB_OLD_ID,
+        status: "active",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: periodEndA,
+        tierMetadata: "PRO",
+        created: 1000,
+      });
+      const subB = buildStripeSubscriptionObject({
+        subscriptionId: SUB_NEW_ID,
+        status: "active",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: periodEndB,
+        tierMetadata: "ULTRA",
+        created: 2000,
+      });
+
+      ctx.setStripeSubscriptionRetrieve(async () => subB);
+      ctx.setStripeSubscriptionList(async () => ({ data: [subB, subA] }));
+
+      const res = await POST(
+        createSubscriptionEventRequest({
+          eventId: "evt_qa08b_da_sub_b",
+          eventType: "customer.subscription.created",
+          created: 2000,
+          subscriptionId: SUB_NEW_ID,
+          status: "active",
+          priceId: PRICE_ULTRA_MONTHLY,
+          currentPeriodEndUnix: periodEndB,
+          tierMetadata: "ULTRA",
+        }),
+      );
+
+      assert.equal(res.status, 200);
+      assert.equal(
+        ctx.subscriptions[0]?.stripeSubscriptionId,
+        SUB_NEW_ID,
+        "entre duas assinaturas ativas diferentes, deve passar para B (created 2000 > 1000) mesmo com currentPeriodEnd menor",
+      );
+      assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
+    },
+  );
+});
+
+test("QA-08b (Item D-b): aviso atrasado da assinatura A (mais antiga) chegando depois de B ativa nao sobrescreve B", async () => {
+  const periodEndA = Math.floor(Date.now() / 1000) + 60 * 24 * 60 * 60;
+  const periodEndB = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+
+  await withMockedSubscriptionEnv(
+    [
+      {
+        userId: PROF_USER_ID,
+        stripeCustomerId: CUSTOMER_ID,
+        stripeSubscriptionId: SUB_NEW_ID,
+        stripePriceId: PRICE_ULTRA_MONTHLY,
+        plan: "ULTRA",
+        interval: "monthly",
+        status: "ACTIVE",
+        currentPeriodEnd: new Date(periodEndB * 1000),
+        cancelAtPeriodEnd: false,
+      },
+    ],
+    async (ctx) => {
+      const subA = buildStripeSubscriptionObject({
+        subscriptionId: SUB_OLD_ID,
+        status: "active",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: periodEndA,
+        tierMetadata: "PRO",
+        created: 1000,
+      });
+      const subB = buildStripeSubscriptionObject({
+        subscriptionId: SUB_NEW_ID,
+        status: "active",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: periodEndB,
+        tierMetadata: "ULTRA",
+        created: 2000,
+      });
+
+      ctx.setStripeSubscriptionRetrieve(async () => subA);
+      ctx.setStripeSubscriptionList(async () => ({ data: [subB, subA] }));
+
+      const res = await POST(
+        createSubscriptionEventRequest({
+          eventId: "evt_qa08b_db_stale_a",
+          eventType: "customer.subscription.updated",
+          created: 1500,
+          subscriptionId: SUB_OLD_ID,
+          status: "active",
+          priceId: PRICE_PRO_MONTHLY,
+          currentPeriodEndUnix: periodEndA,
+          tierMetadata: "PRO",
+        }),
+      );
+
+      assert.equal(res.status, 200);
+      assert.equal(
+        ctx.subscriptions[0]?.stripeSubscriptionId,
+        SUB_NEW_ID,
+        "aviso atrasado da assinatura A (created 1000) nao pode sobrescrever B ativa (created 2000)",
+      );
+      assert.equal(ctx.subscriptions[0]?.plan, "ULTRA");
+    },
+  );
+});
+
+test("QA-08b (Item D-c): B (mais nova) e cancelada enquanto A continua ativa na Stripe e o usuario fica com A", async () => {
+  const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+
+  await withMockedSubscriptionEnv(
+    [
+      {
+        userId: PROF_USER_ID,
+        stripeCustomerId: CUSTOMER_ID,
+        stripeSubscriptionId: SUB_NEW_ID,
+        stripePriceId: PRICE_ULTRA_MONTHLY,
+        plan: "ULTRA",
+        interval: "monthly",
+        status: "ACTIVE",
+        currentPeriodEnd: new Date(futurePeriodEndUnix * 1000),
+        cancelAtPeriodEnd: false,
+      },
+    ],
+    async (ctx) => {
+      const subAActive = buildStripeSubscriptionObject({
+        subscriptionId: SUB_OLD_ID,
+        status: "active",
+        priceId: PRICE_PRO_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "PRO",
+        created: 1000,
+      });
+      const subBCanceled = buildStripeSubscriptionObject({
+        subscriptionId: SUB_NEW_ID,
+        status: "canceled",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "ULTRA",
+        created: 2000,
+      });
+
+      ctx.setStripeSubscriptionRetrieve(async () => subBCanceled);
+      ctx.setStripeSubscriptionList(async () => ({ data: [subAActive] }));
+
+      const res = await POST(
+        createSubscriptionEventRequest({
+          eventId: "evt_qa08b_dc_b_canceled",
+          eventType: "customer.subscription.deleted",
+          created: 3000,
+          subscriptionId: SUB_NEW_ID,
+          status: "canceled",
+          priceId: PRICE_ULTRA_MONTHLY,
+          currentPeriodEndUnix: futurePeriodEndUnix,
+          tierMetadata: "ULTRA",
+        }),
+      );
+
+      assert.equal(res.status, 200);
+      assert.equal(
+        ctx.subscriptions[0]?.stripeSubscriptionId,
+        SUB_OLD_ID,
+        "quando B e cancelada enquanto A segue ativa na Stripe, o banco deve assumir A",
+      );
+      assert.equal(ctx.subscriptions[0]?.plan, "PRO");
+      assert.equal(ctx.subscriptions[0]?.status, "ACTIVE");
+    },
+  );
+});
+
+test("QA-08b (Item D-e): duas entregas simultaneas com mesmo eventId sao serializadas e so a primeira chama a Stripe", async () => {
+  const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+
+  await withMockedSubscriptionEnv([], async (ctx) => {
+    ctx.setStripeSubscriptionRetrieve(async () => {
+      // Pequeno atraso para garantir sobreposicao real das duas requisicoes se o retrieve estivesse fora da trava
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      return buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "active",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "ULTRA",
+        created: 4000,
+      });
+    });
+
+    const buildReq = () =>
+      createSubscriptionEventRequest({
+        eventId: "evt_qa08b_de_parallel_same_id",
+        eventType: "customer.subscription.updated",
+        created: 4000,
+        status: "active",
+        priceId: PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: "ULTRA",
+      });
+
+    const [res1, res2] = await Promise.all([POST(buildReq()), POST(buildReq())]);
+    assert.equal(res1.status, 200);
+    assert.equal(res2.status, 200);
+    assert.equal(
+      ctx.retrieveCalls,
+      1,
+      "com leitura dentro do lock e checagem de eventId antes da Stripe, apenas a primeira entrega chama a Stripe",
+    );
+    assert.equal(ctx.upsertCalls, 1);
+    assert.deepEqual(ctx.lastRetrieveOptions, { timeout: 4000, maxRetries: 0 });
+    assert.deepEqual(ctx.lastTxOptions, { maxWait: 5000, timeout: 10000 });
+  });
+});
+
+test("QA-08b (rare fallback): primeiro invoice sem usuario vinculado rele a Stripe DEPOIS da trava antes de gravar", async () => {
+  const futurePeriodEndUnix = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+
+  await withMockedSubscriptionEnv([], async (ctx) => {
+    let retrieveAttempt = 0;
+
+    ctx.setStripeSubscriptionRetrieve(async () => {
+      retrieveAttempt += 1;
+      // 1a leitura (fora da trava, apenas para descobrir userId): retorna PRO
+      // 2a leitura (dentro da trava, usada na gravacao): retorna ULTRA
+      return buildStripeSubscriptionObject({
+        subscriptionId: SUB_ID,
+        status: "active",
+        priceId: retrieveAttempt === 1 ? PRICE_PRO_MONTHLY : PRICE_ULTRA_MONTHLY,
+        currentPeriodEndUnix: futurePeriodEndUnix,
+        tierMetadata: retrieveAttempt === 1 ? "PRO" : "ULTRA",
+        created: 5000,
+      });
+    });
+
+    // Invoice sem customer vinculado localmente (tabela subscriptions vazia)
+    const res = await POST(
+      createInvoicePaidEventRequest({
+        eventId: "evt_qa08b_rare_fallback_invoice",
+        created: 5000,
+        subscriptionId: SUB_ID,
+      }),
+    );
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(
+      ctx.operations,
+      ["retrieve", "lock", "retrieve", "upsert"],
+      "1a leitura descobre userId; a leitura usada na gravacao deve ocorrer DEPOIS do lock",
+    );
+    assert.equal(
+      ctx.subscriptions[0]?.plan,
+      "ULTRA",
+      "deve gravar o estado da 2a leitura (dentro da trava), descartando a 1a leitura",
+    );
+  });
 });

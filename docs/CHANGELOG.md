@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 20/12/2026 22:41 | `fix`   | `stripe`       | QA-08b: releitura da assinatura na Stripe e registro persistente de eventos já processados | Concluído |
 | 20/12/2026 21:18 | `fix`   | `stripe`       | QA-08: eventos de assinatura repetidos ou atrasados não sobrescrevem o estado mais recente da assinatura | Concluído |
 | 20/12/2026 20:41 | `fix`   | `appointments` | QA-07c: bloqueio de exclusão, edição e alteração de status em agendamentos com reserva de pagamento online ativa | Concluído |
 | 20/12/2026 17:16 | `fix`   | `stripe`       | QA-07: validação de sessão e titularidade em `checkout.session.expired` e preservação da comissão e do agendamento em `charge.refunded` | Concluído |
@@ -58,6 +59,18 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-20 22:41 UTC-3] QA-08b: releitura da assinatura na Stripe e registro de eventos processados (`fix` · `stripe`)
+
+- **O quê:** QA-08b — Releitura da assinatura na Stripe nos fluxos de assinatura, seleção da assinatura ativa mais recente e registro persistente de eventos já processados.
+- **Quando:** 20/12/2026 às 22:41 (UTC-3) · branch `develop`.
+- **Como:**
+  - `prisma/schema.prisma` _(alterado)_ — adicionado o modelo `ProcessedStripeEvent` e removidas as colunas `lastStripeEventId` e `lastStripeEventCreated` de `Subscription`.
+  - `prisma/rls-lockdown.sql` _(alterado)_ — adicionados `ENABLE ROW LEVEL SECURITY` e `REVOKE ALL` para `public.processed_stripe_events`.
+  - `src/lib/stripe.ts` _(alterado)_ — leitura da Stripe dentro de `pg_advisory_xact_lock` (com `timeout: 4000` e `maxRetries: 0`), verificação prévia de `eventId`, seleção da assinatura ativa criada por último via `subscriptions.list` (`limit: 100`) e retenção de 31 dias em lotes de até 100 registros.
+  - `src/app/api/stripe/webhook/route.ts`, `src/actions/billing.ts` e `src/lib/stripe-reconcile.ts` _(alterados)_ — delegação da leitura da assinatura para `syncSubscriptionFromStripe` e remoção de registros expirados após eventos de assinatura no webhook.
+  - `src/lib/__tests__/qa08-subscription-webhook-ordering.test.ts` e `src/lib/__tests__/integration/qa08-subscription-ordering.integration.test.ts` _(alterados/criado)_ — testes unitários atualizados (`320` passando) e teste de integração condicional (`RUN_DB_INTEGRATION=1`) contra `Psiquia-Dev` com retenção de 31 dias.
+- **Resultado:** `Concluído` — `+12` testes unitários novos sobre `3d6398c` (320 passando, 0 falhando) e 1 teste de integração condicional; `npm run typecheck` com zero erros.
 
 ### [2026-12-20 21:18 UTC-3] QA-08: ordenação e idempotência na sincronização de assinaturas Stripe (`fix` · `stripe`)
 

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
-import { getStripe, syncSubscriptionFromStripe } from "@/lib/stripe";
+import { getStripe, pruneOldProcessedStripeEvents, syncSubscriptionFromStripe } from "@/lib/stripe";
 import { syncConnectAccountToDb } from "@/lib/stripe-connect.server";
 import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
 import { findOverlappingAppointment } from "@/lib/clinic-utils";
@@ -94,14 +94,23 @@ export async function POST(request: Request) {
             typeof session.subscription === "string"
               ? session.subscription
               : session.subscription.id;
-          const stripeSub = await stripe.subscriptions.retrieve(subscriptionId);
+          const customerId =
+            typeof session.customer === "string"
+              ? session.customer
+              : session.customer?.id ?? null;
           const fallbackUserId =
             session.client_reference_id ?? session.metadata?.userId ?? undefined;
-          await syncSubscriptionFromStripe(stripeSub, fallbackUserId, {
-            eventId: event.id,
-            eventType: event.type,
-            eventCreated: event.created,
-            source: "webhook",
+          await syncSubscriptionFromStripe(
+            { subscriptionId, customerId },
+            fallbackUserId,
+            {
+              eventId: event.id,
+              eventType: event.type,
+              source: "webhook",
+            },
+          );
+          await pruneOldProcessedStripeEvents().catch((err) => {
+            logSafeError("stripeWebhook.pruneProcessedEvents", err);
           });
         } else if (
           session.mode === "payment" &&
@@ -373,12 +382,27 @@ export async function POST(request: Request) {
       case "customer.subscription.created":
       case "customer.subscription.updated":
       case "customer.subscription.deleted": {
-        const stripeSub = event.data.object as Stripe.Subscription;
-        await syncSubscriptionFromStripe(stripeSub, undefined, {
-          eventId: event.id,
-          eventType: event.type,
-          eventCreated: event.created,
-          source: "webhook",
+        const stripeSubFromEvent = event.data.object as Stripe.Subscription;
+        const customerId =
+          typeof stripeSubFromEvent.customer === "string"
+            ? stripeSubFromEvent.customer
+            : stripeSubFromEvent.customer.id;
+        await syncSubscriptionFromStripe(
+          {
+            subscriptionId: stripeSubFromEvent.id,
+            customerId,
+            fallbackDeletedSub:
+              event.type === "customer.subscription.deleted" ? stripeSubFromEvent : undefined,
+          },
+          stripeSubFromEvent.metadata?.userId ?? undefined,
+          {
+            eventId: event.id,
+            eventType: event.type,
+            source: "webhook",
+          },
+        );
+        await pruneOldProcessedStripeEvents().catch((err) => {
+          logSafeError("stripeWebhook.pruneProcessedEvents", err);
         });
         break;
       }
@@ -388,12 +412,21 @@ export async function POST(request: Request) {
         const invoice = event.data.object as Stripe.Invoice;
         const subscriptionId = extractSubscriptionIdFromInvoice(invoice);
         if (subscriptionId) {
-          const stripeSub = await stripe.subscriptions.retrieve(subscriptionId);
-          await syncSubscriptionFromStripe(stripeSub, undefined, {
-            eventId: event.id,
-            eventType: event.type,
-            eventCreated: event.created,
-            source: "webhook",
+          const customerId =
+            typeof invoice.customer === "string"
+              ? invoice.customer
+              : invoice.customer?.id ?? null;
+          await syncSubscriptionFromStripe(
+            { subscriptionId, customerId },
+            undefined,
+            {
+              eventId: event.id,
+              eventType: event.type,
+              source: "webhook",
+            },
+          );
+          await pruneOldProcessedStripeEvents().catch((err) => {
+            logSafeError("stripeWebhook.pruneProcessedEvents", err);
           });
         }
         break;
