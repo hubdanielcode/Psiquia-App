@@ -95,9 +95,9 @@ export const LEGAL_SUBPROCESSORS: readonly SubprocessorItem[] = [
   },
   {
     name: "Anthropic, PBC (Claude API)",
-    role: "IA 2 na verificação cadastral de documentos de psicólogos (detecção visual de sinais de alteração ou falsificação em CRP e RG/CNH)",
+    role: "IA 2 (quando habilitada) na verificação cadastral de documentos de psicólogos (detecção visual de sinais de alteração ou falsificação em CRP e RG/CNH)",
     dataProcessed:
-      "Apenas no cadastro/reenvio de psicólogos (nunca dados de pacientes): imagem/PDF da Carteira do CRP e do documento de identidade (RG/CNH) para análise visual de integridade, sujeito aos Termos Comerciais e Política de Privacidade da API da Anthropic.",
+      "Apenas no cadastro/reenvio de psicólogos quando a IA 2 estiver habilitada (nunca dados de pacientes): imagem/PDF da Carteira do CRP e do documento de identidade (RG/CNH) para análise visual de integridade, sujeito aos Termos Comerciais e Política de Privacidade da API da Anthropic.",
     location: "Estados Unidos",
     privacyUrl: "https://www.anthropic.com/legal/privacy",
   },

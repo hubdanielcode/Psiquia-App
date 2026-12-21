@@ -6,6 +6,7 @@ import {
   ANTHROPIC_API_VERSION,
   getServerAnthropicApiKey,
   getServerAnthropicCrpModel,
+  isCrpAi2Enabled,
 } from "@/lib/anthropic-env";
 import { getGeminiCandidateModels, isTransientGeminiError } from "@/lib/assistant-copilot";
 import {
@@ -652,16 +653,24 @@ export async function runDualCrpDocumentAiCheck(
         accountName: params.accountName,
       });
 
-  const ai2 = deps?.runAi2
-    ? await deps.runAi2()
-    : await runCrpClaudeTamperingCheck({
-        userId: params.userId,
-        crpDocumentDataUrl: params.crpDocumentDataUrl,
-        crpMimeType: params.crpMimeType,
-        identityDocumentDataUrl: params.identityDocumentDataUrl,
-        identityMimeType: params.identityMimeType,
-      });
+  const ai2Enabled = isCrpAi2Enabled();
+  const ai2: RunCrpFraudAiCheckResult = !ai2Enabled
+    ? {
+        status: "DISABLED",
+        summary:
+          "IA 2 desativada temporariamente (CRP_AI2_ENABLED=false). Conferência manual no CFP continua obrigatória.",
+        model: null,
+      }
+    : deps?.runAi2
+      ? await deps.runAi2()
+      : await runCrpClaudeTamperingCheck({
+          userId: params.userId,
+          crpDocumentDataUrl: params.crpDocumentDataUrl,
+          crpMimeType: params.crpMimeType,
+          identityDocumentDataUrl: params.identityDocumentDataUrl,
+          identityMimeType: params.identityMimeType,
+        });
 
-  const consensus = computeCrpAiConsensus(ai1.status, ai2.status);
+  const consensus = computeCrpAiConsensus(ai1.status, ai2.status, { ai2Enabled });
   return { ai1, ai2, consensus };
 }

@@ -51,3 +51,11 @@ export function getServerAnthropicCrpModel(): string {
 export function isServerAnthropicConfigured(): boolean {
   return Boolean(getServerAnthropicApiKey());
 }
+
+/**
+ * Controls whether IA 2 (Claude) is enabled for CRP validation.
+ * Only `"false"` (case-insensitive, trimmed) disables IA 2; absent or any other value keeps both AIs mandatory.
+ */
+export function isCrpAi2Enabled(): boolean {
+  return process.env.CRP_AI2_ENABLED?.trim().toLowerCase() !== "false";
+}

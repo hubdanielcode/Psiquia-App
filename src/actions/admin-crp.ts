@@ -20,6 +20,7 @@ import {
   type CrpVerificationStatus,
 } from "@/lib/crp-validation";
 import { runDualCrpDocumentAiCheck } from "@/lib/crp-ai-check";
+import { isCrpAi2Enabled } from "@/lib/anthropic-env";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { logSafeError } from "@/lib/log-safe-error";
 import type { ActionResult } from "@/actions/auth";
@@ -134,12 +135,13 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
         ? row.crpVerificationStatus
         : "SUBMITTED";
 
+    const ai2Enabled = isCrpAi2Enabled();
     const ai1Status = (row.crpAiCheckStatus as CrpAiCheckStatus | null) ?? null;
     const ai2Status = (row.crpAiCheck2Status as CrpAiFraudCheckStatus | null) ?? null;
-    const bothAiChecksComplete = areBothCrpAiChecksComplete(ai1Status, ai2Status);
+    const bothAiChecksComplete = areBothCrpAiChecksComplete(ai1Status, ai2Status, { ai2Enabled });
     const consensus =
       (row.crpAiConsensusStatus as CrpAiConsensusStatus | null) ??
-      computeCrpAiConsensus(ai1Status, ai2Status);
+      computeCrpAiConsensus(ai1Status, ai2Status, { ai2Enabled });
 
     return {
       configId: row.id,
@@ -218,11 +220,13 @@ export async function recordCfpManualCheckAction(
       return { success: false, message: "Solicitação de CRP não encontrada." };
     }
 
-    if (!areBothCrpAiChecksComplete(existing.crpAiCheckStatus, existing.crpAiCheck2Status)) {
+    const ai2Enabled = isCrpAi2Enabled();
+    if (!areBothCrpAiChecksComplete(existing.crpAiCheckStatus, existing.crpAiCheck2Status, { ai2Enabled })) {
       return {
         success: false,
-        message:
-          "As duas validações por IA (Gemini e Claude) precisam terminar antes de registrar a conferência do CFP.",
+        message: ai2Enabled
+          ? "As duas validações por IA (Gemini e Claude) precisam terminar antes de registrar a conferência do CFP."
+          : "A validação por IA 1 (Gemini) precisa terminar antes de registrar a conferência do CFP.",
       };
     }
 
@@ -355,12 +359,19 @@ export async function rerunCrpAiValidationAction(
     revalidatePath("/admin");
     revalidatePath("/admin/crp");
 
-    const bothComplete = areBothCrpAiChecksComplete(dualCheck.ai1.status, dualCheck.ai2.status);
+    const ai2Enabled = isCrpAi2Enabled();
+    const bothComplete = areBothCrpAiChecksComplete(dualCheck.ai1.status, dualCheck.ai2.status, {
+      ai2Enabled,
+    });
     return {
       success: bothComplete,
       message: bothComplete
-        ? "Validação concluída pelas duas IAs (Gemini e Claude). Envio liberado para a fila de decisão."
-        : "Uma ou ambas as IAs não concluíram a análise. Verifique as chaves/status e tente novamente.",
+        ? ai2Enabled
+          ? "Validação concluída pelas duas IAs (Gemini e Claude). Envio liberado para a fila de decisão."
+          : "Validação concluída pela IA 1 (Gemini); IA 2 desativada. Envio liberado para a fila de decisão."
+        : ai2Enabled
+          ? "Uma ou ambas as IAs não concluíram a análise. Verifique as chaves/status e tente novamente."
+          : "A IA 1 (Gemini) não concluiu a análise. Verifique a chave/status e tente novamente.",
       data: {
         consensus: dualCheck.consensus,
         bothAiChecksComplete: bothComplete,
@@ -423,6 +434,7 @@ export async function reviewCrpVerificationAction(
       return { success: false, message: "Solicitação de CRP não encontrada." };
     }
 
+    const ai2Enabled = isCrpAi2Enabled();
     const isApproved = parsed.data.decision === "VERIFIED";
     if (isApproved) {
       const approvalGuard = canApproveCrpOnServer({
@@ -431,6 +443,7 @@ export async function reviewCrpVerificationAction(
         crpAiCheck2Status: existing.crpAiCheck2Status,
         cfpCheckStatus: existing.cfpCheckStatus,
         cfpNameMatches: existing.cfpNameMatches,
+        ai2Enabled,
       });
       if (!approvalGuard.allowed) {
         return {
@@ -442,6 +455,7 @@ export async function reviewCrpVerificationAction(
       const rejectGuard = canRejectCrpOnServer({
         crpAiCheckStatus: existing.crpAiCheckStatus,
         crpAiCheck2Status: existing.crpAiCheck2Status,
+        ai2Enabled,
       });
       if (!rejectGuard.allowed) {
         return {

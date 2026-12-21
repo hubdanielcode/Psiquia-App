@@ -34,6 +34,7 @@ import {
   type CrpDocumentMimeType,
 } from "@/lib/crp-validation";
 import { runDualCrpDocumentAiCheck } from "@/lib/crp-ai-check";
+import { isCrpAi2Enabled } from "@/lib/anthropic-env";
 import { parsePublicSignUpRole, type PublicSignUpRole } from "@/lib/professional-access";
 
 export interface ActionResult<T = undefined> {
@@ -358,8 +359,10 @@ export async function signUpAction(input: {
                   crpAiCheckStatus: "SKIPPED",
                   crpAiCheckSummary: "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução.",
                   crpAiCheck1Model: null,
-                  crpAiCheck2Status: "SKIPPED",
-                  crpAiCheck2Summary: "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução.",
+                  crpAiCheck2Status: isCrpAi2Enabled() ? "SKIPPED" : "DISABLED",
+                  crpAiCheck2Summary: isCrpAi2Enabled()
+                    ? "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução."
+                    : "IA 2 desativada temporariamente (CRP_AI2_ENABLED=false). Conferência manual no CFP continua obrigatória.",
                   crpAiCheck2Model: null,
                   crpAiConsensusStatus: "PENDING",
                   cfpCheckStatus: null,

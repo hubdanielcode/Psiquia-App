@@ -169,7 +169,7 @@ export default function PrivacyPolicyPage() {
         <p className="text-xs text-[#282828]/65">
           Nota sobre <strong>Google Gemini API</strong> e <strong>Anthropic Claude API</strong>: no Copiloto IA, somente o contexto estritamente
           necessário da agenda é enviado ao Google Gemini no momento do comando. Na verificação cadastral de psicólogos, os anexos do CRP e RG/CNH
-          passam por dupla pré-análise automatizada (<strong>IA 1 — Google Gemini</strong> para formato/dados/nomes e{" "}
+          passam por pré-análise automatizada por IA (<strong>IA 1 — Google Gemini</strong> para formato/dados/nomes e, quando habilitada,{" "}
           <strong>IA 2 — Anthropic Claude</strong> para detecção de sinais de alteração) antes da conferência manual obrigatória no Cadastro Nacional
           do CFP e decisão final humana por administrador. Dados de pacientes nunca são enviados à Anthropic; prazos de retenção e regras de uso de
           dados da API seguem os Termos Comerciais e a Política de Privacidade vigentes de cada provedor.

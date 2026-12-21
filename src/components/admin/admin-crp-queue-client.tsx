@@ -404,10 +404,13 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                         className={
                           item.crpAiConsensusStatus === "BOTH_OK"
                             ? "rounded-full border-[#0D9488]/30 bg-[#ECFDFB] text-xs font-semibold text-[#0F766E]"
-                            : item.crpAiConsensusStatus === "DISAGREEMENT" ||
-                                item.crpAiConsensusStatus === "BOTH_ALERT"
-                              ? "rounded-full border-red-200 bg-red-50 text-xs font-semibold text-red-700"
-                              : "rounded-full border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800"
+                            : item.crpAiConsensusStatus === "AI1_ONLY_OK"
+                              ? "rounded-full border-[#DFE6F2] bg-[#F5F8FD] text-xs font-semibold text-[#0F1D3A]"
+                              : item.crpAiConsensusStatus === "DISAGREEMENT" ||
+                                  item.crpAiConsensusStatus === "BOTH_ALERT" ||
+                                  item.crpAiConsensusStatus === "AI1_ONLY_ALERT"
+                                ? "rounded-full border-red-200 bg-red-50 text-xs font-semibold text-red-700"
+                                : "rounded-full border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800"
                         }
                       >
                         <Sparkles className="mr-1 h-3 w-3" />
@@ -458,7 +461,9 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                       className={`rounded-xl border p-3 text-xs leading-relaxed text-[#0F1D3A] ${
                         item.crpAiCheck2Status === "SUSPICIOUS"
                           ? "border-red-200 bg-red-50/70"
-                          : "border-[#DFE6F2] bg-[#F5F8FD]/80"
+                          : item.crpAiCheck2Status === "DISABLED"
+                            ? "border-[#DFE6F2] bg-slate-50"
+                            : "border-[#DFE6F2] bg-[#F5F8FD]/80"
                       }`}
                     >
                       <div className="mb-1 flex items-center justify-between gap-2">
@@ -466,7 +471,9 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                           className={`font-bold ${
                             item.crpAiCheck2Status === "SUSPICIOUS"
                               ? "text-red-700"
-                              : "text-[#0F1D3A]"
+                              : item.crpAiCheck2Status === "DISABLED"
+                                ? "text-[#51607A]"
+                                : "text-[#0F1D3A]"
                           }`}
                         >
                           {formatCrpAiFraudStatusLabel(item.crpAiCheck2Status)}
@@ -480,7 +487,11 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                       <p className="text-[11px] font-medium text-[#51607A]">
                         Função: procurar sinais de falsificação ou alteração nos dois documentos.
                       </p>
-                      <p className="mt-1.5">{item.crpAiCheck2Summary ?? "Sem resumo registrado."}</p>
+                      <p className="mt-1.5">
+                        {item.crpAiCheck2Status === "DISABLED"
+                          ? "IA 2 desativada temporariamente (não executada). A conferência manual no CFP e a inspeção humana continuam obrigatórias."
+                          : (item.crpAiCheck2Summary ?? "Sem resumo registrado.")}
+                      </p>
                       {item.crpAiCheck2Status === "NO_SIGNALS" && (
                         <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] font-semibold text-amber-900">
                           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />

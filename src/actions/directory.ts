@@ -43,6 +43,7 @@ import {
   type CrpVerificationStatus,
 } from "@/lib/crp-validation";
 import { runDualCrpDocumentAiCheck } from "@/lib/crp-ai-check";
+import { isCrpAi2Enabled } from "@/lib/anthropic-env";
 import { isStripeConnectReady } from "@/lib/stripe-connect-utils";
 import { resolveNextDirectoryListedAt } from "@/lib/vitrine-commission";
 import type { ActionResult } from "@/actions/auth";
@@ -856,8 +857,10 @@ export async function submitCrpVerificationAction(
         crpAiCheckStatus: "SKIPPED",
         crpAiCheckSummary: "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução.",
         crpAiCheck1Model: null,
-        crpAiCheck2Status: "SKIPPED",
-        crpAiCheck2Summary: "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução.",
+        crpAiCheck2Status: isCrpAi2Enabled() ? "SKIPPED" : "DISABLED",
+        crpAiCheck2Summary: isCrpAi2Enabled()
+          ? "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução."
+          : "IA 2 desativada temporariamente (CRP_AI2_ENABLED=false). Conferência manual no CFP continua obrigatória.",
         crpAiCheck2Model: null,
         crpAiConsensusStatus: "PENDING",
         cfpCheckStatus: null,
@@ -882,8 +885,10 @@ export async function submitCrpVerificationAction(
         crpAiCheckStatus: "SKIPPED",
         crpAiCheckSummary: "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução.",
         crpAiCheck1Model: null,
-        crpAiCheck2Status: "SKIPPED",
-        crpAiCheck2Summary: "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução.",
+        crpAiCheck2Status: isCrpAi2Enabled() ? "SKIPPED" : "DISABLED",
+        crpAiCheck2Summary: isCrpAi2Enabled()
+          ? "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução."
+          : "IA 2 desativada temporariamente (CRP_AI2_ENABLED=false). Conferência manual no CFP continua obrigatória.",
         crpAiCheck2Model: null,
         crpAiConsensusStatus: "PENDING",
         cfpCheckStatus: null,

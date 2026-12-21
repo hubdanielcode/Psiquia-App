@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 21/12/2026 20:31 | `feat`  | `crp`             | Flag `CRP_AI2_ENABLED` permitindo desativar temporariamente a IA 2 (Claude) mantendo IA 1 (Gemini) e conferência manual no CFP obrigatórias | Concluído |
 | 21/12/2026 20:16 | `feat`  | `crp`             | Validação sequencial de CRP e RG/CNH por duas IAs (Gemini + Claude) e conferência manual obrigatória no CFP antes da aprovação | Concluído |
 | 21/12/2026 16:36 | `fix`   | `pix`             | QA-13: validação de formato de chaves Pix e confirmação inline antes de salvar em `/fiscal` | Concluído |
 | 21/12/2026 16:13 | `fix`   | `tests`           | Isolamento central dos testes contra leitura de `.env` e chamadas reais à API do Gemini | Concluído |
@@ -67,6 +68,17 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-21 20:31 UTC-3] Flag `CRP_AI2_ENABLED` para desativação temporária da IA 2 (Claude) (`feat` · `crp`)
+
+- **O quê:** Adicionada a variável de servidor `CRP_AI2_ENABLED` (`"false"` desativa temporariamente a IA 2 sem removê-la; ausente ou qualquer outro valor mantém as duas IAs obrigatórias), garantindo exibição explícita `"IA 2 desativada"` na tela do Admin e mantendo IA 1 + conferência manual no CFP obrigatórias no servidor.
+- **Quando:** 21/12/2026 às 20:31 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/lib/anthropic-env.ts` e `src/lib/env.server.ts` _(alterados)_ — adicionada `isCrpAi2Enabled()` (desativa apenas quando `CRP_AI2_ENABLED="false"`) e tipagem em `ServerEnv`.
+  - `src/lib/crp-validation.ts`, `src/lib/crp-ai-check.ts`, `src/actions/auth.ts`, `src/actions/patient-portal.ts`, `src/actions/directory.ts`, `src/actions/admin-crp.ts` e `src/components/admin/admin-crp-queue-client.tsx` _(alterados)_ — suporte ao status `"DISABLED"` (`"IA 2 desativada"`) e consensos `"AI1_ONLY_OK"`/`"AI1_ONLY_ALERT"`, sem chamar a IA 2 quando desativada, mantendo falha de IA 1 na aba de falha e bloqueio de aprovação sem CFP ativo no servidor.
+  - `src/lib/legal.ts`, `src/app/(main)/privacidade/page.tsx` e `src/app/(main)/dpa/page.tsx` _(alterados)_ — textos legais ajustados para indicar que a IA 2 (Anthropic Claude) atua quando habilitada.
+  - `src/lib/__tests__/qa-crp-ai2-toggle.test.ts` _(criado)_ — 4 testes cobrindo a flag `CRP_AI2_ENABLED`, ausência de chamada à IA 2, bloqueio em falha da IA 1 e obrigatoriedade da conferência manual no CFP.
+- **Resultado:** `npm run typecheck` OK (0 erros) e `npm test` OK (`378/378` passando, 0 falhas). **Observação:** ainda não testado no Preview.
 
 ### [2026-12-21 20:16 UTC-3] Validação sequencial de CRP por duas IAs (Gemini + Claude) e conferência manual no CFP (`feat` · `crp`)
 

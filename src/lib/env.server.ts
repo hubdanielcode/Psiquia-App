@@ -37,6 +37,7 @@ const baseSchema = z.object({
   GEMINI_API_KEY: optionalString,
   ANTHROPIC_API_KEY: optionalString,
   ANTHROPIC_CRP_MODEL: optionalString,
+  CRP_AI2_ENABLED: optionalString,
   CLINICAL_NOTES_ENCRYPTION_KEY: optionalString,
   WHATSAPP_CLOUD_ACCESS_TOKEN: optionalString,
   WHATSAPP_CLOUD_PHONE_NUMBER_ID: optionalString,
@@ -78,6 +79,7 @@ export interface ServerEnv {
   GEMINI_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
   ANTHROPIC_CRP_MODEL?: string;
+  CRP_AI2_ENABLED?: string;
   CLINICAL_NOTES_ENCRYPTION_KEY?: string;
   WHATSAPP_CLOUD_ACCESS_TOKEN?: string;
   WHATSAPP_CLOUD_PHONE_NUMBER_ID?: string;
