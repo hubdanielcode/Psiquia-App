@@ -417,7 +417,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
               tone="teal"
             />
             <AnalyticsKpiCard
-              label="Comissões Marketplace (20%)"
+              label="Comissões Marketplace (15%–20%)"
               value={formatBRL(kpis.paidCommissionsCents)}
               subtitle={`Pendentes: ${formatBRL(kpis.pendingCommissionsCents)} • ${kpis.totalLeads} leads`}
               icon={<Coins className="h-5 w-5" />}
@@ -896,7 +896,7 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <CardTitle className="text-base font-bold text-[#0F1D3A]">Marketplace & Liquidação de Comissões (20%)</CardTitle>
+                  <CardTitle className="text-base font-bold text-[#0F1D3A]">Marketplace & Liquidação de Comissões (15%–20%)</CardTitle>
                   <CardDescription className="text-xs text-[#51607A]">
                     Pendentes: {formatBRL(kpis.pendingCommissionsCents)} • Pagas: {formatBRL(kpis.paidCommissionsCents)}
                   </CardDescription>

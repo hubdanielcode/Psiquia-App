@@ -243,7 +243,7 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
     {
       href: "/divulgacao",
       title: "Divulgar meu consultório",
-      description: "Ative sua presença na Vitrine de Psicólogos e compartilhe sua agenda sem taxas.",
+      description: "Ative sua presença na Vitrine de Psicólogos e compartilhe sua agenda online.",
       icon: Megaphone,
       iconBg: "bg-[#EBF3FF] text-[#005EFF]",
       status: initialData.directoryListed ? "Na Vitrine" : "Oculto",

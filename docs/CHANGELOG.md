@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 21/12/2026 03:50 | `fix`   | `vitrine`         | QA-12: a Vitrine mostra a comissão do plano atual, registra o aceite e não promete mais taxa zero no link direto | Concluído |
 | 21/12/2026 03:05 | `fix`   | `documents`       | QA-11: um documento com erro não esconde mais os outros documentos do paciente | Concluído |
 | 21/12/2026 02:45 | `fix`   | `crp`             | QA-10: psicólogo com CRP recusado consegue reenviar os documentos | Concluído |
 | 21/12/2026 01:51 | `fix`   | `billing`         | Admin acessa recursos de plano sem precisar de assinatura | Concluído |
@@ -63,6 +64,19 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-21 03:50 UTC-3] QA-12: a Vitrine mostra a comissão do plano atual, registra o aceite e não promete mais taxa zero no link direto (`fix` · `vitrine`)
+
+- **O quê:** QA-12: a Vitrine mostra a comissão do plano atual, registra o aceite e não promete mais taxa zero no link direto.
+- **Quando:** 21/12/2026 às 03:50 (UTC-3) · branch `develop`.
+- **Como:**
+  - `prisma/schema.prisma` e `src/actions/directory.ts` _(alterados)_ — adicionados `commissionAcceptedPercent` e `commissionAcceptedAt` opcionais em `ClinicScheduleConfig`, gravados apenas em novos aceites sem inventar valores para aceites antigos. **Pré-requisito de deploy:** rodar antes no banco (Dev e Produção) o SQL aditivo `ALTER TABLE public.clinic_schedule_configs ADD COLUMN IF NOT EXISTS "commissionAcceptedPercent" INTEGER, ADD COLUMN IF NOT EXISTS "commissionAcceptedAt" TIMESTAMPTZ(6);`.
+  - `src/lib/stripe-connect-utils.ts` e `src/actions/connect.ts` _(alterados)_ — adicionada `getMarketplacePayoutPercent` e atualizada a mensagem de verificação do Stripe Connect para informar 85% (Ultra/Admin) ou 80% (Pro).
+  - `src/components/marketing/marketing-dashboard-client.tsx` e `src/components/profile/profile-hub-client.tsx` _(alterados)_ — substituição de textos fixos 80%/20% pelo percentual efetivo da conta, aviso no termo de aceite de que a taxa acompanha o plano ativo, remoção de menções a link direto gratuito/taxa zero (incluindo os selos "Gratuito") e exibição da taxa cobrada em cada linha da lista de pedidos.
+  - `src/components/admin/admin-hub-client.tsx` _(alterado)_ — rótulos de comissão atualizados para `(15%–20%)`.
+  - `src/app/(main)/termos/page.tsx` _(alterado)_ — inclusão da cláusula da Vitrine de Psicólogos e Comissão de Intermediação aprovada.
+  - `src/lib/__tests__/qa12-vitrine-commission-display-and-acceptance.test.ts` _(criado)_ — 9 testes cobrindo Ultra/Admin/Pro em `syncStripeConnectStatusAction`, gravação e preservação de aceites antigos em `updateDirectoryProfileAction`, renderização de `/divulgacao`, Termos de Uso, Admin e Perfil.
+- **Resultado:** `Concluído` — `+9` testes novos (352 passando, 0 falhando); `npm run typecheck` com zero erros.
 
 ### [2026-12-21 03:05 UTC-3] QA-11: um documento com erro não esconde mais os outros documentos do paciente (`fix` · `documents`)
 

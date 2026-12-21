@@ -559,12 +559,20 @@ export async function updateDirectoryProfileAction(
         bookingSlug: true,
         bookingEnabled: true,
         directoryListedAt: true,
+        commissionOptIn: true,
         crpCode: true,
         crpDocumentData: true,
         crpVerificationStatus: true,
         stripeConnectAccountId: true,
         stripeConnectChargesEnabled: true,
         stripeConnectPayoutsEnabled: true,
+        user: {
+          select: {
+            subscription: {
+              select: { plan: true, status: true, currentPeriodEnd: true },
+            },
+          },
+        },
       },
     });
 
@@ -618,6 +626,30 @@ export async function updateDirectoryProfileAction(
       parsed.data.directoryListed
     );
 
+    const isNewCommissionAcceptance =
+      parsed.data.commissionOptIn && !existing?.commissionOptIn;
+    let acceptanceAudit:
+      | { commissionAcceptedPercent: number; commissionAcceptedAt: Date }
+      | undefined;
+
+    if (isNewCommissionAcceptance) {
+      const subscription = profCheck.isAdmin
+        ? null
+        : existing
+          ? (existing.user?.subscription ?? null)
+          : await prisma.subscription.findUnique({
+              where: { userId },
+              select: { plan: true, status: true, currentPeriodEnd: true },
+            });
+      const effectiveCommissionPercent = profCheck.isAdmin
+        ? ULTRA_MARKETPLACE_COMMISSION_PERCENT
+        : getMarketplaceCommissionPercent(subscription);
+      acceptanceAudit = {
+        commissionAcceptedPercent: effectiveCommissionPercent,
+        commissionAcceptedAt: new Date(),
+      };
+    }
+
     const updated = await prisma.clinicScheduleConfig.upsert({
       where: { userId },
       create: {
@@ -625,6 +657,7 @@ export async function updateDirectoryProfileAction(
         directoryListed: parsed.data.directoryListed,
         directoryListedAt: nextDirectoryListedAt,
         commissionOptIn: parsed.data.commissionOptIn,
+        ...(acceptanceAudit ?? {}),
         acceptingNewPatients: parsed.data.acceptingNewPatients,
         specialties: parsed.data.specialties,
         approach: parsed.data.approach || null,
@@ -638,6 +671,7 @@ export async function updateDirectoryProfileAction(
           ? { directoryListedAt: nextDirectoryListedAt }
           : {}),
         commissionOptIn: parsed.data.commissionOptIn,
+        ...(acceptanceAudit ?? {}),
         acceptingNewPatients: parsed.data.acceptingNewPatients,
         specialties: parsed.data.specialties,
         approach: parsed.data.approach || null,

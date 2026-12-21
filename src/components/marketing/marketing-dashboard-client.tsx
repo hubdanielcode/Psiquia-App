@@ -54,6 +54,7 @@ import {
   type CrpVerificationStatus,
 } from "@/lib/crp-validation";
 import { BRAZIL_UF_LIST, DIRECTORY_APPROACHES, DIRECTORY_SPECIALTIES, formatLeadStatusLabel, type DirectoryModality } from "@/lib/directory-utils";
+import { getMarketplacePayoutPercent } from "@/lib/stripe-connect-utils";
 
 interface MarketingDashboardClientProps {
   initialData: MarketingDashboardDTO;
@@ -105,6 +106,8 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
     hasCrpDocument,
     crpVerificationStatus,
   });
+  const commissionPercent = initialData.commissionPercent;
+  const payoutPercent = getMarketplacePayoutPercent(commissionPercent);
   const canPublish = publishEligibility.allowed;
   const bookingReady = initialData.bookingEnabled && Boolean(initialData.bookingSlug);
   const bioLink = initialData.bookingSlug ? `${initialData.appBaseUrl}/agendar/${initialData.bookingSlug}?src=direct` : null;
@@ -287,7 +290,9 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (directoryListed && !vitrineTermsAccepted) {
-      toast.error("Leia e marque o Termo de Aceitação da Vitrine (incluindo a comissão de 20% na 1ª consulta) para publicar seu perfil.");
+      toast.error(
+        `Leia e marque o Termo de Aceitação da Vitrine (incluindo a comissão de ${commissionPercent}% na 1ª consulta) para publicar seu perfil.`,
+      );
       return;
     }
 
@@ -528,18 +533,18 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
         </CardContent>
       </Card>
 
-      {/* Stripe Connect Payouts Card (80% automatic split) */}
+      {/* Stripe Connect Payouts Card */}
       <Card className="rounded-2xl border-[#DFE6F2] shadow-xs">
         <CardHeader className="pb-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <CardTitle className="flex items-center gap-2 text-lg font-bold text-[#0F1D3A]">
                 <HeartHandshake className="h-5 w-5 text-[#0D9488]" />
-                Recebimentos da Vitrine (80% direto na sua conta)
+                Recebimentos da Vitrine ({payoutPercent}% direto na sua conta)
               </CardTitle>
               <CardDescription className="text-[#51607A]">
-                Para receber automaticamente os 80% líquidos da 1ª consulta de novos pacientes vindos da Vitrine,
-                conecte sua conta bancária via Stripe (os 20% do Psiquia e as taxas de cartão já são descontados automaticamente).
+                Para receber automaticamente os {payoutPercent}% líquidos da 1ª consulta de novos pacientes,
+                conecte sua conta bancária via Stripe (os {commissionPercent}% do Psiquia e as taxas de cartão já são descontados automaticamente).
               </CardDescription>
             </div>
             <Badge
@@ -563,7 +568,7 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
         <CardContent className="flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-xl text-xs leading-relaxed text-[#51607A]">
             {connectReady
-              ? "Sua conta bancária está verificada! Sempre que um novo paciente agendar pela Vitrine, o pagamento cai automaticamente com split 80% para você e 20% para o Psiquia."
+              ? `Sua conta bancária está verificada! Sempre que um novo paciente sem histórico anterior com você agendar enquanto seu perfil estiver na Vitrine, o pagamento cai automaticamente com split ${payoutPercent}% para você e ${commissionPercent}% para o Psiquia.`
               : "O cadastro leva cerca de 3 minutos em ambiente seguro da Stripe (CPF/CNPJ e dados bancários para transferência)."}
           </p>
           <div className="flex flex-wrap items-center gap-2">
@@ -740,12 +745,15 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
                       </li>
                       <li>
                         <strong className="text-[#0F1D3A]">
-                          Comissão de {initialData.commissionPercent}% apenas na 1ª consulta:
+                          Comissão de {commissionPercent}% apenas na 1ª consulta:
                         </strong>{" "}
-                        para cada novo paciente conquistado pela Vitrine, {initialData.commissionPercent}% do valor da
-                        primeira sessão será destinado como comissão ao Psiquia (e 80% fica com você). A partir da 2ª
-                        sessão, <strong>100% do valor é seu</strong>. Pacientes vindos do seu link direto têm{" "}
-                        <strong className="text-[#0F766E]">taxa zero</strong>.
+                        enquanto seu perfil estiver listado na Vitrine, para cada paciente novo sem registro anterior
+                        válido com você (mesmo quando agendar pelo seu link direto), {commissionPercent}% do valor da
+                        primeira sessão será destinado como comissão ao Psiquia (e {payoutPercent}% fica com você). A
+                        partir da 2ª sessão do mesmo paciente, <strong>100% do valor é seu</strong>. Caso você altere
+                        seu plano, a taxa acompanha automaticamente o plano ativo na data do agendamento (20% no Pro e
+                        15% no Ultra). A comissão não é devolvida por cancelamento, remarcação ou qualquer ação do
+                        psicólogo.
                       </li>
                     </ul>
 
@@ -759,8 +767,8 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
                       <span className="leading-relaxed">
                         Li e concordo que meu perfil fique exposto na Vitrine do Psiquia, que os agendamentos validem
                         meus horários livres e entrem automaticamente na minha agenda, e aceito a comissão de{" "}
-                        <strong>{initialData.commissionPercent}% sobre a primeira consulta</strong> de cada novo
-                        paciente vindo da Vitrine.
+                        <strong>{commissionPercent}% sobre a primeira consulta</strong> de cada paciente novo sem
+                        histórico anterior válido (acompanhando o plano ativo: 20% no Pro ou 15% no Ultra).
                       </span>
                     </label>
                   </div>
@@ -791,12 +799,12 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
                       htmlFor="commissionOptIn"
                       className="text-sm font-semibold text-[#0F1D3A]"
                     >
-                      Participar da indicação do Psiquia ({initialData.commissionPercent}% só na 1ª consulta)
+                      Participar da Vitrine do Psiquia ({commissionPercent}% só na 1ª consulta)
                     </Label>
                     <p className="text-xs leading-relaxed text-[#51607A]">
-                      Pacientes seus ou vindos das suas redes sociais têm <strong className="text-[#0F766E]">taxa zero</strong>. A contribuição de{" "}
-                      {initialData.commissionPercent}% vale apenas para quem encontrar você pela busca do Psiquia e concluir o pagamento da 1ª
-                      consulta.
+                      Enquanto seu perfil estiver listado na Vitrine, a contribuição de {commissionPercent}% (20% no
+                      Pro, 15% no Ultra) vale apenas na 1ª consulta paga de pacientes novos sem histórico anterior
+                      válido com você, inclusive pelo link direto. A partir da 2ª sessão, 100% do valor é seu.
                     </p>
                   </div>
                   <Switch
@@ -946,13 +954,13 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
           </CardContent>
         </Card>
 
-        {/* Shareable Links (Always Free) */}
+        {/* Shareable Links */}
         <Card className="rounded-2xl border-[#DFE6F2] shadow-xs lg:col-span-5">
           <CardHeader className="pb-4">
             <CardTitle className="text-lg font-bold text-[#0F1D3A]">Compartilhe sua agenda</CardTitle>
             <CardDescription className="text-[#51607A]">
-              Envie seu link direto no Instagram ou WhatsApp. Pacientes que agendarem por aqui têm{" "}
-              <strong className="text-[#0F766E]">0% de taxa</strong>.
+              Envie seu link direto no Instagram ou WhatsApp. Pacientes com histórico anterior com você continuam sem
+              comissão; enquanto seu perfil estiver na Vitrine, a taxa da 1ª sessão aplica-se a novos pacientes.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -970,12 +978,6 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
                         <p className="text-xs text-[#51607A]">Ideal para colocar na bio ou no cartão de visitas</p>
                       </div>
                     </div>
-                    <Badge
-                      variant="outline"
-                      className="shrink-0 rounded-full border-[#0D9488]/30 bg-[#ECFDFB] text-[11px] font-medium text-[#0F766E]"
-                    >
-                      Gratuito
-                    </Badge>
                   </div>
 
                   <div className="flex flex-wrap gap-2 pt-1">
@@ -1019,12 +1021,6 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
                         <p className="text-xs text-[#51607A]">Mensagem pronta para enviar no WhatsApp</p>
                       </div>
                     </div>
-                    <Badge
-                      variant="outline"
-                      className="shrink-0 rounded-full border-[#0D9488]/30 bg-[#ECFDFB] text-[11px] font-medium text-[#0F766E]"
-                    >
-                      Gratuito
-                    </Badge>
                   </div>
 
                   <div className="flex flex-wrap gap-2 pt-1">
@@ -1105,7 +1101,7 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
                     <th className="py-2.5 pr-4">Paciente</th>
                     <th className="py-2.5 pr-4">Data da 1ª consulta</th>
                     <th className="py-2.5 pr-4">Valor da consulta</th>
-                    <th className="py-2.5 pr-4">Taxa ({initialData.commissionPercent}%)</th>
+                    <th className="py-2.5 pr-4">Taxa</th>
                     <th className="py-2.5">Situação</th>
                   </tr>
                 </thead>
@@ -1115,7 +1111,9 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
                       <td className="discreet-blur py-3 pr-4 font-medium text-[#0F1D3A]">{lead.patientName}</td>
                       <td className="py-3 pr-4 text-[#51607A]">{lead.appointmentDateFormatted}</td>
                       <td className="discreet-blur py-3 pr-4 font-medium text-[#0F1D3A]">{formatBRL(lead.sessionPriceCents)}</td>
-                      <td className="discreet-blur py-3 pr-4 font-semibold text-[#005EFF]">{formatBRL(lead.commissionCents)}</td>
+                      <td className="discreet-blur py-3 pr-4 font-semibold text-[#005EFF]">
+                        {formatBRL(lead.commissionCents)} ({lead.commissionPercent}%)
+                      </td>
                       <td className="py-3">
                         <Badge
                           variant={lead.status === "COMPLETED" || lead.status === "PAID" ? "default" : "secondary"}

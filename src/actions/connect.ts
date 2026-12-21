@@ -10,7 +10,11 @@ import {
   ensureExpressConnectAccount,
   syncConnectAccountToDb,
 } from "@/lib/stripe-connect.server";
-import { isStripeConnectReady } from "@/lib/stripe-connect-utils";
+import {
+  ULTRA_MARKETPLACE_COMMISSION_PERCENT,
+  getMarketplaceCommissionPercent,
+} from "@/lib/billing";
+import { getMarketplacePayoutPercent, isStripeConnectReady } from "@/lib/stripe-connect-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { logSafeError } from "@/lib/log-safe-error";
 import type { ActionResult } from "@/actions/auth";
@@ -25,7 +29,7 @@ export interface StripeConnectStatusDTO {
 
 /**
  * Starts or resumes Stripe Connect Express onboarding so the psychologist can receive
- * the 80% automatic split from first consultations acquired via the Vitrine.
+ * the automatic payout split from first consultations of eligible new Vitrine patients.
  */
 export async function createStripeConnectOnboardingAction(): Promise<ActionResult<{ url: string }>> {
   const profCheck = await requireProfessionalActionContext();
@@ -87,10 +91,16 @@ export async function syncStripeConnectStatusAction(): Promise<ActionResult<Stri
   }
 
   try {
-    const config = await prisma.clinicScheduleConfig.findUnique({
-      where: { userId: profCheck.userId },
-      select: { stripeConnectAccountId: true },
-    });
+    const [config, subscription] = await Promise.all([
+      prisma.clinicScheduleConfig.findUnique({
+        where: { userId: profCheck.userId },
+        select: { stripeConnectAccountId: true },
+      }),
+      prisma.subscription.findUnique({
+        where: { userId: profCheck.userId },
+        select: { plan: true, status: true, currentPeriodEnd: true },
+      }),
+    ]);
     if (!config?.stripeConnectAccountId) {
       return {
         success: true,
@@ -121,13 +131,18 @@ export async function syncStripeConnectStatusAction(): Promise<ActionResult<Stri
       }),
     };
 
+    const effectiveCommissionPercent = profCheck.isAdmin
+      ? ULTRA_MARKETPLACE_COMMISSION_PERCENT
+      : getMarketplaceCommissionPercent(subscription);
+    const payoutPercent = getMarketplacePayoutPercent(effectiveCommissionPercent);
+
     revalidatePath("/divulgacao");
     revalidatePath("/psicologos");
 
     return {
       success: true,
       message: status.ready
-        ? "Conta bancária verificada e pronta para receber os 80% automaticamente!"
+        ? `Conta bancária verificada e pronta para receber os ${payoutPercent}% automaticamente!`
         : "Cadastro recebido! Aguardando validação final da Stripe para liberar os recebimentos.",
       data: status,
     };

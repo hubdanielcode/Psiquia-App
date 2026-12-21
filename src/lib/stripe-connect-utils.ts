@@ -3,6 +3,17 @@ export const DEFAULT_MARKETPLACE_COMMISSION_PERCENT = 20;
 export const ULTRA_MARKETPLACE_COMMISSION_PERCENT = 15;
 export const BOOKING_HOLD_MINUTES = 30;
 
+/**
+ * Computes the psychologist payout percentage corresponding to a marketplace commission percentage
+ * (e.g. 20% commission -> 80% payout; 15% commission -> 85% payout).
+ */
+export function getMarketplacePayoutPercent(
+  commissionPercent: number = DEFAULT_MARKETPLACE_COMMISSION_PERCENT,
+): number {
+  const safePercent = Math.min(50, Math.max(0, Math.round(commissionPercent)));
+  return 100 - safePercent;
+}
+
 export interface MarketplaceSplitBreakdown {
   totalCents: number;
   commissionPercent: number;

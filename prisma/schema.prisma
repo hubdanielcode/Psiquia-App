@@ -201,6 +201,8 @@ model ClinicScheduleConfig {
   crpSubmittedAt            DateTime? @db.Timestamptz(6)
   crpVerifiedAt             DateTime? @db.Timestamptz(6)
   commissionOptIn                 Boolean   @default(false)
+  commissionAcceptedPercent       Int?
+  commissionAcceptedAt            DateTime? @db.Timestamptz(6)
   stripeConnectAccountId          String?   @unique
   stripeConnectOnboardingComplete Boolean   @default(false)
   stripeConnectChargesEnabled     Boolean   @default(false)
