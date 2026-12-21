@@ -206,6 +206,7 @@ model ClinicScheduleConfig {
   crpAiConsensusStatus      String?
   cfpCheckStatus            String?
   cfpNameMatches            Boolean?
+  cfpDocumentsChecked       Boolean?
   cfpCheckedAt              DateTime? @db.Timestamptz(6)
   cfpCheckedByUserId        String?   @db.Uuid
   crpSubmittedAt            DateTime? @db.Timestamptz(6)

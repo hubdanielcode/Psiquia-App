@@ -34,6 +34,7 @@ import {
   type CrpDocumentMimeType,
 } from "@/lib/crp-validation";
 import { runDualCrpDocumentAiCheck } from "@/lib/crp-ai-check";
+import { isCrpAi1Enabled } from "@/lib/gemini-env";
 import { isCrpAi2Enabled } from "@/lib/anthropic-env";
 import { parsePublicSignUpRole, type PublicSignUpRole } from "@/lib/professional-access";
 
@@ -356,17 +357,20 @@ export async function signUpAction(input: {
                   identityDocumentName: identityDocName,
                   identityDocumentMimeType: identityDocMimeType,
                   crpVerificationStatus: "SUBMITTED",
-                  crpAiCheckStatus: "SKIPPED",
-                  crpAiCheckSummary: "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução.",
+                  crpAiCheckStatus: isCrpAi1Enabled() ? "SKIPPED" : "DISABLED",
+                  crpAiCheckSummary: isCrpAi1Enabled()
+                    ? "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução."
+                    : "IA 1 desativada temporariamente (CRP_AI1_ENABLED=false). Conferência manual dos documentos e do CFP obrigatória.",
                   crpAiCheck1Model: null,
                   crpAiCheck2Status: isCrpAi2Enabled() ? "SKIPPED" : "DISABLED",
                   crpAiCheck2Summary: isCrpAi2Enabled()
                     ? "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução."
                     : "IA 2 desativada temporariamente (CRP_AI2_ENABLED=false). Conferência manual no CFP continua obrigatória.",
                   crpAiCheck2Model: null,
-                  crpAiConsensusStatus: "PENDING",
+                  crpAiConsensusStatus: !isCrpAi1Enabled() && !isCrpAi2Enabled() ? "NO_AI" : "PENDING",
                   cfpCheckStatus: null,
                   cfpNameMatches: null,
+                  cfpDocumentsChecked: null,
                   cfpCheckedAt: null,
                   cfpCheckedByUserId: null,
                   crpSubmittedAt: new Date(),
@@ -382,48 +386,50 @@ export async function signUpAction(input: {
     });
 
     if (role === "PROFESSIONAL" && createdUser.scheduleConfig?.id && normalizedCrp && crpDocData && crpDocMimeType) {
-      let aiTimeoutId: ReturnType<typeof setTimeout> | undefined;
-      try {
-        const dualCheck = await Promise.race([
-          runDualCrpDocumentAiCheck({
-            userId: createdUser.id,
-            crpDocumentDataUrl: crpDocData,
-            crpMimeType: crpDocMimeType,
-            identityDocumentDataUrl: identityDocData,
-            identityMimeType: identityDocMimeType,
-            submittedCrpCode: normalizedCrp,
-            accountName: name,
-          }),
-          new Promise<null>((resolve) => {
-            aiTimeoutId = setTimeout(() => resolve(null), 25_000);
-          }),
-        ]);
-        if (dualCheck) {
-          await prisma.clinicScheduleConfig.update({
-            where: { id: createdUser.scheduleConfig.id },
-            data: {
-              crpAiCheckStatus: dualCheck.ai1.status,
-              crpAiCheckSummary: dualCheck.ai1.summary,
-              crpAiCheck1Model: dualCheck.ai1.model ?? null,
-              crpAiCheck2Status: dualCheck.ai2.status,
-              crpAiCheck2Summary: dualCheck.ai2.summary,
-              crpAiCheck2Model: dualCheck.ai2.model ?? null,
-              crpAiConsensusStatus: dualCheck.consensus,
-            },
-          });
-        } else {
-          await prisma.clinicScheduleConfig.update({
-            where: { id: createdUser.scheduleConfig.id },
-            data: {
-              crpAiConsensusStatus: "FAILED",
-            },
-          });
-        }
-      } catch (aiError) {
-        logSafeError("signUpAction.crpAiPreCheck", aiError);
-      } finally {
-        if (aiTimeoutId !== undefined) {
-          clearTimeout(aiTimeoutId);
+      if (isCrpAi1Enabled() || isCrpAi2Enabled()) {
+        let aiTimeoutId: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const dualCheck = await Promise.race([
+            runDualCrpDocumentAiCheck({
+              userId: createdUser.id,
+              crpDocumentDataUrl: crpDocData,
+              crpMimeType: crpDocMimeType,
+              identityDocumentDataUrl: identityDocData,
+              identityMimeType: identityDocMimeType,
+              submittedCrpCode: normalizedCrp,
+              accountName: name,
+            }),
+            new Promise<null>((resolve) => {
+              aiTimeoutId = setTimeout(() => resolve(null), 25_000);
+            }),
+          ]);
+          if (dualCheck) {
+            await prisma.clinicScheduleConfig.update({
+              where: { id: createdUser.scheduleConfig.id },
+              data: {
+                crpAiCheckStatus: dualCheck.ai1.status,
+                crpAiCheckSummary: dualCheck.ai1.summary,
+                crpAiCheck1Model: dualCheck.ai1.model ?? null,
+                crpAiCheck2Status: dualCheck.ai2.status,
+                crpAiCheck2Summary: dualCheck.ai2.summary,
+                crpAiCheck2Model: dualCheck.ai2.model ?? null,
+                crpAiConsensusStatus: dualCheck.consensus,
+              },
+            });
+          } else {
+            await prisma.clinicScheduleConfig.update({
+              where: { id: createdUser.scheduleConfig.id },
+              data: {
+                crpAiConsensusStatus: "FAILED",
+              },
+            });
+          }
+        } catch (aiError) {
+          logSafeError("signUpAction.crpAiPreCheck", aiError);
+        } finally {
+          if (aiTimeoutId !== undefined) {
+            clearTimeout(aiTimeoutId);
+          }
         }
       }
       revalidatePath("/admin");

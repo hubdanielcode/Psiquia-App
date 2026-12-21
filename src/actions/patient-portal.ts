@@ -10,6 +10,7 @@ import {
   validateProfessionalIdentityDocuments,
 } from "@/lib/crp-validation";
 import { runDualCrpDocumentAiCheck } from "@/lib/crp-ai-check";
+import { isCrpAi1Enabled } from "@/lib/gemini-env";
 import { isCrpAi2Enabled } from "@/lib/anthropic-env";
 import { professionalRegistrationSchema } from "@/lib/validations";
 import type { ClinicalDocumentType } from "@/lib/clinical-documents";
@@ -299,17 +300,20 @@ export async function activateProfessionalAccountAction(input: {
           identityDocumentMimeType: docsCheck.identityDocumentMimeType,
           crpVerificationStatus: "SUBMITTED",
           crpRejectionReason: null,
-          crpAiCheckStatus: "SKIPPED",
-          crpAiCheckSummary: "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução.",
+          crpAiCheckStatus: isCrpAi1Enabled() ? "SKIPPED" : "DISABLED",
+          crpAiCheckSummary: isCrpAi1Enabled()
+            ? "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução."
+            : "IA 1 desativada temporariamente (CRP_AI1_ENABLED=false). Conferência manual dos documentos e do CFP obrigatória.",
           crpAiCheck1Model: null,
           crpAiCheck2Status: isCrpAi2Enabled() ? "SKIPPED" : "DISABLED",
           crpAiCheck2Summary: isCrpAi2Enabled()
             ? "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução."
             : "IA 2 desativada temporariamente (CRP_AI2_ENABLED=false). Conferência manual no CFP continua obrigatória.",
           crpAiCheck2Model: null,
-          crpAiConsensusStatus: "PENDING",
+          crpAiConsensusStatus: !isCrpAi1Enabled() && !isCrpAi2Enabled() ? "NO_AI" : "PENDING",
           cfpCheckStatus: null,
           cfpNameMatches: null,
+          cfpDocumentsChecked: null,
           cfpCheckedAt: null,
           cfpCheckedByUserId: null,
           crpSubmittedAt: submittedAt,
@@ -328,17 +332,20 @@ export async function activateProfessionalAccountAction(input: {
           identityDocumentMimeType: docsCheck.identityDocumentMimeType,
           crpVerificationStatus: "SUBMITTED",
           crpRejectionReason: null,
-          crpAiCheckStatus: "SKIPPED",
-          crpAiCheckSummary: "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução.",
+          crpAiCheckStatus: isCrpAi1Enabled() ? "SKIPPED" : "DISABLED",
+          crpAiCheckSummary: isCrpAi1Enabled()
+            ? "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução."
+            : "IA 1 desativada temporariamente (CRP_AI1_ENABLED=false). Conferência manual dos documentos e do CFP obrigatória.",
           crpAiCheck1Model: null,
           crpAiCheck2Status: isCrpAi2Enabled() ? "SKIPPED" : "DISABLED",
           crpAiCheck2Summary: isCrpAi2Enabled()
             ? "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução."
             : "IA 2 desativada temporariamente (CRP_AI2_ENABLED=false). Conferência manual no CFP continua obrigatória.",
           crpAiCheck2Model: null,
-          crpAiConsensusStatus: "PENDING",
+          crpAiConsensusStatus: !isCrpAi1Enabled() && !isCrpAi2Enabled() ? "NO_AI" : "PENDING",
           cfpCheckStatus: null,
           cfpNameMatches: null,
+          cfpDocumentsChecked: null,
           cfpCheckedAt: null,
           cfpCheckedByUserId: null,
           crpSubmittedAt: submittedAt,
@@ -349,7 +356,7 @@ export async function activateProfessionalAccountAction(input: {
       }),
     ]);
 
-    if (savedConfig?.id) {
+    if (savedConfig?.id && (isCrpAi1Enabled() || isCrpAi2Enabled())) {
       let aiTimeoutId: ReturnType<typeof setTimeout> | undefined;
       try {
         const dualCheck = await Promise.race([

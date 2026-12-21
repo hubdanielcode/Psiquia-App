@@ -20,6 +20,7 @@ import {
   type CrpVerificationStatus,
 } from "@/lib/crp-validation";
 import { runDualCrpDocumentAiCheck } from "@/lib/crp-ai-check";
+import { isCrpAi1Enabled } from "@/lib/gemini-env";
 import { isCrpAi2Enabled } from "@/lib/anthropic-env";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { logSafeError } from "@/lib/log-safe-error";
@@ -48,6 +49,8 @@ export interface AdminCrpSubmissionDTO {
   bothAiChecksComplete: boolean;
   cfpCheckStatus: CfpCheckStatus | null;
   cfpNameMatches: boolean | null;
+  cfpDocumentsChecked: boolean | null;
+  requiresDocumentsCheck: boolean;
   cfpCheckedAtIso: string | null;
   cfpCheckedByName: string | null;
   cfpCheckedByEmail: string | null;
@@ -103,6 +106,7 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
       crpAiConsensusStatus: true,
       cfpCheckStatus: true,
       cfpNameMatches: true,
+      cfpDocumentsChecked: true,
       cfpCheckedAt: true,
       cfpCheckedByUser: {
         select: {
@@ -135,13 +139,19 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
         ? row.crpVerificationStatus
         : "SUBMITTED";
 
+    const ai1Enabled = isCrpAi1Enabled();
     const ai2Enabled = isCrpAi2Enabled();
     const ai1Status = (row.crpAiCheckStatus as CrpAiCheckStatus | null) ?? null;
     const ai2Status = (row.crpAiCheck2Status as CrpAiFraudCheckStatus | null) ?? null;
-    const bothAiChecksComplete = areBothCrpAiChecksComplete(ai1Status, ai2Status, { ai2Enabled });
+    const bothAiChecksComplete = areBothCrpAiChecksComplete(ai1Status, ai2Status, {
+      ai1Enabled,
+      ai2Enabled,
+    });
     const consensus =
-      (row.crpAiConsensusStatus as CrpAiConsensusStatus | null) ??
-      computeCrpAiConsensus(ai1Status, ai2Status, { ai2Enabled });
+      !ai1Enabled && !ai2Enabled
+        ? "NO_AI"
+        : ((row.crpAiConsensusStatus as CrpAiConsensusStatus | null) ??
+          computeCrpAiConsensus(ai1Status, ai2Status, { ai1Enabled, ai2Enabled }));
 
     return {
       configId: row.id,
@@ -166,6 +176,9 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
       bothAiChecksComplete,
       cfpCheckStatus: (row.cfpCheckStatus as CfpCheckStatus | null) ?? null,
       cfpNameMatches: typeof row.cfpNameMatches === "boolean" ? row.cfpNameMatches : null,
+      cfpDocumentsChecked:
+        typeof row.cfpDocumentsChecked === "boolean" ? row.cfpDocumentsChecked : null,
+      requiresDocumentsCheck: !ai1Enabled,
       cfpCheckedAtIso: row.cfpCheckedAt ? row.cfpCheckedAt.toISOString() : null,
       cfpCheckedByName: row.cfpCheckedByUser?.name?.trim() || null,
       cfpCheckedByEmail: row.cfpCheckedByUser?.email ?? null,
@@ -188,7 +201,14 @@ export async function getAdminCrpQueueForCurrentUser(): Promise<AdminCrpSubmissi
  */
 export async function recordCfpManualCheckAction(
   input: CfpManualCheckInput
-): Promise<ActionResult<{ cfpCheckStatus: CfpCheckStatus; cfpNameMatches: boolean; cfpCheckedAtIso: string }>> {
+): Promise<
+  ActionResult<{
+    cfpCheckStatus: CfpCheckStatus;
+    cfpNameMatches: boolean;
+    cfpDocumentsChecked: boolean;
+    cfpCheckedAtIso: string;
+  }>
+> {
   const admin = await requireAdminSessionContext();
   if (!admin) {
     return {
@@ -220,13 +240,22 @@ export async function recordCfpManualCheckAction(
       return { success: false, message: "Solicitação de CRP não encontrada." };
     }
 
+    const ai1Enabled = isCrpAi1Enabled();
     const ai2Enabled = isCrpAi2Enabled();
-    if (!areBothCrpAiChecksComplete(existing.crpAiCheckStatus, existing.crpAiCheck2Status, { ai2Enabled })) {
+    if (
+      !areBothCrpAiChecksComplete(existing.crpAiCheckStatus, existing.crpAiCheck2Status, {
+        ai1Enabled,
+        ai2Enabled,
+      })
+    ) {
       return {
         success: false,
-        message: ai2Enabled
-          ? "As duas validações por IA (Gemini e Claude) precisam terminar antes de registrar a conferência do CFP."
-          : "A validação por IA 1 (Gemini) precisa terminar antes de registrar a conferência do CFP.",
+        message:
+          ai1Enabled && ai2Enabled
+            ? "As duas validações por IA (Gemini e Claude) precisam terminar antes de registrar a conferência do CFP."
+            : ai1Enabled
+              ? "A validação por IA 1 (Gemini) precisa terminar antes de registrar a conferência do CFP."
+              : "A validação por IA 2 (Claude) precisa terminar antes de registrar a conferência do CFP.",
       };
     }
 
@@ -236,6 +265,7 @@ export async function recordCfpManualCheckAction(
       data: {
         cfpCheckStatus: parsed.data.cfpCheckStatus,
         cfpNameMatches: parsed.data.cfpNameMatches,
+        cfpDocumentsChecked: parsed.data.cfpDocumentsChecked,
         cfpCheckedAt: checkedAt,
         cfpCheckedByUserId: admin.userId,
       },
@@ -250,6 +280,7 @@ export async function recordCfpManualCheckAction(
       data: {
         cfpCheckStatus: parsed.data.cfpCheckStatus,
         cfpNameMatches: parsed.data.cfpNameMatches,
+        cfpDocumentsChecked: parsed.data.cfpDocumentsChecked,
         cfpCheckedAtIso: checkedAt.toISOString(),
       },
     };
@@ -359,19 +390,21 @@ export async function rerunCrpAiValidationAction(
     revalidatePath("/admin");
     revalidatePath("/admin/crp");
 
+    const ai1Enabled = isCrpAi1Enabled();
     const ai2Enabled = isCrpAi2Enabled();
     const bothComplete = areBothCrpAiChecksComplete(dualCheck.ai1.status, dualCheck.ai2.status, {
+      ai1Enabled,
       ai2Enabled,
     });
     return {
       success: bothComplete,
       message: bothComplete
-        ? ai2Enabled
-          ? "Validação concluída pelas duas IAs (Gemini e Claude). Envio liberado para a fila de decisão."
-          : "Validação concluída pela IA 1 (Gemini); IA 2 desativada. Envio liberado para a fila de decisão."
-        : ai2Enabled
-          ? "Uma ou ambas as IAs não concluíram a análise. Verifique as chaves/status e tente novamente."
-          : "A IA 1 (Gemini) não concluiu a análise. Verifique a chave/status e tente novamente.",
+        ? !ai1Enabled && !ai2Enabled
+          ? "Ambas as IAs estão desativadas. Envio liberado para conferência manual no Admin."
+          : ai1Enabled && ai2Enabled
+            ? "Validação concluída pelas duas IAs (Gemini e Claude). Envio liberado para a fila de decisão."
+            : "Validação concluída pela IA habilitada. Envio liberado para a fila de decisão."
+        : "A validação por IA não foi concluída. Verifique as chaves/status e tente novamente.",
       data: {
         consensus: dualCheck.consensus,
         bothAiChecksComplete: bothComplete,
@@ -427,6 +460,7 @@ export async function reviewCrpVerificationAction(
         crpAiCheck2Status: true,
         cfpCheckStatus: true,
         cfpNameMatches: true,
+        cfpDocumentsChecked: true,
       },
     });
 
@@ -434,6 +468,7 @@ export async function reviewCrpVerificationAction(
       return { success: false, message: "Solicitação de CRP não encontrada." };
     }
 
+    const ai1Enabled = isCrpAi1Enabled();
     const ai2Enabled = isCrpAi2Enabled();
     const isApproved = parsed.data.decision === "VERIFIED";
     if (isApproved) {
@@ -443,6 +478,8 @@ export async function reviewCrpVerificationAction(
         crpAiCheck2Status: existing.crpAiCheck2Status,
         cfpCheckStatus: existing.cfpCheckStatus,
         cfpNameMatches: existing.cfpNameMatches,
+        cfpDocumentsChecked: existing.cfpDocumentsChecked,
+        ai1Enabled,
         ai2Enabled,
       });
       if (!approvalGuard.allowed) {
@@ -455,6 +492,7 @@ export async function reviewCrpVerificationAction(
       const rejectGuard = canRejectCrpOnServer({
         crpAiCheckStatus: existing.crpAiCheckStatus,
         crpAiCheck2Status: existing.crpAiCheck2Status,
+        ai1Enabled,
         ai2Enabled,
       });
       if (!rejectGuard.allowed) {

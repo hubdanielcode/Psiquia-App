@@ -346,6 +346,7 @@ export const CRP_AI_CHECK_STATUSES = [
   "MATCH",
   "MISMATCH",
   "UNREADABLE",
+  "DISABLED",
   "SKIPPED",
   "ERROR",
 ] as const;
@@ -365,6 +366,7 @@ export type CrpAiFraudCheckStatus = (typeof CRP_AI_FRAUD_STATUSES)[number];
 
 export const CRP_AI_CONSENSUS_STATUSES = [
   "PENDING",
+  "NO_AI",
   "BOTH_OK",
   "AI1_ONLY_OK",
   "AI1_ONLY_ALERT",
@@ -395,9 +397,16 @@ export function isCrpAi2Complete(status: string | null | undefined): boolean {
 export function areBothCrpAiChecksComplete(
   ai1Status: string | null | undefined,
   ai2Status: string | null | undefined,
-  options?: { ai2Enabled?: boolean }
+  options?: { ai1Enabled?: boolean; ai2Enabled?: boolean }
 ): boolean {
+  const ai1Enabled = options?.ai1Enabled ?? true;
   const ai2Enabled = options?.ai2Enabled ?? true;
+  if (!ai1Enabled && !ai2Enabled) {
+    return true;
+  }
+  if (!ai1Enabled) {
+    return isCrpAi2Complete(ai2Status);
+  }
   if (!ai2Enabled) {
     return isCrpAi1Complete(ai1Status);
   }
@@ -407,13 +416,33 @@ export function areBothCrpAiChecksComplete(
 export function computeCrpAiConsensus(
   ai1Status: string | null | undefined,
   ai2Status: string | null | undefined,
-  options?: { ai2Enabled?: boolean }
+  options?: { ai1Enabled?: boolean; ai2Enabled?: boolean }
 ): CrpAiConsensusStatus {
+  const ai1Enabled = options?.ai1Enabled ?? true;
   const ai2Enabled = options?.ai2Enabled ?? true;
+
+  if (!ai1Enabled && !ai2Enabled) {
+    return "NO_AI";
+  }
+
+  if (!ai1Enabled) {
+    if (!ai2Status) return "PENDING";
+    if (!isCrpAi2Complete(ai2Status)) {
+      return ai2Status === "ERROR" || ai2Status === "SKIPPED" || ai2Status === "DISABLED"
+        ? "FAILED"
+        : "PENDING";
+    }
+    if (ai2Status === "NO_SIGNALS") return "NO_AI";
+    if (ai2Status === "SUSPICIOUS") return "BOTH_ALERT";
+    return "UNREADABLE";
+  }
+
   if (!ai2Enabled) {
     if (!ai1Status) return "PENDING";
     if (!isCrpAi1Complete(ai1Status)) {
-      return ai1Status === "ERROR" || ai1Status === "SKIPPED" ? "FAILED" : "PENDING";
+      return ai1Status === "ERROR" || ai1Status === "SKIPPED" || ai1Status === "DISABLED"
+        ? "FAILED"
+        : "PENDING";
     }
     if (ai1Status === "MATCH") return "AI1_ONLY_OK";
     if (ai1Status === "MISMATCH") return "AI1_ONLY_ALERT";
@@ -423,10 +452,11 @@ export function computeCrpAiConsensus(
   if (!ai1Status && !ai2Status) {
     return "PENDING";
   }
-  if (!areBothCrpAiChecksComplete(ai1Status, ai2Status, { ai2Enabled: true })) {
+  if (!areBothCrpAiChecksComplete(ai1Status, ai2Status, { ai1Enabled: true, ai2Enabled: true })) {
     if (
       ai1Status === "ERROR" ||
       ai1Status === "SKIPPED" ||
+      ai1Status === "DISABLED" ||
       ai2Status === "ERROR" ||
       ai2Status === "SKIPPED" ||
       ai2Status === "DISABLED"
@@ -543,6 +573,8 @@ export function formatCrpAiCheckStatusLabel(
       return "IA 1 (Gemini): Divergência detectada";
     case "UNREADABLE":
       return "IA 1 (Gemini): Documento ilegível";
+    case "DISABLED":
+      return "IA 1 desativada";
     case "ERROR":
       return "IA 1 (Gemini): Erro na leitura";
     default:
@@ -573,6 +605,8 @@ export function formatCrpAiConsensusStatusLabel(
   status: string | null | undefined
 ): string {
   switch (status) {
+    case "NO_AI":
+      return "Sem análise de IA";
     case "BOTH_OK":
       return "Consenso: Sem bloqueios nas IAs (conferir CFP)";
     case "AI1_ONLY_OK":
@@ -785,9 +819,10 @@ export const cfpManualCheckSchema = z.object({
   configId: z.string().uuid("Registro inválido."),
   cfpCheckStatus: z.enum(CFP_CHECK_STATUSES),
   cfpNameMatches: z.boolean(),
+  cfpDocumentsChecked: z.boolean().optional().default(false),
 });
 
-export type CfpManualCheckInput = z.infer<typeof cfpManualCheckSchema>;
+export type CfpManualCheckInput = z.input<typeof cfpManualCheckSchema>;
 
 export function canApproveCrpOnServer(state: {
   crpCode: string | null | undefined;
@@ -795,8 +830,11 @@ export function canApproveCrpOnServer(state: {
   crpAiCheck2Status: string | null | undefined;
   cfpCheckStatus: string | null | undefined;
   cfpNameMatches: boolean | null | undefined;
+  cfpDocumentsChecked?: boolean | null;
+  ai1Enabled?: boolean;
   ai2Enabled?: boolean;
 }): { allowed: true } | { allowed: false; reason: string } {
+  const ai1Enabled = state.ai1Enabled ?? true;
   const ai2Enabled = state.ai2Enabled ?? true;
   if (!state.crpCode) {
     return {
@@ -804,12 +842,27 @@ export function canApproveCrpOnServer(state: {
       reason: "Não é possível aprovar um cadastro sem código de CRP informado.",
     };
   }
-  if (!areBothCrpAiChecksComplete(state.crpAiCheckStatus, state.crpAiCheck2Status, { ai2Enabled })) {
+  if (
+    !areBothCrpAiChecksComplete(state.crpAiCheckStatus, state.crpAiCheck2Status, {
+      ai1Enabled,
+      ai2Enabled,
+    })
+  ) {
     return {
       allowed: false,
-      reason: ai2Enabled
-        ? "Aprovação bloqueada: as duas validações por IA (Gemini e Claude) precisam estar concluídas antes da decisão."
-        : "Aprovação bloqueada: a validação por IA 1 (Gemini) precisa estar concluída antes da decisão.",
+      reason:
+        ai1Enabled && ai2Enabled
+          ? "Aprovação bloqueada: as duas validações por IA (Gemini e Claude) precisam estar concluídas antes da decisão."
+          : ai1Enabled
+            ? "Aprovação bloqueada: a validação por IA 1 (Gemini) precisa estar concluída antes da decisão."
+            : "Aprovação bloqueada: a validação por IA 2 (Claude) precisa estar concluída antes da decisão.",
+    };
+  }
+  if (!ai1Enabled && state.cfpDocumentsChecked !== true) {
+    return {
+      allowed: false,
+      reason:
+        "Aprovação bloqueada: confirme que conferiu manualmente os documentos (CRP e RG/CNH) antes de aprovar.",
     };
   }
   if (state.cfpCheckStatus !== "ACTIVE") {
@@ -832,15 +885,25 @@ export function canApproveCrpOnServer(state: {
 export function canRejectCrpOnServer(state: {
   crpAiCheckStatus: string | null | undefined;
   crpAiCheck2Status: string | null | undefined;
+  ai1Enabled?: boolean;
   ai2Enabled?: boolean;
 }): { allowed: true } | { allowed: false; reason: string } {
+  const ai1Enabled = state.ai1Enabled ?? true;
   const ai2Enabled = state.ai2Enabled ?? true;
-  if (!areBothCrpAiChecksComplete(state.crpAiCheckStatus, state.crpAiCheck2Status, { ai2Enabled })) {
+  if (
+    !areBothCrpAiChecksComplete(state.crpAiCheckStatus, state.crpAiCheck2Status, {
+      ai1Enabled,
+      ai2Enabled,
+    })
+  ) {
     return {
       allowed: false,
-      reason: ai2Enabled
-        ? "Decisão bloqueada: aguarde ou reexecute as duas validações por IA (Gemini e Claude) antes de decidir."
-        : "Decisão bloqueada: aguarde ou reexecute a validação por IA 1 (Gemini) antes de decidir.",
+      reason:
+        ai1Enabled && ai2Enabled
+          ? "Decisão bloqueada: aguarde ou reexecute as duas validações por IA (Gemini e Claude) antes de decidir."
+          : ai1Enabled
+            ? "Decisão bloqueada: aguarde ou reexecute a validação por IA 1 (Gemini) antes de decidir."
+            : "Decisão bloqueada: aguarde ou reexecute a validação por IA 2 (Claude) antes de decidir.",
     };
   }
   return { allowed: true };

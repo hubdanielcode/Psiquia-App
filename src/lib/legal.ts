@@ -87,9 +87,9 @@ export const LEGAL_SUBPROCESSORS: readonly SubprocessorItem[] = [
   },
   {
     name: "Google LLC (Google OAuth e Google Gemini API)",
-    role: "Autenticação social opcional ('Continuar com Google'), Copiloto IA do Psiquia Ultra e IA 1 na pré-análise cadastral de documentos de psicólogos (CRP e RG/CNH)",
+    role: "Autenticação social opcional ('Continuar com Google'), Copiloto IA do Psiquia Ultra e, quando habilitada, IA 1 na pré-análise cadastral de documentos de psicólogos (CRP e RG/CNH)",
     dataProcessed:
-      "Na autenticação OAuth: nome, e-mail e foto de perfil. No Assistente Virtual: comandos e contexto estritamente necessário da agenda. Na verificação profissional (IA 1): imagem/PDF da Carteira do CRP e RG/CNH, código do CRP e nome cadastrado, exclusivamente para conferir formato, validade e consistência de dados antes da revisão humana.",
+      "Na autenticação OAuth: nome, e-mail e foto de perfil. No Assistente Virtual: comandos e contexto estritamente necessário da agenda. Na verificação profissional (quando a IA 1 estiver habilitada): imagem/PDF da Carteira do CRP e RG/CNH, código do CRP e nome cadastrado, exclusivamente para conferir formato, validade e consistência de dados antes da revisão humana.",
     location: "Estados Unidos / rede global Google Cloud",
     privacyUrl: "https://policies.google.com/privacy",
   },

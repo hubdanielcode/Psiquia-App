@@ -1,7 +1,7 @@
 import "server-only";
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
-import { getServerGeminiApiKey, isTestRuntime } from "@/lib/gemini-env";
+import { getServerGeminiApiKey, isCrpAi1Enabled, isTestRuntime } from "@/lib/gemini-env";
 import {
   ANTHROPIC_API_VERSION,
   getServerAnthropicApiKey,
@@ -641,17 +641,25 @@ export async function runDualCrpDocumentAiCheck(
   },
   deps?: DualCrpAiDeps
 ): Promise<RunDualCrpAiCheckResult> {
-  const ai1 = deps?.runAi1
-    ? await deps.runAi1()
-    : await runCrpDocumentAiPreCheck({
-        userId: params.userId,
-        documentDataUrl: params.crpDocumentDataUrl,
-        mimeType: params.crpMimeType,
-        identityDocumentDataUrl: params.identityDocumentDataUrl,
-        identityMimeType: params.identityMimeType,
-        submittedCrpCode: params.submittedCrpCode,
-        accountName: params.accountName,
-      });
+  const ai1Enabled = isCrpAi1Enabled();
+  const ai1: RunCrpAiPreCheckResult = !ai1Enabled
+    ? {
+        status: "DISABLED",
+        summary:
+          "IA 1 desativada temporariamente (CRP_AI1_ENABLED=false). Conferência manual dos documentos e do CFP obrigatória.",
+        model: null,
+      }
+    : deps?.runAi1
+      ? await deps.runAi1()
+      : await runCrpDocumentAiPreCheck({
+          userId: params.userId,
+          documentDataUrl: params.crpDocumentDataUrl,
+          mimeType: params.crpMimeType,
+          identityDocumentDataUrl: params.identityDocumentDataUrl,
+          identityMimeType: params.identityMimeType,
+          submittedCrpCode: params.submittedCrpCode,
+          accountName: params.accountName,
+        });
 
   const ai2Enabled = isCrpAi2Enabled();
   const ai2: RunCrpFraudAiCheckResult = !ai2Enabled
@@ -671,6 +679,6 @@ export async function runDualCrpDocumentAiCheck(
           identityMimeType: params.identityMimeType,
         });
 
-  const consensus = computeCrpAiConsensus(ai1.status, ai2.status, { ai2Enabled });
+  const consensus = computeCrpAiConsensus(ai1.status, ai2.status, { ai1Enabled, ai2Enabled });
   return { ai1, ai2, consensus };
 }

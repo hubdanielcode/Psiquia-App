@@ -70,3 +70,11 @@ export function getServerGeminiApiKey(): string | null {
 export function isServerGeminiConfigured(): boolean {
   return Boolean(getServerGeminiApiKey());
 }
+
+/**
+ * Controls whether IA 1 (Gemini) is enabled for CRP validation.
+ * Only `"false"` (case-insensitive, trimmed) disables IA 1; absent or any other value keeps IA 1 active.
+ */
+export function isCrpAi1Enabled(): boolean {
+  return process.env.CRP_AI1_ENABLED?.trim().toLowerCase() !== "false";
+}

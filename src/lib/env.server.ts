@@ -35,6 +35,7 @@ const baseSchema = z.object({
   STRIPE_PRICE_ID_ULTRA_MONTHLY: optionalString,
   STRIPE_PRICE_ID_ULTRA_YEARLY: optionalString,
   GEMINI_API_KEY: optionalString,
+  CRP_AI1_ENABLED: optionalString,
   ANTHROPIC_API_KEY: optionalString,
   ANTHROPIC_CRP_MODEL: optionalString,
   CRP_AI2_ENABLED: optionalString,
@@ -77,6 +78,7 @@ export interface ServerEnv {
   STRIPE_PRICE_ID_ULTRA_MONTHLY?: string;
   STRIPE_PRICE_ID_ULTRA_YEARLY?: string;
   GEMINI_API_KEY?: string;
+  CRP_AI1_ENABLED?: string;
   ANTHROPIC_API_KEY?: string;
   ANTHROPIC_CRP_MODEL?: string;
   CRP_AI2_ENABLED?: string;

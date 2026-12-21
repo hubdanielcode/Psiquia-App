@@ -76,7 +76,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
   const [savingCfpId, setSavingCfpId] = React.useState<string | null>(null);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [cfpDrafts, setCfpDrafts] = React.useState<
-    Record<string, { status: CfpCheckStatus; nameMatches: boolean }>
+    Record<string, { status: CfpCheckStatus; nameMatches: boolean; documentsChecked: boolean }>
   >({});
 
   React.useEffect(() => {
@@ -89,12 +89,15 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
     window.setTimeout(() => setRefreshing(false), 600);
   };
 
-  const getCfpDraft = (item: AdminCrpSubmissionDTO): { status: CfpCheckStatus; nameMatches: boolean } => {
+  const getCfpDraft = (
+    item: AdminCrpSubmissionDTO
+  ): { status: CfpCheckStatus; nameMatches: boolean; documentsChecked: boolean } => {
     const existing = cfpDrafts[item.configId];
     if (existing) return existing;
     return {
       status: item.cfpCheckStatus ?? "ACTIVE",
       nameMatches: Boolean(item.cfpNameMatches),
+      documentsChecked: Boolean(item.cfpDocumentsChecked),
     };
   };
 
@@ -164,6 +167,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
         configId: item.configId,
         cfpCheckStatus: draft.status,
         cfpNameMatches: draft.nameMatches,
+        cfpDocumentsChecked: draft.documentsChecked,
       });
 
       if (!res.success) {
@@ -178,6 +182,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                 ...row,
                 cfpCheckStatus: draft.status,
                 cfpNameMatches: draft.nameMatches,
+                cfpDocumentsChecked: draft.documentsChecked,
                 cfpCheckedAtIso: res.data?.cfpCheckedAtIso ?? new Date().toISOString(),
               }
             : row
@@ -250,7 +255,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
             Verificação de Psicólogos (CRP)
           </h2>
           <p className="text-sm text-[#51607A]">
-            Fluxo obrigatório: IA 1 (Gemini) → IA 2 (Claude) → conferência manual no Cadastro Nacional do CFP → decisão do Admin.
+            Revise os documentos anexados, eventuais análises por IA (quando habilitadas) e a conferência manual obrigatória no Cadastro Nacional do CFP antes de decidir.
           </p>
         </div>
 
@@ -368,7 +373,8 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
             const canApprove =
               item.bothAiChecksComplete &&
               item.cfpCheckStatus === "ACTIVE" &&
-              item.cfpNameMatches === true;
+              item.cfpNameMatches === true &&
+              (!item.requiresDocumentsCheck || item.cfpDocumentsChecked === true);
 
             return (
               <Card key={item.configId} className="rounded-2xl border-[#DFE6F2] shadow-xs">
@@ -404,13 +410,15 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                         className={
                           item.crpAiConsensusStatus === "BOTH_OK"
                             ? "rounded-full border-[#0D9488]/30 bg-[#ECFDFB] text-xs font-semibold text-[#0F766E]"
-                            : item.crpAiConsensusStatus === "AI1_ONLY_OK"
-                              ? "rounded-full border-[#DFE6F2] bg-[#F5F8FD] text-xs font-semibold text-[#0F1D3A]"
-                              : item.crpAiConsensusStatus === "DISAGREEMENT" ||
-                                  item.crpAiConsensusStatus === "BOTH_ALERT" ||
-                                  item.crpAiConsensusStatus === "AI1_ONLY_ALERT"
-                                ? "rounded-full border-red-200 bg-red-50 text-xs font-semibold text-red-700"
-                                : "rounded-full border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800"
+                            : item.crpAiConsensusStatus === "NO_AI"
+                              ? "rounded-full border-[#DFE6F2] bg-slate-100 text-xs font-semibold text-[#51607A]"
+                              : item.crpAiConsensusStatus === "AI1_ONLY_OK"
+                                ? "rounded-full border-[#DFE6F2] bg-[#F5F8FD] text-xs font-semibold text-[#0F1D3A]"
+                                : item.crpAiConsensusStatus === "DISAGREEMENT" ||
+                                    item.crpAiConsensusStatus === "BOTH_ALERT" ||
+                                    item.crpAiConsensusStatus === "AI1_ONLY_ALERT"
+                                  ? "rounded-full border-red-200 bg-red-50 text-xs font-semibold text-red-700"
+                                  : "rounded-full border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800"
                         }
                       >
                         <Sparkles className="mr-1 h-3 w-3" />
@@ -438,7 +446,15 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                 </CardHeader>
 
                 <CardContent className="space-y-4">
-                  {/* Pareceres das duas IAs lado a lado */}
+                  {/* Pareceres das IAs ou aviso explícito de Sem análise de IA */}
+                  {item.crpAiConsensusStatus === "NO_AI" ? (
+                    <div className="rounded-xl border border-[#DFE6F2] bg-slate-50 p-3 text-xs leading-relaxed text-[#0F1D3A]">
+                      <p className="font-bold text-[#51607A]">Sem análise de IA</p>
+                      <p className="mt-1 text-[#51607A]">
+                        As validações por IA estão desativadas temporariamente. Abra e confira manualmente a Carteira do CRP e o RG/CNH anexados, além do Cadastro Nacional do CFP, antes de aprovar.
+                      </p>
+                    </div>
+                  ) : (
                   <div className="grid gap-3 md:grid-cols-2">
                     <div className="rounded-xl border border-[#DFE6F2] bg-[#F5F8FD]/80 p-3 text-xs leading-relaxed text-[#0F1D3A]">
                       <div className="mb-1 flex items-center justify-between gap-2">
@@ -502,6 +518,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                       )}
                     </div>
                   </div>
+                  )}
 
                   {item.crpRejectionReason && (
                     <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
@@ -635,6 +652,24 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                           <span>Nome completo confere no CFP</span>
                         </label>
 
+                        <label className="flex cursor-pointer items-center gap-2 text-[#0F1D3A]">
+                          <input
+                            type="checkbox"
+                            checked={draft.documentsChecked}
+                            onChange={(e) =>
+                              setCfpDrafts((prev) => ({
+                                ...prev,
+                                [item.configId]: {
+                                  ...draft,
+                                  documentsChecked: e.target.checked,
+                                },
+                              }))
+                            }
+                            className="h-3.5 w-3.5 rounded border-[#DFE6F2] accent-[#005EFF]"
+                          />
+                          <span>Conferi manualmente os documentos (CRP e RG/CNH)</span>
+                        </label>
+
                         <Button
                           type="button"
                           size="sm"
@@ -658,7 +693,8 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                           <strong className="text-[#0F1D3A]">
                             {formatCfpCheckStatusLabel(item.cfpCheckStatus)}
                           </strong>{" "}
-                          ({item.cfpNameMatches ? "nome confere" : "nome não conferido"}) — por{" "}
+                          ({item.cfpNameMatches ? "nome confere" : "nome não conferido"} ·{" "}
+                          {item.cfpDocumentsChecked ? "documentos conferidos" : "documentos não confirmados"}) — por{" "}
                           <strong className="text-[#0F1D3A]">
                             {item.cfpCheckedByName || item.cfpCheckedByEmail || "Admin"}
                           </strong>{" "}
@@ -732,7 +768,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                           title={
                             canApprove
                               ? undefined
-                              : "Registre a conferência manual no CFP como ATIVO e com nome conferido antes de aprovar."
+                              : "Registre a conferência manual (documentos conferidos, CFP ATIVO e nome conferido) antes de aprovar."
                           }
                           onClick={() => handleDecision(item.configId, "VERIFIED")}
                           className="gap-1.5 rounded-xl bg-[#0D9488] px-4 text-xs font-semibold text-white hover:bg-[#0F766E] disabled:opacity-50"
