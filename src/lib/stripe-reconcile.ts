@@ -87,7 +87,11 @@ export async function reconcileStripeSubscriptions(options?: {
       const stripeSub = await stripe.subscriptions.retrieve(row.stripeSubscriptionId);
 
       const before = `${row.plan}:${row.status}:${row.currentPeriodEnd?.toISOString() ?? "null"}`;
-      await syncSubscriptionFromStripe(stripeSub, row.userId);
+      await syncSubscriptionFromStripe(stripeSub, row.userId, {
+        eventCreated: Math.floor(now.getTime() / 1000),
+        source: "cron_reconcile",
+        persistEventCreated: false,
+      });
 
       const after = await prisma.subscription.findUnique({
         where: { userId: row.userId },

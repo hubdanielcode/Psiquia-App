@@ -97,7 +97,12 @@ export async function POST(request: Request) {
           const stripeSub = await stripe.subscriptions.retrieve(subscriptionId);
           const fallbackUserId =
             session.client_reference_id ?? session.metadata?.userId ?? undefined;
-          await syncSubscriptionFromStripe(stripeSub, fallbackUserId);
+          await syncSubscriptionFromStripe(stripeSub, fallbackUserId, {
+            eventId: event.id,
+            eventType: event.type,
+            eventCreated: event.created,
+            source: "webhook",
+          });
         } else if (
           session.mode === "payment" &&
           session.metadata?.kind === "marketplace_booking" &&
@@ -369,7 +374,12 @@ export async function POST(request: Request) {
       case "customer.subscription.updated":
       case "customer.subscription.deleted": {
         const stripeSub = event.data.object as Stripe.Subscription;
-        await syncSubscriptionFromStripe(stripeSub);
+        await syncSubscriptionFromStripe(stripeSub, undefined, {
+          eventId: event.id,
+          eventType: event.type,
+          eventCreated: event.created,
+          source: "webhook",
+        });
         break;
       }
 
@@ -379,7 +389,12 @@ export async function POST(request: Request) {
         const subscriptionId = extractSubscriptionIdFromInvoice(invoice);
         if (subscriptionId) {
           const stripeSub = await stripe.subscriptions.retrieve(subscriptionId);
-          await syncSubscriptionFromStripe(stripeSub);
+          await syncSubscriptionFromStripe(stripeSub, undefined, {
+            eventId: event.id,
+            eventType: event.type,
+            eventCreated: event.created,
+            source: "webhook",
+          });
         }
         break;
       }

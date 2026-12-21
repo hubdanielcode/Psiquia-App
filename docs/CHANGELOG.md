@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 20/12/2026 21:18 | `fix`   | `stripe`       | QA-08: eventos de assinatura repetidos ou atrasados não sobrescrevem o estado mais recente da assinatura | Concluído |
 | 20/12/2026 20:41 | `fix`   | `appointments` | QA-07c: bloqueio de exclusão, edição e alteração de status em agendamentos com reserva de pagamento online ativa | Concluído |
 | 20/12/2026 17:16 | `fix`   | `stripe`       | QA-07: validação de sessão e titularidade em `checkout.session.expired` e preservação da comissão e do agendamento em `charge.refunded` | Concluído |
 | 20/12/2026 16:36 | `fix`   | `build`        | QA-18: desabilitação do ESLint durante `next build` em `next.config.ts`, mantendo `npm run typecheck` ativo e lint real como limitação conhecida | Concluído |
@@ -57,6 +58,19 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-20 21:18 UTC-3] QA-08: ordenação e idempotência na sincronização de assinaturas Stripe (`fix` · `stripe`)
+
+- **O quê:** QA-08 — Eventos de assinatura repetidos ou atrasados não sobrescrevem o estado mais recente da assinatura.
+- **Quando:** 20/12/2026 às 21:18 (UTC-3) · branch `develop`.
+- **Como:**
+  - `prisma/schema.prisma` _(alterado)_ — adicionadas as colunas opcionais `lastStripeEventId` e `lastStripeEventCreated` em `Subscription`.
+  - `src/lib/stripe.ts` _(alterado)_ — adicionada guarda de idempotência e ordenação em `syncSubscriptionFromStripe` dentro de `$transaction` com `pg_advisory_xact_lock` por usuário e logs `console.warn` saneados.
+  - `src/app/api/stripe/webhook/route.ts` _(alterado)_ — repassados `event.id`, `event.type` e `event.created` em `checkout.session.completed`, `customer.subscription.*`, `invoice.paid` e `invoice.payment_failed`.
+  - `src/actions/billing.ts` _(alterado)_ — repassada referência temporal da sessão em `syncCheckoutSessionAction` sem alterar `lastStripeEventId`.
+  - `src/lib/stripe-reconcile.ts` _(alterado)_ — repassada referência temporal de leitura em `reconcileStripeSubscriptions` consultando a guarda sem alterar `lastStripeEventCreated` nem `lastStripeEventId`.
+  - `src/lib/__tests__/qa08-subscription-webhook-ordering.test.ts` _(criado)_ — 11 testes automatizados cobrindo deduplicação, ordenação, cancelamento no mesmo segundo, troca de assinatura, `invoice.paid`, `syncCheckoutSessionAction` e cron de reconciliação.
+- **Resultado:** `Concluído` — `+11` testes novos (308 passando, 0 falhando); `npm run typecheck` com zero erros.
 
 ### [2026-12-20 20:41 UTC-3] QA-07c: bloqueio de alterações em reservas de pagamento online ativas (`fix` · `appointments`)
 
