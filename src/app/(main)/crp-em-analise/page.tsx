@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Clock3, ShieldAlert, ShieldCheck, FileWarning } from "lucide-react";
+import { Clock3, ShieldAlert, ShieldCheck, FileWarning, Mail } from "lucide-react";
+import { prisma } from "@/lib/prisma";
 import { getCurrentUserAccessContext } from "@/lib/professional-access.server";
 import { formatCrpRegistryLabel } from "@/lib/crp-validation";
+import { LEGAL_OPERATOR } from "@/lib/legal";
+import { CrpResubmissionForm } from "@/components/psychologists/crp-resubmission-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -47,6 +50,16 @@ export default async function CrpPendingPage({ searchParams }: CrpPendingPagePro
     redirect("/ativar-psicologo");
   }
 
+  const configMeta = await prisma.clinicScheduleConfig.findUnique({
+    where: { userId: access.userId },
+    select: {
+      crpCode: true,
+      crpRejectionReason: true,
+      crpDocumentName: true,
+      identityDocumentName: true,
+    },
+  });
+
   const title = rejected ? "Seu CRP não foi aprovado" : "Seu CRP está em análise";
   const Icon = rejected ? ShieldAlert : Clock3;
 
@@ -78,14 +91,16 @@ export default async function CrpPendingPage({ searchParams }: CrpPendingPagePro
             {rejected ? (
               <>
                 <p>
-                  O documento enviado não passou na verificação. O painel do psicólogo fica bloqueado até que um
-                  documento válido seja aprovado — é o que garante que só profissionais registrados no CRP atendam
-                  pela plataforma.
+                  Os documentos enviados não passaram na verificação. O painel do psicólogo fica bloqueado até que um
+                  envio válido seja aprovado — é o que garante que só profissionais registrados no CRP atendam pela
+                  plataforma.
                 </p>
-                <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-red-800">
-                  Reenvie a foto ou o PDF da sua Carteira de Identidade Profissional (CIP) ou da certidão oficial do
-                  CRP/CFP. O nome e o número do CRP precisam estar legíveis.
-                </p>
+                <CrpResubmissionForm
+                  initialCrpCode={configMeta?.crpCode ?? access.crpCode ?? ""}
+                  currentCrpDocumentName={configMeta?.crpDocumentName ?? null}
+                  currentIdentityDocumentName={configMeta?.identityDocumentName ?? null}
+                  rejectionReason={configMeta?.crpRejectionReason ?? null}
+                />
               </>
             ) : (
               <>
@@ -95,8 +110,16 @@ export default async function CrpPendingPage({ searchParams }: CrpPendingPagePro
                   confirmação do registro.
                 </p>
                 <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
-                  Você não precisa fazer nada agora. Assim que a análise terminar, o acesso é liberado automaticamente
-                  e você recebe um e-mail de confirmação.
+                  Não é possível reenviar documentos enquanto a análise está em andamento. Assim que a revisão terminar,
+                  o acesso é liberado automaticamente. Se precisar corrigir algum dado ou arquivo, fale com o suporte em{" "}
+                  <a
+                    href={`mailto:${LEGAL_OPERATOR.supportEmail}`}
+                    className="inline-flex items-center gap-1 font-semibold underline"
+                  >
+                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                    {LEGAL_OPERATOR.supportEmail}
+                  </a>
+                  .
                 </p>
               </>
             )}
@@ -107,23 +130,29 @@ export default async function CrpPendingPage({ searchParams }: CrpPendingPagePro
                 O que você ainda pode fazer
               </p>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-[#51607A]">
-                <li>Atualizar seus dados pessoais e reenviar documentos em Perfil.</li>
+                <li>Atualizar seus dados pessoais em Perfil.</li>
                 <li>Acompanhar suas consultas como paciente em Minhas Consultas.</li>
-                <li>Falar com o suporte se a análise demorar mais que o esperado.</li>
+                <li>
+                  Falar com o suporte em{" "}
+                  <a href={`mailto:${LEGAL_OPERATOR.supportEmail}`} className="font-medium text-[#005EFF] underline">
+                    {LEGAL_OPERATOR.supportEmail}
+                  </a>{" "}
+                  se precisar de ajuda.
+                </li>
               </ul>
             </div>
 
             {rejected && (
               <p className="flex items-start gap-2 text-xs text-[#51607A]">
                 <FileWarning className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                Dica: fotos com reflexo, cortadas ou com o número do CRP ilegível são a principal causa de recusa.
+                Dica: fotos com reflexo, cortadas ou com o número do CRP ou nome ilegíveis são a principal causa de recusa.
               </p>
             )}
           </div>
 
           <div className="mt-6 flex flex-wrap gap-3">
-            <Button asChild className="rounded-xl">
-              <Link href={rejected ? "/perfil#crp" : "/perfil"}>{rejected ? "Reenviar documento" : "Ver meu perfil"}</Link>
+            <Button asChild variant="outline" className="rounded-xl">
+              <Link href="/perfil">Ver meu perfil</Link>
             </Button>
             <Button asChild variant="outline" className="rounded-xl">
               <Link href="/consultas">Ir para Minhas Consultas</Link>

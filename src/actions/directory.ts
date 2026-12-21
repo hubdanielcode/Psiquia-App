@@ -5,7 +5,11 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserAccessContext, requireProfessionalActionContext } from "@/lib/professional-access.server";
+import {
+  getCurrentUserAccessContext,
+  requireCrpSubmissionActionContext,
+  requireProfessionalActionContext,
+} from "@/lib/professional-access.server";
 import { isAdminEmail, parseAdminEmails } from "@/lib/admin-auth";
 import { isAdminAccount } from "@/lib/professional-access";
 import type { Prisma } from "@/generated/prisma/client";
@@ -685,7 +689,7 @@ export interface CrpVerificationResultDTO {
 export async function submitCrpVerificationAction(
   input: CrpSubmissionInput
 ): Promise<ActionResult<CrpVerificationResultDTO>> {
-  const profCheck = await requireProfessionalActionContext();
+  const profCheck = await requireCrpSubmissionActionContext();
   if (!profCheck.ok) {
     return { success: false, message: profCheck.message };
   }
@@ -717,9 +721,13 @@ export async function submitCrpVerificationAction(
         where: { userId },
         select: {
           bookingSlug: true,
+          crpVerificationStatus: true,
           crpDocumentData: true,
           crpDocumentName: true,
           crpDocumentMimeType: true,
+          identityDocumentData: true,
+          identityDocumentName: true,
+          identityDocumentMimeType: true,
         },
       }),
       prisma.user.findUnique({
@@ -729,6 +737,21 @@ export async function submitCrpVerificationAction(
     ]);
 
     const hasNewDocument = Boolean(parsed.data.documentDataUrl?.trim());
+    const hasNewIdentityDocument = Boolean(parsed.data.identityDocumentDataUrl?.trim());
+    const isRejectedStatus =
+      profCheck.isRejectedResubmission ||
+      existing?.crpVerificationStatus?.trim().toUpperCase() === "REJECTED";
+
+    if (isRejectedStatus && !hasNewDocument && !hasNewIdentityDocument) {
+      const reason =
+        "Anexe pelo menos um novo arquivo (Carteira do CRP ou Documento de Identidade RG/CNH) para reenviar para análise.";
+      return {
+        success: false,
+        message: reason,
+        fieldErrors: { documentDataUrl: [reason] },
+      };
+    }
+
     let nextDocumentData = existing?.crpDocumentData ?? null;
     let nextDocumentName = existing?.crpDocumentName ?? null;
     let nextDocumentMimeType = existing?.crpDocumentMimeType ?? null;
@@ -746,6 +769,26 @@ export async function submitCrpVerificationAction(
       nextDocumentName =
         sanitizeCrpDocumentFileName(parsed.data.documentName) ?? "documento-crp";
       nextDocumentMimeType = docCheck.mimeType;
+    }
+
+    let nextIdentityDocumentData = existing?.identityDocumentData ?? null;
+    let nextIdentityDocumentName = existing?.identityDocumentName ?? null;
+    let nextIdentityDocumentMimeType = existing?.identityDocumentMimeType ?? null;
+
+    if (hasNewIdentityDocument) {
+      const idDocCheck = validateCrpDocumentDataUrl(parsed.data.identityDocumentDataUrl);
+      if (!idDocCheck.valid) {
+        const idReason = idDocCheck.reason.replace(/do CRP/gi, "de identidade");
+        return {
+          success: false,
+          message: idReason,
+          fieldErrors: { identityDocumentDataUrl: [idReason] },
+        };
+      }
+      nextIdentityDocumentData = parsed.data.identityDocumentDataUrl!.trim();
+      nextIdentityDocumentName =
+        sanitizeCrpDocumentFileName(parsed.data.identityDocumentName) ?? "carteira-identidade";
+      nextIdentityDocumentMimeType = idDocCheck.mimeType;
     }
 
     if (!nextDocumentData || !nextDocumentMimeType) {
@@ -771,6 +814,9 @@ export async function submitCrpVerificationAction(
         crpDocumentData: nextDocumentData,
         crpDocumentName: nextDocumentName,
         crpDocumentMimeType: nextDocumentMimeType,
+        identityDocumentData: nextIdentityDocumentData,
+        identityDocumentName: nextIdentityDocumentName,
+        identityDocumentMimeType: nextIdentityDocumentMimeType,
         crpVerificationStatus: "SUBMITTED",
         crpRejectionReason: null,
         crpAiCheckStatus: "SKIPPED",
@@ -785,6 +831,9 @@ export async function submitCrpVerificationAction(
         crpDocumentData: nextDocumentData,
         crpDocumentName: nextDocumentName,
         crpDocumentMimeType: nextDocumentMimeType,
+        identityDocumentData: nextIdentityDocumentData,
+        identityDocumentName: nextIdentityDocumentName,
+        identityDocumentMimeType: nextIdentityDocumentMimeType,
         crpVerificationStatus: "SUBMITTED",
         crpRejectionReason: null,
         crpAiCheckStatus: "SKIPPED",
@@ -840,6 +889,7 @@ export async function submitCrpVerificationAction(
     revalidatePath("/admin/crp");
     revalidatePath("/perfil");
     revalidatePath("/fiscal");
+    revalidatePath("/crp-em-analise");
     if (updated.bookingSlug) {
       revalidatePath(`/agendar/${updated.bookingSlug}`);
     }

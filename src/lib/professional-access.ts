@@ -96,6 +96,24 @@ export function canAccessProfessionalWorkspace(input: ProfessionalAccessInput | 
   );
 }
 
+/**
+ * Determines whether a user may call `submitCrpVerificationAction` for their own account.
+ *
+ * Allowed strictly for:
+ * - Admins,
+ * - Already-verified professionals (updating CRP on `/divulgacao`),
+ * - Professionals whose CRP was `REJECTED` (resubmitting documents for moderation).
+ *
+ * Denied for `PATIENT`, `UNSUBMITTED` (must go through `/ativar-psicologo` with CPF + RG/CNH),
+ * and `SUBMITTED` (already under review).
+ */
+export function canSubmitCrpVerification(input: ProfessionalAccessInput | null | undefined): boolean {
+  if (!input) return false;
+  if (isAdminAccount(input)) return true;
+  if (canAccessProfessionalWorkspace(input)) return true;
+  return explainProfessionalWorkspaceDenial(input) === "CRP_REJECTED";
+}
+
 export type ProfessionalWorkspaceDenial =
   | "NOT_AUTHENTICATED"
   | "NOT_A_PROFESSIONAL"

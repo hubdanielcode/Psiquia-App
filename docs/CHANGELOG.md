@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 21/12/2026 02:45 | `fix`   | `crp`             | QA-10: psicólogo com CRP recusado consegue reenviar os documentos | Concluído |
 | 21/12/2026 01:51 | `fix`   | `billing`         | Admin acessa recursos de plano sem precisar de assinatura | Concluído |
 | 21/12/2026 01:23 | `fix`   | `google-calendar` | QA-09: Google Calendar e Meet passam a exigir o plano Ultra | Concluído |
 | 20/12/2026 22:41 | `fix`   | `stripe`       | QA-08b: releitura da assinatura na Stripe e registro persistente de eventos já processados | Concluído |
@@ -61,6 +62,18 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-21 02:45 UTC-3] QA-10: psicólogo com CRP recusado consegue reenviar os documentos (`fix` · `crp`)
+
+- **O quê:** QA-10: psicólogo com CRP recusado consegue reenviar os documentos.
+- **Quando:** 21/12/2026 às 02:45 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/lib/professional-access.ts` e `src/lib/professional-access.server.ts` _(alterados)_ — adicionadas `canSubmitCrpVerification` e `requireCrpSubmissionActionContext` liberando apenas `ADMIN`, `VERIFIED` e `REJECTED` para o envio de CRP, mantendo `PATIENT`, `UNSUBMITTED`, `SUBMITTED` e o restante do painel bloqueados.
+  - `src/lib/crp-validation.ts` e `src/actions/directory.ts` _(alterados)_ — suporte ao reenvio de RG/CNH (`identityDocumentDataUrl`/`Name`), exigência no servidor de ao menos um arquivo novo quando `REJECTED`, retorno para `SUBMITTED` com pré-análise de IA e revalidação de `/crp-em-analise`.
+  - `src/app/(main)/crp-em-analise/page.tsx` e `src/components/psychologists/crp-resubmission-form.tsx` _(alterado/criado)_ — formulário de reenvio com motivo da recusa e uploads de CRP e RG/CNH em `/crp-em-analise?estado=rejeitado`, além do contato de suporte (`LEGAL_OPERATOR.supportEmail`) durante `SUBMITTED`.
+  - `src/actions/patient-portal.ts`, `src/actions/profile.ts` e `src/components/profile/profile-hub-client.tsx` _(alterados)_ — ajuste das mensagens de recusa e remoção do loop entre `/perfil` e `/ativar-psicologo`.
+  - `src/lib/__tests__/qa10-crp-resubmission.test.ts` _(criado)_ — 5 testes cobrindo reenvio de CRP e RG/CNH, exigência de arquivo novo, bloqueio de `PATIENT`/`UNSUBMITTED`/`SUBMITTED`, pré-análise IA, fila do admin e bloqueio do painel.
+- **Resultado:** `Concluído` — `+5` testes novos (341 passando, 0 falhando); `npm run typecheck` com zero erros.
 
 ### [2026-12-21 01:51 UTC-3] Acesso completo de Admin a recursos de plano sem assinatura (`fix` · `billing`)
 

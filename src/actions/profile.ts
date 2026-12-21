@@ -7,7 +7,12 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isProSubscription, isUltraSubscription } from "@/lib/billing";
 import { isAdminEmail } from "@/lib/admin-auth";
-import { canAccessProfessionalWorkspace, isAdminAccount } from "@/lib/professional-access";
+import {
+  canAccessProfessionalWorkspace,
+  explainProfessionalWorkspaceDenial,
+  isAdminAccount,
+  type ProfessionalWorkspaceDenial,
+} from "@/lib/professional-access";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import {
@@ -29,6 +34,7 @@ export interface ProfileHubDTO {
   image: string | null;
   isAdmin: boolean;
   canAccessProfessional: boolean;
+  professionalDenial: ProfessionalWorkspaceDenial | null;
   isPro: boolean;
   isUltra: boolean;
   bookingEnabled: boolean;
@@ -103,13 +109,15 @@ export async function getProfileForCurrentUser(): Promise<ProfileHubDTO | null> 
   ) as DirectoryModality;
 
   const isAdmin = isAdminAccount({ role: user.role, isAdmin: isAdminEmail(user.email) });
-  const canAccessProfessional = canAccessProfessionalWorkspace({
+  const professionalAccessInput = {
     role: user.role,
     isAdmin,
     crpCode: user.scheduleConfig?.crpCode,
     professionalRegistry: user.scheduleConfig?.professionalRegistry,
     crpVerificationStatus: user.scheduleConfig?.crpVerificationStatus,
-  });
+  };
+  const canAccessProfessional = canAccessProfessionalWorkspace(professionalAccessInput);
+  const professionalDenial = explainProfessionalWorkspaceDenial(professionalAccessInput);
 
   return {
     id: user.id,
@@ -118,6 +126,7 @@ export async function getProfileForCurrentUser(): Promise<ProfileHubDTO | null> 
     image: user.image ?? null,
     isAdmin,
     canAccessProfessional,
+    professionalDenial,
     isPro: isAdmin || isProSubscription(user.subscription),
     isUltra: isAdmin || isUltraSubscription(user.subscription),
     bookingEnabled: Boolean(user.scheduleConfig?.bookingEnabled),

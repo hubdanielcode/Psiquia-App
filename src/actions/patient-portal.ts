@@ -271,7 +271,7 @@ export async function activateProfessionalAccountAction(input: {
       }
       return {
         success: false,
-        message: "Seu CRP foi recusado. Reenvie os documentos pelo fluxo de revisão em Meu Perfil.",
+        message: "Seu CRP foi recusado. Reenvie seus documentos na tela de análise do CRP.",
       };
     }
 

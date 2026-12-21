@@ -109,11 +109,47 @@ export async function requireProfessionalActionContext(): Promise<
           : denial === "CRP_PENDING"
             ? "Seu CRP está em análise. O painel é liberado automaticamente assim que a verificação for aprovada."
             : denial === "CRP_REJECTED"
-              ? "Seu CRP não foi aprovado. Reenvie o documento em Perfil para liberar o painel."
+              ? "Seu CRP não foi aprovado. Reenvie seus documentos na tela de análise do CRP para liberar o painel."
               : "Recurso exclusivo para psicólogos com CRP cadastrado.",
     };
   }
   return { ok: true, userId: ctx.userId, isAdmin: ctx.isAdmin };
+}
+
+/**
+ * Enforces eligibility for submitting or resubmitting CRP verification documents for the
+ * authenticated user's own account without unlocking the rest of the professional workspace.
+ *
+ * Allows Admins, verified professionals, and professionals with `CRP_REJECTED`.
+ * Denies `PATIENT`, `CRP_UNSUBMITTED`, and `CRP_PENDING`.
+ */
+export async function requireCrpSubmissionActionContext(): Promise<
+  | { ok: true; userId: string; isAdmin: boolean; isRejectedResubmission: boolean }
+  | { ok: false; message: string }
+> {
+  const ctx = await getCurrentUserAccessContext();
+  if (!ctx) {
+    return { ok: false, message: "Sessão expirada. Faça login novamente." };
+  }
+  if (ctx.isAdmin || ctx.canAccessProfessional) {
+    return { ok: true, userId: ctx.userId, isAdmin: ctx.isAdmin, isRejectedResubmission: false };
+  }
+  if (ctx.professionalDenial === "CRP_REJECTED") {
+    return { ok: true, userId: ctx.userId, isAdmin: false, isRejectedResubmission: true };
+  }
+  if (ctx.professionalDenial === "CRP_PENDING") {
+    return {
+      ok: false,
+      message: "Seu CRP já está em análise. Se precisar corrigir algum dado ou documento, fale com o suporte.",
+    };
+  }
+  if (ctx.professionalDenial === "CRP_UNSUBMITTED") {
+    return {
+      ok: false,
+      message: "Envie sua Carteira do CRP e documento de identidade em Ativar Psicólogo para liberar o painel.",
+    };
+  }
+  return { ok: false, message: "Recurso exclusivo para psicólogos com CRP cadastrado." };
 }
 
 /**

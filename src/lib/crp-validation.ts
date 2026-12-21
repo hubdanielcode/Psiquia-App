@@ -527,6 +527,8 @@ export const crpSubmissionSchema = z.object({
     .transform((code) => normalizeCrpCode(code)!),
   documentDataUrl: z.string().trim().optional().nullable(),
   documentName: z.string().trim().max(200).optional().nullable(),
+  identityDocumentDataUrl: z.string().trim().optional().nullable(),
+  identityDocumentName: z.string().trim().max(200).optional().nullable(),
 });
 
 export type CrpSubmissionInput = z.input<typeof crpSubmissionSchema>;

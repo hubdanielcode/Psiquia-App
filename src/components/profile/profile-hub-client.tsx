@@ -293,23 +293,62 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
         </p>
       </div>
 
-      {!isProfessional && (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#005EFF]/25 bg-[#EBF3FF]/55 p-4">
+      {!isProfessional && initialData.professionalDenial === "CRP_REJECTED" && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-200 bg-red-50/75 p-4">
           <div className="space-y-0.5">
-            <p className="text-sm font-semibold text-[#0F1D3A]">É psicólogo(a) e quer usar o consultório digital?</p>
-            <p className="text-xs text-[#51607A]">
-              Informe seu CRP e CPF para ativar sua agenda profissional, pacientes e prontuário criptografado.
+            <p className="text-sm font-semibold text-red-900">Seu CRP não foi aprovado</p>
+            <p className="text-xs text-red-800">
+              Veja o motivo da recusa e reenvie seus documentos (CRP ou RG/CNH) para liberar o painel profissional.
             </p>
           </div>
           <Button
             asChild
             size="sm"
-            className="rounded-xl bg-[#005EFF] font-semibold text-white hover:bg-[#004AD4]"
+            className="rounded-xl bg-red-600 font-semibold text-white hover:bg-red-700"
           >
-            <Link href="/ativar-psicologo">Ativar conta de psicólogo</Link>
+            <Link href="/crp-em-analise?estado=rejeitado">Reenviar documentos</Link>
           </Button>
         </div>
       )}
+
+      {!isProfessional && initialData.professionalDenial === "CRP_PENDING" && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50/75 p-4">
+          <div className="space-y-0.5">
+            <p className="text-sm font-semibold text-amber-950">Seu CRP está em análise</p>
+            <p className="text-xs text-amber-900">
+              O painel profissional será liberado automaticamente assim que nossa equipe validar seus documentos.
+            </p>
+          </div>
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="rounded-xl border-amber-300 bg-white font-semibold text-amber-950 hover:bg-amber-100/60"
+          >
+            <Link href="/crp-em-analise">Acompanhar análise</Link>
+          </Button>
+        </div>
+      )}
+
+      {!isProfessional &&
+        initialData.professionalDenial !== "CRP_REJECTED" &&
+        initialData.professionalDenial !== "CRP_PENDING" && (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#005EFF]/25 bg-[#EBF3FF]/55 p-4">
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold text-[#0F1D3A]">É psicólogo(a) e quer usar o consultório digital?</p>
+              <p className="text-xs text-[#51607A]">
+                Informe seu CRP e CPF para ativar sua agenda profissional, pacientes e prontuário criptografado.
+              </p>
+            </div>
+            <Button
+              asChild
+              size="sm"
+              className="rounded-xl bg-[#005EFF] font-semibold text-white hover:bg-[#004AD4]"
+            >
+              <Link href="/ativar-psicologo">Ativar conta de psicólogo</Link>
+            </Button>
+          </div>
+        )}
 
       {/* Profile Photo & Basic Details */}
       <Card className="rounded-2xl border-[#DFE6F2] shadow-xs">
