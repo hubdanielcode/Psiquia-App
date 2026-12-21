@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 21/12/2026 01:23 | `fix`   | `google-calendar` | QA-09: Google Calendar e Meet passam a exigir o plano Ultra | Concluído |
 | 20/12/2026 22:41 | `fix`   | `stripe`       | QA-08b: releitura da assinatura na Stripe e registro persistente de eventos já processados | Concluído |
 | 20/12/2026 21:18 | `fix`   | `stripe`       | QA-08: eventos de assinatura repetidos ou atrasados não sobrescrevem o estado mais recente da assinatura | Concluído |
 | 20/12/2026 20:41 | `fix`   | `appointments` | QA-07c: bloqueio de exclusão, edição e alteração de status em agendamentos com reserva de pagamento online ativa | Concluído |
@@ -59,6 +60,19 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-21 01:23 UTC-3] QA-09: bloqueio de Google Calendar e Meet após downgrade (`fix` · `google-calendar`)
+
+- **O quê:** QA-09 — Google Calendar e Meet passam a exigir o plano Ultra.
+- **Quando:** 21/12/2026 às 01:23 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/lib/google-calendar.ts` _(alterado)_ — adicionada a mensagem padrão de bloqueio com orientação para upgrade em Planos (`GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE`).
+  - `src/actions/integrations.ts` e `src/actions/appointments.ts` _(alterados)_ — checagem de plano Ultra em `updateGoogleCalendarSettingsAction`, `syncGoogleCalendarNowAction` e `generateAppointmentMeetLinkAction`, além da remoção do evento no Google ao cancelar consulta em `updateAppointmentConfirmationStatusAction`.
+  - `src/lib/google-calendar-sync.ts` e `src/app/api/webhooks/whatsapp/route.ts` _(alterados)_ — liberação de `deleteAppointmentFromGoogleCalendar` sem plano Ultra quando a sincronização estiver ativa (`syncEnabled: true`) e remoção do evento quando o paciente cancela via webhook do WhatsApp.
+  - `src/app/api/cron/google-sync/route.ts` _(alterado)_ — filtro no banco seguindo `resolveActivePlan` (incluindo janela de 24h e `currentPeriodEnd` nulo) e contagem resumida em log saneado único para todas as contas inelegíveis com `syncEnabled: true`.
+  - `src/app/(main)/painel/page.tsx` e `src/components/integrations/integrations-workspace.tsx` _(alterados)_ — alinhamento da exibição de conexão ativa no painel ao plano Ultra e atualização da mensagem de aviso `pro_required`.
+  - `src/lib/__tests__/qa09-google-calendar-downgrade.test.ts` _(criado)_ — 12 testes automatizados cobrindo Ultra ativo, downgrade (Pro, Free, cancelada, vencida >24h), cancelamento/exclusão com e sem `syncEnabled`, falha do Google, fila e contagem do cron e isolamento entre contas.
+- **Resultado:** `Concluído` — `+12` testes novos (332 passando, 0 falhando); `npm run typecheck` com zero erros.
 
 ### [2026-12-20 22:41 UTC-3] QA-08b: releitura da assinatura na Stripe e registro de eventos processados (`fix` · `stripe`)
 

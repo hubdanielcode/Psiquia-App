@@ -78,7 +78,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         enabled: Boolean(clinicPrefs?.whatsappVideoCallsEnabled),
         defaultCallLink: clinicPrefs?.defaultWhatsappCallLink ?? null,
       }}
-      googleCalendarConnected={Boolean(googleIntegration?.syncEnabled)}
+      googleCalendarConnected={billing.isUltra && Boolean(googleIntegration?.syncEnabled)}
       googleCalendarEmail={googleIntegration?.googleAccountEmail ?? null}
       geminiConfigured={geminiConfigured}
       checkoutSuccess={resolvedSearchParams.billing === "success"}

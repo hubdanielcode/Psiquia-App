@@ -18,8 +18,16 @@ import {
 } from "@/lib/whatsapp-cloud";
 import { dispatchDueWhatsAppReminders, type ReminderDispatchSummary } from "@/lib/whatsapp-dispatcher";
 import { whatsappErrorText } from "@/lib/whatsapp-errors";
-import { googleCalendarSettingsSchema, isGoogleCalendarOAuthConfigured } from "@/lib/google-calendar";
-import { syncGoogleCalendarTwoWay, type GoogleTwoWaySyncSummary } from "@/lib/google-calendar-sync";
+import {
+  GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE,
+  googleCalendarSettingsSchema,
+  isGoogleCalendarOAuthConfigured,
+} from "@/lib/google-calendar";
+import {
+  deleteAppointmentFromGoogleCalendar,
+  syncGoogleCalendarTwoWay,
+  type GoogleTwoWaySyncSummary,
+} from "@/lib/google-calendar-sync";
 import { ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE, isActivePaymentHold } from "@/lib/payment-holds";
 import type { ActionResult } from "@/actions/auth";
 
@@ -330,10 +338,11 @@ export async function updateGoogleCalendarSettingsAction(input: {
   syncEnabled: boolean;
   autoCreateMeetLinks: boolean;
 }): Promise<ActionResult<{ syncEnabled: boolean; autoCreateMeetLinks: boolean }>> {
-  const userId = await requireUserId();
-  if (!userId) {
-    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) {
+    return { success: false, message: profCheck.message };
   }
+  const userId = profCheck.userId;
 
   const parsed = googleCalendarSettingsSchema.safeParse(input);
   if (!parsed.success) {
@@ -344,9 +353,18 @@ export async function updateGoogleCalendarSettingsAction(input: {
   }
 
   try {
-    const existing = await prisma.googleCalendarIntegration.findUnique({
-      where: { userId },
-    });
+    const [subscription, existing] = await Promise.all([
+      prisma.subscription.findUnique({ where: { userId } }),
+      prisma.googleCalendarIntegration.findUnique({ where: { userId } }),
+    ]);
+
+    if (!profCheck.isAdmin && !isUltraSubscription(subscription)) {
+      return {
+        success: false,
+        message: GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE,
+      };
+    }
+
     if (!existing) {
       return {
         success: false,
@@ -386,12 +404,23 @@ export async function updateGoogleCalendarSettingsAction(input: {
  * @returns The sync counters on success, or a PT-BR failure message.
  */
 export async function syncGoogleCalendarNowAction(): Promise<ActionResult<GoogleTwoWaySyncSummary>> {
-  const userId = await requireUserId();
-  if (!userId) {
-    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) {
+    return { success: false, message: profCheck.message };
   }
+  const userId = profCheck.userId;
 
   try {
+    const subscription = await prisma.subscription.findUnique({
+      where: { userId },
+    });
+    if (!profCheck.isAdmin && !isUltraSubscription(subscription)) {
+      return {
+        success: false,
+        message: GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE,
+      };
+    }
+
     const summary = await syncGoogleCalendarTwoWay(userId);
     revalidatePath("/integracoes");
     revalidatePath("/painel");
@@ -481,6 +510,10 @@ export async function updateAppointmentConfirmationStatusAction(
         ...(parsed.data === "CONFIRMED" ? { confirmedAt: new Date() } : {}),
       },
     });
+
+    if (parsed.data === "CANCELLED" && existing.googleEventId) {
+      await deleteAppointmentFromGoogleCalendar(userId, existing.googleEventId);
+    }
 
     revalidatePath("/painel");
     return {

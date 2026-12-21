@@ -23,32 +23,67 @@ async function handleGoogleSyncCron(request: Request) {
 
   let syncedAccounts = 0;
   let failedAccounts = 0;
+  let skippedAccounts = 0;
 
   try {
-    const activeIntegrations = await prisma.googleCalendarIntegration.findMany({
-      where: { syncEnabled: true },
-      orderBy: { lastSyncedAt: "asc" },
-      take: 20,
-      select: {
-        userId: true,
-        user: {
-          select: {
-            role: true,
-            email: true,
-            subscription: {
-              select: { plan: true, status: true, currentPeriodEnd: true },
+    // Matches resolveActivePlan in src/lib/billing.ts: ACTIVE/TRIALING ULTRA with
+    // null currentPeriodEnd or within the 24h grace window past currentPeriodEnd.
+    const graceCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const eligibleUserWhere = {
+      OR: [
+        { role: "ADMIN" },
+        {
+          subscription: {
+            plan: "ULTRA",
+            status: { in: ["ACTIVE", "TRIALING"] },
+            OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gte: graceCutoff } }],
+          },
+        },
+      ],
+    };
+
+    const [activeIntegrations, ineligibleCount] = await Promise.all([
+      prisma.googleCalendarIntegration.findMany({
+        where: {
+          syncEnabled: true,
+          user: eligibleUserWhere,
+        },
+        orderBy: { lastSyncedAt: "asc" },
+        take: 20,
+        select: {
+          userId: true,
+          user: {
+            select: {
+              role: true,
+              email: true,
+              subscription: {
+                select: { plan: true, status: true, currentPeriodEnd: true },
+              },
             },
           },
         },
-      },
-    });
+      }),
+      prisma.googleCalendarIntegration.count({
+        where: {
+          syncEnabled: true,
+          NOT: {
+            user: eligibleUserWhere,
+          },
+        },
+      }),
+    ]);
+
+    skippedAccounts = ineligibleCount;
 
     for (const integration of activeIntegrations) {
       const isAdmin = isAdminAccount({
         role: integration.user.role,
         isAdmin: isAdminEmail(integration.user.email),
       });
-      if (!isAdmin && !isUltraSubscription(integration.user.subscription)) continue;
+      if (!isAdmin && !isUltraSubscription(integration.user.subscription)) {
+        skippedAccounts += 1;
+        continue;
+      }
       try {
         await syncGoogleCalendarTwoWay(integration.userId);
         syncedAccounts += 1;
@@ -56,6 +91,13 @@ async function handleGoogleSyncCron(request: Request) {
         failedAccounts += 1;
         logSafeError("cron/google-sync item", error);
       }
+    }
+
+    if (skippedAccounts > 0) {
+      console.warn("[cron/google-sync] skipped_ineligible_accounts", {
+        skippedCount: skippedAccounts,
+        reason: "subscription_not_ultra_or_expired",
+      });
     }
   } catch (error) {
     logSafeError("cron/google-sync", error);

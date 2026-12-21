@@ -58,7 +58,7 @@ const GOOGLE_NOTICE_MESSAGES: Record<string, { type: "success" | "error"; text: 
   },
   pro_required: {
     type: "error",
-    text: "A sincronização com o Google Calendar e Google Meet é exclusiva do Psiquia Ultra.",
+    text: "O Google Calendar e o Google Meet automático são exclusivos do Psiquia Ultra. Faça upgrade em Planos para reativar.",
   },
   unconfigured: {
     type: "error",

@@ -5,6 +5,8 @@ import { getAppBaseUrl } from "./stripe";
 
 export const GOOGLE_CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/userinfo.email"] as const;
 export const GOOGLE_OAUTH_NONCE_COOKIE = "psiquia_google_oauth_nonce";
+export const GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE =
+  "O Google Calendar e o Google Meet automático são exclusivos do Psiquia Ultra. Faça upgrade em Planos para reativar.";
 
 export const googleCalendarSettingsSchema = z.object({
   syncEnabled: z.boolean(),

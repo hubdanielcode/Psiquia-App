@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { deleteAppointmentFromGoogleCalendar } from "@/lib/google-calendar-sync";
 import { logSafeError } from "@/lib/log-safe-error";
 import { safeEqualStrings } from "@/lib/safe-compare";
 import { extractMetaWebhookEvents, parsePatientConfirmationReply, verifyMetaWebhookSignature } from "@/lib/whatsapp-cloud";
@@ -143,13 +144,17 @@ export async function POST(request: Request) {
       }
 
       if (intent) {
-        await prisma.appointment.update({
+        const updatedAppointment = await prisma.appointment.update({
           where: { id: matchedOutbound.appointmentId },
           data: {
             confirmationStatus: intent,
             ...(intent === "CONFIRMED" ? { confirmedAt: new Date() } : {}),
           },
+          select: { googleEventId: true },
         });
+        if (intent === "CANCELLED" && updatedAppointment.googleEventId) {
+          await deleteAppointmentFromGoogleCalendar(matchedOutbound.userId, updatedAppointment.googleEventId);
+        }
         processedReplies += 1;
       }
     } catch (error) {

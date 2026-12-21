@@ -7,7 +7,13 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { requireProfessionalActionContext } from "@/lib/professional-access.server";
 import { flexibleAppointmentInputSchema } from "@/lib/validations";
-import { FREE_APPOINTMENT_LIMIT, canCreateAppointment, getRemainingFreeAppointments, isProSubscription } from "@/lib/billing";
+import {
+  FREE_APPOINTMENT_LIMIT,
+  canCreateAppointment,
+  getRemainingFreeAppointments,
+  isProSubscription,
+  isUltraSubscription,
+} from "@/lib/billing";
 import {
   DEFAULT_SCHEDULE_CONFIG,
   checkScheduleAvailabilityForDate,
@@ -19,6 +25,7 @@ import {
   type ScheduleConfigDTO,
 } from "@/lib/clinic-utils";
 import { addDaysUTC3, formatDateDDMMYY } from "@/lib/date-utils";
+import { GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE } from "@/lib/google-calendar";
 import { deleteAppointmentFromGoogleCalendar, pushAppointmentToGoogleCalendar } from "@/lib/google-calendar-sync";
 import { googleSyncErrorText } from "@/lib/google-sync-errors";
 import { normalizeConfirmationStatus, type ConfirmationStatus } from "@/lib/whatsapp-cloud";
@@ -1061,19 +1068,28 @@ export async function deleteAppointmentAction(id: string, scope: "single" | "fut
  * @returns {@link ActionResult} containing the updated {@link AppointmentDTO} with its `meetLink`, or a PT-BR error message.
  */
 export async function generateAppointmentMeetLinkAction(id: string): Promise<ActionResult<AppointmentDTO>> {
-  const userId = await requireUserId();
-  if (!userId) {
-    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) {
+    return { success: false, message: profCheck.message };
   }
+  const userId = profCheck.userId;
 
   try {
-    const [existing, integration] = await Promise.all([
+    const [existing, integration, subscription] = await Promise.all([
       prisma.appointment.findFirst({ where: { id, userId } }),
       prisma.googleCalendarIntegration.findUnique({ where: { userId } }),
+      prisma.subscription.findUnique({ where: { userId } }),
     ]);
 
     if (!existing) {
       return { success: false, message: "Agendamento não encontrado." };
+    }
+
+    if (!profCheck.isAdmin && !isUltraSubscription(subscription)) {
+      return {
+        success: false,
+        message: GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE,
+      };
     }
 
     if (!integration || !integration.syncEnabled) {

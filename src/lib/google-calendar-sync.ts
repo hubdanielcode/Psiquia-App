@@ -8,6 +8,7 @@ import {
   type ScheduleConfigDTO,
 } from "@/lib/clinic-utils";
 import {
+  GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE,
   buildGoogleEventBody,
   decryptGoogleTokens,
   encryptGoogleTokens,
@@ -296,7 +297,9 @@ export async function pushAppointmentToGoogleCalendar(
 }
 
 /**
- * Deletes a previously synced event from Google Calendar when deleted in Psiquia.
+ * Deletes a previously synced event from Google Calendar when cancelled or deleted in Psiquia.
+ * Intentionally runs even after a downgrade away from Ultra so stale events are cleaned up
+ * whenever an integration is still connected; failures are logged safely and never block local changes.
  *
  * @param userId - Authenticated professional's user ID.
  * @param googleEventId - Google Calendar event ID to remove, or null/undefined to no-op.
@@ -304,12 +307,9 @@ export async function pushAppointmentToGoogleCalendar(
 export async function deleteAppointmentFromGoogleCalendar(userId: string, googleEventId: string | null | undefined): Promise<void> {
   if (!googleEventId) return;
 
-  const [integration, subscription] = await Promise.all([
-    prisma.googleCalendarIntegration.findUnique({ where: { userId } }),
-    prisma.subscription.findUnique({ where: { userId } }),
-  ]);
+  const integration = await prisma.googleCalendarIntegration.findUnique({ where: { userId } });
 
-  if (!integration || !integration.syncEnabled || !isUltraSubscription(subscription)) {
+  if (!integration || !integration.syncEnabled) {
     return;
   }
 
@@ -362,7 +362,7 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
     throw new Error("Google Calendar não está conectado.");
   }
   if (!isUltraSubscription(subscription)) {
-    throw new Error("A sincronização com Google Calendar é exclusiva do Psiquia Ultra.");
+    throw new Error(GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE);
   }
 
   const scheduleConfig: ScheduleConfigDTO = scheduleRow
