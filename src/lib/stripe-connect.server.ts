@@ -136,6 +136,9 @@ export async function createMarketplaceBookingCheckoutSession(params: {
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     currency: "brl",
+    branding_settings: {
+      display_name: "Psiquia",
+    },
     allowed_payment_method_types: ["card", "pix"],
     payment_method_options: {
       pix: {

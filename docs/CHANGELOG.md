@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo            | Resumo                                                                                                                                                       | Status    |
 | :--------------- | :------ | :---------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 22/12/2026 03:52 | `fix`   | `billing`         | Envia `branding_settings: { display_name: "Psiquia" }` em todas as criações de Stripe Checkout Session (cartão, Pix avulso, upgrade e consulta)              | Concluído |
 | 22/12/2026 02:57 | `fix`   | `billing`         | QA-19c: tratamento de contestação (`charge.dispute.created`) de assinatura no cartão (Pro, upgrade, cascata segura e histórico por CRP)                      | Concluído |
 | 22/12/2026 02:34 | `feat`  | `billing`         | QA-19: pagamentos apenas por cartão e Pix (sem boleto), planos avulsos via Pix, avisos de vencimento e reembolso de 7 dias com aprovação no Admin            | Concluído |
 | 21/12/2026 22:02 | `fix`   | `stripe`          | QA-14b: recuperação de `payment_intent` via `sessions.retrieve` para estorno automático e fail-closed (500) quando ausente                                   | Concluído |
@@ -71,6 +72,15 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-22 03:52 UTC-3] Exibir `Psiquia` no topo de todas as Stripe Checkout Sessions (`fix` · `billing`)
+
+- **O quê:** Adicionado `branding_settings: { display_name: "Psiquia" }` (confirmado em `SessionCreateParams.BrandingSettings` no SDK `stripe@^23.2.0`) em todas as chamadas `stripe.checkout.sessions.create` (assinatura no cartão, Pix avulso, upgrade e consulta da Vitrine) para evitar exibir o nome antigo da conta sandbox no checkout.
+- **Quando:** 22/12/2026 às 03:52 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/actions/billing.ts` e `src/lib/stripe-connect.server.ts` _(alterados)_ — incluído `branding_settings: { display_name: "Psiquia" }` nas 3 criações de Checkout Session.
+  - `src/lib/__tests__/qa19-pix-and-card-only.test.ts` _(alterado)_ — adicionada asserção para `branding_settings: { display_name: "Psiquia" }`.
+- **Resultado:** `npm run typecheck` OK (0 erros) e `npm test` OK (`407/407` passando, 0 falhas).
 
 ### [2026-12-22 02:57 UTC-3] QA-19c: tratamento de contestação (`charge.dispute.created`) de assinatura no cartão (`fix` · `billing`)
 

@@ -306,6 +306,9 @@ export async function createCheckoutSessionAction(input: {
         currency: "brl",
         customer: stripeCustomerId,
         locale: "pt-BR",
+        branding_settings: {
+          display_name: "Psiquia",
+        },
         allowed_payment_method_types: ["pix"],
         payment_method_options: {
           pix: {
@@ -362,6 +365,9 @@ export async function createCheckoutSessionAction(input: {
       mode: "subscription",
       customer: stripeCustomerId,
       locale: "pt-BR",
+      branding_settings: {
+        display_name: "Psiquia",
+      },
       allowed_payment_method_types: ["card"],
       allow_promotion_codes: true,
       client_reference_id: user.id,
