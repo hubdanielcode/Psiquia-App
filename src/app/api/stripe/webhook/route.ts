@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { getStripe, pruneOldProcessedStripeEvents, syncSubscriptionFromStripe } from "@/lib/stripe";
 import { fulfillPixPlanCheckoutSession, revokePixPlanPaymentByPaymentIntent } from "@/lib/pix-billing.server";
+import { handleCardSubscriptionDisputeCreated } from "@/lib/plan-refunds.server";
 import { syncConnectAccountToDb } from "@/lib/stripe-connect.server";
 import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
 import { findOverlappingAppointment } from "@/lib/clinic-utils";
@@ -454,8 +455,13 @@ export async function POST(request: Request) {
       case "charge.dispute.created": {
         const dispute = event.data.object as Stripe.Dispute;
         const paymentIntentId = extractPaymentIntentId(dispute.payment_intent);
+        let handledByPix = false;
         if (paymentIntentId) {
-          await revokePixPlanPaymentByPaymentIntent(paymentIntentId, "DISPUTED");
+          const pixResult = await revokePixPlanPaymentByPaymentIntent(paymentIntentId, "DISPUTED");
+          handledByPix = pixResult.status !== "not_found";
+        }
+        if (!handledByPix) {
+          await handleCardSubscriptionDisputeCreated(dispute, event.id);
         }
         break;
       }

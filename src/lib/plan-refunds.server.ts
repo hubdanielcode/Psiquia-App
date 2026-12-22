@@ -587,3 +587,404 @@ export async function approvePlanRefundRequest(
     throw error;
   }
 }
+
+function extractSubscriptionIdFromDisputeInvoice(invoice: Stripe.Invoice): string | null {
+  const modern = invoice as Stripe.Invoice & {
+    parent?: {
+      subscription_details?: {
+        subscription?: string | Stripe.Subscription | null;
+      } | null;
+    } | null;
+    subscription?: string | Stripe.Subscription | null;
+  };
+  const modernSub = modern.parent?.subscription_details?.subscription;
+  if (typeof modernSub === "string" && modernSub.trim()) return modernSub.trim();
+  if (modernSub && typeof modernSub === "object" && "id" in modernSub && modernSub.id.trim()) {
+    return modernSub.id.trim();
+  }
+  if (typeof modern.subscription === "string" && modern.subscription.trim()) {
+    return modern.subscription.trim();
+  }
+  if (modern.subscription && typeof modern.subscription === "object" && "id" in modern.subscription && modern.subscription.id.trim()) {
+    return modern.subscription.id.trim();
+  }
+  return null;
+}
+
+export type CardDisputeResult =
+  | { status: "not_subscription" }
+  | { status: "already_processed" }
+  | { status: "subscription_replaced_or_missing" }
+  | { status: "reverted_to_pro"; subscriptionId: string }
+  | { status: "disputed_and_canceled"; subscriptionId: string; cascadedUpgradeRefundId?: string | null };
+
+/**
+ * Handles `charge.dispute.created` for recurring Card subscriptions on Stripe API `2025-03-31.basil`+ (`2026-11-18.endive`).
+ * - Resolves Dispute -> PaymentIntent -> InvoicePayment (`stripe.invoicePayments.list`) -> Invoice -> Subscription.
+ * - Upgrade-only dispute (`billing_reason === "subscription_update"`): does NOT cancel the subscription;
+ *   reverts to PRO price with `proration_behavior: "none"` (no new charge in current period) unless already canceled.
+ * - Main Pro/Ultra dispute: cancels ONLY the exact disputed subscription immediately, reverts local plan to `FREE`,
+ *   and auto-refunds any non-disputed paid upgrade invoice from the same period (checking both local DB and Stripe disputes).
+ * - NEVER refunds any payment that is already disputed.
+ */
+export async function handleCardSubscriptionDisputeCreated(
+  dispute: Stripe.Dispute,
+  eventId: string,
+  now: Date = new Date(),
+): Promise<CardDisputeResult> {
+  const stripe = getStripe();
+
+  let paymentIntentId: string | null =
+    typeof dispute.payment_intent === "string"
+      ? dispute.payment_intent.trim() || null
+      : dispute.payment_intent && typeof dispute.payment_intent === "object" && "id" in dispute.payment_intent
+        ? dispute.payment_intent.id.trim() || null
+        : null;
+
+  if (!paymentIntentId) {
+    const chargeId =
+      typeof dispute.charge === "string"
+        ? dispute.charge.trim()
+        : dispute.charge && typeof dispute.charge === "object" && "id" in dispute.charge
+          ? dispute.charge.id.trim()
+          : "";
+    if (chargeId) {
+      const charge = await stripe.charges.retrieve(chargeId);
+      paymentIntentId =
+        typeof charge.payment_intent === "string"
+          ? charge.payment_intent.trim() || null
+          : charge.payment_intent && typeof charge.payment_intent === "object" && "id" in charge.payment_intent
+            ? charge.payment_intent.id.trim() || null
+            : null;
+    }
+  }
+
+  if (!paymentIntentId) {
+    return { status: "not_subscription" };
+  }
+
+  // Official Stripe API >= 2025-03-31.basil path: list paid InvoicePayments for this PaymentIntent
+  const invoicePayments = await stripe.invoicePayments.list({
+    payment: {
+      type: "payment_intent",
+      payment_intent: paymentIntentId,
+    },
+    status: "paid",
+    limit: 5,
+    expand: ["data.invoice"],
+  });
+
+  const firstMatch = invoicePayments.data?.[0];
+  if (!firstMatch?.invoice) {
+    return { status: "not_subscription" };
+  }
+
+  const rawInvoice =
+    typeof firstMatch.invoice === "string"
+      ? await stripe.invoices.retrieve(firstMatch.invoice)
+      : firstMatch.invoice;
+
+  if ("deleted" in rawInvoice && rawInvoice.deleted) {
+    return { status: "not_subscription" };
+  }
+  const invoice = rawInvoice as Stripe.Invoice;
+
+  const disputedSubscriptionId = extractSubscriptionIdFromDisputeInvoice(invoice);
+  if (!disputedSubscriptionId) {
+    return { status: "not_subscription" };
+  }
+
+  const isUpgradeInvoice = invoice.billing_reason === "subscription_update";
+
+  const matchedLocalSub = await prisma.subscription.findFirst({
+    where: { stripeSubscriptionId: disputedSubscriptionId },
+    select: { userId: true },
+  });
+
+  if (!matchedLocalSub) {
+    // Either no local subscription or user already replaced it with a newer subscription — never touch a newer one.
+    return { status: "subscription_replaced_or_missing" };
+  }
+
+  const txResult = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`subscription:${matchedLocalSub.userId}`}))`;
+
+    if (eventId && tx.processedStripeEvent) {
+      const alreadyEvent = await tx.processedStripeEvent.findUnique({
+        where: { eventId },
+        select: { eventId: true },
+      });
+      if (alreadyEvent) {
+        return { status: "already_processed" as const };
+      }
+    }
+
+    const alreadyDisputed = await tx.planRefundRecord.findFirst({
+      where: {
+        stripePaymentIntentId: paymentIntentId,
+        status: "DISPUTED",
+      },
+      select: { id: true },
+    });
+    if (alreadyDisputed) {
+      return { status: "already_processed" as const };
+    }
+
+    const currentSub = await tx.subscription.findUnique({
+      where: { userId: matchedLocalSub.userId },
+    });
+    if (!currentSub || currentSub.stripeSubscriptionId !== disputedSubscriptionId) {
+      return { status: "subscription_replaced_or_missing" as const };
+    }
+
+    const interval: BillingInterval = currentSub.interval === "yearly" ? "yearly" : "monthly";
+    const [cfg, userRow] = await Promise.all([
+      tx.clinicScheduleConfig?.findUnique({
+        where: { userId: matchedLocalSub.userId },
+        select: { crpCode: true, professionalRegistry: true },
+      }) ?? Promise.resolve(null),
+      tx.user?.findUnique({
+        where: { id: matchedLocalSub.userId },
+        select: { email: true, name: true },
+      }) ?? Promise.resolve(null),
+    ]);
+    const crp = parseCrpRegionAndNumber(cfg?.crpCode, cfg?.professionalRegistry);
+
+    if (isUpgradeInvoice) {
+      const priorByCrp = crp
+        ? await tx.planRefundRecord.findFirst({
+            where: {
+              crpNormalized: crp.crpNormalized,
+              item: "UPGRADE",
+              status: { in: ["APPROVED", "COMPLETED", "DISPUTED"] },
+            },
+            select: { id: true },
+          })
+        : null;
+
+      await tx.planRefundRecord.create({
+        data: {
+          userId: matchedLocalSub.userId,
+          userEmailSnapshot: userRow?.email ?? null,
+          userNameSnapshot: userRow?.name ?? null,
+          crpRegion: crp?.crpRegion ?? null,
+          crpNumber: crp?.crpNumber ?? null,
+          crpNormalized: crp?.crpNormalized ?? null,
+          item: "UPGRADE",
+          scope: "UPGRADE_ONLY",
+          paymentMethod: "CARD",
+          interval,
+          amountCents: typeof dispute.amount === "number" && dispute.amount > 0 ? dispute.amount : 0,
+          status: "DISPUTED",
+          isRepeatedRefund: Boolean(priorByCrp),
+          stripePaymentIntentId: paymentIntentId,
+          stripeUpgradePaymentIntentId: paymentIntentId,
+          stripeSubscriptionId: disputedSubscriptionId,
+          requestedAt: now,
+          resolvedAt: now,
+        },
+      });
+
+      if (eventId && tx.processedStripeEvent) {
+        await tx.processedStripeEvent.create({
+          data: {
+            eventId,
+            eventType: "charge.dispute.created",
+          },
+        });
+      }
+
+      // If Pro dispute arrived first and already canceled the subscription, keep it FREE/CANCELED
+      if (currentSub.status === "CANCELED" || currentSub.plan === "FREE") {
+        return { status: "already_canceled_stay_free" as const };
+      }
+
+      const proPriceId = getStripePriceId(interval, "PRO");
+      await tx.subscription.update({
+        where: { userId: matchedLocalSub.userId },
+        data: {
+          plan: "PRO",
+          status: "ACTIVE",
+          ...(proPriceId ? { stripePriceId: proPriceId } : {}),
+        },
+      });
+
+      return {
+        status: "reverted_to_pro" as const,
+        subscriptionId: disputedSubscriptionId,
+        interval,
+      };
+    }
+
+    // Main subscription invoice disputed (Pro or Ultra)
+    const item: RefundItem = currentSub.plan?.toUpperCase() === "ULTRA" ? "ULTRA" : "PRO";
+    await tx.subscription.update({
+      where: { userId: matchedLocalSub.userId },
+      data: {
+        plan: "FREE",
+        status: "CANCELED",
+        cancelAtPeriodEnd: false,
+      },
+    });
+
+    const priorByCrp = crp
+      ? await tx.planRefundRecord.findFirst({
+          where: {
+            crpNormalized: crp.crpNormalized,
+            item,
+            status: { in: ["APPROVED", "COMPLETED", "DISPUTED"] },
+          },
+          select: { id: true },
+        })
+      : null;
+
+    await tx.planRefundRecord.create({
+      data: {
+        userId: matchedLocalSub.userId,
+        userEmailSnapshot: userRow?.email ?? null,
+        userNameSnapshot: userRow?.name ?? null,
+        crpRegion: crp?.crpRegion ?? null,
+        crpNumber: crp?.crpNumber ?? null,
+        crpNormalized: crp?.crpNormalized ?? null,
+        item,
+        scope: "FULL",
+        paymentMethod: "CARD",
+        interval,
+        amountCents: typeof dispute.amount === "number" && dispute.amount > 0 ? dispute.amount : 0,
+        status: "DISPUTED",
+        isRepeatedRefund: Boolean(priorByCrp),
+        stripePaymentIntentId: paymentIntentId,
+        stripeSubscriptionId: disputedSubscriptionId,
+        requestedAt: now,
+        resolvedAt: now,
+      },
+    });
+
+    if (eventId && tx.processedStripeEvent) {
+      await tx.processedStripeEvent.create({
+        data: {
+          eventId,
+          eventType: "charge.dispute.created",
+        },
+      });
+    }
+
+    return {
+      status: "disputed_and_canceled" as const,
+      subscriptionId: disputedSubscriptionId,
+      wasUltra: currentSub.plan?.toUpperCase() === "ULTRA",
+    };
+  });
+
+  if (txResult.status === "already_processed" || txResult.status === "subscription_replaced_or_missing") {
+    return txResult;
+  }
+  if (txResult.status === "already_canceled_stay_free") {
+    return { status: "disputed_and_canceled", subscriptionId: disputedSubscriptionId, cascadedUpgradeRefundId: null };
+  }
+
+  // Case 1: Upgrade-only dispute -> revert Stripe subscription to PRO without new charge (never cancel)
+  if (txResult.status === "reverted_to_pro") {
+    const proPriceId = getStripePriceId(txResult.interval, "PRO");
+    if (proPriceId) {
+      const stripeSub = await stripe.subscriptions.retrieve(disputedSubscriptionId);
+      const firstItemId = stripeSub.items?.data?.[0]?.id;
+      if (firstItemId) {
+        await stripe.subscriptions.update(disputedSubscriptionId, {
+          items: [{ id: firstItemId, price: proPriceId }],
+          proration_behavior: "none",
+          metadata: {
+            ...(stripeSub.metadata ?? {}),
+            tier: "PRO",
+          },
+        });
+      }
+    }
+    return { status: "reverted_to_pro", subscriptionId: disputedSubscriptionId };
+  }
+
+  // Case 2: Main subscription invoice disputed -> cancel subscription immediately (never refund disputed charge)
+  try {
+    await stripe.subscriptions.cancel(disputedSubscriptionId);
+  } catch (err) {
+    const stripeCode =
+      typeof err === "object" && err !== null && "code" in err
+        ? (err as { code?: unknown }).code
+        : undefined;
+    if (stripeCode !== "resource_missing") {
+      throw err;
+    }
+  }
+
+  // If the subscription had a paid upgrade invoice in the same period that is NOT disputed, auto-refund ONLY the upgrade
+  let cascadedUpgradeRefundId: string | null = null;
+  if (txResult.wasUltra) {
+    const invoices = await stripe.invoices.list({
+      subscription: disputedSubscriptionId,
+      status: "paid",
+      limit: 10,
+      expand: ["data.payments"],
+    });
+
+    const disputedInvoiceCreated = typeof invoice.created === "number" ? invoice.created : 0;
+    const upgradeInvoice = (invoices.data ?? []).find(
+      (inv) =>
+        inv.id !== invoice.id &&
+        inv.billing_reason === "subscription_update" &&
+        inv.amount_paid > 0 &&
+        inv.created >= disputedInvoiceCreated,
+    );
+
+    if (upgradeInvoice) {
+      const upgradePi = extractInvoicePaymentIntentId(upgradeInvoice);
+      if (upgradePi && upgradePi !== paymentIntentId) {
+        // 1. Check local DB (in case upgrade dispute arrived first)
+        const alreadyDisputedLocally = await prisma.planRefundRecord.findFirst({
+          where: {
+            stripePaymentIntentId: upgradePi,
+            status: { in: ["DISPUTED", "COMPLETED", "APPROVED"] },
+          },
+          select: { id: true },
+        });
+
+        if (!alreadyDisputedLocally) {
+          // 2. Check Stripe disputes for this upgrade PaymentIntent
+          const existingStripeDisputes = await stripe.disputes.list({
+            payment_intent: upgradePi,
+            limit: 1,
+          });
+          const hasStripeDispute = (existingStripeDisputes.data?.length ?? 0) > 0;
+
+          if (!hasStripeDispute) {
+            try {
+              const refund = await stripe.refunds.create(
+                {
+                  payment_intent: upgradePi,
+                  reason: "requested_by_customer",
+                },
+                {
+                  idempotencyKey: `psiquia-card-dispute-cascade-upgrade-${disputedSubscriptionId}-${upgradePi}`,
+                },
+              );
+              cascadedUpgradeRefundId = refund.id;
+            } catch (err) {
+              const stripeCode =
+                typeof err === "object" && err !== null && "code" in err
+                  ? (err as { code?: unknown }).code
+                  : undefined;
+              if (stripeCode !== "charge_already_refunded" && stripeCode !== "charge_disputed") {
+                throw err;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    status: "disputed_and_canceled",
+    subscriptionId: disputedSubscriptionId,
+    cascadedUpgradeRefundId,
+  };
+}

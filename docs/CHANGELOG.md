@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo            | Resumo                                                                                                                                                       | Status    |
 | :--------------- | :------ | :---------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 22/12/2026 02:57 | `fix`   | `billing`         | QA-19c: tratamento de contestação (`charge.dispute.created`) de assinatura no cartão (Pro, upgrade, cascata segura e histórico por CRP)                      | Concluído |
 | 22/12/2026 02:34 | `feat`  | `billing`         | QA-19: pagamentos apenas por cartão e Pix (sem boleto), planos avulsos via Pix, avisos de vencimento e reembolso de 7 dias com aprovação no Admin            | Concluído |
 | 21/12/2026 22:02 | `fix`   | `stripe`          | QA-14b: recuperação de `payment_intent` via `sessions.retrieve` para estorno automático e fail-closed (500) quando ausente                                   | Concluído |
 | 21/12/2026 20:48 | `feat`  | `crp`             | Flag `CRP_AI1_ENABLED` permitindo desativar temporariamente a IA 1 (Gemini), envio direto sem IA e confirmação manual obrigatória dos documentos no servidor | Concluído |
@@ -70,6 +71,15 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-22 02:57 UTC-3] QA-19c: tratamento de contestação (`charge.dispute.created`) de assinatura no cartão (`fix` · `billing`)
+
+- **O quê:** Adicionado tratamento completo para contestações (chargebacks) de assinaturas no cartão via `charge.dispute.created`, resolvendo a assinatura pela API Stripe `2025-03-31.basil`+ (`stripe.invoicePayments.list` → `invoice.parent.subscription_details.subscription`) sem afetar disputas da Vitrine ou do Pix.
+- **Quando:** 22/12/2026 às 02:57 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/lib/plan-refunds.server.ts` e `src/app/api/stripe/webhook/route.ts` _(alterados)_ — implementado `handleCardSubscriptionDisputeCreated`: quando apenas a fatura de upgrade (`billing_reason === "subscription_update"`) é contestada, não cancela a assinatura e volta ao preço do Pro com `proration_behavior: "none"`; quando o Pro/plano principal é contestado, cancela imediatamente apenas a assinatura contestada, volta ao `FREE` (`CANCELED`), grava `DISPUTED` por CRP em `plan_refund_records`, nunca estorna valor já disputado e estorna automaticamente apenas eventual fatura paga de upgrade não disputada (com dupla checagem local + `stripe.disputes.list` + tratamento de `charge_disputed`); eventos repetidos são idempotentes e nunca cancelam uma assinatura nova criada depois.
+  - `src/lib/__tests__/qa19c-card-dispute.test.ts` _(criado)_ — 4 novos testes cobrindo disputa de Pro, disputa só do upgrade, ambas em qualquer ordem, idempotência, proteção de assinatura nova e preservação de disputas da Vitrine.
+- **Resultado:** `npm run typecheck` OK (0 erros) e `npm test` OK (`407/407` passando, 0 falhas).
 
 ### [2026-12-22 02:34 UTC-3] QA-19: pagamentos por cartão e Pix (sem boleto), planos avulsos via Pix e reembolso de 7 dias no Admin (`feat` · `billing`)
 
