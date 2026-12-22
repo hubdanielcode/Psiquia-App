@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
 | :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
+| 21/12/2026 22:02 | `fix`   | `stripe`          | QA-14b: recuperação de `payment_intent` via `sessions.retrieve` para estorno automático e fail-closed (500) quando ausente | Concluído |
 | 21/12/2026 20:48 | `feat`  | `crp`             | Flag `CRP_AI1_ENABLED` permitindo desativar temporariamente a IA 1 (Gemini), envio direto sem IA e confirmação manual obrigatória dos documentos no servidor | Concluído |
 | 21/12/2026 20:31 | `feat`  | `crp`             | Flag `CRP_AI2_ENABLED` permitindo desativar temporariamente a IA 2 (Claude) mantendo IA 1 (Gemini) e conferência manual no CFP obrigatórias | Concluído |
 | 21/12/2026 20:16 | `feat`  | `crp`             | Validação sequencial de CRP e RG/CNH por duas IAs (Gemini + Claude) e conferência manual obrigatória no CFP antes da aprovação | Concluído |
@@ -69,6 +70,15 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-21 22:02 UTC-3] QA-14b: estorno automático recuperando `payment_intent` na Stripe e fail-closed em `missing`/`slot_taken` (`fix` · `stripe`)
+
+- **O quê:** Corrigida a brecha em que `checkout.session.completed` pago sem `payment_intent` podia responder `200` sem estornar quando o hold já havia sido apagado (`missing`) ou falhar sem consultar a Stripe em `slot_taken`.
+- **Quando:** 21/12/2026 às 22:02 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/app/api/stripe/webhook/route.ts` _(alterado)_ — adicionada consulta `stripe.checkout.sessions.retrieve(session.id)` quando `payment_intent` vem nulo em `missing` ou `slot_taken`, executando o estorno automático com `refund_application_fee: true`, `reverse_transfer: true` e `idempotencyKey` existente, removendo o hold/cancelando o lead em `slot_taken` após o estorno e respondendo `500` com `console.error` saneado (sem PII nem IDs) se a consulta falhar ou continuar sem `payment_intent`.
+  - `src/lib/__tests__/qa14b-webhook-missing-payment-intent.test.ts` _(criado)_ e `src/lib/__tests__/qa06-expired-hold.test.ts` _(alterado)_ — 10 novos testes cobrindo `missing` e `slot_taken` (recuperação + estorno único, retorno nulo → 500, falha → 500, retentativa após falha → estorno, e reenvio idempotente sem duplicar estorno) e atualização do teste de regressão QA-14b.
+- **Resultado:** `npm run typecheck` OK (0 erros) e `npm test` OK (`392/392` passando, 0 falhas).
 
 ### [2026-12-21 20:48 UTC-3] Flag `CRP_AI1_ENABLED` e conferência manual obrigatória dos documentos no servidor (`feat` · `crp`)
 

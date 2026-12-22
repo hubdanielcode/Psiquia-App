@@ -293,10 +293,15 @@ async function withStatefulEnv(
   const origApptDeleteMany = prisma.appointment.deleteMany;
   const origLeadDeleteMany = prisma.acquisitionLead.deleteMany;
   const stripe = getStripe();
+  const origCheckoutRetrieve = stripe.checkout.sessions.retrieve;
   const origRefundCreate = stripe.refunds.create;
   const origConsoleError = console.error;
 
   console.error = () => {};
+
+  (stripe.checkout.sessions as unknown as {
+    retrieve: (sessionId: string) => Promise<{ id: string; payment_intent: null }>;
+  }).retrieve = async (sessionId: string) => ({ id: sessionId, payment_intent: null });
 
   (stripe.refunds as unknown as { create: (p: Record<string, unknown>, o?: { idempotencyKey?: string }) => Promise<unknown> }).create =
     async (params, reqOptions) => {
@@ -549,6 +554,7 @@ async function withStatefulEnv(
     (prisma.appointment as unknown as Record<string, unknown>).update = origApptUpdate;
     (prisma.appointment as unknown as Record<string, unknown>).deleteMany = origApptDeleteMany;
     (prisma.acquisitionLead as unknown as Record<string, unknown>).deleteMany = origLeadDeleteMany;
+    stripe.checkout.sessions.retrieve = origCheckoutRetrieve;
     stripe.refunds.create = origRefundCreate;
     console.error = origConsoleError;
 
@@ -1189,7 +1195,7 @@ test("QA-06 (ajuste 1 - slot_taken com paymentIntentId nulo): nao pode apagar o 
   );
 });
 
-test("QA-06 (caracterizacao QA-14b): apos 1A preservar o hold, proxima reserva apaga hold vencido e reenvio sem paymentIntentId cai em missing e responde 200 sem estorno", async () => {
+test("QA-06 (regressao QA-14b): apos 1A preservar o hold, proxima reserva apaga hold vencido e reenvio sem paymentIntentId cai em missing e responde 500 fail-closed", async () => {
   const { createAppointmentAction } = await import("../../actions/appointments");
   const { POST } = await import("../../app/api/stripe/webhook/route");
 
@@ -1262,9 +1268,9 @@ test("QA-06 (caracterizacao QA-14b): apos 1A preservar o hold, proxima reserva a
       assert.equal(appointments.some((a) => a.id === EXPIRED_APPT_ID), false, "hold vencido foi removido pela proxima reserva");
       assert.equal(leads.find((l) => l.id === EXPIRED_LEAD_ID)?.status, "CANCELLED");
 
-      // 3. Reenvio da Stripe agora encontra hold ausente (missing) com paymentIntentId nulo -> 200 sem estorno (escopo QA-14b)
+      // 3. Reenvio da Stripe agora encontra hold ausente (missing) com paymentIntentId nulo e retrieve nulo -> 500 fail-closed (QA-14b)
       const retryRes = await POST(makeNoPiRequest());
-      assert.equal(retryRes.status, 200);
+      assert.equal(retryRes.status, 500);
       assert.equal(refundCalls.length, 0);
     },
   );

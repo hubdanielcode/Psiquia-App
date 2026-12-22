@@ -14,6 +14,20 @@ const CONFLICT_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function extractPaymentIntentId(
+  paymentIntent: string | Stripe.PaymentIntent | null | undefined,
+): string | null {
+  if (typeof paymentIntent === "string") {
+    const trimmed = paymentIntent.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (paymentIntent && typeof paymentIntent === "object" && typeof paymentIntent.id === "string") {
+    const trimmed = paymentIntent.id.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  return null;
+}
+
 function extractSubscriptionIdFromInvoice(invoice: Stripe.Invoice): string | null {
   const modernParent = invoice as Stripe.Invoice & {
     parent?: {
@@ -124,10 +138,7 @@ export async function POST(request: Request) {
           const appointmentId = session.metadata.appointmentId;
           const leadId = session.metadata.leadId;
           const professionalUserId = session.metadata.professionalUserId;
-          const paymentIntentId =
-            typeof session.payment_intent === "string"
-              ? session.payment_intent
-              : session.payment_intent?.id ?? null;
+          let paymentIntentId = extractPaymentIntentId(session.payment_intent);
 
           const txResult = await prisma.$transaction(async (tx) => {
             let lockUserId = professionalUserId;
@@ -252,33 +263,65 @@ export async function POST(request: Request) {
             return { status: "confirmed" as const, confirmed };
           });
 
-          if (txResult.status === "slot_taken_unrefundable") {
-            console.error("[stripeWebhook] Paid marketplace checkout conflicted with an occupied slot without a payment intent");
-            throw new Error("Marketplace checkout conflicted without a refundable payment intent.");
-          }
-
-          if (txResult.status === "missing" || txResult.status === "slot_taken") {
-            console.error("[stripeWebhook] Paid marketplace checkout arrived after hold deletion; issuing auto-refund");
-            if (paymentIntentId) {
+          if (
+            txResult.status === "missing" ||
+            txResult.status === "slot_taken" ||
+            txResult.status === "slot_taken_unrefundable"
+          ) {
+            if (!paymentIntentId) {
+              let retrievedSession: Stripe.Checkout.Session;
               try {
-                await stripe.refunds.create(
-                  {
-                    payment_intent: paymentIntentId,
-                    reason: "requested_by_customer",
-                    refund_application_fee: true,
-                    reverse_transfer: true,
-                  },
-                  { idempotencyKey: `psiquia-expired-refund-${session.id}` },
-                );
+                retrievedSession = await stripe.checkout.sessions.retrieve(session.id);
               } catch (err) {
-                const stripeCode =
-                  typeof err === "object" && err !== null && "code" in err
-                    ? (err as { code?: unknown }).code
-                    : undefined;
-                if (stripeCode !== "charge_already_refunded") {
-                  throw err;
-                }
+                console.error("[stripeWebhook] Failed to retrieve checkout session for auto-refund");
+                throw err;
               }
+              paymentIntentId = extractPaymentIntentId(retrievedSession.payment_intent);
+            }
+
+            if (!paymentIntentId) {
+              console.error("[stripeWebhook] Paid marketplace checkout cannot be auto-refunded without a payment intent");
+              throw new Error("Marketplace checkout cannot be auto-refunded without a payment intent.");
+            }
+
+            console.error("[stripeWebhook] Paid marketplace checkout arrived after hold deletion; issuing auto-refund");
+            try {
+              await stripe.refunds.create(
+                {
+                  payment_intent: paymentIntentId,
+                  reason: "requested_by_customer",
+                  refund_application_fee: true,
+                  reverse_transfer: true,
+                },
+                { idempotencyKey: `psiquia-expired-refund-${session.id}` },
+              );
+            } catch (err) {
+              const stripeCode =
+                typeof err === "object" && err !== null && "code" in err
+                  ? (err as { code?: unknown }).code
+                  : undefined;
+              if (stripeCode !== "charge_already_refunded") {
+                throw err;
+              }
+            }
+
+            if (txResult.status === "slot_taken_unrefundable") {
+              await prisma.$transaction(async (tx) => {
+                await tx.appointment.deleteMany({
+                  where: { id: appointmentId, confirmationStatus: "AWAITING_PAYMENT", isPaid: false },
+                });
+                if (leadId) {
+                  await tx.acquisitionLead.updateMany({
+                    where: { id: leadId, status: "PENDING_PAYMENT" },
+                    data: { status: "CANCELLED" },
+                  });
+                } else {
+                  await tx.acquisitionLead.updateMany({
+                    where: { appointmentId, status: "PENDING_PAYMENT" },
+                    data: { status: "CANCELLED" },
+                  });
+                }
+              });
             }
           } else if (txResult.status === "confirmed" && txResult.confirmed && professionalUserId) {
             await pushAppointmentToGoogleCalendar(professionalUserId, txResult.confirmed).catch((err) => {
