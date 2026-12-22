@@ -212,8 +212,84 @@ export async function createCheckoutSessionAction(input: {
         };
       }
 
-      // Prevent double-subscribing: active Stripe-managed subscribers switch plans via Stripe Customer Portal
+      // Active Stripe-managed subscribers: Pro → Ultra uses standalone fixed-price card Checkout;
+      // other actions open the Stripe Customer Portal.
       if (hasActiveCardSub && sub?.stripeCustomerId) {
+        const activeCardPlan: PlanTier = resolveActivePlan(sub);
+        if (activeCardPlan === "PRO" && tier === "ULTRA" && sub.stripeSubscriptionId) {
+          const effectiveInterval: BillingInterval = sub.interval === "yearly" ? "yearly" : "monthly";
+          const ultraPriceId = getStripePriceId(effectiveInterval, "ULTRA");
+          if (!ultraPriceId) {
+            const missingEnv = getStripePriceEnvName(effectiveInterval, "ULTRA");
+            return {
+              success: false,
+              message: `O plano Ultra ainda não tem um preço configurado no Stripe (${missingEnv}).`,
+            };
+          }
+
+          const upgradeAmountCents = getPixUpgradePriceCents(effectiveInterval);
+          const formattedRenewal = sub.currentPeriodEnd ? formatDateDDMMYY(sub.currentPeriodEnd) : null;
+          const upgradeDescription = formattedRenewal
+            ? `Diferença fixa para subir ao Ultra mantendo o vencimento em ${formattedRenewal}. A próxima renovação cobrará o Psiquia Ultra cheio.`
+            : "Diferença fixa para subir ao Ultra mantendo o vencimento atual. A próxima renovação cobrará o Psiquia Ultra cheio.";
+
+          const upgradeCheckout = await stripe.checkout.sessions.create({
+            mode: "payment",
+            currency: "brl",
+            customer: sub.stripeCustomerId,
+            locale: "pt-BR",
+            branding_settings: {
+              display_name: "Psiquia",
+            },
+            allowed_payment_method_types: ["card"],
+            client_reference_id: user.id,
+            line_items: [
+              {
+                quantity: 1,
+                price_data: {
+                  currency: "brl",
+                  unit_amount: upgradeAmountCents,
+                  product_data: {
+                    name: `Upgrade Psiquia Pro → Ultra (${effectiveInterval === "yearly" ? "Anual" : "Mensal"})`,
+                    description: upgradeDescription,
+                  },
+                },
+              },
+            ],
+            payment_intent_data: {
+              metadata: {
+                kind: "card_plan_upgrade",
+                userId: user.id,
+                subscriptionId: sub.stripeSubscriptionId,
+                tier: "ULTRA",
+                interval: effectiveInterval,
+              },
+            },
+            metadata: {
+              kind: "card_plan_upgrade",
+              userId: user.id,
+              subscriptionId: sub.stripeSubscriptionId,
+              tier: "ULTRA",
+              interval: effectiveInterval,
+            },
+            success_url: `${baseUrl}/painel?billing=success&session_id={CHECKOUT_SESSION_ID}`,
+            cancel_url: `${baseUrl}/planos?billing=canceled`,
+          });
+
+          if (!upgradeCheckout.url) {
+            return {
+              success: false,
+              message: "Não foi possível iniciar o pagamento do upgrade no Stripe. Tente novamente.",
+            };
+          }
+
+          return {
+            success: true,
+            message: "Redirecionando para o pagamento do upgrade no Stripe...",
+            data: { url: upgradeCheckout.url },
+          };
+        }
+
         const portal = await stripe.billingPortal.sessions.create({
           customer: sub.stripeCustomerId,
           return_url: `${baseUrl}/planos`,

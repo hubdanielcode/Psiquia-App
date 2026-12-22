@@ -360,11 +360,15 @@ model Subscription {
   plan                    String    @default("FREE")
   interval                String?
   status                  String    @default("INACTIVE")
-  currentPeriodEnd        DateTime? @db.Timestamptz(6)
-  cancelAtPeriodEnd       Boolean   @default(false)
-  expirationNoticeSentFor DateTime? @db.Timestamptz(6)
-  created_at              DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at              DateTime  @updatedAt @db.Timestamptz(6)
+  currentPeriodEnd             DateTime? @db.Timestamptz(6)
+  cancelAtPeriodEnd            Boolean   @default(false)
+  expirationNoticeSentFor      DateTime? @db.Timestamptz(6)
+  cardUpgradePaymentIntentId   String?   @unique
+  cardUpgradeAmountCents       Int?
+  cardUpgradePaidAt            DateTime? @db.Timestamptz(6)
+  cardUpgradeForSubscriptionId String?
+  created_at                   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                   DateTime  @updatedAt @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

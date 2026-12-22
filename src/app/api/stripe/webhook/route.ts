@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { getStripe, pruneOldProcessedStripeEvents, syncSubscriptionFromStripe } from "@/lib/stripe";
 import { fulfillPixPlanCheckoutSession, revokePixPlanPaymentByPaymentIntent } from "@/lib/pix-billing.server";
+import { fulfillCardUpgradeCheckoutSession } from "@/lib/card-upgrade.server";
 import { handleCardSubscriptionDisputeCreated } from "@/lib/plan-refunds.server";
 import { syncConnectAccountToDb } from "@/lib/stripe-connect.server";
 import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
@@ -141,6 +142,17 @@ export async function POST(request: Request) {
             break;
           }
           await fulfillPixPlanCheckoutSession(session, {
+            eventId: event.id,
+            eventType: event.type,
+          });
+        } else if (
+          session.mode === "payment" &&
+          session.metadata?.kind === "card_plan_upgrade"
+        ) {
+          if (!isConfirmedPayment) {
+            break;
+          }
+          await fulfillCardUpgradeCheckoutSession(session, {
             eventId: event.id,
             eventType: event.type,
           });

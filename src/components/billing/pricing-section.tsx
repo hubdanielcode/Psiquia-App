@@ -502,11 +502,13 @@ export function PricingSection({
                     <>
                       {isProCurrent && isPixActive && paymentMethod === "pix"
                         ? `Upgrade para Ultra via Pix (${pixUpgradeLabel})`
-                        : isProCurrent
-                          ? `Fazer upgrade para Ultra ${interval === "yearly" ? "Anual" : "Mensal"}`
-                          : paymentMethod === "pix"
-                            ? `Pagar Ultra ${interval === "yearly" ? "Anual" : "Mensal"} via Pix`
-                            : `Assinar Ultra ${interval === "yearly" ? "Anual" : "Mensal"}`}
+                        : isProCurrent && isCardActive && paymentMethod === "card"
+                          ? `Upgrade para Ultra (${pixUpgradeLabel})`
+                          : isProCurrent
+                            ? `Fazer upgrade para Ultra ${interval === "yearly" ? "Anual" : "Mensal"}`
+                            : paymentMethod === "pix"
+                              ? `Pagar Ultra ${interval === "yearly" ? "Anual" : "Mensal"} via Pix`
+                              : `Assinar Ultra ${interval === "yearly" ? "Anual" : "Mensal"}`}
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}

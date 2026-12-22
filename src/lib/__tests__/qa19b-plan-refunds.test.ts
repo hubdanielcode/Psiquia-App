@@ -544,12 +544,14 @@ test("QA-19b: CRP refund history flags repeated refund across accounts without a
     data: [
       {
         id: "in_upgrade_1",
+        billing_reason: "subscription_update",
         amount_paid: 3000,
         created: Math.floor(twoDaysAgo.getTime() / 1000),
         payments: { data: [{ payment: { payment_intent: "pi_card_upgrade_inv" } }] },
       },
       {
         id: "in_pro_1",
+        billing_reason: "subscription_create",
         amount_paid: 3990,
         created: Math.floor(twoDaysAgo.getTime() / 1000),
         payments: { data: [{ payment: { payment_intent: "pi_card_pro_inv" } }] },

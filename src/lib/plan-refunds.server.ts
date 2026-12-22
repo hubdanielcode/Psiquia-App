@@ -184,16 +184,24 @@ export async function getRefundEligibilityForUserId(
   const interval: BillingInterval = sub.interval === "yearly" ? "yearly" : "monthly";
   const activeTier: PaidPlanTier = resolveActivePlan(sub, now) === "ULTRA" ? "ULTRA" : "PRO";
   const createdWithin7Days = sub.created_at.getTime() >= cutoff.getTime();
-  const updatedWithin7Days = sub.updated_at.getTime() >= cutoff.getTime();
 
-  const canRequestUpgradeRefund =
-    activeTier === "ULTRA" && updatedWithin7Days && !hasPendingUpgradeRefund;
+  const hasPaidUpgradeWithin7Days = Boolean(
+    activeTier === "ULTRA" &&
+      sub.cardUpgradePaymentIntentId &&
+      sub.cardUpgradeForSubscriptionId === sub.stripeSubscriptionId &&
+      sub.cardUpgradePaidAt &&
+      sub.cardUpgradePaidAt.getTime() >= cutoff.getTime() &&
+      typeof sub.cardUpgradeAmountCents === "number" &&
+      sub.cardUpgradeAmountCents > 0,
+  );
+
+  const canRequestUpgradeRefund = hasPaidUpgradeWithin7Days && !hasPendingUpgradeRefund;
   const canRequestFullRefund = createdWithin7Days && !hasPendingFullRefund;
 
   return {
     canRequestUpgradeRefund,
     canRequestFullRefund,
-    upgradeAmountCents: canRequestUpgradeRefund ? getPixUpgradePriceCents(interval) : null,
+    upgradeAmountCents: canRequestUpgradeRefund ? sub.cardUpgradeAmountCents! : null,
     fullAmountCents: canRequestFullRefund ? BILLING_PLANS[activeTier][interval].amountCents : null,
     hasPendingUpgradeRefund,
     hasPendingFullRefund,
@@ -302,14 +310,24 @@ export async function createPlanRefundRequestForUser(
       const activeTier: PaidPlanTier = resolveActivePlan(sub, now) === "ULTRA" ? "ULTRA" : "PRO";
 
       if (scope === "UPGRADE_ONLY") {
-        if (activeTier !== "ULTRA" || sub.updated_at.getTime() < cutoff.getTime()) {
+        const hasEligibleCardUpgrade = Boolean(
+          activeTier === "ULTRA" &&
+            sub.cardUpgradePaymentIntentId &&
+            sub.cardUpgradeForSubscriptionId === sub.stripeSubscriptionId &&
+            sub.cardUpgradePaidAt &&
+            sub.cardUpgradePaidAt.getTime() >= cutoff.getTime() &&
+            typeof sub.cardUpgradeAmountCents === "number" &&
+            sub.cardUpgradeAmountCents > 0,
+        );
+        if (!hasEligibleCardUpgrade) {
           return {
             ok: false as const,
-            message: "Não há upgrade recente dentro do prazo de 7 dias elegível para reembolso.",
+            message: "Não há upgrade pago recente dentro do prazo de 7 dias elegível para reembolso.",
           };
         }
         item = "UPGRADE";
-        amountCents = getPixUpgradePriceCents(interval);
+        amountCents = sub.cardUpgradeAmountCents!;
+        stripeUpgradePaymentIntentId = sub.cardUpgradePaymentIntentId!;
       } else {
         if (sub.created_at.getTime() < cutoff.getTime()) {
           return {
@@ -319,6 +337,12 @@ export async function createPlanRefundRequestForUser(
         }
         item = activeTier;
         amountCents = BILLING_PLANS[activeTier][interval].amountCents;
+        if (
+          sub.cardUpgradePaymentIntentId &&
+          sub.cardUpgradeForSubscriptionId === sub.stripeSubscriptionId
+        ) {
+          stripeUpgradePaymentIntentId = sub.cardUpgradePaymentIntentId;
+        }
       }
     }
 
@@ -483,27 +507,39 @@ export async function approvePlanRefundRequest(
           },
         });
 
-        // Refund the most recent paid upgrade invoice within 7 days
-        const invoices = await stripe.invoices.list({
-          subscription: record.stripeSubscriptionId,
-          status: "paid",
-          limit: 10,
-          expand: ["data.payments"],
-        });
+        // Refund ONLY the paid upgrade payment — NEVER refund the main monthly/yearly subscription invoice
+        if (record.stripeUpgradePaymentIntentId) {
+          const refundId = await issueIdempotentStripeRefund(
+            stripe,
+            record.stripeUpgradePaymentIntentId,
+            `psiquia-admin-card-refund-upgrade-${record.id}`,
+          );
+          if (refundId) refundIds.push(refundId);
+        } else {
+          // Legacy fallback: strictly only invoices with billing_reason === "subscription_update"
+          const invoices = await stripe.invoices.list({
+            subscription: record.stripeSubscriptionId,
+            status: "paid",
+            limit: 10,
+            expand: ["data.payments"],
+          });
 
-        const recentPaid = (invoices.data ?? []).filter(
-          (inv) => inv.amount_paid > 0 && inv.created >= cutoffUnix,
-        );
-        const upgradeInvoice = recentPaid[0];
-        if (upgradeInvoice) {
-          const pi = extractInvoicePaymentIntentId(upgradeInvoice);
-          if (pi) {
-            const refundId = await issueIdempotentStripeRefund(
-              stripe,
-              pi,
-              `psiquia-admin-card-refund-upgrade-${record.id}`,
-            );
-            if (refundId) refundIds.push(refundId);
+          const upgradeInvoice = (invoices.data ?? []).find(
+            (inv) =>
+              inv.billing_reason === "subscription_update" &&
+              inv.amount_paid > 0 &&
+              inv.created >= cutoffUnix,
+          );
+          if (upgradeInvoice) {
+            const pi = extractInvoicePaymentIntentId(upgradeInvoice);
+            if (pi) {
+              const refundId = await issueIdempotentStripeRefund(
+                stripe,
+                pi,
+                `psiquia-admin-card-refund-upgrade-${record.id}`,
+              );
+              if (refundId) refundIds.push(refundId);
+            }
           }
         }
 
@@ -514,6 +550,10 @@ export async function approvePlanRefundRequest(
               plan: "PRO",
               stripePriceId: proPriceId,
               status: "ACTIVE",
+              cardUpgradePaymentIntentId: null,
+              cardUpgradeAmountCents: null,
+              cardUpgradePaidAt: null,
+              cardUpgradeForSubscriptionId: null,
             },
           });
         }
@@ -532,15 +572,26 @@ export async function approvePlanRefundRequest(
           (inv) => inv.amount_paid > 0 && inv.created >= cutoffUnix,
         );
 
+        const refundedPis = new Set<string>();
         for (const inv of periodInvoices) {
           const pi = extractInvoicePaymentIntentId(inv);
-          if (!pi) continue;
+          if (!pi || refundedPis.has(pi)) continue;
+          refundedPis.add(pi);
           const refundId = await issueIdempotentStripeRefund(
             stripe,
             pi,
             `psiquia-admin-card-refund-full-${record.id}-${inv.id}`,
           );
           if (refundId) refundIds.push(refundId);
+        }
+
+        if (record.stripeUpgradePaymentIntentId && !refundedPis.has(record.stripeUpgradePaymentIntentId)) {
+          const upgRefundId = await issueIdempotentStripeRefund(
+            stripe,
+            record.stripeUpgradePaymentIntentId,
+            `psiquia-admin-card-refund-full-upgrade-${record.id}`,
+          );
+          if (upgRefundId) refundIds.push(upgRefundId);
         }
 
         if (record.userId) {
@@ -550,6 +601,10 @@ export async function approvePlanRefundRequest(
               plan: "FREE",
               status: "CANCELED",
               cancelAtPeriodEnd: false,
+              cardUpgradePaymentIntentId: null,
+              cardUpgradeAmountCents: null,
+              cardUpgradePaidAt: null,
+              cardUpgradeForSubscriptionId: null,
             },
           });
         }
@@ -663,7 +718,11 @@ export async function handleCardSubscriptionDisputeCreated(
     return { status: "not_subscription" };
   }
 
-  // Official Stripe API >= 2025-03-31.basil path: list paid InvoicePayments for this PaymentIntent
+  // 1. Official Stripe API >= 2025-03-31.basil path: list paid InvoicePayments for this PaymentIntent
+  let disputedSubscriptionId: string | null = null;
+  let isUpgradeInvoice = false;
+  let disputedInvoice: Stripe.Invoice | null = null;
+
   const invoicePayments = await stripe.invoicePayments.list({
     payment: {
       type: "payment_intent",
@@ -675,26 +734,33 @@ export async function handleCardSubscriptionDisputeCreated(
   });
 
   const firstMatch = invoicePayments.data?.[0];
-  if (!firstMatch?.invoice) {
-    return { status: "not_subscription" };
+  if (firstMatch?.invoice) {
+    const rawInvoice =
+      typeof firstMatch.invoice === "string"
+        ? await stripe.invoices.retrieve(firstMatch.invoice)
+        : firstMatch.invoice;
+
+    if (!("deleted" in rawInvoice && rawInvoice.deleted)) {
+      disputedInvoice = rawInvoice as Stripe.Invoice;
+      disputedSubscriptionId = extractSubscriptionIdFromDisputeInvoice(disputedInvoice);
+      isUpgradeInvoice = disputedInvoice.billing_reason === "subscription_update";
+    }
+  } else if (stripe.paymentIntents?.retrieve) {
+    // 2. Standalone card_plan_upgrade PaymentIntent (no subscription invoice — carries metadata.kind === "card_plan_upgrade")
+    try {
+      const piObj = await stripe.paymentIntents.retrieve(paymentIntentId);
+      if (piObj?.metadata?.kind === "card_plan_upgrade" && piObj.metadata.subscriptionId?.trim()) {
+        disputedSubscriptionId = piObj.metadata.subscriptionId.trim();
+        isUpgradeInvoice = true;
+      }
+    } catch {
+      // Non-subscription PaymentIntent or unavailable in mock -> ignore
+    }
   }
 
-  const rawInvoice =
-    typeof firstMatch.invoice === "string"
-      ? await stripe.invoices.retrieve(firstMatch.invoice)
-      : firstMatch.invoice;
-
-  if ("deleted" in rawInvoice && rawInvoice.deleted) {
-    return { status: "not_subscription" };
-  }
-  const invoice = rawInvoice as Stripe.Invoice;
-
-  const disputedSubscriptionId = extractSubscriptionIdFromDisputeInvoice(invoice);
   if (!disputedSubscriptionId) {
     return { status: "not_subscription" };
   }
-
-  const isUpgradeInvoice = invoice.billing_reason === "subscription_update";
 
   const matchedLocalSub = await prisma.subscription.findFirst({
     where: { stripeSubscriptionId: disputedSubscriptionId },
@@ -806,6 +872,10 @@ export async function handleCardSubscriptionDisputeCreated(
           plan: "PRO",
           status: "ACTIVE",
           ...(proPriceId ? { stripePriceId: proPriceId } : {}),
+          cardUpgradePaymentIntentId: null,
+          cardUpgradeAmountCents: null,
+          cardUpgradePaidAt: null,
+          cardUpgradeForSubscriptionId: null,
         },
       });
 
@@ -818,12 +888,22 @@ export async function handleCardSubscriptionDisputeCreated(
 
     // Main subscription invoice disputed (Pro or Ultra)
     const item: RefundItem = currentSub.plan?.toUpperCase() === "ULTRA" ? "ULTRA" : "PRO";
+    const standaloneUpgradePi =
+      currentSub.cardUpgradePaymentIntentId &&
+      currentSub.cardUpgradeForSubscriptionId === disputedSubscriptionId
+        ? currentSub.cardUpgradePaymentIntentId
+        : null;
+
     await tx.subscription.update({
       where: { userId: matchedLocalSub.userId },
       data: {
         plan: "FREE",
         status: "CANCELED",
         cancelAtPeriodEnd: false,
+        cardUpgradePaymentIntentId: null,
+        cardUpgradeAmountCents: null,
+        cardUpgradePaidAt: null,
+        cardUpgradeForSubscriptionId: null,
       },
     });
 
@@ -873,6 +953,7 @@ export async function handleCardSubscriptionDisputeCreated(
       status: "disputed_and_canceled" as const,
       subscriptionId: disputedSubscriptionId,
       wasUltra: currentSub.plan?.toUpperCase() === "ULTRA",
+      standaloneUpgradePi,
     };
   });
 
@@ -916,65 +997,70 @@ export async function handleCardSubscriptionDisputeCreated(
     }
   }
 
-  // If the subscription had a paid upgrade invoice in the same period that is NOT disputed, auto-refund ONLY the upgrade
+  // If the subscription had a paid upgrade (standalone Checkout PI or legacy subscription_update invoice)
+  // that is NOT disputed, auto-refund ONLY the upgrade
   let cascadedUpgradeRefundId: string | null = null;
   if (txResult.wasUltra) {
-    const invoices = await stripe.invoices.list({
-      subscription: disputedSubscriptionId,
-      status: "paid",
-      limit: 10,
-      expand: ["data.payments"],
-    });
+    let upgradePi: string | null = txResult.standaloneUpgradePi ?? null;
 
-    const disputedInvoiceCreated = typeof invoice.created === "number" ? invoice.created : 0;
-    const upgradeInvoice = (invoices.data ?? []).find(
-      (inv) =>
-        inv.id !== invoice.id &&
-        inv.billing_reason === "subscription_update" &&
-        inv.amount_paid > 0 &&
-        inv.created >= disputedInvoiceCreated,
-    );
+    if (!upgradePi) {
+      const invoices = await stripe.invoices.list({
+        subscription: disputedSubscriptionId,
+        status: "paid",
+        limit: 10,
+        expand: ["data.payments"],
+      });
 
-    if (upgradeInvoice) {
-      const upgradePi = extractInvoicePaymentIntentId(upgradeInvoice);
-      if (upgradePi && upgradePi !== paymentIntentId) {
-        // 1. Check local DB (in case upgrade dispute arrived first)
-        const alreadyDisputedLocally = await prisma.planRefundRecord.findFirst({
-          where: {
-            stripePaymentIntentId: upgradePi,
-            status: { in: ["DISPUTED", "COMPLETED", "APPROVED"] },
-          },
-          select: { id: true },
+      const disputedInvoiceCreated = typeof disputedInvoice?.created === "number" ? disputedInvoice.created : 0;
+      const upgradeInvoice = (invoices.data ?? []).find(
+        (inv) =>
+          inv.id !== disputedInvoice?.id &&
+          inv.billing_reason === "subscription_update" &&
+          inv.amount_paid > 0 &&
+          inv.created >= disputedInvoiceCreated,
+      );
+      if (upgradeInvoice) {
+        upgradePi = extractInvoicePaymentIntentId(upgradeInvoice);
+      }
+    }
+
+    if (upgradePi && upgradePi !== paymentIntentId) {
+      // 1. Check local DB (in case upgrade dispute arrived first)
+      const alreadyDisputedLocally = await prisma.planRefundRecord.findFirst({
+        where: {
+          stripePaymentIntentId: upgradePi,
+          status: { in: ["DISPUTED", "COMPLETED", "APPROVED"] },
+        },
+        select: { id: true },
+      });
+
+      if (!alreadyDisputedLocally) {
+        // 2. Check Stripe disputes for this upgrade PaymentIntent
+        const existingStripeDisputes = await stripe.disputes.list({
+          payment_intent: upgradePi,
+          limit: 1,
         });
+        const hasStripeDispute = (existingStripeDisputes.data?.length ?? 0) > 0;
 
-        if (!alreadyDisputedLocally) {
-          // 2. Check Stripe disputes for this upgrade PaymentIntent
-          const existingStripeDisputes = await stripe.disputes.list({
-            payment_intent: upgradePi,
-            limit: 1,
-          });
-          const hasStripeDispute = (existingStripeDisputes.data?.length ?? 0) > 0;
-
-          if (!hasStripeDispute) {
-            try {
-              const refund = await stripe.refunds.create(
-                {
-                  payment_intent: upgradePi,
-                  reason: "requested_by_customer",
-                },
-                {
-                  idempotencyKey: `psiquia-card-dispute-cascade-upgrade-${disputedSubscriptionId}-${upgradePi}`,
-                },
-              );
-              cascadedUpgradeRefundId = refund.id;
-            } catch (err) {
-              const stripeCode =
-                typeof err === "object" && err !== null && "code" in err
-                  ? (err as { code?: unknown }).code
-                  : undefined;
-              if (stripeCode !== "charge_already_refunded" && stripeCode !== "charge_disputed") {
-                throw err;
-              }
+        if (!hasStripeDispute) {
+          try {
+            const refund = await stripe.refunds.create(
+              {
+                payment_intent: upgradePi,
+                reason: "requested_by_customer",
+              },
+              {
+                idempotencyKey: `psiquia-card-dispute-cascade-upgrade-${disputedSubscriptionId}-${upgradePi}`,
+              },
+            );
+            cascadedUpgradeRefundId = refund.id;
+          } catch (err) {
+            const stripeCode =
+              typeof err === "object" && err !== null && "code" in err
+                ? (err as { code?: unknown }).code
+                : undefined;
+            if (stripeCode !== "charge_already_refunded" && stripeCode !== "charge_disputed") {
+              throw err;
             }
           }
         }

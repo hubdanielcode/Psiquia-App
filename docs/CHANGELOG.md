@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo            | Resumo                                                                                                                                                       | Status    |
 | :--------------- | :------ | :---------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 22/12/2026 15:52 | `feat`  | `billing`         | QA-20: upgrade Pro → Ultra no cartão via Checkout avulso fixo (R$ 30/R$ 288) com troca sem pro rata no webhook, auto-estorno e reembolso/disputa restritos ao upgrade | Concluído |
 | 22/12/2026 03:52 | `fix`   | `billing`         | Envia `branding_settings: { display_name: "Psiquia" }` em todas as criações de Stripe Checkout Session (cartão, Pix avulso, upgrade e consulta)              | Concluído |
 | 22/12/2026 02:57 | `fix`   | `billing`         | QA-19c: tratamento de contestação (`charge.dispute.created`) de assinatura no cartão (Pro, upgrade, cascata segura e histórico por CRP)                      | Concluído |
 | 22/12/2026 02:34 | `feat`  | `billing`         | QA-19: pagamentos apenas por cartão e Pix (sem boleto), planos avulsos via Pix, avisos de vencimento e reembolso de 7 dias com aprovação no Admin            | Concluído |
@@ -72,6 +73,20 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-22 15:52 UTC-3] QA-20: upgrade Pro → Ultra no cartão via Checkout avulso com diferença fixa (`feat` · `billing`)
+
+- **O quê:** Implementado o upgrade Pro → Ultra no cartão pelo próprio app via Stripe Checkout avulso (`mode: "payment"`, `allowed_payment_method_types: ["card"]`, `branding_settings: { display_name: "Psiquia" }`) cobrando a diferença fixa (`R$ 30,00` mensal / `R$ 288,00` anual), com troca da assinatura para Ultra sem pro rata e sem mudar o vencimento somente após confirmação do pagamento, auto-estorno em clique duplicado ou falha permanente na troca, e reembolso/contestação usando exclusivamente o pagamento real do upgrade.
+- **Quando:** 22/12/2026 às 15:52 (UTC-3) · branch `develop`.
+- **Como:**
+  - `prisma/schema.prisma` _(alterado)_ — adicionadas 4 colunas opcionais em `Subscription` (`cardUpgradePaymentIntentId` único, `cardUpgradeAmountCents`, `cardUpgradePaidAt`, `cardUpgradeForSubscriptionId`).
+  - `src/lib/card-upgrade.server.ts` _(criado)_ — `fulfillCardUpgradeCheckoutSession` com lock transacional, idempotência por `processedStripeEvent` e `PaymentIntent`, troca na Stripe com `proration_behavior: "none"` e `billing_cycle_anchor: { type: "unchanged" }`, e estorno automático idempotente em duplicidade ou falha permanente (4xx/assinatura inativa/preço ausente).
+  - `src/actions/billing.ts` e `src/components/billing/pricing-section.tsx` _(alterados)_ — criação da Checkout Session `kind: "card_plan_upgrade"` (cartão, valor fixo, `display_name: "Psiquia"`) para assinantes Pro no cartão e rótulo do botão exibindo o valor fixo.
+  - `src/app/api/stripe/webhook/route.ts` _(alterado)_ — roteamento de `checkout.session.completed` (`kind === "card_plan_upgrade"`, somente `payment_status === "paid"`) para `fulfillCardUpgradeCheckoutSession`.
+  - `src/lib/plan-refunds.server.ts` _(alterado)_ — elegibilidade, solicitação e aprovação de `UPGRADE_ONLY` no cartão exigem upgrade pago dentro de 7 dias com valor real pago (ocultando o botão em Ultra direto e nunca estornando a mensalidade no lugar); `FULL` estorna também o `PaymentIntent` do upgrade; `handleCardSubscriptionDisputeCreated` trata disputas do upgrade avulso e da assinatura principal em qualquer ordem sem estornar valor em disputa.
+  - `src/lib/__tests__/qa20-card-upgrade-checkout.test.ts` _(criado)_ e `src/lib/__tests__/qa19b-plan-refunds.test.ts` _(alterado)_ — 5 novos testes cobrindo checkout, troca sem pro rata, clique duplicado, falha permanente com auto-estorno, Ultra direto sem botão de upgrade e disputas em qualquer ordem.
+- **Resultado:** `npm run typecheck` OK (0 erros) e `npm test` OK (`412/412` passando, 0 falhas).
+- **Retomada:** Aplicar o SQL aditivo em `public.subscriptions` no Supabase (`Psiquia-Dev`), desligar *Customers can switch plans* no Portal da Stripe e validar no Preview após aprovação.
 
 ### [2026-12-22 03:52 UTC-3] Exibir `Psiquia` no topo de todas as Stripe Checkout Sessions (`fix` · `billing`)
 
