@@ -27,7 +27,7 @@ export default function TermsOfUsePage() {
       currentPath="/termos"
       badgeLabel="Termos de Uso"
       title="Termos de Uso do Psiquia"
-      subtitle="Estes Termos regem o acesso e o uso da plataforma Psiquia, incluindo a conta gratuita, a assinatura recorrente Psiquia Pro, a renovação automática e as regras de cancelamento."
+      subtitle="Estes Termos regem o acesso e o uso da plataforma Psiquia, incluindo a conta gratuita, os planos pagos Psiquia Pro e Psiquia Ultra (por assinatura no cartão ou pagamento avulso via Pix) e as regras de cancelamento."
       toc={TOC}
     >
       <LegalSection
@@ -100,10 +100,10 @@ export default function TermsOfUsePage() {
       <LegalSection
         id="assinatura"
         number="03"
-        title="Planos e Assinatura (Psiquia Pro)"
+        title="Planos e Formas de Pagamento (Psiquia Pro e Ultra)"
       >
         <p>
-          O Psiquia adota o modelo <em>freemium</em>, oferecendo duas modalidades de uso:
+          O Psiquia adota o modelo <em>freemium</em>, oferecendo os planos Gratuito, Psiquia Pro e Psiquia Ultra:
         </p>
 
         <div className="overflow-x-auto rounded-xl border border-[#E5E5E5]">
@@ -112,7 +112,7 @@ export default function TermsOfUsePage() {
               <tr>
                 <th className="px-4 py-3 font-extrabold">Plano</th>
                 <th className="px-4 py-3 font-extrabold">Valor</th>
-                <th className="px-4 py-3 font-extrabold">Ciclo</th>
+                <th className="px-4 py-3 font-extrabold">Modalidade</th>
                 <th className="px-4 py-3 font-extrabold">Recursos incluídos</th>
               </tr>
             </thead>
@@ -124,25 +124,23 @@ export default function TermsOfUsePage() {
                 <td className="px-4 py-3">Até {FREE_APPOINTMENT_LIMIT} agendamentos, grade semanal e tabela, controle manual de pagamento.</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-bold text-[#005EFF]">{BILLING_PLANS.PRO.name} (Mensal)</td>
+                <td className="px-4 py-3 font-bold text-[#005EFF]">{BILLING_PLANS.PRO.name} (Mensal / Anual)</td>
                 <td className="px-4 py-3 tabular-nums font-semibold">
-                  {BILLING_PLANS.PRO.monthly.priceLabel}
-                  {BILLING_PLANS.PRO.monthly.periodLabel}
+                  {BILLING_PLANS.PRO.monthly.priceLabel}/mês ou {BILLING_PLANS.PRO.yearly.priceLabel}/ano
                 </td>
-                <td className="px-4 py-3">Mensal (renovação automática)</td>
+                <td className="px-4 py-3">Cartão (recorrente) ou Pix (avulso, sem renovação)</td>
                 <td className="px-4 py-3">
-                  Agendamentos ilimitados, Assistente Virtual com Copiloto IA (Google Gemini), resumo financeiro e cobranças em 1 clique.
+                  Agendamentos ilimitados, prontuário criptografado, documentos em PDF, recibos, link público e Vitrine (comissão de 20% na 1ª sessão).
                 </td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-bold text-[#005EFF]">{BILLING_PLANS.PRO.name} (Anual)</td>
+                <td className="px-4 py-3 font-bold text-[#005EFF]">{BILLING_PLANS.ULTRA.name} (Mensal / Anual)</td>
                 <td className="px-4 py-3 tabular-nums font-semibold">
-                  {BILLING_PLANS.PRO.yearly.priceLabel}
-                  {BILLING_PLANS.PRO.yearly.periodLabel}
+                  {BILLING_PLANS.ULTRA.monthly.priceLabel}/mês ou {BILLING_PLANS.ULTRA.yearly.priceLabel}/ano
                 </td>
-                <td className="px-4 py-3">Anual (renovação automática)</td>
+                <td className="px-4 py-3">Cartão (recorrente) ou Pix (avulso, sem renovação)</td>
                 <td className="px-4 py-3">
-                  Todos os recursos do Psiquia Pro com economia equivalente a 1 mês grátis ({BILLING_PLANS.PRO.yearly.monthlyEquivalentLabel}).
+                  Tudo do Pro + Copiloto IA (Google Gemini), WhatsApp automático, Google Calendar/Meet e comissão reduzida de 15% na Vitrine.
                 </td>
               </tr>
             </tbody>
@@ -150,8 +148,8 @@ export default function TermsOfUsePage() {
         </div>
 
         <p>
-          Todos os pagamentos são processados exclusivamente pelo <strong>Stripe</strong>. O Psiquia não armazena o número completo do seu cartão de
-          crédito ou código de segurança (CVV).
+          Todos os pagamentos são processados exclusivamente pelo <strong>Stripe</strong>. Aceitamos <strong>cartão</strong> e <strong>Pix</strong>;{" "}
+          <strong>não aceitamos boleto bancário</strong>. O Psiquia não armazena o número completo do seu cartão de crédito ou código de segurança (CVV).
         </p>
         <p>
           <strong>Vitrine de Psicólogos e Comissão de Intermediação:</strong> profissionais elegíveis podem optar por listar seu perfil na Vitrine de
@@ -169,22 +167,30 @@ export default function TermsOfUsePage() {
       <LegalSection
         id="renovacao"
         number="04"
-        title="Renovação Automática, Falhas de Pagamento e Reajustes"
+        title="Renovação Automática (Cartão), Pagamento Avulso (Pix) e Reajustes"
       >
         <p>
-          <strong>Renovação automática:</strong> ao contratar o plano <strong>Psiquia Pro</strong> (Mensal ou Anual), sua assinatura será{" "}
-          <strong>renovada automaticamente</strong> ao término de cada ciclo de cobrança, pelo mesmo período e valor vigente, utilizando o método de
-          pagamento cadastrado no Stripe, salvo se você cancelar antes da data de renovação.
+          <strong>Assinatura no cartão (renovação automática):</strong> ao contratar o plano <strong>Psiquia Pro</strong> ou{" "}
+          <strong>Psiquia Ultra</strong> (Mensal ou Anual) por cartão, sua assinatura será <strong>renovada automaticamente</strong> ao término de cada
+          ciclo de cobrança, pelo mesmo período e valor vigente, salvo se você cancelar antes da data de renovação pelo Portal do Cliente Stripe.
         </p>
         <p>
-          A data da próxima renovação fica sempre visível na página{" "}
+          <strong>Pagamento avulso via Pix (sem renovação automática):</strong> pagamentos via Pix concedem acesso ao plano escolhido por{" "}
+          <strong>1 mês</strong> ou <strong>1 ano de calendário</strong> (no horário de Brasília), sem renovação automática e sem renovação
+          antecipada do mesmo plano. Ao vencer, a conta retorna automaticamente ao Plano Gratuito até que você realize um novo pagamento. Enquanto um
+          plano Pro pago via Pix estiver ativo, é possível fazer upgrade para o Ultra mediante pagamento da diferença fixa (R$ 30,00 no mensal ou R$
+          288,00 no anual), mantendo a mesma data de vencimento. Pagamentos em duplicidade (cartão ativo + Pix ou segundo Pix do mesmo período) são
+          estornados automaticamente.
+        </p>
+        <p>
+          A data de vencimento ou da próxima renovação fica sempre visível na página{" "}
           <Link
             href="/planos"
             className="font-semibold text-[#005EFF] hover:underline"
           >
             Plano e Cobrança
           </Link>{" "}
-          e no Portal do Cliente Stripe.
+          (e, para assinaturas no cartão, também no Portal do Cliente Stripe).
         </p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
@@ -206,7 +212,7 @@ export default function TermsOfUsePage() {
         title="Cancelamento e Direito de Arrependimento"
       >
         <p>
-          Você pode cancelar sua assinatura <strong>Psiquia Pro</strong> a qualquer momento, sem multa e sem fidelidade, diretamente pelo{" "}
+          Para assinaturas no <strong>cartão</strong>, você pode cancelar a qualquer momento, sem multa e sem fidelidade, diretamente pelo{" "}
           <strong>Portal do Cliente Stripe</strong> acessível em{" "}
           <Link
             href="/planos"
@@ -214,12 +220,15 @@ export default function TermsOfUsePage() {
           >
             Plano e Cobrança
           </Link>
-          .
+          . Para períodos pagos via <strong>Pix</strong>, não existe renovação automática a cancelar — basta não realizar novo pagamento após o
+          vencimento.
         </p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            <strong>Efeito do cancelamento:</strong> ao cancelar fora do prazo de arrependimento, a renovação automática é interrompida imediatamente
-            e você mantém acesso completo ao Psiquia Pro até o último dia do ciclo já pago.
+            <strong>Efeito do cancelamento e estorno/disputa:</strong> ao cancelar a assinatura no cartão fora do prazo de arrependimento, a renovação
+            automática é interrompida imediatamente e você mantém acesso até o último dia do ciclo já pago. Em caso de estorno ou disputa (chargeback
+            no cartão ou MED no Pix), o período pago correspondente é removido imediatamente (no caso de estorno ou disputa apenas do upgrade Pro →
+            Ultra via Pix, a conta retorna ao plano Pro preservando o vencimento já pago).
           </li>
           <li>
             <strong>Retorno ao plano Gratuito:</strong> após o fim do ciclo pago, seus agendamentos já salvos permanecem intactos e acessíveis para
@@ -227,9 +236,17 @@ export default function TermsOfUsePage() {
             Gratuito.
           </li>
           <li>
-            <strong>Direito de arrependimento (CDC — {CDC_WITHDRAWAL_DAYS} dias):</strong> na primeira contratação online de qualquer plano pago, você
-            tem o direito legal de desistir em até <strong>{CDC_WITHDRAWAL_DAYS} dias corridos</strong> com reembolso integral (100%), nos termos do
-            Art. 49 do Código de Defesa do Consumidor. Consulte todos os detalhes na nossa{" "}
+            <strong>Direito de arrependimento (CDC — {CDC_WITHDRAWAL_DAYS} dias):</strong> na contratação online de planos pagos ou upgrades, você
+            pode exercer o direito de arrependimento em até <strong>{CDC_WITHDRAWAL_DAYS} dias corridos</strong> com reembolso integral (100%), nos
+            termos do Art. 49 do Código de Defesa do Consumidor — escolhendo entre reembolso apenas do upgrade (voltando ao Pro) ou reembolso total
+            (devolvendo todos os pagamentos do período e voltando ao Gratuito), sem reembolso parcial. O pedido pode ser feito diretamente em{" "}
+            <Link
+              href="/planos"
+              className="font-semibold text-[#005EFF] hover:underline"
+            >
+              Plano e Cobrança
+            </Link>{" "}
+            ou por e-mail ao suporte. Consulte todos os detalhes na nossa{" "}
             <Link
               href="/reembolso"
               className="font-semibold text-[#005EFF] hover:underline"

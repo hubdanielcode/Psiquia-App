@@ -445,3 +445,142 @@ export async function sendEmailVerificationEmail(
     };
   }
 }
+
+export interface PixExpirationEmailPayload {
+  to: string;
+  recipientName?: string | null;
+  planLabel: string;
+  expirationDateFormatted: string;
+  billingUrl: string;
+}
+
+/**
+ * Builds the PT-BR HTML and plain-text email warning a professional 5 days before
+ * their prepaid Pix plan expires (no automatic renewal).
+ */
+export function buildPixExpirationEmailContent(input: PixExpirationEmailPayload): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const firstName = input.recipientName?.trim().split(/\s+/)[0] || "Profissional";
+  const subject = `Seu ${input.planLabel} vence em ${input.expirationDateFormatted} — Psiquia`;
+
+  const text = [
+    `Olá, ${firstName}!`,
+    "",
+    `Seu plano ${input.planLabel} pago via Pix vence em ${input.expirationDateFormatted} (horário de Brasília).`,
+    "Como pagamentos via Pix não possuem renovação automática, será preciso pagar novamente após o vencimento para continuar com os recursos pagos.",
+    "Após o vencimento, sua conta retorna automaticamente ao Plano Gratuito sem perda dos seus dados.",
+    "",
+    `Acesse sua página de planos: ${input.billingUrl}`,
+    "",
+    "— Equipe Psiquia",
+  ].join("\n");
+
+  const safeName = firstName.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const safePlan = input.planLabel.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const safeDate = input.expirationDateFormatted.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const safeUrl = input.billingUrl.replace(/"/g, "&quot;");
+
+  const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+  <body style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; background:#F5F8FD; color:#0F1D3A; padding:32px 16px;">
+    <div style="max-width:520px; margin:0 auto; background:#FFFFFF; border:1px solid #DFE6F2; border-radius:16px; padding:28px;">
+      <p style="font-size:13px; font-weight:700; color:#005EFF; margin:0 0 12px;">Psiquia</p>
+      <h1 style="font-size:20px; margin:0 0 12px; color:#0F1D3A;">Seu ${safePlan} vence em ${safeDate}</h1>
+      <p style="font-size:14px; line-height:1.6; color:#51607A; margin:0 0 16px;">
+        Olá, ${safeName}! Seu período pago via Pix do <strong>${safePlan}</strong> vence em <strong>${safeDate}</strong> (horário de Brasília).
+      </p>
+      <p style="font-size:14px; line-height:1.6; color:#51607A; margin:0 0 20px;">
+        Pagamentos via Pix <strong>não têm renovação automática</strong>: será preciso fazer um novo pagamento após o vencimento para continuar com os recursos do plano. Seus dados continuam salvos com segurança caso a conta retorne ao Plano Gratuito.
+      </p>
+      <p style="margin:0 0 24px;">
+        <a href="${safeUrl}" style="display:inline-block; background:#005EFF; color:#FFFFFF; text-decoration:none; font-weight:600; font-size:14px; padding:12px 22px; border-radius:10px;">
+          Ver meu plano no Psiquia
+        </a>
+      </p>
+      <p style="font-size:12px; line-height:1.5; color:#51607A; margin:0;">
+        Dúvidas? Responda ou escreva para nossa equipe de suporte.
+      </p>
+    </div>
+  </body>
+</html>`;
+
+  return { subject, html, text };
+}
+
+/**
+ * Dispatches the 5-day pre-expiration notice for prepaid Pix plans via Resend REST API.
+ */
+export async function sendPixExpirationEmail(
+  input: PixExpirationEmailPayload,
+  options?: {
+    apiKey?: string;
+    from?: string;
+    nodeEnv?: string;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<SendEmailResult> {
+  const apiKey = options?.apiKey ?? process.env.RESEND_API_KEY?.trim();
+  const from = options?.from ?? process.env.EMAIL_FROM?.trim() ?? "Psiquia <onboarding@resend.dev>";
+  const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV ?? "development";
+  const fetchFn = options?.fetchImpl ?? fetch;
+
+  const content = buildPixExpirationEmailContent(input);
+
+  if (!apiKey) {
+    if (nodeEnv !== "production") {
+      return {
+        sent: true,
+        provider: "dev-console",
+        messageId: "dev-console-pix-expiration",
+      };
+    }
+    return {
+      sent: false,
+      provider: "unconfigured",
+      errorCode: "EMAIL_NOT_CONFIGURED",
+    };
+  }
+
+  try {
+    const res = await fetchFn("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [input.to],
+        subject: content.subject,
+        html: content.html,
+        text: content.text,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    const json = (await res.json().catch(() => null)) as { id?: string } | null;
+
+    if (!res.ok) {
+      return {
+        sent: false,
+        provider: "resend",
+        errorCode: classifyEmailError(res.status),
+      };
+    }
+
+    return {
+      sent: true,
+      provider: "resend",
+      messageId: json?.id,
+    };
+  } catch (error) {
+    return {
+      sent: false,
+      provider: "resend",
+      errorCode: classifyEmailError(null, error),
+    };
+  }
+}

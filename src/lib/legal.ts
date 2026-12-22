@@ -46,7 +46,7 @@ export const LEGAL_NAV_ITEMS: readonly LegalNavItem[] = [
     href: "/termos",
     label: "Termos de Uso",
     shortLabel: "Termos de Uso",
-    description: "Regras de uso, planos, renovação automática e cancelamento.",
+    description: "Regras de uso, planos, pagamentos por cartão ou Pix e cancelamento.",
   },
   {
     href: "/privacidade",
@@ -64,7 +64,7 @@ export const LEGAL_NAV_ITEMS: readonly LegalNavItem[] = [
     href: "/reembolso",
     label: "Reembolso e Cancelamento",
     shortLabel: "Reembolso (CDC)",
-    description: "Direito de arrependimento de 7 dias (CDC) e gestão de assinatura.",
+    description: "Direito de arrependimento de 7 dias (CDC), estorno e gestão de planos.",
   },
 ] as const;
 
@@ -79,9 +79,9 @@ export const LEGAL_SUBPROCESSORS: readonly SubprocessorItem[] = [
   },
   {
     name: "Stripe, Inc. / Stripe Brasil Soluções de Pagamento Ltda.",
-    role: "Processamento de pagamentos, assinaturas recorrentes e Portal do Cliente",
+    role: "Processamento de pagamentos (cartão e Pix), assinaturas recorrentes e Portal do Cliente",
     dataProcessed:
-      "Nome, e-mail, identificadores de cliente/assinatura, faturas e dados de cobrança inseridos diretamente no checkout seguro do Stripe.",
+      "Nome, e-mail, identificadores de cliente/assinatura/pagamento, faturas e dados de cobrança inseridos diretamente no checkout seguro do Stripe.",
     location: "Brasil e Estados Unidos",
     privacyUrl: "https://stripe.com/br/privacy",
   },

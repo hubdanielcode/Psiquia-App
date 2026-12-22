@@ -32,6 +32,8 @@ model User {
   blockedSlots      BlockedSlot[]
   scheduleConfig    ClinicScheduleConfig?
   subscription      Subscription?
+  pixPlanPayments   PixPlanPayment[]
+  planRefundRecords PlanRefundRecord[]
   whatsappLogs      WhatsAppReminderLog[]
   googleCalendar    GoogleCalendarIntegration?
   acquisitionLeads  AcquisitionLead[]
@@ -349,23 +351,83 @@ model AppointmentSeries {
 }
 
 model Subscription {
-  id                   String    @id @default(uuid()) @db.Uuid
-  userId               String    @unique @db.Uuid
-  stripeCustomerId     String    @unique
-  stripeSubscriptionId String?   @unique
-  stripePriceId        String?
-  plan                 String    @default("FREE")
-  interval             String?
-  status               String    @default("INACTIVE")
-  currentPeriodEnd     DateTime? @db.Timestamptz(6)
-  cancelAtPeriodEnd    Boolean   @default(false)
-  created_at           DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at           DateTime  @updatedAt @db.Timestamptz(6)
+  id                      String    @id @default(uuid()) @db.Uuid
+  userId                  String    @unique @db.Uuid
+  stripeCustomerId        String    @unique
+  stripeSubscriptionId    String?   @unique
+  stripePriceId           String?
+  billingSource           String    @default("STRIPE_SUBSCRIPTION")
+  plan                    String    @default("FREE")
+  interval                String?
+  status                  String    @default("INACTIVE")
+  currentPeriodEnd        DateTime? @db.Timestamptz(6)
+  cancelAtPeriodEnd       Boolean   @default(false)
+  expirationNoticeSentFor DateTime? @db.Timestamptz(6)
+  created_at              DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime  @updatedAt @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([status])
   @@map("subscriptions")
+}
+
+model PixPlanPayment {
+  id                      String    @id @default(uuid()) @db.Uuid
+  userId                  String    @db.Uuid
+  stripeCheckoutSessionId String    @unique
+  stripePaymentIntentId   String?   @unique
+  kind                    String    @default("NEW_PERIOD")
+  tier                    String
+  interval                String
+  amountCents             Int
+  previousTier            String?
+  grantedFrom             DateTime  @db.Timestamptz(6)
+  grantedUntil            DateTime  @db.Timestamptz(6)
+  status                  String    @default("PAID")
+  revokedAt               DateTime? @db.Timestamptz(6)
+  created_at              DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime  @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, created_at])
+  @@index([status])
+  @@map("pix_plan_payments")
+}
+
+model PlanRefundRecord {
+  id                           String    @id @default(uuid()) @db.Uuid
+  userId                       String?   @db.Uuid
+  userEmailSnapshot            String?
+  userNameSnapshot             String?
+  crpRegion                    String?
+  crpNumber                    String?
+  crpNormalized                String?
+  item                         String
+  scope                        String
+  paymentMethod                String
+  interval                     String?
+  amountCents                  Int
+  status                       String    @default("PENDING")
+  isRepeatedRefund             Boolean   @default(false)
+  stripePaymentIntentId        String?
+  stripeUpgradePaymentIntentId String?
+  stripeSubscriptionId         String?
+  stripeRefundIds              String[]  @default([])
+  requestedAt                  DateTime  @default(now()) @db.Timestamptz(6)
+  resolvedAt                   DateTime? @db.Timestamptz(6)
+  resolvedByUserId             String?   @db.Uuid
+  notes                        String?   @db.Text
+  created_at                   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                   DateTime  @updatedAt @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([crpNormalized, item, status])
+  @@index([status, requestedAt])
+  @@index([userId, requestedAt])
+  @@map("plan_refund_records")
 }
 
 model ProcessedStripeEvent {

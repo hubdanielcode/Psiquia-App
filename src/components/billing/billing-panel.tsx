@@ -7,13 +7,20 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PricingSection } from "@/components/billing/pricing-section";
-import { createBillingPortalSessionAction, createCheckoutSessionAction } from "@/actions/billing";
+import {
+  createBillingPortalSessionAction,
+  createCheckoutSessionAction,
+  requestPlanRefundAction,
+} from "@/actions/billing";
+import { formatBRL } from "@/lib/assistant-utils";
 import {
   FREE_APPOINTMENT_LIMIT,
   formatPlanLabel,
   formatSubscriptionStatusLabel,
+  getPixExpirationBannerState,
   type BillingInterval,
   type BillingSummaryDTO,
+  type CheckoutPaymentMethod,
   type PaidPlanTier,
 } from "@/lib/billing";
 import { formatDateDDMMYY } from "@/lib/date-utils";
@@ -27,6 +34,8 @@ interface BillingPanelProps {
 export function BillingPanel({ billing, canceledCheckout = false }: BillingPanelProps) {
   const [busySelection, setBusySelection] = React.useState<{ tier: PaidPlanTier; interval: BillingInterval } | null>(null);
   const [portalBusy, setPortalBusy] = React.useState(false);
+  const [refundBusy, setRefundBusy] = React.useState<"UPGRADE_ONLY" | "FULL" | null>(null);
+  const [requestedScopes, setRequestedScopes] = React.useState<Array<"UPGRADE_ONLY" | "FULL">>([]);
 
   React.useEffect(() => {
     if (canceledCheckout) {
@@ -39,10 +48,14 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
     }
   }, [canceledCheckout]);
 
-  const handleSelectPlan = async (tier: PaidPlanTier, interval: BillingInterval) => {
+  const handleSelectPlan = async (
+    tier: PaidPlanTier,
+    interval: BillingInterval,
+    paymentMethod: CheckoutPaymentMethod = "card",
+  ) => {
     setBusySelection({ tier, interval });
     try {
-      const res = await createCheckoutSessionAction({ tier, interval });
+      const res = await createCheckoutSessionAction({ tier, interval, paymentMethod });
       if (!res.success || !res.data?.url) {
         toast.error(res.message);
         return;
@@ -71,11 +84,40 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
     }
   };
 
+  const handleRequestRefund = async (scope: "UPGRADE_ONLY" | "FULL") => {
+    setRefundBusy(scope);
+    try {
+      const res = await requestPlanRefundAction(scope);
+      if (!res.success) {
+        toast.error(res.message);
+        return;
+      }
+      setRequestedScopes((prev) => (prev.includes(scope) ? prev : [...prev, scope]));
+      toast.success(res.message);
+    } catch (error) {
+      toast.error(getFriendlyErrorMessage(error, "Não foi possível enviar o pedido de reembolso agora."));
+    } finally {
+      setRefundBusy(null);
+    }
+  };
+
   const usagePercent = billing.isPro ? 100 : Math.min(100, Math.round((billing.appointmentCount / FREE_APPOINTMENT_LIMIT) * 100));
 
   const statusLabel = formatSubscriptionStatusLabel(billing.status, billing.cancelAtPeriodEnd);
 
   const formattedRenewalDate = billing.currentPeriodEnd ? formatDateDDMMYY(new Date(billing.currentPeriodEnd)) : null;
+  const isPixPrepaid = billing.billingSource === "PIX_PREPAID";
+  const pixBanner = getPixExpirationBannerState(billing);
+  const refundElig = billing.refundEligibility;
+  const hasPendingUpgrade = Boolean(refundElig?.hasPendingUpgradeRefund || requestedScopes.includes("UPGRADE_ONLY"));
+  const hasPendingFull = Boolean(refundElig?.hasPendingFullRefund || requestedScopes.includes("FULL"));
+  const showRefundBox = Boolean(
+    refundElig &&
+      (refundElig.canRequestUpgradeRefund ||
+        refundElig.canRequestFullRefund ||
+        hasPendingUpgrade ||
+        hasPendingFull),
+  );
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
@@ -93,7 +135,7 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
           <p className="mt-1 text-sm text-[#282828]/65">Gerencie sua assinatura do Psiquia com pagamentos seguros via Stripe.</p>
         </div>
 
-        {billing.hasStripeCustomer && (
+        {billing.hasRecurringSubscription && (
           <Button
             type="button"
             variant="outline"
@@ -134,6 +176,24 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
               <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">STRIPE_PRICE_ID_ULTRA_MONTHLY</code> e{" "}
               <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">STRIPE_PRICE_ID_ULTRA_YEARLY</code> no seu{" "}
               <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">.env</code> para ativar o checkout real.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Pix Expiration Banner (last 7 days before expiry) */}
+      {pixBanner.show && pixBanner.formattedDate && (
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/80 p-4 text-sm text-amber-950"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+          <div className="space-y-1">
+            <p className="font-bold">
+              Seu {formatPlanLabel(billing.plan, billing.interval)} (Pix) vence em {pixBanner.formattedDate}
+            </p>
+            <p className="text-xs leading-relaxed text-amber-900/85">
+              Pagamentos via Pix não têm renovação automática. Após {pixBanner.formattedDate}, sua conta voltará ao Plano Gratuito até que você faça um novo pagamento.
             </p>
           </div>
         </div>
@@ -191,9 +251,11 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
             </div>
             {formattedRenewalDate && billing.isPro && (
               <p className="pt-1 text-xs text-[#282828]/60">
-                {billing.cancelAtPeriodEnd
-                  ? `Acesso ${billing.isUltra ? "Ultra" : "Pro"} ativo até ${formattedRenewalDate}.`
-                  : `Próxima renovação prevista em ${formattedRenewalDate}.`}
+                {isPixPrepaid
+                  ? `Pago via Pix • válido até ${formattedRenewalDate} (sem renovação automática — será preciso pagar novamente após o vencimento).`
+                  : billing.cancelAtPeriodEnd
+                    ? `Acesso ${billing.isUltra ? "Ultra" : "Pro"} ativo até ${formattedRenewalDate}.`
+                    : `Próxima renovação prevista em ${formattedRenewalDate}.`}
               </p>
             )}
             {billing.status === "PAST_DUE" && (
@@ -224,6 +286,67 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
         </div>
       </section>
 
+      {/* 7-Day Withdrawal Refund Section (fixed-scope options only) */}
+      {showRefundBox && refundElig && (
+        <section className="rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <h3 className="text-sm font-extrabold text-[#0F1D3A]">
+                Solicitar reembolso (Direito de Arrependimento — 7 dias)
+              </h3>
+              <p className="text-xs leading-relaxed text-[#51607A]">
+                Compras realizadas nos últimos 7 dias têm reembolso integral com valor fixo (sem reembolso parcial). O pedido segue para aprovação
+                da nossa equipe e o estorno é executado automaticamente pelo Stripe. O e-mail de suporte continua disponível como canal alternativo.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {(refundElig.canRequestUpgradeRefund || hasPendingUpgrade) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={refundBusy !== null || hasPendingUpgrade}
+                  onClick={() => handleRequestRefund("UPGRADE_ONLY")}
+                  className="rounded-xl border-[#005EFF]/35 text-[#005EFF] hover:bg-[#EBF3FF]"
+                >
+                  {refundBusy === "UPGRADE_ONLY" ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Enviando...
+                    </>
+                  ) : hasPendingUpgrade ? (
+                    "Reembolso do upgrade em análise"
+                  ) : (
+                    `Solicitar reembolso do upgrade${refundElig.upgradeAmountCents ? ` (${formatBRL(refundElig.upgradeAmountCents)})` : ""} e voltar ao Pro`
+                  )}
+                </Button>
+              )}
+              {(refundElig.canRequestFullRefund || hasPendingFull) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={refundBusy !== null || hasPendingFull}
+                  onClick={() => handleRequestRefund("FULL")}
+                  className="rounded-xl border-[#C62828]/35 text-[#C62828] hover:bg-[#C62828]/8"
+                >
+                  {refundBusy === "FULL" ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Enviando...
+                    </>
+                  ) : hasPendingFull ? (
+                    "Reembolso total em análise"
+                  ) : (
+                    `Solicitar reembolso total${refundElig.fullAmountCents ? ` (${formatBRL(refundElig.fullAmountCents)})` : ""} e voltar ao Gratuito`
+                  )}
+                </Button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Plans Comparison & Upgrade */}
       <section className="space-y-4 pt-2">
         <div className="text-center">
@@ -237,6 +360,9 @@ export function BillingPanel({ billing, canceledCheckout = false }: BillingPanel
           isPro={billing.isPro}
           currentPlan={billing.plan}
           currentInterval={billing.interval}
+          currentBillingSource={billing.billingSource}
+          currentPeriodEndFormatted={formattedRenewalDate}
+          hasRecurringSubscription={billing.hasRecurringSubscription}
           busySelection={busySelection}
           onSelectPlan={handleSelectPlan}
           onOpenPortal={handleOpenPortal}

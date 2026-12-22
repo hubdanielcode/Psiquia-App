@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { getStripe, pruneOldProcessedStripeEvents, syncSubscriptionFromStripe } from "@/lib/stripe";
+import { fulfillPixPlanCheckoutSession, revokePixPlanPaymentByPaymentIntent } from "@/lib/pix-billing.server";
 import { syncConnectAccountToDb } from "@/lib/stripe-connect.server";
 import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
 import { findOverlappingAppointment } from "@/lib/clinic-utils";
@@ -101,8 +102,12 @@ export async function POST(request: Request) {
 
   try {
     switch (event.type) {
-      case "checkout.session.completed": {
+      case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded": {
         const session = event.data.object as Stripe.Checkout.Session;
+        const isConfirmedPayment =
+          session.payment_status === "paid" || event.type === "checkout.session.async_payment_succeeded";
+
         if (session.mode === "subscription" && session.subscription) {
           const subscriptionId =
             typeof session.subscription === "string"
@@ -128,10 +133,22 @@ export async function POST(request: Request) {
           });
         } else if (
           session.mode === "payment" &&
+          (session.metadata?.kind === "pix_plan_purchase" ||
+            session.metadata?.kind === "pix_plan_upgrade")
+        ) {
+          if (!isConfirmedPayment) {
+            break;
+          }
+          await fulfillPixPlanCheckoutSession(session, {
+            eventId: event.id,
+            eventType: event.type,
+          });
+        } else if (
+          session.mode === "payment" &&
           session.metadata?.kind === "marketplace_booking" &&
           session.metadata?.appointmentId
         ) {
-          if (session.payment_status !== "paid") {
+          if (!isConfirmedPayment) {
             break;
           }
 
@@ -332,7 +349,8 @@ export async function POST(request: Request) {
         break;
       }
 
-      case "checkout.session.expired": {
+      case "checkout.session.expired":
+      case "checkout.session.async_payment_failed": {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.metadata?.kind === "marketplace_booking") {
           const appointmentId = session.metadata.appointmentId?.trim();
@@ -419,6 +437,26 @@ export async function POST(request: Request) {
       }
 
       case "charge.refunded": {
+        const charge = event.data.object as Stripe.Charge;
+        const paymentIntentId = extractPaymentIntentId(charge.payment_intent);
+        const isFullRefund =
+          charge.refunded === true ||
+          (typeof charge.amount === "number" &&
+            charge.amount > 0 &&
+            typeof charge.amount_refunded === "number" &&
+            charge.amount_refunded >= charge.amount);
+        if (paymentIntentId && isFullRefund) {
+          await revokePixPlanPaymentByPaymentIntent(paymentIntentId, "REFUNDED");
+        }
+        break;
+      }
+
+      case "charge.dispute.created": {
+        const dispute = event.data.object as Stripe.Dispute;
+        const paymentIntentId = extractPaymentIntentId(dispute.payment_intent);
+        if (paymentIntentId) {
+          await revokePixPlanPaymentByPaymentIntent(paymentIntentId, "DISPUTED");
+        }
         break;
       }
 

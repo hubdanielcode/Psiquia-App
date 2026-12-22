@@ -136,6 +136,12 @@ export async function createMarketplaceBookingCheckoutSession(params: {
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     currency: "brl",
+    allowed_payment_method_types: ["card", "pix"],
+    payment_method_options: {
+      pix: {
+        expires_after_seconds: BOOKING_HOLD_MINUTES * 60,
+      },
+    },
     customer_email: params.patientEmail,
     expires_at: expiresAtUnix,
     line_items: [

@@ -7,7 +7,14 @@ import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AnimatedPriceValue, MOTION_EASE_OUT } from "@/components/motion/motion-primitives";
-import { BILLING_PLANS, type BillingInterval, type PaidPlanTier, type PlanTier } from "@/lib/billing";
+import {
+  BILLING_PLANS,
+  type BillingInterval,
+  type BillingSource,
+  type CheckoutPaymentMethod,
+  type PaidPlanTier,
+  type PlanTier,
+} from "@/lib/billing";
 
 interface PricingSectionProps {
   mode: "landing" | "billing";
@@ -16,8 +23,11 @@ interface PricingSectionProps {
   isPro?: boolean;
   currentPlan?: PlanTier;
   currentInterval?: BillingInterval | null;
+  currentBillingSource?: BillingSource;
+  currentPeriodEndFormatted?: string | null;
+  hasRecurringSubscription?: boolean;
   busySelection?: { tier: PaidPlanTier; interval: BillingInterval } | null;
-  onSelectPlan?: (tier: PaidPlanTier, interval: BillingInterval) => Promise<void>;
+  onSelectPlan?: (tier: PaidPlanTier, interval: BillingInterval, paymentMethod?: CheckoutPaymentMethod) => Promise<void>;
   onOpenPortal?: () => Promise<void>;
   portalBusy?: boolean;
 }
@@ -28,17 +38,26 @@ export function PricingSection({
   isPro = false,
   currentPlan,
   currentInterval = null,
+  currentBillingSource = "STRIPE_SUBSCRIPTION",
+  currentPeriodEndFormatted = null,
+  hasRecurringSubscription = false,
   busySelection = null,
   onSelectPlan,
   onOpenPortal,
   portalBusy = false,
 }: PricingSectionProps) {
   const [interval, setInterval] = React.useState<BillingInterval>(currentInterval ?? "monthly");
+  const [paymentMethod, setPaymentMethod] = React.useState<CheckoutPaymentMethod>(
+    currentBillingSource === "PIX_PREPAID" && (currentPlan === "PRO" || currentPlan === "ULTRA") ? "pix" : "card",
+  );
 
   const resolvedPlan: PlanTier = currentPlan ?? (isPro ? "PRO" : "FREE");
   const isPaid = resolvedPlan !== "FREE";
   const isProCurrent = resolvedPlan === "PRO";
   const isUltraCurrent = resolvedPlan === "ULTRA";
+  const isPixActive = isPaid && currentBillingSource === "PIX_PREPAID";
+  const isCardActive = isPaid && !isPixActive && hasRecurringSubscription;
+  const pixUpgradeLabel = currentInterval === "yearly" ? "R$ 288,00" : "R$ 30,00";
 
   const selectedPro = interval === "yearly" ? BILLING_PLANS.PRO.yearly : BILLING_PLANS.PRO.monthly;
   const selectedUltra = interval === "yearly" ? BILLING_PLANS.ULTRA.yearly : BILLING_PLANS.ULTRA.monthly;
@@ -88,6 +107,38 @@ export function PricingSection({
         <p className="text-xs font-medium text-[#0F766E]">
           Oferta de Fundador por tempo limitado — preço travado enquanto sua assinatura estiver ativa.
         </p>
+
+        {mode === "billing" && (
+          <div className="mt-2 flex flex-col items-center gap-1.5">
+            <div
+              role="group"
+              aria-label="Forma de pagamento"
+              className="inline-flex items-center rounded-full border border-[#DFE6F2] bg-[#F5F8FD] p-1"
+            >
+              {(["card", "pix"] as const).map((method) => {
+                const active = paymentMethod === method;
+                return (
+                  <button
+                    key={method}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setPaymentMethod(method)}
+                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      active ? "bg-[#005EFF] text-[#FFFFFF] shadow-xs" : "text-[#51607A] hover:text-[#0F1D3A]"
+                    }`}
+                  >
+                    {method === "card" ? "Cartão (recorrente)" : "Pix (avulso, sem renovação)"}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-[#51607A]">
+              {paymentMethod === "pix"
+                ? "Aceitamos Pix avulso por 1 mês ou 1 ano, sem renovação automática. Não aceitamos boleto."
+                : "Aceitamos cartão com renovação automática gerenciada no Stripe. Não aceitamos boleto."}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Balanced 3-Column Plans Grid: Free | Pro | Ultra */}
@@ -245,23 +296,35 @@ export function PricingSection({
                 </Link>
               </Button>
             ) : isProCurrent ? (
-              <Button
-                type="button"
-                size="lg"
-                variant="outline"
-                disabled={isBusy}
-                onClick={() => onOpenPortal?.()}
-                className="w-full border-[#005EFF]/30 text-[#005EFF] hover:bg-[#EBF3FF] hover:text-[#004AD4]"
-              >
-                {portalBusy ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Abrindo portal...
-                  </>
-                ) : (
-                  "Gerenciar assinatura no Stripe"
-                )}
-              </Button>
+              isPixActive ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="outline"
+                  disabled
+                  className="w-full"
+                >
+                  {currentPeriodEndFormatted ? `Pro ativo via Pix até ${currentPeriodEndFormatted}` : "Pro ativo via Pix"}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="outline"
+                  disabled={isBusy}
+                  onClick={() => onOpenPortal?.()}
+                  className="w-full border-[#005EFF]/30 text-[#005EFF] hover:bg-[#EBF3FF] hover:text-[#004AD4]"
+                >
+                  {portalBusy ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Abrindo portal...
+                    </>
+                  ) : (
+                    "Gerenciar assinatura no Stripe"
+                  )}
+                </Button>
+              )
             ) : isUltraCurrent ? (
               <Button
                 type="button"
@@ -277,8 +340,8 @@ export function PricingSection({
                 type="button"
                 size="lg"
                 variant="outline"
-                disabled={isBusy}
-                onClick={() => onSelectPlan?.("PRO", interval)}
+                disabled={isBusy || (paymentMethod === "pix" && isCardActive) || (paymentMethod === "card" && isPixActive)}
+                onClick={() => onSelectPlan?.("PRO", interval, paymentMethod)}
                 className="w-full border-[#005EFF]/40 text-[#005EFF] hover:bg-[#EBF3FF] hover:text-[#004AD4]"
               >
                 {isProBusy ? (
@@ -288,7 +351,9 @@ export function PricingSection({
                   </>
                 ) : (
                   <>
-                    Assinar Pro {interval === "yearly" ? "Anual" : "Mensal"}
+                    {paymentMethod === "pix"
+                      ? `Pagar Pro ${interval === "yearly" ? "Anual" : "Mensal"} via Pix`
+                      : `Assinar Pro ${interval === "yearly" ? "Anual" : "Mensal"}`}
                     <ArrowRight className="h-4 w-4" />
                   </>
                 )}
@@ -387,29 +452,45 @@ export function PricingSection({
                   </Link>
                 </Button>
               ) : isUltraCurrent ? (
-                <Button
-                  type="button"
-                  size="lg"
-                  variant="outline"
-                  disabled={isBusy}
-                  onClick={() => onOpenPortal?.()}
-                  className="w-full border-[#005EFF]/30 text-[#005EFF] hover:bg-[#EBF3FF] hover:text-[#004AD4]"
-                >
-                  {portalBusy ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Abrindo portal...
-                    </>
-                  ) : (
-                    "Gerenciar assinatura no Stripe"
-                  )}
-                </Button>
+                isPixActive ? (
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="outline"
+                    disabled
+                    className="w-full"
+                  >
+                    {currentPeriodEndFormatted ? `Ultra ativo via Pix até ${currentPeriodEndFormatted}` : "Ultra ativo via Pix"}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="outline"
+                    disabled={isBusy}
+                    onClick={() => onOpenPortal?.()}
+                    className="w-full border-[#005EFF]/30 text-[#005EFF] hover:bg-[#EBF3FF] hover:text-[#004AD4]"
+                  >
+                    {portalBusy ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Abrindo portal...
+                      </>
+                    ) : (
+                      "Gerenciar assinatura no Stripe"
+                    )}
+                  </Button>
+                )
               ) : (
                 <Button
                   type="button"
                   size="lg"
-                  disabled={isBusy}
-                  onClick={() => onSelectPlan?.("ULTRA", interval)}
+                  disabled={
+                    isBusy ||
+                    (paymentMethod === "pix" && isCardActive) ||
+                    (paymentMethod === "card" && isPixActive)
+                  }
+                  onClick={() => onSelectPlan?.("ULTRA", interval, paymentMethod)}
                   className="w-full"
                 >
                   {isUltraBusy ? (
@@ -419,9 +500,13 @@ export function PricingSection({
                     </>
                   ) : (
                     <>
-                      {isProCurrent
-                        ? `Fazer upgrade para Ultra ${interval === "yearly" ? "Anual" : "Mensal"}`
-                        : `Assinar Ultra ${interval === "yearly" ? "Anual" : "Mensal"}`}
+                      {isProCurrent && isPixActive && paymentMethod === "pix"
+                        ? `Upgrade para Ultra via Pix (${pixUpgradeLabel})`
+                        : isProCurrent
+                          ? `Fazer upgrade para Ultra ${interval === "yearly" ? "Anual" : "Mensal"}`
+                          : paymentMethod === "pix"
+                            ? `Pagar Ultra ${interval === "yearly" ? "Anual" : "Mensal"} via Pix`
+                            : `Assinar Ultra ${interval === "yearly" ? "Anual" : "Mensal"}`}
                       <ArrowRight className="h-4 w-4" />
                     </>
                   )}

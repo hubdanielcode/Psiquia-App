@@ -37,6 +37,7 @@ import { isWhatsAppCloudConfigured } from "@/lib/whatsapp-cloud";
 import { isDistributedRateLimitConfigured } from "@/lib/rate-limit";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import { logSafeError } from "@/lib/log-safe-error";
+import { approvePlanRefundRequest } from "@/lib/plan-refunds.server";
 import type { ActionResult } from "@/actions/auth";
 
 export interface AdminUserRowDTO {
@@ -100,11 +101,31 @@ export interface AdminSystemHealthDTO {
   }>;
 }
 
+export interface AdminRefundRowDTO {
+  id: string;
+  userId: string | null;
+  userEmailSnapshot: string | null;
+  userNameSnapshot: string | null;
+  crpRegion: string | null;
+  crpNumber: string | null;
+  crpNormalized: string | null;
+  item: string;
+  scope: string;
+  paymentMethod: string;
+  interval: string | null;
+  amountCents: number;
+  status: string;
+  isRepeatedRefund: boolean;
+  requestedAtIso: string;
+  resolvedAtIso: string | null;
+}
+
 export interface AdminHubDataDTO {
   currentAdminId: string;
   defaultUsdToBrlRate: number;
   analyticsInput: PlatformAnalyticsInput;
   crpQueue: AdminCrpSubmissionDTO[];
+  refundQueue: AdminRefundRowDTO[];
   users: AdminUserRowDTO[];
   leads: AdminLeadRowDTO[];
   systemHealth: AdminSystemHealthDTO;
@@ -412,11 +433,40 @@ export async function getAdminHubDataForCurrentUser(): Promise<AdminHubDataDTO |
       })),
   };
 
+  let refundQueue: AdminRefundRowDTO[] = [];
+  try {
+    const rows = await prisma.planRefundRecord.findMany({
+      orderBy: [{ status: "asc" }, { requestedAt: "desc" }],
+      take: 100,
+    });
+    refundQueue = rows.map((row) => ({
+      id: row.id,
+      userId: row.userId,
+      userEmailSnapshot: row.userEmailSnapshot,
+      userNameSnapshot: row.userNameSnapshot,
+      crpRegion: row.crpRegion,
+      crpNumber: row.crpNumber,
+      crpNormalized: row.crpNormalized,
+      item: row.item,
+      scope: row.scope,
+      paymentMethod: row.paymentMethod,
+      interval: row.interval,
+      amountCents: row.amountCents,
+      status: row.status,
+      isRepeatedRefund: row.isRepeatedRefund,
+      requestedAtIso: row.requestedAt.toISOString(),
+      resolvedAtIso: row.resolvedAt ? row.resolvedAt.toISOString() : null,
+    }));
+  } catch (err) {
+    logSafeError("adminHub.planRefundRecords", err);
+  }
+
   return {
     currentAdminId: admin.userId,
     defaultUsdToBrlRate: resolveUsdToBrlRate(process.env.USD_TO_BRL_RATE),
     analyticsInput,
     crpQueue: crpQueue ?? [],
+    refundQueue,
     users,
     leads,
     systemHealth,
@@ -898,6 +948,76 @@ export async function adminUpdateLeadStatusAction(
     return {
       success: false,
       message: getFriendlyErrorMessage(error, "Não foi possível atualizar o status da comissão."),
+    };
+  }
+}
+
+/**
+ * Approves a pending 7-day plan refund request and executes the refund via Stripe API
+ * (idempotent, never double-refunding).
+ */
+export async function adminApprovePlanRefundAction(refundRecordId: string): Promise<ActionResult> {
+  const admin = await requireAdminSession();
+  if (!admin) {
+    return { success: false, message: "Acesso restrito a administradores." };
+  }
+
+  if (!refundRecordId?.trim()) {
+    return { success: false, message: "Identificador do pedido de reembolso inválido." };
+  }
+
+  try {
+    const res = await approvePlanRefundRequest(refundRecordId.trim(), admin.userId);
+    if (!res.ok) {
+      return { success: false, message: res.message };
+    }
+    revalidatePath("/admin");
+    revalidatePath("/planos");
+    revalidatePath("/painel");
+    return { success: true, message: res.message };
+  } catch (error) {
+    logSafeError("adminApprovePlanRefundAction", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível aprovar e estornar o pedido na Stripe agora."),
+    };
+  }
+}
+
+/**
+ * Marks a pending plan refund request as REJECTED without calling Stripe.
+ */
+export async function adminRejectPlanRefundAction(refundRecordId: string, notes?: string): Promise<ActionResult> {
+  const admin = await requireAdminSession();
+  if (!admin) {
+    return { success: false, message: "Acesso restrito a administradores." };
+  }
+
+  if (!refundRecordId?.trim()) {
+    return { success: false, message: "Identificador do pedido de reembolso inválido." };
+  }
+
+  try {
+    const updated = await prisma.planRefundRecord.updateMany({
+      where: { id: refundRecordId.trim(), status: "PENDING" },
+      data: {
+        status: "REJECTED",
+        resolvedAt: new Date(),
+        resolvedByUserId: admin.userId,
+        ...(notes?.trim() ? { notes: notes.trim() } : {}),
+      },
+    });
+    if (updated.count === 0) {
+      return { success: false, message: "Pedido de reembolso não encontrado ou já resolvido." };
+    }
+    revalidatePath("/admin");
+    revalidatePath("/planos");
+    return { success: true, message: "Pedido de reembolso marcado como recusado." };
+  } catch (error) {
+    logSafeError("adminRejectPlanRefundAction", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível recusar o pedido de reembolso agora."),
     };
   }
 }

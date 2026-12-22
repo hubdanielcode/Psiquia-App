@@ -158,6 +158,7 @@ async function withMockedPrismaEnv(
   const origApptDeleteMany = prisma.appointment.deleteMany;
   const origLeadFindFirst = prisma.acquisitionLead.findFirst;
   const origLeadUpdateMany = prisma.acquisitionLead.updateMany;
+  const origPixPlanFindUnique = prisma.pixPlanPayment.findUnique;
   const origConsoleWarn = console.warn;
   const origConsoleError = console.error;
 
@@ -249,6 +250,7 @@ async function withMockedPrismaEnv(
   (prisma.appointment as unknown as Record<string, unknown>).deleteMany = apptDelegate.deleteMany;
   (prisma.acquisitionLead as unknown as Record<string, unknown>).findFirst = leadDelegate.findFirst;
   (prisma.acquisitionLead as unknown as Record<string, unknown>).updateMany = leadDelegate.updateMany;
+  (prisma.pixPlanPayment as unknown as Record<string, unknown>).findUnique = async () => null;
 
   try {
     await fn({ appointments, leads, operations, consoleWarns, consoleErrors });
@@ -259,6 +261,7 @@ async function withMockedPrismaEnv(
     (prisma.appointment as unknown as Record<string, unknown>).deleteMany = origApptDeleteMany;
     (prisma.acquisitionLead as unknown as Record<string, unknown>).findFirst = origLeadFindFirst;
     (prisma.acquisitionLead as unknown as Record<string, unknown>).updateMany = origLeadUpdateMany;
+    (prisma.pixPlanPayment as unknown as Record<string, unknown>).findUnique = origPixPlanFindUnique;
     console.warn = origConsoleWarn;
     console.error = origConsoleError;
 

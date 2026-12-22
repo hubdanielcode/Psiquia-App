@@ -2,20 +2,40 @@ import { z } from "zod";
 
 import { isAdminEmail } from "@/lib/admin-auth";
 import { isAdminAccount } from "@/lib/professional-access";
+import { UTC_MINUS_3_OFFSET_MS, formatDateDDMMYY } from "@/lib/date-utils";
 
 export const FREE_APPOINTMENT_LIMIT = 25;
 export const PRO_MARKETPLACE_COMMISSION_PERCENT = 20;
 export const ULTRA_MARKETPLACE_COMMISSION_PERCENT = 15;
+export const PIX_EXPIRATION_BANNER_DAYS = 7;
+export const PIX_EXPIRATION_EMAIL_DAYS = 5;
 
 export type PlanTier = "FREE" | "PRO" | "ULTRA";
 export type PaidPlanTier = "PRO" | "ULTRA";
 export type BillingInterval = "monthly" | "yearly";
+export type BillingSource = "STRIPE_SUBSCRIPTION" | "PIX_PREPAID";
+export type CheckoutPaymentMethod = "card" | "pix";
 export type SubscriptionStatus = "INACTIVE" | "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELED" | "UNPAID" | "INCOMPLETE";
+
+export const PIX_UPGRADE_PRICE_CENTS: Record<BillingInterval, number> = {
+  monthly: 3000, // R$ 30,00 (Pro R$ 39,90 -> Ultra R$ 69,90)
+  yearly: 28800, // R$ 288,00 (Pro R$ 382,80 -> Ultra R$ 670,80)
+};
+
+export interface RefundEligibilitySummary {
+  canRequestUpgradeRefund: boolean;
+  canRequestFullRefund: boolean;
+  upgradeAmountCents: number | null;
+  fullAmountCents: number | null;
+  hasPendingUpgradeRefund: boolean;
+  hasPendingFullRefund: boolean;
+}
 
 export interface BillingSummaryDTO {
   plan: PlanTier;
   status: SubscriptionStatus;
   interval: BillingInterval | null;
+  billingSource: BillingSource;
   /** True for any active paid tier (`PRO` or `ULTRA`). */
   isPro: boolean;
   /** True only when the active tier is `ULTRA`. */
@@ -32,7 +52,10 @@ export interface BillingSummaryDTO {
   /** Marketplace 1st-session commission percentage (`20` on Pro, `15` on Ultra). */
   marketplaceCommissionPercent: number;
   hasStripeCustomer: boolean;
+  /** True only when the professional has a recurring Stripe Subscription (card) manageable via Portal. */
+  hasRecurringSubscription: boolean;
   stripeConfigured: boolean;
+  refundEligibility?: RefundEligibilitySummary;
 }
 
 export const BILLING_PLANS = {
@@ -141,9 +164,86 @@ export const checkoutPlanSchema = z.object({
       message: "Selecione um período de cobrança válido (mensal ou anual).",
     }),
   }),
+  paymentMethod: z
+    .enum(["card", "pix"], {
+      errorMap: () => ({
+        message: "Selecione uma forma de pagamento válida (cartão ou Pix).",
+      }),
+    })
+    .default("card"),
 });
 
 export type CheckoutPlanInput = z.input<typeof checkoutPlanSchema>;
+
+/**
+ * Adds 1 calendar month (`monthly`) or 1 calendar year (`yearly`) in fixed UTC-3 (Brasília),
+ * clamping to the last valid day of the target month (e.g. 31/01 -> 28/02 or 29/02 in leap years;
+ * 29/02/2028 + 1 year -> 28/02/2029) while preserving the wall-clock time in Brasília.
+ */
+export function addCalendarBillingPeriodUTC3(start: Date, interval: BillingInterval): Date {
+  const shifted = new Date(start.getTime() + UTC_MINUS_3_OFFSET_MS);
+  const year = shifted.getUTCFullYear();
+  const month = shifted.getUTCMonth();
+  const day = shifted.getUTCDate();
+  const hour = shifted.getUTCHours();
+  const minute = shifted.getUTCMinutes();
+  const second = shifted.getUTCSeconds();
+  const ms = shifted.getUTCMilliseconds();
+
+  const targetYear = interval === "yearly" ? year + 1 : year + Math.floor((month + 1) / 12);
+  const targetMonth = interval === "yearly" ? month : (month + 1) % 12;
+  const maxDayInTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(day, maxDayInTargetMonth);
+
+  const utcMs = Date.UTC(targetYear, targetMonth, clampedDay, hour, minute, second, ms) - UTC_MINUS_3_OFFSET_MS;
+  return new Date(utcMs);
+}
+
+/**
+ * Returns the fixed BRL centavos price for a one-off Pix plan period (Pro or Ultra, monthly or yearly).
+ */
+export function getPixPlanPriceCents(tier: PaidPlanTier, interval: BillingInterval): number {
+  return BILLING_PLANS[tier][interval].amountCents;
+}
+
+/**
+ * Returns the fixed BRL centavos difference for upgrading an active Pix Pro plan to Ultra
+ * while keeping the existing expiration date (`R$ 30,00` monthly, `R$ 288,00` yearly).
+ */
+export function getPixUpgradePriceCents(interval: BillingInterval): number {
+  return PIX_UPGRADE_PRICE_CENTS[interval];
+}
+
+/**
+ * Computes whether the Pix expiration warning banner should be shown (within the last 7 days before expiry).
+ */
+export function getPixExpirationBannerState(
+  billing: {
+    billingSource?: BillingSource | null;
+    isPro: boolean;
+    currentPeriodEnd: string | null;
+  },
+  now: Date = new Date(),
+): { show: boolean; daysLeft: number | null; formattedDate: string | null } {
+  if (billing.billingSource !== "PIX_PREPAID" || !billing.isPro || !billing.currentPeriodEnd) {
+    return { show: false, daysLeft: null, formattedDate: null };
+  }
+  const endDate = new Date(billing.currentPeriodEnd);
+  if (Number.isNaN(endDate.getTime())) {
+    return { show: false, daysLeft: null, formattedDate: null };
+  }
+  const remainingMs = endDate.getTime() - now.getTime();
+  if (remainingMs <= 0) {
+    return { show: false, daysLeft: 0, formattedDate: formatDateDDMMYY(endDate) };
+  }
+  const windowMs = PIX_EXPIRATION_BANNER_DAYS * 24 * 60 * 60 * 1000;
+  const daysLeft = Math.max(1, Math.ceil(remainingMs / (24 * 60 * 60 * 1000)));
+  return {
+    show: remainingMs <= windowMs,
+    daysLeft,
+    formattedDate: formatDateDDMMYY(endDate),
+  };
+}
 
 const STRIPE_STATUS_MAP: Record<string, SubscriptionStatus> = {
   active: "ACTIVE",
@@ -177,6 +277,7 @@ export function resolveActivePlan(
     | {
         plan?: string | null;
         status?: string | null;
+        billingSource?: string | null;
         currentPeriodEnd?: Date | string | null;
       }
     | null
@@ -193,9 +294,11 @@ export function resolveActivePlan(
     const endDate = subscription.currentPeriodEnd instanceof Date ? subscription.currentPeriodEnd : new Date(subscription.currentPeriodEnd);
 
     if (!Number.isNaN(endDate.getTime())) {
-      // Allow a 24h webhook/clock grace window past currentPeriodEnd while Stripe still reports ACTIVE/TRIALING
-      const graceMs = 24 * 60 * 60 * 1000;
-      if (endDate.getTime() + graceMs < now.getTime()) {
+      const isPixPrepaid = subscription.billingSource?.trim().toUpperCase() === "PIX_PREPAID";
+      // Pix prepaid has no automatic renewal, so it returns to FREE immediately at expiration.
+      // Recurring Stripe card subscriptions keep a 24h webhook/clock grace window.
+      const graceMs = isPixPrepaid ? 0 : 24 * 60 * 60 * 1000;
+      if (isPixPrepaid ? endDate.getTime() <= now.getTime() : endDate.getTime() + graceMs < now.getTime()) {
         return "FREE";
       }
     }
@@ -217,6 +320,7 @@ export function isProSubscription(
     | {
         plan?: string | null;
         status?: string | null;
+        billingSource?: string | null;
         currentPeriodEnd?: Date | string | null;
       }
     | null
@@ -234,6 +338,7 @@ export function isUltraSubscription(
     | {
         plan?: string | null;
         status?: string | null;
+        billingSource?: string | null;
         currentPeriodEnd?: Date | string | null;
       }
     | null

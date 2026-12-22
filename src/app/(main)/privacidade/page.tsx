@@ -79,9 +79,10 @@ export default function PrivacyPolicyPage() {
             fraudes e apoiar a conferência manual no Cadastro Nacional do CFP.
           </li>
           <li>
-            <strong>Dados de assinatura e faturamento:</strong> plano ativo (Gratuito ou Psiquia Pro), periodicidade (mensal ou anual), status da
-            assinatura, data de renovação e identificadores técnicos gerados pelo <strong>Stripe</strong>. Não temos acesso nem armazenamos o número
-            completo do seu cartão de crédito ou CVV.
+            <strong>Dados de assinatura, pagamentos e reembolsos:</strong> plano ativo (Gratuito, Psiquia Pro ou Psiquia Ultra), periodicidade
+            (mensal ou anual), forma de pagamento (cartão recorrente ou Pix avulso), data de vencimento/renovação, identificadores técnicos gerados
+            pelo <strong>Stripe</strong> e histórico de pedidos de reembolso ou disputas (incluindo número e região do CRP e o item contratado). Não
+            temos acesso nem armazenamos o número completo do seu cartão de crédito ou CVV.
           </li>
           <li>
             <strong>Dados inseridos por você na agenda:</strong> nome do paciente, data e horário da sessão, telefone/WhatsApp (opcional), valor da
@@ -189,9 +190,11 @@ export default function PrivacyPolicyPage() {
         <p>
           <strong>Retenção e exclusão:</strong> mantemos seus dados enquanto sua conta permanecer ativa. Caso você exclua um agendamento, ele é
           removido do banco de dados principal imediatamente. Caso solicite o encerramento da sua conta, eliminaremos seus dados pessoais e
-          agendamentos em até <strong>30 (trinta) dias</strong>, ressalvadas as informações que precisem ser preservadas por obrigação legal, fiscal
-          ou para defesa em processos (como registros de transações financeiras no Stripe e logs de acesso do Marco Civil da Internet pelo prazo legal
-          de 6 meses).
+          agendamentos em até <strong>30 (trinta) dias</strong>, ressalvadas as informações que precisem ser preservadas por obrigação legal, fiscal,
+          prevenção a fraudes ou para defesa em processos — incluindo registros de transações financeiras no Stripe, logs de acesso do Marco Civil da
+          Internet pelo prazo legal de 6 meses e o <strong>registro histórico mínimo de reembolsos e disputas vinculado ao número e região do CRP e ao
+          item contratado</strong> (que permanece desvinculado da conta excluída para auditoria financeira e prevenção a abusos, com fundamento nos
+          incisos II e IX do Art. 7º da LGPD).
         </p>
       </LegalSection>
 

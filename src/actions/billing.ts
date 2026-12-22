@@ -9,17 +9,22 @@ import { requireProfessionalActionContext } from "@/lib/professional-access.serv
 import { isAdminEmail } from "@/lib/admin-auth";
 import { isAdminAccount } from "@/lib/professional-access";
 import {
+  BILLING_PLANS,
   FREE_APPOINTMENT_LIMIT,
   ULTRA_MARKETPLACE_COMMISSION_PERCENT,
   canCreateAppointment,
   checkoutPlanSchema,
   formatPlanLabel,
   getMarketplaceCommissionPercent,
+  getPixPlanPriceCents,
+  getPixUpgradePriceCents,
   isProSubscription,
   normalizeStripeStatus,
   resolveActivePlan,
   type BillingInterval,
+  type BillingSource,
   type BillingSummaryDTO,
+  type CheckoutPaymentMethod,
   type PaidPlanTier,
   type PlanTier,
   type SubscriptionStatus,
@@ -32,6 +37,13 @@ import {
   isStripeConfigured,
   syncSubscriptionFromStripe,
 } from "@/lib/stripe";
+import { PIX_PLAN_QR_EXPIRES_SECONDS, fulfillPixPlanCheckoutSession } from "@/lib/pix-billing.server";
+import {
+  createPlanRefundRequestForUser,
+  getRefundEligibilityForUserId,
+  type RefundScope,
+} from "@/lib/plan-refunds.server";
+import { formatDateDDMMYY } from "@/lib/date-utils";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import type { ActionResult } from "@/actions/auth";
 
@@ -67,22 +79,31 @@ function isRealStripeCustomerId(id?: string | null): id is string {
 }
 
 export async function getBillingSummaryForUserId(userId: string): Promise<BillingSummaryDTO> {
-  const [subscription, appointmentCount, user] = await Promise.all([
+  const [subscription, appointmentCount, user, refundEligibility] = await Promise.all([
     prisma.subscription.findUnique({ where: { userId } }),
     prisma.appointment.count({ where: { userId } }),
     prisma.user.findUnique({ where: { id: userId }, select: { role: true, email: true } }),
+    getRefundEligibilityForUserId(userId).catch(() => undefined),
   ]);
 
   const isAdmin = isAdminAccount({ role: user?.role, isAdmin: isAdminEmail(user?.email) });
+  const billingSource: BillingSource =
+    subscription?.billingSource === "PIX_PREPAID" ? "PIX_PREPAID" : "STRIPE_SUBSCRIPTION";
   const status: SubscriptionStatus = isAdmin ? "ACTIVE" : parseStoredStatus(subscription?.status);
   const plan: PlanTier = isAdmin ? "ULTRA" : resolveActivePlan(subscription);
   const isPro = plan !== "FREE";
   const isUltra = plan === "ULTRA";
+  const hasStripeCustomer = isRealStripeCustomerId(subscription?.stripeCustomerId);
+  const hasRecurringSubscription =
+    hasStripeCustomer &&
+    billingSource === "STRIPE_SUBSCRIPTION" &&
+    Boolean(subscription?.stripeSubscriptionId);
 
   return {
     plan,
     status,
     interval: parseStoredInterval(subscription?.interval),
+    billingSource,
     isPro,
     isUltra,
     cancelAtPeriodEnd: Boolean(subscription?.cancelAtPeriodEnd),
@@ -95,8 +116,10 @@ export async function getBillingSummaryForUserId(userId: string): Promise<Billin
     marketplaceCommissionPercent: isUltra
       ? ULTRA_MARKETPLACE_COMMISSION_PERCENT
       : getMarketplaceCommissionPercent(subscription),
-    hasStripeCustomer: isRealStripeCustomerId(subscription?.stripeCustomerId),
+    hasStripeCustomer,
+    hasRecurringSubscription,
     stripeConfigured: isStripeConfigured(),
+    refundEligibility: isAdmin ? undefined : refundEligibility,
   };
 }
 
@@ -122,6 +145,7 @@ export async function getBillingSummaryForCurrentUser(): Promise<BillingSummaryD
 export async function createCheckoutSessionAction(input: {
   tier?: PaidPlanTier;
   interval: BillingInterval;
+  paymentMethod?: CheckoutPaymentMethod;
 }): Promise<ActionResult<{ url: string }>> {
   const profCheck = await requireProfessionalActionContext();
   if (!profCheck.ok) {
@@ -133,7 +157,7 @@ export async function createCheckoutSessionAction(input: {
   if (!parsed.success) {
     return {
       success: false,
-      message: "Selecione um plano e período de cobrança válidos.",
+      message: "Selecione um plano, período e forma de pagamento válidos.",
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
@@ -145,9 +169,9 @@ export async function createCheckoutSessionAction(input: {
     };
   }
 
-  const { tier, interval } = parsed.data;
-  const priceId = getStripePriceId(interval, tier);
-  if (!priceId) {
+  const { tier, interval, paymentMethod } = parsed.data;
+  const priceId = paymentMethod === "card" ? getStripePriceId(interval, tier) : null;
+  if (paymentMethod === "card" && !priceId) {
     const missingEnv = getStripePriceEnvName(interval, tier);
     return {
       success: false,
@@ -167,27 +191,69 @@ export async function createCheckoutSessionAction(input: {
 
     const stripe = getStripe();
     const baseUrl = getAppBaseUrl();
+    const sub = user.subscription;
+    const isPixSource = sub?.billingSource === "PIX_PREPAID";
+    const hasActiveCardSub =
+      !isPixSource &&
+      isRealStripeCustomerId(sub?.stripeCustomerId) &&
+      Boolean(sub?.stripeSubscriptionId) &&
+      isProSubscription(sub);
+    const activePixPlan: PlanTier = isPixSource ? resolveActivePlan(sub) : "FREE";
+    const formattedPixExpiry = sub?.currentPeriodEnd ? formatDateDDMMYY(sub.currentPeriodEnd) : null;
 
-    // Prevent double-subscribing: active Stripe-managed subscribers switch plans via Stripe Customer Portal
-    if (
-      isRealStripeCustomerId(user.subscription?.stripeCustomerId) &&
-      Boolean(user.subscription?.stripeSubscriptionId) &&
-      isProSubscription(user.subscription)
-    ) {
-      const portal = await stripe.billingPortal.sessions.create({
-        customer: user.subscription.stripeCustomerId,
-        return_url: `${baseUrl}/planos`,
-      });
-      return {
-        success: true,
-        message: "Redirecionando para o portal de gerenciamento da sua assinatura.",
-        data: { url: portal.url },
-      };
+    if (paymentMethod === "card") {
+      // Prevent double billing: active Pix prepaid period blocks starting a recurring card subscription
+      if (activePixPlan !== "FREE") {
+        return {
+          success: false,
+          message: formattedPixExpiry
+            ? `Você já possui um plano ativo pago via Pix até ${formattedPixExpiry}. Para evitar cobrança dupla, aguarde o vencimento antes de assinar no cartão.`
+            : "Você já possui um plano ativo pago via Pix. Aguarde o vencimento antes de assinar no cartão.",
+        };
+      }
+
+      // Prevent double-subscribing: active Stripe-managed subscribers switch plans via Stripe Customer Portal
+      if (hasActiveCardSub && sub?.stripeCustomerId) {
+        const portal = await stripe.billingPortal.sessions.create({
+          customer: sub.stripeCustomerId,
+          return_url: `${baseUrl}/planos`,
+        });
+        return {
+          success: true,
+          message: "Redirecionando para o portal de gerenciamento da sua assinatura.",
+          data: { url: portal.url },
+        };
+      }
+    } else {
+      // paymentMethod === "pix"
+      if (hasActiveCardSub) {
+        return {
+          success: false,
+          message:
+            "Você já possui uma assinatura ativa no cartão. Para evitar cobrança dupla, gerencie ou cancele sua assinatura no Portal do Cliente Stripe antes de pagar via Pix.",
+        };
+      }
+
+      if (activePixPlan === "ULTRA") {
+        return {
+          success: false,
+          message: formattedPixExpiry
+            ? `Seu Psiquia Ultra via Pix já está ativo até ${formattedPixExpiry}. Não há renovação antecipada: faça um novo pagamento após o vencimento.`
+            : "Seu Psiquia Ultra via Pix já está ativo. Faça um novo pagamento após o vencimento.",
+        };
+      }
+
+      if (activePixPlan === "PRO" && tier === "PRO") {
+        return {
+          success: false,
+          message: formattedPixExpiry
+            ? `Seu Psiquia Pro via Pix já está ativo até ${formattedPixExpiry}. Não há renovação antecipada: faça um novo pagamento após o vencimento.`
+            : "Seu Psiquia Pro via Pix já está ativo. Faça um novo pagamento após o vencimento.",
+        };
+      }
     }
 
-    let stripeCustomerId = isRealStripeCustomerId(user.subscription?.stripeCustomerId)
-      ? user.subscription.stripeCustomerId
-      : null;
+    let stripeCustomerId = isRealStripeCustomerId(sub?.stripeCustomerId) ? sub.stripeCustomerId : null;
 
     if (!stripeCustomerId) {
       const customer = await stripe.customers.create(
@@ -216,15 +282,92 @@ export async function createCheckoutSessionAction(input: {
       });
     }
 
+    if (paymentMethod === "pix") {
+      const isUpgradeProToUltra = activePixPlan === "PRO" && tier === "ULTRA";
+      const effectiveInterval: BillingInterval =
+        isUpgradeProToUltra && sub?.interval === "yearly" ? "yearly" : isUpgradeProToUltra ? "monthly" : interval;
+      const amountCents = isUpgradeProToUltra
+        ? getPixUpgradePriceCents(effectiveInterval)
+        : getPixPlanPriceCents(tier, effectiveInterval);
+      const kind = isUpgradeProToUltra ? "pix_plan_upgrade" : "pix_plan_purchase";
+      const planTitle = isUpgradeProToUltra
+        ? `Upgrade Psiquia Pro → Ultra (${effectiveInterval === "yearly" ? "Anual" : "Mensal"}) — Pix`
+        : `${BILLING_PLANS[tier].name} (${effectiveInterval === "yearly" ? "Anual" : "Mensal"}) — Pix`;
+      const planDescription = isUpgradeProToUltra
+        ? formattedPixExpiry
+          ? `Diferença fixa para subir ao Ultra mantendo o vencimento atual em ${formattedPixExpiry}.`
+          : "Diferença fixa para subir ao Ultra mantendo o vencimento atual."
+        : effectiveInterval === "yearly"
+          ? "Pagamento avulso via Pix válido por 1 ano (sem renovação automática)."
+          : "Pagamento avulso via Pix válido por 1 mês (sem renovação automática).";
+
+      const checkoutSession = await stripe.checkout.sessions.create({
+        mode: "payment",
+        currency: "brl",
+        customer: stripeCustomerId,
+        locale: "pt-BR",
+        allowed_payment_method_types: ["pix"],
+        payment_method_options: {
+          pix: {
+            expires_after_seconds: PIX_PLAN_QR_EXPIRES_SECONDS,
+          },
+        },
+        client_reference_id: user.id,
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: "brl",
+              unit_amount: amountCents,
+              product_data: {
+                name: planTitle,
+                description: planDescription,
+              },
+            },
+          },
+        ],
+        payment_intent_data: {
+          metadata: {
+            kind,
+            userId: user.id,
+            tier: isUpgradeProToUltra ? "ULTRA" : tier,
+            interval: effectiveInterval,
+          },
+        },
+        metadata: {
+          kind,
+          userId: user.id,
+          tier: isUpgradeProToUltra ? "ULTRA" : tier,
+          interval: effectiveInterval,
+        },
+        success_url: `${baseUrl}/painel?billing=success&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${baseUrl}/planos?billing=canceled`,
+      });
+
+      if (!checkoutSession.url) {
+        return {
+          success: false,
+          message: "Não foi possível gerar o pagamento Pix no Stripe. Tente novamente.",
+        };
+      }
+
+      return {
+        success: true,
+        message: "Redirecionando para o pagamento Pix seguro do Stripe...",
+        data: { url: checkoutSession.url },
+      };
+    }
+
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: stripeCustomerId,
       locale: "pt-BR",
+      allowed_payment_method_types: ["card"],
       allow_promotion_codes: true,
       client_reference_id: user.id,
       line_items: [
         {
-          price: priceId,
+          price: priceId!,
           quantity: 1,
         },
       ],
@@ -372,6 +515,13 @@ export async function syncCheckoutSessionAction(sessionId: string): Promise<Acti
           source: "sync_checkout_session",
         },
       );
+    } else if (
+      checkoutSession.mode === "payment" &&
+      checkoutSession.payment_status === "paid" &&
+      (checkoutSession.metadata?.kind === "pix_plan_purchase" ||
+        checkoutSession.metadata?.kind === "pix_plan_upgrade")
+    ) {
+      await fulfillPixPlanCheckoutSession(checkoutSession);
     }
 
     revalidatePath("/painel");
@@ -392,6 +542,43 @@ export async function syncCheckoutSessionAction(sessionId: string): Promise<Acti
         error,
         "Não conseguimos confirmar o status do pagamento agora. Aguarde alguns segundos e recarregue a página.",
       ),
+    };
+  }
+}
+
+/**
+ * Submits a fixed-scope 7-day withdrawal refund request (`UPGRADE_ONLY` or `FULL`) for Admin review.
+ */
+export async function requestPlanRefundAction(scope: RefundScope): Promise<ActionResult<{ recordId: string }>> {
+  const profCheck = await requireProfessionalActionContext();
+  if (!profCheck.ok) {
+    return { success: false, message: profCheck.message };
+  }
+
+  if (scope !== "UPGRADE_ONLY" && scope !== "FULL") {
+    return { success: false, message: "Selecione uma opção válida de reembolso." };
+  }
+
+  try {
+    const res = await createPlanRefundRequestForUser(profCheck.userId, scope);
+    if (!res.ok) {
+      return { success: false, message: res.message };
+    }
+    revalidatePath("/planos");
+    revalidatePath("/admin");
+    return {
+      success: true,
+      message:
+        scope === "UPGRADE_ONLY"
+          ? "Pedido de reembolso do upgrade enviado! Nossa equipe analisará em breve e, ao aprovar, seu plano voltará ao Psiquia Pro."
+          : "Pedido de reembolso total enviado! Nossa equipe analisará em breve e, ao aprovar, o valor será devolvido pelo Stripe.",
+      data: { recordId: res.recordId },
+    };
+  } catch (error) {
+    logSafeError("requestPlanRefundAction", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível registrar seu pedido de reembolso agora. Tente novamente ou envie um e-mail ao suporte."),
     };
   }
 }

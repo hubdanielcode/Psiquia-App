@@ -4,72 +4,86 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 ## Índice Rápido
 
-| Data/Hora        | Tipo    | Escopo     | Resumo                                                                                                            | Status    |
-| :--------------- | :------ | :--------- | :---------------------------------------------------------------------------------------------------------------- | :-------- |
-| 21/12/2026 22:02 | `fix`   | `stripe`          | QA-14b: recuperação de `payment_intent` via `sessions.retrieve` para estorno automático e fail-closed (500) quando ausente | Concluído |
+| Data/Hora        | Tipo    | Escopo            | Resumo                                                                                                                                                       | Status    |
+| :--------------- | :------ | :---------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 22/12/2026 02:34 | `feat`  | `billing`         | QA-19: pagamentos apenas por cartão e Pix (sem boleto), planos avulsos via Pix, avisos de vencimento e reembolso de 7 dias com aprovação no Admin            | Concluído |
+| 21/12/2026 22:02 | `fix`   | `stripe`          | QA-14b: recuperação de `payment_intent` via `sessions.retrieve` para estorno automático e fail-closed (500) quando ausente                                   | Concluído |
 | 21/12/2026 20:48 | `feat`  | `crp`             | Flag `CRP_AI1_ENABLED` permitindo desativar temporariamente a IA 1 (Gemini), envio direto sem IA e confirmação manual obrigatória dos documentos no servidor | Concluído |
-| 21/12/2026 20:31 | `feat`  | `crp`             | Flag `CRP_AI2_ENABLED` permitindo desativar temporariamente a IA 2 (Claude) mantendo IA 1 (Gemini) e conferência manual no CFP obrigatórias | Concluído |
-| 21/12/2026 20:16 | `feat`  | `crp`             | Validação sequencial de CRP e RG/CNH por duas IAs (Gemini + Claude) e conferência manual obrigatória no CFP antes da aprovação | Concluído |
-| 21/12/2026 16:36 | `fix`   | `pix`             | QA-13: validação de formato de chaves Pix e confirmação inline antes de salvar em `/fiscal` | Concluído |
-| 21/12/2026 16:13 | `fix`   | `tests`           | Isolamento central dos testes contra leitura de `.env` e chamadas reais à API do Gemini | Concluído |
-| 21/12/2026 03:50 | `fix`   | `vitrine`         | QA-12: a Vitrine mostra a comissão do plano atual, registra o aceite e não promete mais taxa zero no link direto | Concluído |
-| 21/12/2026 03:05 | `fix`   | `documents`       | QA-11: um documento com erro não esconde mais os outros documentos do paciente | Concluído |
-| 21/12/2026 02:45 | `fix`   | `crp`             | QA-10: psicólogo com CRP recusado consegue reenviar os documentos | Concluído |
-| 21/12/2026 01:51 | `fix`   | `billing`         | Admin acessa recursos de plano sem precisar de assinatura | Concluído |
-| 21/12/2026 01:23 | `fix`   | `google-calendar` | QA-09: Google Calendar e Meet passam a exigir o plano Ultra | Concluído |
-| 20/12/2026 22:41 | `fix`   | `stripe`       | QA-08b: releitura da assinatura na Stripe e registro persistente de eventos já processados | Concluído |
-| 20/12/2026 21:18 | `fix`   | `stripe`       | QA-08: eventos de assinatura repetidos ou atrasados não sobrescrevem o estado mais recente da assinatura | Concluído |
-| 20/12/2026 20:41 | `fix`   | `appointments` | QA-07c: bloqueio de exclusão, edição e alteração de status em agendamentos com reserva de pagamento online ativa | Concluído |
-| 20/12/2026 17:16 | `fix`   | `stripe`       | QA-07: validação de sessão e titularidade em `checkout.session.expired` e preservação da comissão e do agendamento em `charge.refunded` | Concluído |
-| 20/12/2026 16:36 | `fix`   | `build`        | QA-18: desabilitação do ESLint durante `next build` em `next.config.ts`, mantendo `npm run typecheck` ativo e lint real como limitação conhecida | Concluído |
-| 20/12/2026 16:28 | `fix`   | `db`           | QA-17: constraint opcional de exclusão de horários em `prisma/rls-lockdown.sql` com `tsrange` em UTC, comandos simples e consulta de verificação | Concluído |
-| 20/12/2026 16:17 | `fix`   | `auth`         | QA-16: simplificação da condição de tipo de conta inicial no formulário de cadastro para checagem única de `/agendar/`       | Concluído |
-| 20/12/2026 15:54 | `fix`   | `auth`         | QA-15: confirmação de novo cookie de sessão e validação do retorno de `signIn` antes de responder sucesso no login por credenciais | Concluído |
-| 20/12/2026 15:37 | `style` | `auth`         | Ajuste complementar de alinhamento dos rótulos do seletor de tipo de conta no formulário de cadastro                               | Concluído |
-| 20/12/2026 15:29 | `style` | `auth`         | Ajuste de alinhamento dos rótulos do seletor de tipo de conta no formulário de cadastro                                            | Concluído |
-| 20/12/2026 03:31 | `feat`  | `auth`         | Remoção dos subtítulos descritivos dos cartões de tipo de conta no formulário de cadastro                                          | Concluído |
-| 20/12/2026 03:27 | `feat`  | `auth`         | Divisão do cadastro de psicólogo em duas etapas no formulário de autenticação                                                      | Concluído |
-| 20/12/2026 03:02 | `fix`   | `booking`      | QA-06: liberação de holds expirados sob lock, confirmação tardia depende da vaga e sem `payment_intent` preserva hold e responde 500 | Concluído |
-| 20/12/2026 02:01 | `fix`   | `billing`      | QA-05: propagação de erro HTTP 500 e idempotência no estorno automático do webhook Stripe quando o hold já expirou          | Concluído |
-| 20/12/2026 01:27 | `fix`   | `booking`      | QA-04: apuração da comissão da Vitrine no servidor, exigência de aceite e Stripe Connect ativo e `directoryListedAt` imutável | Concluído |
-| 19/12/2026 23:02 | `fix`   | `appointments` | QA-03: limite do plano gratuito em séries recorrentes restrito exclusivamente a contas Free                                   | Concluído |
-| 19/12/2026 22:54 | `fix`   | `auth`         | QA-02: ativação de psicólogo exige Carteira CRP e RG/CNH, grava `SUBMITTED` e restringe painel e PDFs a CRP `VERIFIED`        | Concluído |
-| 19/12/2026 22:28 | `fix`   | `auth`         | QA-01: cadastro público passa a aceitar exclusivamente os perfis `PATIENT` e `PROFESSIONAL` com validação no servidor         | Concluído |
-| 19/12/2026 22:18 | `chore` | `config`       | Restaura ambiente de testes (`npm test` operacional em UTF-8 sem BOM) e atualiza testes de proteção do repositório            | Concluído |
-| 16/12/2026 01:35 | `fix`   | `build-vitrine` | Desbloqueia `next build` na Vercel (exportações `"use server"`/`route.ts`) para publicar a correção da Vitrine e aceita fallback `professionalRegistry` | Concluído |
-| 16/12/2026 00:12 | `fix`   | `vitrine-qa` | Corrige filtro da Vitrine (`/psicologos`), cria conta QA sem CRP verificado e reescreve `docs/QA-USER-STORIES.md` | Concluído |
-| 15/12/2026 23:20 | `fix`   | `qa`       | Corrige 19 achados de QA: executáveis maliciosos removidos, segurança, PWA, CRONs e validação de CRP por IA | Concluído |
-| 15/12/2026 16:51 | `feat`  | `infra`    | Zera banco de Produção e ativa Modo Manutenção (`MAINTENANCE_MODE=true`) só em Produção mantendo `develop` no ar  | Concluído |
-| 15/12/2026 16:33 | `infra` | `qa`       | Provisiona banco isolado `Psiquia-Dev` (Supabase `sa-east-1`, 18 tabelas + RLS) e configura `Preview` na Vercel   | Concluído |
-| 15/12/2026 16:18 | `feat`  | `admin`    | Libera acesso total ao `/admin`, APIs admin e link no header imediatamente ao atribuir a role `Admin` no site      | Concluído |
-| 15/12/2026 16:08 | `docs`  | `qa`       | Cria ambiente de desenvolvimento (`develop` + guia `docs/DEV-ENVIRONMENT.md`) e documento oficial de User Stories (`docs/QA-USER-STORIES.md`) | Concluído |
-| 15/12/2026 15:35 | `fix`   | `billing`  | Aplica taxa de 15% na indicação para Ultra/Admin e substitui termo interno "Fiscal" nas mensagens de documentos   | Concluído |
-| 15/12/2026 15:14 | `fix`   | `docs-pdf` | Usa fallback de `User.cpf` para profissional e paciente nos PDFs e exige CRP + CPFs ao emitir documentos CFP      | Concluído |
-| 15/12/2026 14:44 | `fix`   | `admin`    | Libera Minha Agenda, Modo Discreto e downloads de PDF/APIs para Admin e usa apenas primeiro nome nas mensagens    | Concluído |
-| 15/12/2026 03:45 | `feat`  | `admin`    | Adiciona coluna `Role` entre `Usuário` e `Plano` e centraliza o traço/conteúdo da coluna `CRP / Vitrine` no `/admin` | Concluído |
-| 15/12/2026 02:10 | `feat`  | `admin`    | Cria perfil/tag `Admin` com acesso completo Psiquia Ultra e recursos de psicólogo sem CRP, isolado por conta      | Concluído |
-| 15/12/2026 01:53 | `feat`  | `auth`     | Exige foto/PDF do CRP e da Carteira de Identidade (RG/CNH) no cadastro de psicólogos com revisão no `/admin`      | Concluído |
-| 15/12/2026 01:41 | `feat`  | `admin`    | Lista automaticamente na Moderação CRP todos os psicólogos com CRP do cadastro e permite aprovação direta via CFP | Concluído |
-| 15/12/2026 01:27 | `test`  | `qa`       | Adiciona testes unitários para Modo Discreto, CPF obrigatório no agendamento público, CRP e documentos            | Concluído |
-| 15/12/2026 01:10 | `fix`   | `admin`    | Salva documento CRP antes da pré-análise IA, revalida `/admin` e garante exibição na fila Moderação CRP           | Concluído |
-| 15/12/2026 01:05 | `fix`   | `privacy`  | Expande Modo Discreto para todos os dados sensíveis e corrige WhatsApp, tags, conversão de paciente e CPF público | Concluído |
-| 14/12/2026 23:04 | `feat`  | `patients` | Permite redimensionamento horizontal arrastando a borda esquerda do painel de Sessões/Prontuário/Documentos       | Concluído |
-| 14/12/2026 23:03 | `fix`   | `patients` | Garante vínculo e contagem de sessões retroativas ao sincronizar, cadastrar, editar ou abrir histórico            | Concluído |
-| 14/12/2026 22:57 | `fix`   | `app`      | Corrige 9 itens de UX/bugs: header, landing, especialidades, datepicker Windows, cadastro, pacientes e documentos | Concluído |
-| 14/12/2026 21:14 | `style` | `billing`  | Padroniza bulletpoints (`Check`) do Psiquia Ultra no mesmo verde-água (`#0D9488`) dos demais planos               | Concluído |
-| 14/12/2026 21:06 | `style` | `billing`  | Troca dos tons roxos (`indigo`) do card Psiquia Ultra para o azul oficial da marca (`#005EFF`)                    | Concluído |
-| 14/12/2026 20:55 | `fix`   | `navbar`   | Mantém links de âncora na landing page (`/`) com scroll suave até a seção correspondente                          | Concluído |
-| 14/12/2026 20:51 | `fix`   | `copilot`  | Endurecimento do gravador de voz pós code review (cancelamento, throttle 75ms, `onerror` e deps estáveis)         | Concluído |
-| 14/12/2026 20:50 | `fix`   | `billing`  | Alinhamento, proporção e hierarquia visual da grade de 3 planos                                                   | Concluído |
-| 14/12/2026 20:50 | `fix`   | `billing`  | Alinhamento, proporção e hierarquia visual da grade de 3 planos                                                   | Concluído |
-| 14/12/2026 20:29 | `fix`   | `billing`  | Exibição correta do selo Psiquia Ultra no Painel, Perfil e Cobrança                                               | Concluído |
-| 14/12/2026 20:10 | `feat`  | `admin`    | Separação de assinantes Pro e Ultra nos gráficos e KPIs do Painel Admin                                           | Concluído |
-| 14/12/2026 20:09 | `feat`  | `copilot`  | Reconhecimento de voz no Copiloto IA para agendamento por voz em 1 toque                                          | Concluído |
-| 14/12/2026 17:22 | `skill` | `agents`   | Criação da skill automática `generate-changelog` e registro no `GEMINI.md`                                        | Concluído |
+| 21/12/2026 20:31 | `feat`  | `crp`             | Flag `CRP_AI2_ENABLED` permitindo desativar temporariamente a IA 2 (Claude) mantendo IA 1 (Gemini) e conferência manual no CFP obrigatórias                  | Concluído |
+| 21/12/2026 20:16 | `feat`  | `crp`             | Validação sequencial de CRP e RG/CNH por duas IAs (Gemini + Claude) e conferência manual obrigatória no CFP antes da aprovação                               | Concluído |
+| 21/12/2026 16:36 | `fix`   | `pix`             | QA-13: validação de formato de chaves Pix e confirmação inline antes de salvar em `/fiscal`                                                                  | Concluído |
+| 21/12/2026 16:13 | `fix`   | `tests`           | Isolamento central dos testes contra leitura de `.env` e chamadas reais à API do Gemini                                                                      | Concluído |
+| 21/12/2026 03:50 | `fix`   | `vitrine`         | QA-12: a Vitrine mostra a comissão do plano atual, registra o aceite e não promete mais taxa zero no link direto                                             | Concluído |
+| 21/12/2026 03:05 | `fix`   | `documents`       | QA-11: um documento com erro não esconde mais os outros documentos do paciente                                                                               | Concluído |
+| 21/12/2026 02:45 | `fix`   | `crp`             | QA-10: psicólogo com CRP recusado consegue reenviar os documentos                                                                                            | Concluído |
+| 21/12/2026 01:51 | `fix`   | `billing`         | Admin acessa recursos de plano sem precisar de assinatura                                                                                                    | Concluído |
+| 21/12/2026 01:23 | `fix`   | `google-calendar` | QA-09: Google Calendar e Meet passam a exigir o plano Ultra                                                                                                  | Concluído |
+| 20/12/2026 22:41 | `fix`   | `stripe`          | QA-08b: releitura da assinatura na Stripe e registro persistente de eventos já processados                                                                   | Concluído |
+| 20/12/2026 21:18 | `fix`   | `stripe`          | QA-08: eventos de assinatura repetidos ou atrasados não sobrescrevem o estado mais recente da assinatura                                                     | Concluído |
+| 20/12/2026 20:41 | `fix`   | `appointments`    | QA-07c: bloqueio de exclusão, edição e alteração de status em agendamentos com reserva de pagamento online ativa                                             | Concluído |
+| 20/12/2026 17:16 | `fix`   | `stripe`          | QA-07: validação de sessão e titularidade em `checkout.session.expired` e preservação da comissão e do agendamento em `charge.refunded`                      | Concluído |
+| 20/12/2026 16:36 | `fix`   | `build`           | QA-18: desabilitação do ESLint durante `next build` em `next.config.ts`, mantendo `npm run typecheck` ativo e lint real como limitação conhecida             | Concluído |
+| 20/12/2026 16:28 | `fix`   | `db`              | QA-17: constraint opcional de exclusão de horários em `prisma/rls-lockdown.sql` com `tsrange` em UTC, comandos simples e consulta de verificação             | Concluído |
+| 20/12/2026 16:17 | `fix`   | `auth`            | QA-16: simplificação da condição de tipo de conta inicial no formulário de cadastro para checagem única de `/agendar/`                                       | Concluído |
+| 20/12/2026 15:54 | `fix`   | `auth`            | QA-15: confirmação de novo cookie de sessão e validação do retorno de `signIn` antes de responder sucesso no login por credenciais                           | Concluído |
+| 20/12/2026 15:37 | `style` | `auth`            | Ajuste complementar de alinhamento dos rótulos do seletor de tipo de conta no formulário de cadastro                                                         | Concluído |
+| 20/12/2026 15:29 | `style` | `auth`            | Ajuste de alinhamento dos rótulos do seletor de tipo de conta no formulário de cadastro                                                                      | Concluído |
+| 20/12/2026 03:31 | `feat`  | `auth`            | Remoção dos subtítulos descritivos dos cartões de tipo de conta no formulário de cadastro                                                                    | Concluído |
+| 20/12/2026 03:27 | `feat`  | `auth`            | Divisão do cadastro de psicólogo em duas etapas no formulário de autenticação                                                                                | Concluído |
+| 20/12/2026 03:02 | `fix`   | `booking`         | QA-06: liberação de holds expirados sob lock, confirmação tardia depende da vaga e sem `payment_intent` preserva hold e responde 500                         | Concluído |
+| 20/12/2026 02:01 | `fix`   | `billing`         | QA-05: propagação de erro HTTP 500 e idempotência no estorno automático do webhook Stripe quando o hold já expirou                                           | Concluído |
+| 20/12/2026 01:27 | `fix`   | `booking`         | QA-04: apuração da comissão da Vitrine no servidor, exigência de aceite e Stripe Connect ativo e `directoryListedAt` imutável                                | Concluído |
+| 19/12/2026 23:02 | `fix`   | `appointments`    | QA-03: limite do plano gratuito em séries recorrentes restrito exclusivamente a contas Free                                                                  | Concluído |
+| 19/12/2026 22:54 | `fix`   | `auth`            | QA-02: ativação de psicólogo exige Carteira CRP e RG/CNH, grava `SUBMITTED` e restringe painel e PDFs a CRP `VERIFIED`                                       | Concluído |
+| 19/12/2026 22:28 | `fix`   | `auth`            | QA-01: cadastro público passa a aceitar exclusivamente os perfis `PATIENT` e `PROFESSIONAL` com validação no servidor                                        | Concluído |
+| 19/12/2026 22:18 | `chore` | `config`          | Restaura ambiente de testes (`npm test` operacional em UTF-8 sem BOM) e atualiza testes de proteção do repositório                                           | Concluído |
+| 16/12/2026 01:35 | `fix`   | `build-vitrine`   | Desbloqueia `next build` na Vercel (exportações `"use server"`/`route.ts`) para publicar a correção da Vitrine e aceita fallback `professionalRegistry`      | Concluído |
+| 16/12/2026 00:12 | `fix`   | `vitrine-qa`      | Corrige filtro da Vitrine (`/psicologos`), cria conta QA sem CRP verificado e reescreve `docs/QA-USER-STORIES.md`                                            | Concluído |
+| 15/12/2026 23:20 | `fix`   | `qa`              | Corrige 19 achados de QA: executáveis maliciosos removidos, segurança, PWA, CRONs e validação de CRP por IA                                                  | Concluído |
+| 15/12/2026 16:51 | `feat`  | `infra`           | Zera banco de Produção e ativa Modo Manutenção (`MAINTENANCE_MODE=true`) só em Produção mantendo `develop` no ar                                             | Concluído |
+| 15/12/2026 16:33 | `infra` | `qa`              | Provisiona banco isolado `Psiquia-Dev` (Supabase `sa-east-1`, 18 tabelas + RLS) e configura `Preview` na Vercel                                              | Concluído |
+| 15/12/2026 16:18 | `feat`  | `admin`           | Libera acesso total ao `/admin`, APIs admin e link no header imediatamente ao atribuir a role `Admin` no site                                                | Concluído |
+| 15/12/2026 16:08 | `docs`  | `qa`              | Cria ambiente de desenvolvimento (`develop` + guia `docs/DEV-ENVIRONMENT.md`) e documento oficial de User Stories (`docs/QA-USER-STORIES.md`)                | Concluído |
+| 15/12/2026 15:35 | `fix`   | `billing`         | Aplica taxa de 15% na indicação para Ultra/Admin e substitui termo interno "Fiscal" nas mensagens de documentos                                              | Concluído |
+| 15/12/2026 15:14 | `fix`   | `docs-pdf`        | Usa fallback de `User.cpf` para profissional e paciente nos PDFs e exige CRP + CPFs ao emitir documentos CFP                                                 | Concluído |
+| 15/12/2026 14:44 | `fix`   | `admin`           | Libera Minha Agenda, Modo Discreto e downloads de PDF/APIs para Admin e usa apenas primeiro nome nas mensagens                                               | Concluído |
+| 15/12/2026 03:45 | `feat`  | `admin`           | Adiciona coluna `Role` entre `Usuário` e `Plano` e centraliza o traço/conteúdo da coluna `CRP / Vitrine` no `/admin`                                         | Concluído |
+| 15/12/2026 02:10 | `feat`  | `admin`           | Cria perfil/tag `Admin` com acesso completo Psiquia Ultra e recursos de psicólogo sem CRP, isolado por conta                                                 | Concluído |
+| 15/12/2026 01:53 | `feat`  | `auth`            | Exige foto/PDF do CRP e da Carteira de Identidade (RG/CNH) no cadastro de psicólogos com revisão no `/admin`                                                 | Concluído |
+| 15/12/2026 01:41 | `feat`  | `admin`           | Lista automaticamente na Moderação CRP todos os psicólogos com CRP do cadastro e permite aprovação direta via CFP                                            | Concluído |
+| 15/12/2026 01:27 | `test`  | `qa`              | Adiciona testes unitários para Modo Discreto, CPF obrigatório no agendamento público, CRP e documentos                                                       | Concluído |
+| 15/12/2026 01:10 | `fix`   | `admin`           | Salva documento CRP antes da pré-análise IA, revalida `/admin` e garante exibição na fila Moderação CRP                                                      | Concluído |
+| 15/12/2026 01:05 | `fix`   | `privacy`         | Expande Modo Discreto para todos os dados sensíveis e corrige WhatsApp, tags, conversão de paciente e CPF público                                            | Concluído |
+| 14/12/2026 23:04 | `feat`  | `patients`        | Permite redimensionamento horizontal arrastando a borda esquerda do painel de Sessões/Prontuário/Documentos                                                  | Concluído |
+| 14/12/2026 23:03 | `fix`   | `patients`        | Garante vínculo e contagem de sessões retroativas ao sincronizar, cadastrar, editar ou abrir histórico                                                       | Concluído |
+| 14/12/2026 22:57 | `fix`   | `app`             | Corrige 9 itens de UX/bugs: header, landing, especialidades, datepicker Windows, cadastro, pacientes e documentos                                            | Concluído |
+| 14/12/2026 21:14 | `style` | `billing`         | Padroniza bulletpoints (`Check`) do Psiquia Ultra no mesmo verde-água (`#0D9488`) dos demais planos                                                          | Concluído |
+| 14/12/2026 21:06 | `style` | `billing`         | Troca dos tons roxos (`indigo`) do card Psiquia Ultra para o azul oficial da marca (`#005EFF`)                                                               | Concluído |
+| 14/12/2026 20:55 | `fix`   | `navbar`          | Mantém links de âncora na landing page (`/`) com scroll suave até a seção correspondente                                                                     | Concluído |
+| 14/12/2026 20:51 | `fix`   | `copilot`         | Endurecimento do gravador de voz pós code review (cancelamento, throttle 75ms, `onerror` e deps estáveis)                                                    | Concluído |
+| 14/12/2026 20:50 | `fix`   | `billing`         | Alinhamento, proporção e hierarquia visual da grade de 3 planos                                                                                              | Concluído |
+| 14/12/2026 20:29 | `fix`   | `billing`         | Exibição correta do selo Psiquia Ultra no Painel, Perfil e Cobrança                                                                                          | Concluído |
+| 14/12/2026 20:10 | `feat`  | `admin`           | Separação de assinantes Pro e Ultra nos gráficos e KPIs do Painel Admin                                                                                      | Concluído |
+| 14/12/2026 20:09 | `feat`  | `copilot`         | Reconhecimento de voz no Copiloto IA para agendamento por voz em 1 toque                                                                                     | Concluído |
+| 14/12/2026 17:22 | `skill` | `agents`          | Criação da skill automática `generate-changelog` e registro no `GEMINI.md`                                                                                   | Concluído |
 
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-22 02:34 UTC-3] QA-19: pagamentos por cartão e Pix (sem boleto), planos avulsos via Pix e reembolso de 7 dias no Admin (`feat` · `billing`)
+
+- **O quê:** Restritos os checkouts da Vitrine e dos planos para aceitar exclusivamente cartão e Pix (nunca boleto), implementado pagamento avulso via Pix por 1 mês ou 1 ano de calendário em Brasília (sem renovação automática nem antecipada, com trava contra cobrança dupla, upgrade Pro → Ultra por diferença fixa e estorno automático de duplicidades), avisos de vencimento (banner 7 dias + e-mail único 5 dias antes no cron diário) e fluxo de reembolso de 7 dias com aprovação idempotente no `/admin` (Pix e Cartão) e histórico por CRP sobrevivendo à exclusão da conta.
+- **Quando:** 22/12/2026 às 02:34 (UTC-3) · branch `develop`.
+- **Como:**
+  - `prisma/schema.prisma` _(alterado)_ — adicionados `billingSource` e `expirationNoticeSentFor` em `Subscription`, e as tabelas `PixPlanPayment` (`pix_plan_payments`) e `PlanRefundRecord` (`plan_refund_records`, com `userId ON DELETE SET NULL`).
+  - `src/lib/stripe-connect.server.ts`, `src/actions/billing.ts`, `src/lib/billing.ts`, `src/lib/stripe.ts` e `src/lib/pix-billing.server.ts` _(alterados/criado)_ — `allowed_payment_method_types` (`["card", "pix"]` + QR Code 30 min na Vitrine; `["card"]` recorrente ou `["pix"]` avulso nos planos), cálculo de calendário UTC-3 (`addCalendarBillingPeriodUTC3`), upgrade Pro → Ultra (`R$ 30,00` mensal / `R$ 288,00` anual) mantendo vencimento, estorno automático de duplicidades/upgrade após vencimento e estorno em cascata do upgrade quando o Pro Pix é estornado ou disputado (sem estornar valor já disputado).
+  - `src/app/api/stripe/webhook/route.ts` _(alterado)_ — tratamento de `checkout.session.async_payment_succeeded` (incluindo auto-refund QA-14b), `checkout.session.async_payment_failed`, `charge.refunded` (somente estorno total) e `charge.dispute.created` (MED).
+  - `src/lib/plan-refunds.server.ts`, `src/actions/admin.ts`, `src/components/admin/admin-refund-queue-client.tsx`, `src/components/admin/admin-hub-client.tsx` e `src/components/billing/billing-panel.tsx` _(criados/alterados)_ — botão **Solicitar reembolso** em `/planos` (2 opções fixas, sem reembolso parcial), registro por CRP (região + número) e item com alerta **`Reembolso repetido`** sem negação automática, e aprovação idempotente no `/admin` executando o estorno via API da Stripe no Pix e no Cartão (`proration_behavior: "none"` no retorno ao Pro; cancelamento + estorno das faturas no total).
+  - `src/lib/email.ts`, `src/lib/stripe-reconcile.ts`, `src/components/billing/pricing-section.tsx` e `src/components/dashboard/dashboard-workspace.tsx` _(alterados)_ — banner de vencimento (7 dias), e-mail único 5 dias antes no cron diário `/api/cron/stripe-reconcile` e expiração automática de planos Pix vencidos.
+  - `src/app/(main)/termos/page.tsx`, `src/app/(main)/reembolso/page.tsx`, `src/app/(main)/privacidade/page.tsx` e `src/lib/legal.ts` _(alterados)_ — atualização completa dos textos legais (cartão vs. Pix, reembolso de 7 dias e retenção do histórico por CRP).
+  - `src/lib/__tests__/qa19-pix-and-card-only.test.ts`, `src/lib/__tests__/qa19b-plan-refunds.test.ts` e `src/lib/__tests__/qa07-webhook-expired-and-refund.test.ts` _(criados/alterado)_ — 11 novos testes cobrindo todo o fluxo sem chamadas reais à Stripe ou e-mail.
+- **Resultado:** `npm run typecheck` OK (0 erros) e `npm test` OK (`403/403` passando, 0 falhas).
 
 ### [2026-12-21 22:02 UTC-3] QA-14b: estorno automático recuperando `payment_intent` na Stripe e fail-closed em `missing`/`slot_taken` (`fix` · `stripe`)
 
@@ -630,15 +644,6 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 - **Como:**
   - `src/hooks/use-voice-recorder.ts` _(alterado)_ — checagem `cancelledRef.current` logo após `getUserMedia` (evita microfone aberto se o drawer fechar durante o prompt de permissão), handler `recorder.onerror` para desconexão de microfone/Bluetooth e throttle de `75ms` no medidor `audioLevel`.
   - `src/components/dashboard/virtual-assistant-drawer.tsx` _(alterado)_ — desestruturação de `status`, `startRecording` e `cancelRecording` nas dependências dos `useEffect` e garantia de troca para aba `copilot` antes de disparar `startVoiceRecording()`.
-- **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
-
-### [2026-12-14 20:50 UTC-3] Ajuste de layout e alinhamento dos cards de planos (`fix` · `billing`)
-
-- **O quê:** Corrigidos a quebra de linha nos títulos/badges ("Psiquia Pro" e "Oferta de Fundador"), o desalinhamento vertical entre preços/divisórias e a largura apertada dos 3 cards de planos em `/planos` e na landing page.
-- **Quando:** 14/12/2026 às 20:50 (UTC-3).
-- **Como:**
-  - `src/components/billing/billing-panel.tsx` _(alterado)_ — container ampliado de `max-w-5xl` para `max-w-6xl` para dar respiro aos 3 cards lado a lado.
-  - `src/components/billing/pricing-section.tsx` _(alterado)_ — `whitespace-nowrap` nos títulos e badges, substituição do selo redundante "Oferta de Fundador" por "Essencial", alturas mínimas sincronizadas no cabeçalho (`lg:min-h-[88px]`) e bloco de preço (`lg:min-h-[104px]`) com linha superior ("Grátis para sempre") no plano Gratuito para alinhar todos os preços e linhas divisórias na mesma linha base, identidade visual índigo no Psiquia Ultra e rodapés padronizados para alinhar os botões CTA.
 - **Resultado:** `Concluído` — `npm run typecheck` OK (exit 0), `npm test` OK (185/185 testes passando, 0 falhas).
 
 ### [2026-12-14 20:50 UTC-3] Ajuste de layout e alinhamento dos cards de planos (`fix` · `billing`)

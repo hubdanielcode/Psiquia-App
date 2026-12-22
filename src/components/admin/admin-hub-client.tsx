@@ -39,6 +39,7 @@ import {
 } from "@/actions/admin";
 import dynamic from "next/dynamic";
 import { AdminCrpQueueClient } from "@/components/admin/admin-crp-queue-client";
+import { AdminRefundQueueClient } from "@/components/admin/admin-refund-queue-client";
 import {
   AnalyticsKpiCard,
   AnalyticsRangeSelector,
@@ -119,6 +120,10 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
   const pendingCrpCount = React.useMemo(
     () => initialData.crpQueue.filter((item) => item.crpVerificationStatus === "SUBMITTED").length,
     [initialData.crpQueue],
+  );
+  const pendingRefundCount = React.useMemo(
+    () => (initialData.refundQueue ?? []).filter((item) => item.status === "PENDING").length,
+    [initialData.refundQueue],
   );
 
   const filteredUsers = React.useMemo(() => {
@@ -357,6 +362,18 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
             {pendingCrpCount > 0 ? (
               <span className="ml-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#005EFF] px-1.5 text-[10px] font-bold text-white">
                 {pendingCrpCount}
+              </span>
+            ) : null}
+          </TabsTrigger>
+          <TabsTrigger
+            value="refunds"
+            className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Reembolsos
+            {pendingRefundCount > 0 ? (
+              <span className="ml-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-600 px-1.5 text-[10px] font-bold text-white">
+                {pendingRefundCount}
               </span>
             ) : null}
           </TabsTrigger>
@@ -602,6 +619,14 @@ export function AdminHubClient({ initialData }: AdminHubClientProps) {
           <AdminCrpQueueClient
             initialItems={initialData.crpQueue}
             embedded
+          />
+        </TabsContent>
+
+        {/* ==================== TAB 3B: REEMBOLSOS (7 DIAS / DISPUTAS) ==================== */}
+        <TabsContent value="refunds">
+          <AdminRefundQueueClient
+            initialItems={initialData.refundQueue ?? []}
+            onChanged={() => router.refresh()}
           />
         </TabsContent>
 

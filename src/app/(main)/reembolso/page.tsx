@@ -26,7 +26,7 @@ export default function RefundPolicyPage() {
       currentPath="/reembolso"
       badgeLabel="Reembolso & Cancelamento • CDC"
       title="Política de Reembolso e Cancelamento"
-      subtitle="Transparência total para sua assinatura do Psiquia Pro: cancele quando quiser pelo Portal do Cliente Stripe e conte com a garantia integral de arrependimento em 7 dias prevista no Código de Defesa do Consumidor."
+      subtitle="Transparência total para os planos Psiquia Pro e Psiquia Ultra (cartão recorrente ou Pix avulso): sem fidelidade e com garantia integral de arrependimento em 7 dias prevista no Código de Defesa do Consumidor."
       toc={TOC}
     >
       {/* Highlighted CDC 7-Day Guarantee Callout (Teal Positive Accent) */}
@@ -41,9 +41,11 @@ export default function RefundPolicyPage() {
               Direito de arrependimento em até {CDC_WITHDRAWAL_DAYS} dias corridos com reembolso de 100%
             </h2>
             <p className="text-sm leading-relaxed text-[#0F1D3A]/80">
-              Na contratação online do plano <strong>Psiquia Pro</strong> (Mensal {BILLING_PLANS.PRO.monthly.priceLabel} ou Anual{" "}
-              {BILLING_PLANS.PRO.yearly.priceLabel}), você pode desistir em até <strong>{CDC_WITHDRAWAL_DAYS} (sete) dias corridos</strong> contados
-              da data da contratação e receber a devolução integral do valor pago, sem multas ou burocracia.
+              Na contratação online dos planos <strong>Psiquia Pro</strong> ({BILLING_PLANS.PRO.monthly.priceLabel}/mês ou{" "}
+              {BILLING_PLANS.PRO.yearly.priceLabel}/ano) ou <strong>Psiquia Ultra</strong> ({BILLING_PLANS.ULTRA.monthly.priceLabel}/mês ou{" "}
+              {BILLING_PLANS.ULTRA.yearly.priceLabel}/ano), via cartão ou Pix, você pode desistir em até{" "}
+              <strong>{CDC_WITHDRAWAL_DAYS} (sete) dias corridos</strong> contados da data da contratação e receber a devolução integral do valor pago,
+              sem multas ou burocracia.
             </p>
           </div>
         </div>
@@ -80,27 +82,60 @@ export default function RefundPolicyPage() {
         number="02"
         title="Como Solicitar o Reembolso e Prazos de Estorno"
       >
-        <p>Para solicitar o reembolso dentro do prazo de {CDC_WITHDRAWAL_DAYS} dias do CDC (ou reportar qualquer cobrança indevida):</p>
+        <p>
+          Para exercer o direito de arrependimento dentro do prazo de {CDC_WITHDRAWAL_DAYS} dias do CDC, você pode escolher entre duas opções fixas
+          (sem reembolso parcial):
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong>Reembolso apenas do upgrade (Pro → Ultra):</strong> disponível em até {CDC_WITHDRAWAL_DAYS} dias da contratação do upgrade; devolve
+            integralmente o valor do upgrade e retorna sua conta ao plano Psiquia Pro preservando o vencimento já pago.
+          </li>
+          <li>
+            <strong>Reembolso total:</strong> disponível em até {CDC_WITHDRAWAL_DAYS} dias da contratação do plano; devolve integralmente todos os
+            pagamentos do período (incluindo eventual upgrade) e retorna sua conta ao Plano Gratuito. Caso o pagamento do Pro seja estornado ou
+            disputado (MED), o upgrade vinculado também é estornado automaticamente.
+          </li>
+        </ul>
+        <p>Você pode solicitar diretamente na plataforma ou, como canal alternativo, por e-mail:</p>
         <ol className="list-decimal space-y-1.5 pl-5">
           <li>
-            Envie um e-mail para{" "}
+            <strong>Pela plataforma (recomendado):</strong> acesse{" "}
+            <Link
+              href="/planos"
+              className="font-semibold text-[#005EFF] hover:underline"
+            >
+              Plano e Cobrança
+            </Link>{" "}
+            e clique em <strong>Solicitar reembolso</strong> na opção desejada (upgrade ou total). Após aprovação da nossa equipe, o estorno é
+            executado automaticamente via Stripe;
+          </li>
+          <li>
+            <strong>Canal alternativo por e-mail:</strong> envie um e-mail para{" "}
             <a
-              href={`mailto:${LEGAL_OPERATOR.supportEmail}?subject=Solicita%C3%A7%C3%A3o%20de%20Reembolso%20-%20agenda%C3%AD`}
+              href={`mailto:${LEGAL_OPERATOR.supportEmail}?subject=Solicita%C3%A7%C3%A3o%20de%20Reembolso%20-%20Psiquia`}
               className="font-semibold text-[#005EFF] hover:underline"
             >
               {LEGAL_OPERATOR.supportEmail}
             </a>{" "}
-            com o assunto <em>&quot;Solicitação de Reembolso — Psiquia&quot;</em>;
-          </li>
-          <li>
-            Informe o <strong>e-mail cadastrado na sua conta Psiquia</strong> para localizarmos sua assinatura no Stripe com rapidez.
+            com o assunto <em>&quot;Solicitação de Reembolso — Psiquia&quot;</em> informando o <strong>e-mail cadastrado na sua conta</strong> e se
+            deseja o reembolso apenas do upgrade ou total.
           </li>
         </ol>
         <p>
           <strong>Prazo de processamento:</strong> confirmaremos e emitiremos o estorno pelo <strong>Stripe</strong> em até{" "}
-          <strong>5 (cinco) dias úteis</strong>. Após a emissão pelo Stripe, o crédito aparece na fatura do seu cartão de crédito conforme as regras
-          do banco emissor — normalmente entre <strong>5 e 10 dias úteis</strong> ou em até 1 a 2 faturas subsequentes.
+          <strong>5 (cinco) dias úteis</strong>. Após a emissão pelo Stripe:
         </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong>Cartão:</strong> o crédito aparece na fatura conforme as regras do banco emissor — normalmente entre{" "}
+            <strong>5 e 10 dias úteis</strong> ou em até 1 a 2 faturas subsequentes.
+          </li>
+          <li>
+            <strong>Pix:</strong> a devolução é enviada diretamente à conta bancária de origem em poucos minutos após a emissão pelo Stripe (disponível
+            em até 90 dias após o pagamento original).
+          </li>
+        </ul>
       </LegalSection>
 
       <LegalSection
@@ -109,8 +144,9 @@ export default function RefundPolicyPage() {
         title="Cancelamento Após 7 Dias (Autônomo e Sem Multa)"
       >
         <p>
-          Você nunca fica preso a contratos de fidelidade. Após o prazo de {CDC_WITHDRAWAL_DAYS} dias, você pode cancelar a renovação automática da
-          sua assinatura a qualquer momento em poucos cliques:
+          Você nunca fica preso a contratos de fidelidade. Para pagamentos via <strong>Pix</strong>, não existe renovação automática — basta não
+          realizar novo pagamento após o vencimento. Para assinaturas no <strong>cartão</strong>, após o prazo de {CDC_WITHDRAWAL_DAYS} dias, você pode
+          cancelar a renovação automática a qualquer momento em poucos cliques:
         </p>
         <ol className="list-decimal space-y-1.5 pl-5">
           <li>
@@ -144,22 +180,25 @@ export default function RefundPolicyPage() {
       >
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            <strong>Cobrança duplicada ou erro técnico de faturamento:</strong> qualquer cobrança em duplicidade ou realizada após um cancelamento
-            devidamente confirmado será estornada integralmente (100%) assim que identificada ou comunicada ao suporte.
+            <strong>Cobrança duplicada ou erro técnico de faturamento:</strong> pagamentos em duplicidade (como cartão ativo e Pix ao mesmo tempo ou
+            dois QR Codes Pix do mesmo período) são estornados automaticamente pelo Stripe; qualquer outra cobrança indevida será estornada
+            integralmente (100%) assim que identificada ou comunicada ao suporte.
           </li>
           <li>
             <strong>Indisponibilidade grave comprovada:</strong> caso ocorra falha técnica prolongada atribuível exclusivamente ao Psiquia que
             inviabilize o uso da plataforma, analisaremos crédito proporcional ou reembolso mediante contato com o suporte.
           </li>
           <li>
-            <strong>Antes de abrir contestação (chargeback) no banco:</strong> fale primeiro com{" "}
+            <strong>Antes de abrir contestação (chargeback no cartão ou MED no Pix) no banco:</strong> fale primeiro com{" "}
             <a
               href={`mailto:${LEGAL_OPERATOR.supportEmail}`}
               className="font-semibold text-[#005EFF] hover:underline"
             >
               {LEGAL_OPERATOR.supportEmail}
             </a>
-            . Estornos diretos pelo Stripe costumam ser muito mais rápidos e evitam bloqueios automáticos de segurança na conta.
+            . Estornos diretos pelo Stripe costumam ser muito mais rápidos. Em caso de estorno ou disputa (MED/chargeback), o período pago
+            correspondente é removido automaticamente (no caso de estorno ou disputa do upgrade Pro → Ultra via Pix, a conta retorna ao plano Pro
+            mantendo o vencimento já pago).
           </li>
         </ul>
       </LegalSection>

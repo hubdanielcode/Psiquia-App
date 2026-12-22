@@ -59,7 +59,15 @@ import {
 } from "@/actions/appointments";
 import type { CopilotProposedAction } from "@/actions/assistant";
 import { createCheckoutSessionAction, syncCheckoutSessionAction } from "@/actions/billing";
-import { BILLING_PLANS, FREE_APPOINTMENT_LIMIT, canCreateAppointment, type BillingInterval, type BillingSummaryDTO } from "@/lib/billing";
+import {
+  BILLING_PLANS,
+  FREE_APPOINTMENT_LIMIT,
+  canCreateAppointment,
+  formatPlanLabel,
+  getPixExpirationBannerState,
+  type BillingInterval,
+  type BillingSummaryDTO,
+} from "@/lib/billing";
 import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
 import type { PixSettingsDTO } from "@/lib/pix-brcode";
 import type { WhatsAppVideoSettingsDTO } from "@/lib/whatsapp-video";
@@ -415,8 +423,29 @@ export function DashboardWorkspace({
     }
   };
 
+  const pixExpirationBanner = getPixExpirationBannerState(billing);
+
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6 lg:px-8">
+      {pixExpirationBanner.show && pixExpirationBanner.formattedDate && (
+        <div
+          role="status"
+          className="flex flex-col gap-2 rounded-2xl border border-amber-300/80 bg-amber-50/85 px-4 py-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-xs leading-relaxed sm:text-sm">
+            <strong>
+              Seu {formatPlanLabel(billing.plan, billing.interval)} (Pix) vence em {pixExpirationBanner.formattedDate}.
+            </strong>{" "}
+            Pagamentos via Pix não têm renovação automática — será preciso pagar novamente após o vencimento.
+          </p>
+          <Link
+            href="/planos"
+            className="shrink-0 text-xs font-bold text-[#005EFF] hover:underline"
+          >
+            Ver detalhes em Planos →
+          </Link>
+        </div>
+      )}
       {/* Section 1: Greeting, Primary CTA & Multi-Tone Metric Cards */}
       <section className="space-y-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

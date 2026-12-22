@@ -1,6 +1,9 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import { syncSubscriptionFromStripe } from "@/lib/stripe";
+import { getAppBaseUrl, syncSubscriptionFromStripe } from "@/lib/stripe";
+import { PIX_EXPIRATION_EMAIL_DAYS, formatPlanLabel, type BillingInterval, type PlanTier } from "@/lib/billing";
+import { formatDateDDMMYY } from "@/lib/date-utils";
+import { sendPixExpirationEmail } from "@/lib/email";
 import { logSafeError } from "@/lib/log-safe-error";
 
 /** How many local subscriptions are re-checked against Stripe per run. */
@@ -18,28 +21,26 @@ export interface StripeReconcileSummary {
   failed: number;
   skippedNoSubscription: number;
   skippedNoConfig: boolean;
+  pixExpired: number;
+  pixNoticesSent: number;
+  pixNoticesFailed: number;
 }
 
 /**
- * Reconciles local `Subscription` rows against Stripe.
- *
- * Stripe webhooks are the source of truth, but a webhook can be lost: a deploy restarts the
- * function mid-delivery, the endpoint is briefly down, or the signing secret was rotated.
- * When that happens the customer keeps paying and the app keeps them on FREE (or, worse,
- * keeps granting Pro after a refund/cancellation). This sweep is the safety net: for rows
- * whose local period has ended (or ends within 6 h) and that carry a Stripe subscription id,
- * it re-reads Stripe and re-runs the same sync the webhook uses.
- *
- * Rows without `stripeSubscriptionId` (a customer that never completed checkout) are skipped:
- * there is nothing on Stripe to compare, and their `plan` is already FREE by default.
+ * Reconciles local `Subscription` rows against Stripe and runs daily maintenance for
+ * prepaid Pix plans (expiring elapsed periods and sending a single 5-day pre-expiration email).
  *
  * @param options.now - Injectable clock for tests.
  * @param options.batchSize - Maximum rows to check in one run.
- * @returns Counters describing what was checked and repaired.
+ * @param options.emailFetchImpl - Optional `fetch` override for email dispatch in tests.
+ * @param options.emailApiKey - Optional Resend API key override for tests.
+ * @returns Counters describing what was checked, repaired, expired, and notified.
  */
 export async function reconcileStripeSubscriptions(options?: {
   now?: Date;
   batchSize?: number;
+  emailFetchImpl?: typeof fetch;
+  emailApiKey?: string;
 }): Promise<StripeReconcileSummary> {
   const now = options?.now ?? new Date();
   const batchSize = options?.batchSize ?? RECONCILE_BATCH_SIZE;
@@ -49,8 +50,99 @@ export async function reconcileStripeSubscriptions(options?: {
     failed: 0,
     skippedNoSubscription: 0,
     skippedNoConfig: false,
+    pixExpired: 0,
+    pixNoticesSent: 0,
+    pixNoticesFailed: 0,
   };
 
+  // 1. Prepaid Pix daily sweep (runs even when Stripe recurring reconciliation is skipped)
+  try {
+    const expiredResult = await prisma.subscription.updateMany({
+      where: {
+        billingSource: "PIX_PREPAID",
+        status: "ACTIVE",
+        currentPeriodEnd: { lte: now },
+      },
+      data: {
+        plan: "FREE",
+        status: "INACTIVE",
+      },
+    });
+    summary.pixExpired = expiredResult.count;
+
+    const noticeWindowEnd = new Date(now.getTime() + PIX_EXPIRATION_EMAIL_DAYS * 24 * 60 * 60 * 1000);
+    const expiringPixRows = await prisma.subscription.findMany({
+      where: {
+        billingSource: "PIX_PREPAID",
+        status: "ACTIVE",
+        currentPeriodEnd: {
+          gt: now,
+          lte: noticeWindowEnd,
+        },
+      },
+      select: {
+        id: true,
+        userId: true,
+        plan: true,
+        interval: true,
+        currentPeriodEnd: true,
+        expirationNoticeSentFor: true,
+        user: {
+          select: {
+            email: true,
+            name: true,
+          },
+        },
+      },
+      take: batchSize,
+    });
+
+    const billingUrl = `${getAppBaseUrl()}/planos`;
+
+    for (const pixRow of expiringPixRows) {
+      if (!pixRow.currentPeriodEnd) continue;
+      if (
+        pixRow.expirationNoticeSentFor &&
+        pixRow.expirationNoticeSentFor.getTime() === pixRow.currentPeriodEnd.getTime()
+      ) {
+        continue;
+      }
+
+      const tier: PlanTier = pixRow.plan === "ULTRA" ? "ULTRA" : "PRO";
+      const interval: BillingInterval | null =
+        pixRow.interval === "yearly" ? "yearly" : pixRow.interval === "monthly" ? "monthly" : null;
+      const planLabel = formatPlanLabel(tier, interval);
+      const expirationDateFormatted = formatDateDDMMYY(pixRow.currentPeriodEnd);
+
+      const emailResult = await sendPixExpirationEmail(
+        {
+          to: pixRow.user.email,
+          recipientName: pixRow.user.name,
+          planLabel,
+          expirationDateFormatted,
+          billingUrl,
+        },
+        {
+          apiKey: options?.emailApiKey,
+          fetchImpl: options?.emailFetchImpl,
+        },
+      );
+
+      if (emailResult.sent) {
+        await prisma.subscription.update({
+          where: { id: pixRow.id },
+          data: { expirationNoticeSentFor: pixRow.currentPeriodEnd },
+        });
+        summary.pixNoticesSent += 1;
+      } else {
+        summary.pixNoticesFailed += 1;
+      }
+    }
+  } catch (error) {
+    logSafeError("cron/stripe-reconcile.pixSweep", error);
+  }
+
+  // 2. Recurring Stripe subscription reconciliation
   if (!process.env.STRIPE_SECRET_KEY?.trim()) {
     // Stripe is optional; without a key there is nothing to reconcile.
     summary.skippedNoConfig = true;
