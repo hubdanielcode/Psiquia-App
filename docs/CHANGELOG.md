@@ -80,7 +80,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
   - `src/lib/crp-validation.ts`, `src/lib/crp-ai-check.ts`, `src/actions/auth.ts`, `src/actions/patient-portal.ts`, `src/actions/directory.ts`, `src/actions/admin-crp.ts` e `src/components/admin/admin-crp-queue-client.tsx` _(alterados)_ — suporte a `"NO_AI"` (`"Sem análise de IA"`), pulo total de chamadas às IAs quando ambas desligadas, checkbox e validação no servidor de `cfpDocumentsChecked` com registro de quem/quando conferiu, e limpeza no reenvio.
   - `src/lib/legal.ts` e `src/app/(main)/privacidade/page.tsx` _(alterados)_ — textos legais ajustados para não prometer análise por IA quando desabilitada.
   - `src/lib/__tests__/qa-crp-ai1-toggle.test.ts` _(criado)_ — 4 testes cobrindo `CRP_AI1_ENABLED`, bloqueio sem confirmação manual dos documentos e restauração da obrigatoriedade com flags ausentes.
-- **Resultado:** `npm run typecheck` OK (0 erros) e `npm test` OK (`382/382` passando, 0 falhas).
+- **Resultado:** `npm run typecheck` OK (0 erros) e `npm test` OK (`382/382` passando, 0 falhas). **Validado no Preview (`develop` · `5f77bbf`):** todos os 4 cenários passaram (envio direto para a fila marcado `"Sem análise de IA"`, abertura dos dois documentos pelo Admin, bloqueio de aprovação sem os 3 itens confirmados, recusa + reenvio limpando a conferência anterior + aprovação com os 3 itens confirmados).
 
 ### [2026-12-21 20:31 UTC-3] Flag `CRP_AI2_ENABLED` para desativação temporária da IA 2 (Claude) (`feat` · `crp`)
 
