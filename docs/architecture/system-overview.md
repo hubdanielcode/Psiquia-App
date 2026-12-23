@@ -16,7 +16,7 @@ O **Psiquia** é uma plataforma SaaS para psicólogos e profissionais de saúde 
 Página / Componente (src/app, src/components)
   └─> Server Action / Route Handler (adaptador fino: sessão, rate limit, Zod, revalidatePath)
         └─> Application Use Case (src/modules/<dominio>/application/)
-              ├─> Domain Rules (funções puras em domain/ ou src/lib/*-utils.ts)
+              ├─> Domain Rules (funções e políticas em modules/*/domain)
               └─> Infrastructure (Prisma, Stripe, Google, WhatsApp, Gemini, Email)
 ```
 
@@ -28,4 +28,4 @@ Para leituras iniciais em **Server Components**, páginas podem chamar diretamen
 - `src/modules/` — Domínios de negócio (cada módulo contém um `README.md` curto e apenas as camadas necessárias).
 - `src/shared/` — Código transversal compartilhado por 2 ou mais módulos (`contracts`, `config`, `auth`, `database`, `errors`, `schedule`, `billing`).
 - `src/actions/` — Entry points `"use server"` do Next.js (mantidos como adaptadores finos e estáveis para os consumidores existentes).
-- `src/lib/` — Regras puras existentes, clientes de integração e suíte de testes em `src/lib/__tests__/`.
+- `src/lib/` — Biblioteca técnica genérica (utils, validações primitivas e QR Code); testes legados permanecem em `tests/`.

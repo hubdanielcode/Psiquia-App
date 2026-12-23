@@ -1,95 +1,103 @@
 # Psiquia
 
-psiquia is a SaaS for mental-health professionals: appointment agenda, normalized patient records, session packages, fiscal receipts, a public booking directory, and optional Google Calendar, WhatsApp, Stripe, and Gemini integrations.
+O Psiquia é uma plataforma SaaS para profissionais de saúde mental. Reúne agenda de consultas, cadastro estruturado de pacientes, pacotes de sessões, recibos fiscais, diretório público de profissionais e integrações opcionais com Google Calendar, WhatsApp, Stripe e Gemini.
 
-The project rules live in [`.agents/rules`](.agents/rules), and the operating instructions for AI agents live in [`GEMINI.md`](GEMINI.md). This README links to them instead of copying them.
+As regras do projeto estão em [`.agents/rules`](.agents/rules), e as instruções operacionais para agentes de IA estão em [`GEMINI.md`](GEMINI.md). Este README aponta para esses documentos em vez de duplicar seu conteúdo.
 
-## Stack
+## Tecnologias
 
-- Next.js 15 (App Router) with React 19 and TypeScript.
-- Prisma 7 with the `pg` driver adapter on Supabase PostgreSQL.
-- Auth.js v5 (next-auth beta) with Google OAuth and e-mail/password.
-- Zod for validation, Tailwind CSS + shadcn/ui for the interface.
-- Optional providers: Stripe (billing), Google Calendar, Meta WhatsApp Cloud API, Gemini, and Resend.
+- Next.js 15 (App Router), React 19 e TypeScript.
+- Prisma 7 com o adaptador `pg` no PostgreSQL do Supabase.
+- Auth.js v5 (`next-auth` beta), com OAuth do Google e autenticação por e-mail/senha.
+- Zod para validação; Tailwind CSS e shadcn/ui para a interface.
+- Integrações opcionais: Stripe (cobrança), Google Calendar, Meta WhatsApp Cloud API, Gemini e Resend.
 
-## Setup
+## Configuração inicial
 
-Prerequisites: Node.js 20+, npm, and a Supabase PostgreSQL project (plus an HTTPS local origin, because secure cookies are never relaxed).
+Pré-requisitos: Node.js 20+, npm e um projeto PostgreSQL no Supabase. A aplicação também exige uma origem local HTTPS, pois os cookies seguros não são flexibilizados.
 
 ```bash
-# --ignore-scripts: never execute install hooks from a package before the tree is audited.
+# Não execute scripts de instalação de pacotes antes de auditar a árvore de dependências.
 npm install --ignore-scripts
 cp .env.example .env
 ```
 
-> **Run scripts only after the audit.** `npm run dev`, `build` and `start` execute `node init`
-> first. Review `init` (and any editor helper under `.vscode/`) before the first run: both were
-> found carrying an obfuscated remote payload in this repository's history.
+> **Execute scripts somente depois da auditoria.** `npm run dev`, `build` e `start` executam `node init` primeiro. Revise `init` e qualquer helper de editor em `.vscode/` antes da primeira execução: ambos foram identificados com um payload remoto ofuscado no histórico deste repositório.
 
-Fill `.env` with **development values only**. `APP_ENV` is required and must be `development`, `staging`, or `production`; a missing or inconsistent value fails closed at startup. Each environment has its own database and provider credentials, so never paste a production connection string or secret into a local file.
+Preencha `.env` com **valores exclusivos de desenvolvimento**. `APP_ENV` é obrigatório e deve ser `development`, `staging` ou `production`; um valor ausente ou inconsistente interrompe a inicialização. Cada ambiente deve ter seu próprio banco de dados e credenciais de provedores. Nunca coloque uma string de conexão ou segredo de produção em um arquivo local.
 
-Environment variables are documented in [`.env.example`](.env.example). The main groups are:
+As variáveis de ambiente estão documentadas em [`.env.example`](.env.example). Os principais grupos são:
 
-- `APP_ENV` (required marker) and `VERCEL_ENV` (set by Vercel, must agree with `APP_ENV`).
-- Database: `DATABASE_URL` (runtime pooler) and `DIRECT_URL` (Prisma CLI), pointing to the same project, plus Supabase's Root CA (`prisma/prod-ca-2021.crt`, `DATABASE_SSL_CA_PATH`, or `DATABASE_SSL_CA`) for verified TLS.
-- Auth: `AUTH_SECRET`, `AUTH_URL`, `AUTH_TRUST_HOST`, `NEXT_PUBLIC_APP_URL`.
-- Optional integrations: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_OAUTH_STATE_SECRET`, `STRIPE_*`, `GEMINI_API_KEY`, `WHATSAPP_*`, `RESEND_API_KEY`, `EMAIL_FROM`.
-- Security: `CLINICAL_NOTES_ENCRYPTION_KEY`, `CRON_SECRET`, `ADMIN_EMAILS` (admin access for `/admin/crp` CRP document moderation).
+- `APP_ENV` (marcador obrigatório) e `VERCEL_ENV` (definido pela Vercel e obrigado a corresponder a `APP_ENV`).
+- Banco de dados: `DATABASE_URL` (pooler de runtime) e `DIRECT_URL` (Prisma CLI), apontando para o mesmo projeto, além do certificado raiz do Supabase em `src/prisma/prod-ca-2021.crt`, `DATABASE_SSL_CA_PATH` ou `DATABASE_SSL_CA` para TLS verificado.
+- Autenticação: `AUTH_SECRET`, `AUTH_URL`, `AUTH_TRUST_HOST`, `NEXT_PUBLIC_APP_URL`.
+- Integrações opcionais: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_OAUTH_STATE_SECRET`, `STRIPE_*`, `GEMINI_API_KEY`, `WHATSAPP_*`, `RESEND_API_KEY`, `EMAIL_FROM`.
+- Segurança: `CLINICAL_NOTES_ENCRYPTION_KEY`, `CRON_SECRET`, `ADMIN_EMAILS` (acesso administrativo à moderação de documentos CRP em `/admin/crp`).
 
-Apply the database schema in development, then apply the RLS lockdown:
+### Prisma e banco de dados
+
+O schema, as migrações, o SQL de RLS e o cliente gerado ficam em `src/prisma/`. O arquivo `prisma.config.ts`, na raiz, aponta explicitamente para os caminhos dentro de `src/`.
+
+Gere o cliente Prisma e, em desenvolvimento, aplique o schema conforme o fluxo de banco adotado pelo projeto:
 
 ```bash
-npm run db:generate
-npm run db:push
+npx prisma generate
+npx prisma migrate dev
 ```
 
-## Commands
+Não existem scripts `db:push` ou `db:generate` no `package.json`: os comandos do Prisma são executados diretamente via `npx`. Para staging e produção, use o fluxo de migração apropriado e confirme explicitamente o ambiente-alvo antes de qualquer operação. Não execute comandos destrutivos sem autorização.
 
-| Command             | What it does                                             |
-| ------------------- | -------------------------------------------------------- |
-| `npm run dev`       | Start the development server.                            |
-| `npm run build`     | Generate the Prisma client and build the app.            |
-| `npm run typecheck` | Run the TypeScript compiler without emitting.            |
-| `npm test`          | Run the unit tests with Node's test runner via `tsx`.    |
-| `npm run lint`      | Run ESLint with the flat config (`eslint.config.mjs`).   |
+## Comandos
 
-`prisma db push` is a development command. Any schema command against staging or production, and any destructive command, requires explicit confirmation naming the target environment.
+| Comando | Descrição |
+| --- | --- |
+| `npm run dev` | Inicia o servidor de desenvolvimento. |
+| `npm run build` | Gera o cliente Prisma e compila a aplicação. |
+| `npm run start` | Inicia a aplicação compilada. |
+| `npm run typecheck` | Executa o compilador TypeScript sem emitir arquivos. |
+| `npm run test` | Executa os testes com o executor do Node.js por meio de `tsx`. |
+| `npm run test:coverage` | Executa os testes com cobertura experimental do Node.js. |
+| `npm run lint` | Executa o ESLint com a configuração flat (`eslint.config.mjs`). |
 
-## Usage
+## Uso
 
-Run the app and open the local origin:
+Inicie a aplicação e abra a origem local configurada:
 
 ```bash
 npm run dev
 ```
 
-Run the tests before committing:
+Antes de criar um commit, execute:
 
 ```bash
-npm test
+npm run test
 npm run typecheck
+npm run lint
 ```
 
-Add a user-scoped CRUD feature (Prisma model, Zod schema, Server Actions, dashboard UI, and tests) with the `add-crud-feature` skill in [`.agents/skills`](.agents/skills). Add tests for a new utility, schema, or bug fix with the `add-unit-test` skill. Tests use obviously fake data and `example.test` domains; they never read the real `.env` or connect to a database.
+Para adicionar uma funcionalidade CRUD vinculada ao usuário (modelo Prisma, schema Zod, Server Actions, interface do painel e testes), utilize a skill `add-crud-feature` em [`.agents/skills`](.agents/skills). Para adicionar testes a uma nova função utilitária, schema ou correção, utilize `add-unit-test`. Os testes usam dados fictícios evidentes e domínios `example.test`; não leem o `.env` real nem se conectam ao banco de dados.
 
-## Architecture
+## Arquitetura
 
-The code follows the layer map of Rule 05 in [`.agents/rules`](.agents/rules):
+O código segue a arquitetura de Monólito Modular documentada em [`docs/adr`](docs/adr/) e nas regras numeradas em [`.agents/rules`](.agents/rules):
 
-- **`src/app`** — App Router pages, layouts, Route Handlers (`src/app/api`), and error boundaries. Entry points only authenticate, validate, delegate, and respond.
-- **`src/actions`** — Server Actions. Every export of a `"use server"` file is a public endpoint returning the project `ActionResult` or a read DTO.
-- **`src/lib`** — Pure rules, translations, provider clients, and the central configuration module. Business decisions are pure functions that receive their inputs as parameters.
-- **`src/lib/prisma.ts`** — The single Prisma client, server-only and fail-closed on a missing `DATABASE_URL`.
-- **`src/components`** — Client and server UI components.
-- **`prisma`** — Schema, migrations, and the RLS lockdown (`prisma/rls-lockdown.sql`).
-- **`.agents/rules`** — The numbered project rules (secrets, sessions, error handling, architecture, tests, environment isolation, documentation, and so on).
-- **`.agents/skills`** and **`.agents/workflows`** — Written procedures for recurring tasks.
+- **`src/app`** — páginas e layouts do App Router, Route Handlers (`src/app/api`) e boundaries de erro. Os pontos de entrada autenticam, validam, delegam e respondem.
+- **`src/actions`** — Server Actions. Cada exportação de um arquivo `"use server"` é um ponto de entrada público e retorna `ActionResult` ou um DTO de leitura.
+- **`src/modules`** — módulos de negócio. Cada módulo é proprietário de suas regras e casos de uso e utiliza as camadas `domain`, `application`, `infrastructure` e `presentation` somente quando elas forem necessárias.
+- **`src/shared`** — contratos, configuração e capacidades realmente transversais, como banco de dados, segurança, logging e agenda compartilhada.
+- **`src/lib`** — biblioteca interna de recursos genéricos e independentes dos domínios, como utilitários, validações primitivas e ferramentas técnicas.
+- **`src/components`** — componentes de interface compartilhados. Componentes específicos de um domínio devem ficar no módulo correspondente quando aplicável.
+- **`public/images`** — imagens e documentos de referência usados pela aplicação; os ícones ficam em `public/images/icons/`.
+- **`src/prisma`** — schema, migrações, SQL de RLS, certificados necessários e cliente Prisma gerado em `src/prisma/generated/`.
+- **`.agents/rules`** — regras numeradas do projeto (segredos, sessões, tratamento de erros, arquitetura, testes, isolamento de ambientes, documentação etc.).
+- **`.agents/skills`** e **`.agents/workflows`** — procedimentos documentados para tarefas recorrentes.
 
-### Request flow
+### Fluxo de uma requisição
 
-1. A page or Route Handler in `src/app` authenticates through `auth()` and validates its input with Zod.
-2. It calls a Server Action or a provider module, which enforces ownership in the query and delegates business rules to pure helpers in `src/lib`.
-3. Unexpected failures are logged once with safe fields and translated to a PT-BR message; expected outcomes are returned as values.
-4. Stored error text is a code from a closed set, mapped to text only when displayed.
+1. Uma página ou Route Handler em `src/app` recebe a requisição e a encaminha ao ponto de entrada apropriado.
+2. A camada de apresentação autentica, valida a entrada e chama um caso de uso em `application`.
+3. A camada de aplicação coordena o caso de uso e utiliza regras de `domain`; contratos de infraestrutura são implementados por adaptadores em `infrastructure`.
+4. Falhas inesperadas são registradas uma única vez com campos seguros e traduzidas para uma mensagem em português; resultados esperados são retornados como valores.
+5. Textos de erro persistidos devem usar códigos de um conjunto fechado e só são convertidos em mensagens quando apresentados.
 
-Secrets, sessions, credentials, and error messages are handled according to Rules 03, 04, 06, and 07. Read the rules before changing any of those areas.
+Segredos, sessões, credenciais e mensagens de erro são tratados conforme as Regras 03, 04, 06 e 07. Consulte essas regras antes de alterar qualquer uma dessas áreas.

@@ -56,8 +56,8 @@ cat init
 cat .vscode/eslint-check.sh
 
 # 4. Gerar Prisma Client e sincronizar schema com o banco de dev (.env)
-npm run db:generate
-npm run db:push
+npx prisma generate
+npx prisma migrate dev
 
 # 5. Iniciar servidor local em http://localhost:3000
 npm run dev
@@ -66,7 +66,7 @@ npm run dev
 ### Comandos de verificação antes de abrir PR para `main`
 ```bash
 npm run typecheck   # Verificação estrita de TypeScript
-npm test            # Suíte de testes unitários (190+ testes)
+npm run test            # Suíte de testes unitários (190+ testes)
 ```
 
 ---

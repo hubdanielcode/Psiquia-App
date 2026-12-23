@@ -6,8 +6,8 @@
 
 **Status:** Concluída ✅
 
-- Baseline verificada: `npm run typecheck` OK, `npm test` com 412/412 testes passando.
-- Divergência de RLS corrigida em `prisma/rls-lockdown.sql` (`pix_plan_payments` e `plan_refund_records` adicionadas — 21/21 modelos cobertos).
+- Baseline verificada: `npm run typecheck` OK, `npm run test` com 412/412 testes passando.
+- Divergência de RLS corrigida em `src/prisma/rls-lockdown.sql` (`pix_plan_payments` e `plan_refund_records` adicionadas — 21/21 modelos cobertos).
 
 ### Fase 1 — Definição da Arquitetura
 
@@ -41,10 +41,10 @@
 
 **Status:** Concluída ✅
 
-- Adicionado workflow GitHub Actions em `.github/workflows/ci.yml` (`prisma generate`, `npm run typecheck`, `npm test` e `npm run build`).
-- Adicionada suíte automatizada de governança arquitetural em `src/lib/__tests__/architecture-boundaries.test.ts` (zero imports cross-action, zero violações de camada em `src/modules/` e `src/shared/`, e cobertura 100% de RLS em `prisma/rls-lockdown.sql`).
+- Adicionado workflow GitHub Actions em `.github/workflows/ci.yml` (`prisma generate`, `npm run typecheck`, `npm run test` e `npm run build`).
+- Adicionada suíte automatizada de governança arquitetural em `tests/architecture-boundaries.test.ts` (zero imports cross-action, zero violações de camada em `src/modules/` e `src/shared/`, e cobertura 100% de RLS em `src/prisma/rls-lockdown.sql`).
 - Removida a configuração legada não utilizada do Vitest (`vitest.config.js` e `vitest.setup.ts`).
-- Nota de banco: o repositório segue usando `prisma db push` + `prisma/rls-lockdown.sql`; quando for adotar `prisma/migrations/` em ambiente controlado, gerar baseline com `prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script` e marcar aplicada com `prisma migrate resolve --applied`.
+- Gestão de schema: o schema e os arquivos de banco agora ficam em `src/prisma/`. Os scripts `db:push` e `db:generate` foram removidos; usar `npx prisma generate` e o fluxo `npx prisma migrate dev` para desenvolvimento. A adoção de migrações em ambientes existentes exige baseline e validação do estado real do banco antes de aplicar alterações.
 
 ### Fase 6 — Clareza e Modularização Final
 
