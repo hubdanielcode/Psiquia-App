@@ -42,3 +42,7 @@ config.bat
 
 .vercel
 .env*
+
+# Local development files
+.vscode/
+scratch_qa/
