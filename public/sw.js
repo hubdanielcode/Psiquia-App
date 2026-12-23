@@ -3,12 +3,12 @@ const OFFLINE_URL = "/offline";
 const SHELL_ASSETS = [
   OFFLINE_URL,
   "/manifest.webmanifest",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
-  "/icons/icon-maskable-512.png",
-  "/icons/apple-touch-icon.png",
-  "/icons/psiquia-icon.png",
-  "/icons/icon-192.svg",
+  "/images/icons/icon-192.png",
+  "/images/icons/icon-512.png",
+  "/images/icons/icon-maskable-512.png",
+  "/images/icons/apple-touch-icon.png",
+  "/images/icons/psiquia-icon.png",
+  "/images/icons/icon-192.svg",
 ];
 
 const IS_LOCALHOST = self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1";
@@ -49,7 +49,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Static Next.js production assets & icons: cache-first
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/images/icons/")) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>
