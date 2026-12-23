@@ -6,7 +6,7 @@ npm run typecheck
 if ($LASTEXITCODE -ne 0) { Write-Output "FAIL: typecheck"; exit 1 }
 
 Write-Output "== Unit tests =="
-npm test
+npm run test
 if ($LASTEXITCODE -ne 0) { Write-Output "FAIL: tests"; exit 1 }
 
 Write-Output "OK: typecheck and tests passed."

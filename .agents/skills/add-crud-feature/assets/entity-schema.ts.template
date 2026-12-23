@@ -1,4 +1,4 @@
-// Copy into src/lib/validations.ts and rename "Entity" / fields.
+// Copy into src/modules/<contexto>/presentation/schemas/ and rename "Entity" / fields.
 import { z } from "zod";
 
 export const entityInputSchema = z.object({

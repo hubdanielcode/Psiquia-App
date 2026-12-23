@@ -1,6 +1,6 @@
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "@/generated/prisma/client";
+import { PrismaClient } from "@/prisma/generated/prisma/client";
 
 // Reuse the client across hot reloads in dev so we don't exhaust connections.
 const globalForPrisma = globalThis as unknown as {

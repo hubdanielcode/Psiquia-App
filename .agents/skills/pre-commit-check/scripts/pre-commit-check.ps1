@@ -26,7 +26,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Output "== 4/4 Unit tests =="
-npm test
+npm run test
 if ($LASTEXITCODE -ne 0) {
   Write-Output "FAIL: Unit tests failed."
   exit 1
