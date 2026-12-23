@@ -50,14 +50,14 @@ Use these before improvising. Each one holds the detailed procedure for its topi
 | `add-crud-feature`        | Adding or extending an entity, server actions, Zod schemas, dashboard forms                           |
 | `shadcn-select-with-icon` | Any shadcn `Select` that shows an icon next to the value                                              |
 | `utc3-dates`              | Any date parsing, formatting (`DD/MM/YY`), week grid, working hours (`08:00`–`20:00`), or timezones   |
-| `add-unit-test`           | Writing or updating unit tests in `src/lib/__tests__/` (`node:test` + `tsx`)                          |
+| `add-unit-test`           | Writing or updating unit tests in `tests/` (`node:test` + `tsx`)                          |
 | `pre-commit-check`        | Verifying typecheck, tests, SelectTrigger safety, and `.env` safety before committing                 |
 | `generate-changelog`      | Automatically after completing meaningful changes (without asking) to log work in `CHANGELOG.md`, and when resuming prior tasks |
 | `commit-messages-writer`  | Writing Conventional Commits messages and committing staged changes after confirmation                |
 
 ## Data Model
 
-prisma/schema.prisma is the source of truth; keep this section in sync with it.
+src/prisma/schema.prisma is the source of truth; keep this section in sync with it.
 
 **Appointment** (`appointments`):
 
@@ -234,7 +234,7 @@ prisma/schema.prisma is the source of truth; keep this section in sync with it.
 ## Decisions
 
 - Sessions are JWT. `session.user.id` is the identity used for ownership checks.
-- All tables have RLS enabled and `anon`/`authenticated` access revoked (`prisma/rls-lockdown.sql`). Supabase is reached only server-side through Prisma.
+- All tables have RLS enabled and `anon`/`authenticated` access revoked (`src/prisma/rls-lockdown.sql`). Supabase is reached only server-side through Prisma.
 - Password reset links are only logged in development, because there is no email provider (external integrations are out of scope).
 
 ## Validations
@@ -279,7 +279,7 @@ The app is considered done when the user can:
 
 ## Verification
 
-Before declaring a task done, run `npm run typecheck` and `npm test`. Both must pass.
+Before declaring a task done, run `npm run typecheck` and `npm run test`. Both must pass.
 After completing any meaningful implementation, bug fix, refactor, schema/config update, or skill/rule change, automatically invoke the `generate-changelog` skill (without asking the user) to record a concise entry in `CHANGELOG.md`. Consult `CHANGELOG.md` first whenever resuming or continuing previous work.
 
 ## Naming

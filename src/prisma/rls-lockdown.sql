@@ -1,7 +1,7 @@
 -- Psiquia Supabase RLS Lockdown & DB-Level Overlap Constraint
 --
--- Schema DDL (tables, columns, indexes) is managed exclusively by Prisma (`prisma/schema.prisma`).
--- Run `npx prisma db push` (or Prisma migrations) first, then run this script in Supabase SQL Editor
+-- Schema DDL (tables, columns, indexes) is managed exclusively by Prisma (`src/prisma/schema.prisma`).
+-- Apply the Prisma schema/migrations first, then run this script in the Supabase SQL Editor
 -- to lock down direct PostgREST (`anon` / `authenticated`) access across all 21 tables.
 
 -- 1. Enable Row Level Security on every application table (no permissive policies => default deny)
