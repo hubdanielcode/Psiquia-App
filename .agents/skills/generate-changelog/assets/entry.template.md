@@ -19,5 +19,5 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 - **Como:**
   - Decisão técnica ou abordagem adotada.
   - `caminho/do/arquivo.ts` *(criado/alterado/removido)* — papel da mudança.
-- **Resultado:** `Concluído` — `npm run typecheck` OK, `npm test` OK (X testes passando).
+- **Resultado:** `Concluído` — `npm run typecheck` OK, `npm run test` OK (X testes passando).
 - **Retomada:** *(Opcional)* Próximo passo ou ponto de entrada principal para continuar.

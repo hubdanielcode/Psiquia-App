@@ -40,7 +40,7 @@ When the user asks to resume, continue, or check the status of previous work:
    - Change type tag: `feat` | `fix` | `refactor` | `test` | `docs` | `chore` | `infra` | `skill`.
    - Affected area/scope (e.g., `dashboard`, `patients`, `auth`, `billing`, `tax`, `copilot`, `agents`).
    - Exact files created, modified, or deleted.
-   - Verification results (`npm run typecheck`, `npm test`, build, manual checks).
+   - Verification results (`npm run typecheck`, `npm run test`, build, manual checks).
 2. **Open or create `CHANGELOG.md`** at the project root:
    - If `CHANGELOG.md` does not exist, create it using the header and **Índice Rápido** table from [entry.template.md](./assets/entry.template.md).
 3. **Prepend the new entry**:
@@ -61,7 +61,7 @@ Each entry MUST contain:
 - **O quê**: 1–2 sentences summarizing what changed and why.
 - **Quando**: `DD/MM/YYYY às HH:mm (UTC-3)` (+ branch name if non-default).
 - **Como**: Concise bullets of technical approach + exact files touched (`criado`, `alterado`, `removido`).
-- **Resultado**: Status (`Concluído` | `Parcial` | `Bloqueado`) + verification evidence (`typecheck`, `npm test`, observed outcome).
+- **Resultado**: Status (`Concluído` | `Parcial` | `Bloqueado`) + verification evidence (`typecheck`, `npm run test`, observed outcome).
 - **Retomada**: _(Optional but recommended)_ Next steps or key entry points if work will continue later.
 
 ## Verify

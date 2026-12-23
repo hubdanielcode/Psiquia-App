@@ -1,7 +1,7 @@
 ---
 name: utc3-dates
 description: >-
-  Handles all date parsing, formatting (DD/MM/YY in UTC-3), week ranges, and working hours (08:00-20:00) strictly in UTC-3 using src/lib/date-utils.ts. Use
+  Handles all date parsing, formatting (DD/MM/YY in UTC-3), week ranges, and working hours (08:00-20:00) strictly in UTC-3 using src/shared/datetime/date-utils.ts. Use
   when building or fixing any calendar, schedule, reminder, validation, or date display feature, or whenever dates shift across timezones.
 ---
 
@@ -9,11 +9,11 @@ description: >-
 
 ## Why it matters
 
-JavaScript `Date` methods like `.getHours()`, `.getDate()`, and `.toLocaleDateString()` depend on the host server or browser timezone. A server running in UTC shifts appointments scheduled at `21:00` UTC-3 into the next calendar day. All date math in psiquia must go through `src/lib/date-utils.ts` so behavior is identical in every environment.
+JavaScript `Date` methods like `.getHours()`, `.getDate()`, and `.toLocaleDateString()` depend on the host server or browser timezone. A server running in UTC shifts appointments scheduled at `21:00` UTC-3 into the next calendar day. All date math in psiquia must go through `src/shared/datetime/date-utils.ts` so behavior is identical in every environment.
 
 ## Steps
 
-1. **Reuse `src/lib/date-utils.ts` instead of raw `Date` math:**
+1. **Reuse `src/shared/datetime/date-utils.ts` instead of raw `Date` math:**
    | Need | Helper |
    |---|---|
    | Extract year/month/day/hour/weekday in UTC-3 | `getUTC3Parts(date)` |
@@ -28,13 +28,13 @@ JavaScript `Date` methods like `.getHours()`, `.getDate()`, and `.toLocaleDateSt
    | Add/subtract calendar months with month-end clamping | `addMonthsUTC3(date, months)` |
    | Relative PT-BR label ("Hoje às 14:00h", "Amanhã às 09:00h", or `"DD/MM/YY às HH:MMh"`) | `describeRelativeTimeUTC3(appointmentDate, now)` |
    | Valid default hour slots (`8..20`) | `WORKING_HOURS` |
-2. **Validate inputs with Zod:** use `appointmentInputSchema`, `flexibleAppointmentInputSchema`, or `publicBookingRequestSchema` in `src/lib/validations.ts` (they enforce `DD/MM/YY` via `REGEX.DATE_DD_MM_YY` and real calendar days in UTC-3).
+2. **Validate inputs with Zod:** use `appointmentInputSchema`, `flexibleAppointmentInputSchema`, or `publicBookingRequestSchema` in `src/modules/<contexto>/presentation/schemas/` (they enforce `DD/MM/YY` via `REGEX.DATE_DD_MM_YY` and real calendar days in UTC-3).
 3. **Check edge cases before writing parsers, grid logic, or tests:** read [edge-cases.md](./references/edge-cases.md).
-4. **Add or update unit tests** in `src/lib/__tests__/date-utils.test.ts` whenever you add a new date helper or fix a timezone bug.
+4. **Add or update unit tests** in `tests/date-utils.test.ts` whenever you add a new date helper or fix a timezone bug.
 
 ## Verify
 
-- Run `npm test` — all date and validation tests must pass.
+- Run `npm run test` — all date and validation tests must pass.
 - Run `npm run typecheck` — must exit 0.
 
 ## Don't

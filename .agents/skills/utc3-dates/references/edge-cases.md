@@ -35,4 +35,4 @@ Read this before modifying date parsing, week grids, reminders, or date tests.
 
 - Default valid hours are integers `8` through `20` inclusive (`WORKING_HOURS`: `08:00h` to `20:00h`, 1-hour steps).
 - `7` and `21` must be rejected by `appointmentInputSchema`; `8` and `20` must be accepted (custom clinic hours `06:00h`–`22:00h` are handled by `flexibleAppointmentInputSchema`).
-- Note: `parseDDMMYYToUTC3Date` accepts `0..23` for general use — the `8..20` restriction is enforced by `appointmentInputSchema` in `src/lib/validations.ts`.
+- Note: `parseDDMMYYToUTC3Date` accepts `0..23` for general use — the `8..20` restriction is enforced by `appointmentInputSchema` in `src/modules/<contexto>/presentation/schemas/`.

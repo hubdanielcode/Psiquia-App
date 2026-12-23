@@ -8,8 +8,8 @@ description: >-
 
 Follow `.agents/rules/rule-08-test-first.md`. Never install Vitest, Jest, Mocha or Chai.
 
-1. Extend the file in `src/lib/__tests__/` that already covers the module, or create `<module>.test.ts` there.
+1. Extend the file in `tests/` that already covers the module, or create `<module>.test.ts` there.
 2. Start from [unit.test.ts.template](./assets/unit.test.ts.template). Use relative imports.
 3. Write the test first and watch it fail.
 4. Cover happy path, boundaries, invalid input and failure.
-5. Run `npm test` and `npm run typecheck`.
+5. Run `npm run test` and `npm run typecheck`.

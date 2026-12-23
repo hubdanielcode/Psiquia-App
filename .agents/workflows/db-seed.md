@@ -23,7 +23,7 @@ Ask clarifying questions:
 
 ### 2. Analyze Seed Setup
 Detect existing configuration:
-- Prisma: `prisma/seed.ts`
+- Prisma: `src/prisma/seed.ts`
 - Drizzle: seed scripts
 - Django: fixtures or management commands
 - Rails: `db/seeds.rb`

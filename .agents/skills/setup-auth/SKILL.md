@@ -18,9 +18,9 @@ Reference implementation lives in the repo. Read the file before changing it:
 | Route protection                                                              | `src/middleware.ts` (matcher: `/dashboard`, `/auth`, `/sign-in`, `/sign-up`)                         |
 | Route handler                                                                 | `src/app/api/auth/[...nextauth]/route.ts`                                                            |
 | Server actions (sign in/up, Google, sign out, reset)                          | `src/actions/auth.ts`                                                                                |
-| Zod schemas                                                                   | `src/lib/validations.ts` (`signInSchema`, `signUpSchema`, reset schemas)                             |
+| Zod schemas                                                                   | `src/modules/<contexto>/presentation/schemas/` (`signInSchema`, `signUpSchema`, reset schemas)                             |
 | Pages                                                                         | `src/app/(auth)/auth`, `recover-password`; `sign-in` and `sign-up` just redirect to `/auth?mode=...` |
-| Prisma models                                                                 | `User`, `Account`, `PasswordResetToken` in `prisma/schema.prisma`                                    |
+| Prisma models                                                                 | `User`, `Account`, `PasswordResetToken` in `src/prisma/schema.prisma`                                    |
 
 ## Steps
 
@@ -42,7 +42,7 @@ Reference implementation lives in the repo. Read the file before changing it:
    when consumed, update the password and token in one `prisma.$transaction`. Always return the same message
    whether or not the email exists.
 9. Header must not render on `(auth)` pages; it lives in the `(main)` layout.
-10. Verify with `npm run typecheck` and `npm test` (`src/lib/__tests__/auth-config.test.ts` covers callbacks).
+10. Verify with `npm run typecheck` and `npm run test` (`tests/auth-config.test.ts` covers callbacks).
 
 ## Done when
 
