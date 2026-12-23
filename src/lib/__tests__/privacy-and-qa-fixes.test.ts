@@ -30,7 +30,10 @@ test("Modo Discreto covers sensitive fiscal, Pix, CRP, profile, marketing, and W
     assert.match(snippet, /discreet-blur/, `Expected discreet-blur on ${fieldId}`);
   }
 
-  const profile = readRepoFile("src/components/profile/profile-hub-client.tsx");
+  const profile = [
+    readRepoFile("src/components/profile/profile-hub-client.tsx"),
+    readRepoFile("src/components/profile/profile-professional-card.tsx"),
+  ].join("\n");
   for (const fieldId of ["profile-email", "prof-registry", "prof-price"]) {
     const idx = profile.indexOf(`id="${fieldId}"`);
     assert.ok(idx !== -1, `Expected field id="${fieldId}" in profile-hub-client.tsx`);
@@ -49,21 +52,22 @@ test("Modo Discreto covers sensitive fiscal, Pix, CRP, profile, marketing, and W
 });
 
 test("CRP submission persists to DB before AI pre-check and revalidates /admin", () => {
-  const directory = readRepoFile("src/actions/directory.ts");
+  const directory = readRepoFile("src/modules/directory/application/crp-submission.application.ts");
+  const directoryAction = readRepoFile("src/actions/directory.ts");
   const upsertIdx = directory.indexOf("prisma.clinicScheduleConfig.upsert");
   const aiCheckIdx = directory.indexOf("runDualCrpDocumentAiCheck(");
 
-  assert.ok(upsertIdx !== -1, "Expected prisma.clinicScheduleConfig.upsert in directory.ts");
-  assert.ok(aiCheckIdx !== -1, "Expected runDualCrpDocumentAiCheck in directory.ts");
+  assert.ok(upsertIdx !== -1, "Expected prisma.clinicScheduleConfig.upsert in crp-submission.application.ts");
+  assert.ok(aiCheckIdx !== -1, "Expected runDualCrpDocumentAiCheck in crp-submission.application.ts");
   assert.ok(
     upsertIdx < aiCheckIdx,
     "CRP document must be persisted before running AI pre-check so serverless timeouts cannot drop submissions",
   );
-  assert.match(directory, /revalidatePath\("\/admin"\)/);
+  assert.match(directoryAction, /revalidatePath\("\/admin"\)/);
 });
 
 test("Clinical documents resolve share URL via getAppBaseUrl before DB insert and parse /documentos/ token", () => {
-  const docsAction = readRepoFile("src/actions/clinical-documents.ts");
+  const docsAction = readRepoFile("src/modules/clinical/application/clinical-documents.application.ts");
   assert.doesNotMatch(docsAction, /getPublicAppUrl/);
   assert.match(docsAction, /getAppBaseUrl\(\)/);
 

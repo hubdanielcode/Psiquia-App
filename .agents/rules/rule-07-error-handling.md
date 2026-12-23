@@ -25,7 +25,7 @@ Rules 01, 02, and 03 already decide what an error may reveal and how an async fa
 | Route Handlers         | `src/app/api` (export, receipts, OAuth routes)      | `{ error }` JSON with a correct status, `try/catch` around database and provider work (Restriction 6).        |
 | Webhooks               | Stripe and Meta routes                              | The status code is the retry contract (Restriction 7).                                                        |
 | Crons                  | `/api/cron/*`                                       | One failing item never aborts the others. Counters only in the response (Restriction 7).                      |
-| Services and `src/lib` | `src/lib`, `src/lib/services`                       | Expected outcomes are values, unexpected failures propagate as exceptions to the entry point (Restriction 1). |
+| Services and `src/lib` | `src/lib`, `src/modules/<domain>/application`                       | Expected outcomes are values, unexpected failures propagate as exceptions to the entry point (Restriction 1). |
 | Stored error text      | `lastSyncError`, `WhatsAppReminderLog.errorMessage` | A fixed code, mapped to text only when displayed (Restriction 8).                                             |
 | Error boundaries       | `error.tsx`, `global-error.tsx`, `not-found.tsx`    | `FriendlyErrorState`, a retry, a way out, no raw error (Restriction 9).                                       |
 | Client components      | `src/components`                                    | `try/catch` around every call, input preserved, pending state restored (Restriction 10).                      |

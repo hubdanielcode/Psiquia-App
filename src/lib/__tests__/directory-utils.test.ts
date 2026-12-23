@@ -277,13 +277,13 @@ test("isPublicDirectoryEntryEligible allows VERIFIED Pro/Ultra and Admins withou
     false
   );
 
-  // Regression guard: getPublicDirectoryProfessionals must never exclude VERIFIED profiles that lack crpDocumentData
+  // Regression guard: the public directory search must never exclude VERIFIED profiles that lack crpDocumentData
   const directorySrc = fs.readFileSync(
-    path.resolve(process.cwd(), "src/actions/directory.ts"),
+    path.resolve(process.cwd(), "src/modules/directory/application/directory-search.application.ts"),
     "utf8"
   );
-  const queryStart = directorySrc.indexOf("export async function getPublicDirectoryProfessionals");
-  const queryEnd = directorySrc.indexOf("export interface AcquisitionLeadDTO");
-  const queryBody = directorySrc.slice(queryStart, queryEnd);
+  const queryStart = directorySrc.indexOf("export async function searchPublicDirectoryProfessionals");
+  assert.ok(queryStart !== -1);
+  const queryBody = directorySrc.slice(queryStart);
   assert.equal(queryBody.includes("crpDocumentData"), false);
 });

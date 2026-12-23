@@ -30,7 +30,7 @@ the client is generated into the source tree, and a driver adapter is required.
 4. Copy [prisma.ts](./assets/prisma.ts.template) to `src/lib/prisma.ts`. Always import `prisma` from `@/lib/prisma`
    and types from `@/generated/prisma/client`. Never instantiate `PrismaClient` anywhere else.
 5. Merge [next.config.ts](./assets/next.config.ts.template) into `next.config.ts`. The `serverExternalPackages`
-   line is mandatory (learned rule 3).
+   line is mandatory.
 6. Add to `.env` (never commit it) and mirror placeholders in `.env.example`:
    - `DATABASE_URL`: Supabase transaction pooler, port 6543, with `?pgbouncer=true&connection_limit=1`.
    - `DIRECT_URL`: session pooler, port 5432, used by `prisma db push` / migrations.

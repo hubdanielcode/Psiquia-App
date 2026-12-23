@@ -3,11 +3,8 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
-  Check,
   CheckCircle2,
   Clock,
-  Copy,
   ExternalLink,
   FileText,
   Loader2,
@@ -24,6 +21,8 @@ import {
   reviewCrpVerificationAction,
   type AdminCrpSubmissionDTO,
 } from "@/actions/admin-crp";
+import { AdminCrpAiAssessments } from "@/components/admin/admin-crp-ai-assessments";
+import { AdminCrpCfpCheckPanel } from "@/components/admin/admin-crp-cfp-check-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -90,7 +89,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
   };
 
   const getCfpDraft = (
-    item: AdminCrpSubmissionDTO
+    item: AdminCrpSubmissionDTO,
   ): { status: CfpCheckStatus; nameMatches: boolean; documentsChecked: boolean } => {
     const existing = cfpDrafts[item.configId];
     if (existing) return existing;
@@ -121,12 +120,8 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
 
   const filtered = React.useMemo(() => {
     return items.filter((item) => {
-      if (tab === "SUBMITTED") {
-        return item.crpVerificationStatus === "SUBMITTED" && item.bothAiChecksComplete;
-      }
-      if (tab === "AI_INCOMPLETE") {
-        return item.crpVerificationStatus === "SUBMITTED" && !item.bothAiChecksComplete;
-      }
+      if (tab === "SUBMITTED") return item.crpVerificationStatus === "SUBMITTED" && item.bothAiChecksComplete;
+      if (tab === "AI_INCOMPLETE") return item.crpVerificationStatus === "SUBMITTED" && !item.bothAiChecksComplete;
       return item.crpVerificationStatus === tab;
     });
   }, [items, tab]);
@@ -146,11 +141,8 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
     setRerunningId(configId);
     try {
       const res = await rerunCrpAiValidationAction(configId);
-      if (!res.success) {
-        toast.error(res.message);
-      } else {
-        toast.success(res.message);
-      }
+      if (!res.success) toast.error(res.message);
+      else toast.success(res.message);
       router.refresh();
     } catch {
       toast.error("Não foi possível reexecutar a validação das IAs agora.");
@@ -185,8 +177,8 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                 cfpDocumentsChecked: draft.documentsChecked,
                 cfpCheckedAtIso: res.data?.cfpCheckedAtIso ?? new Date().toISOString(),
               }
-            : row
-        )
+            : row,
+        ),
       );
       toast.success(res.message);
       router.refresh();
@@ -197,10 +189,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
     }
   };
 
-  const handleDecision = async (
-    configId: string,
-    decision: Extract<CrpVerificationStatus, "VERIFIED" | "REJECTED">
-  ) => {
+  const handleDecision = async (configId: string, decision: Extract<CrpVerificationStatus, "VERIFIED" | "REJECTED">) => {
     const reason = (rejectionReasons[configId] ?? "").trim();
     if (decision === "REJECTED" && reason.length < 5) {
       toast.error("Informe o motivo da recusa (mínimo 5 caracteres).");
@@ -229,8 +218,8 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                 crpRejectionReason: decision === "REJECTED" ? reason : null,
                 crpVerifiedAtIso: decision === "VERIFIED" ? new Date().toISOString() : null,
               }
-            : item
-        )
+            : item,
+        ),
       );
       setRejectingId(null);
       toast.success(res.message);
@@ -287,7 +276,10 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
         </div>
       </div>
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value as QueueTab)}>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as QueueTab)}
+      >
         <TabsList className="flex flex-wrap rounded-xl bg-[#EBF0F8] p-1">
           <TabsTrigger value="SUBMITTED" className="rounded-lg text-xs font-semibold">
             Pendentes ({counts.submittedReady})
@@ -308,9 +300,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
         <Card className="rounded-2xl border-[#DFE6F2] shadow-xs">
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <Clock className="h-8 w-8 text-[#51607A]/50" />
-            <p className="mt-3 text-sm font-semibold text-[#0F1D3A]">
-              Nenhuma solicitação nesta aba
-            </p>
+            <p className="mt-3 text-sm font-semibold text-[#0F1D3A]">Nenhuma solicitação nesta aba</p>
             <p className="mt-1 text-xs text-[#51607A]">
               {tab === "AI_INCOMPLETE"
                 ? "Todos os envios pendentes já passaram pelas duas IAs."
@@ -327,12 +317,10 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                 <CardContent className="flex flex-wrap items-center justify-between gap-4 py-4">
                   <div className="space-y-1">
                     <p className="text-sm font-bold text-[#0F1D3A]">
-                      {item.userName}{" "}
-                      <span className="font-normal text-[#51607A]">({item.userEmail})</span>
+                      {item.userName} <span className="font-normal text-[#51607A]">({item.userEmail})</span>
                     </p>
                     <p className="text-xs text-[#51607A]">
-                      {formatCrpRegistryLabel(item.crpCode)} • Enviado em{" "}
-                      {formatAuditDateTimePtBr(item.crpSubmittedAtIso)}
+                      {formatCrpRegistryLabel(item.crpCode)} • Enviado em {formatAuditDateTimePtBr(item.crpSubmittedAtIso)}
                     </p>
                     <div className="flex flex-wrap gap-2 pt-1">
                       <Badge variant="outline" className="rounded-full border-amber-300 bg-white text-[11px] text-amber-900">
@@ -350,11 +338,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                     onClick={() => handleRerunAi(item.configId)}
                     className="gap-1.5 rounded-xl bg-[#005EFF] text-xs font-semibold text-white hover:bg-[#004AD4]"
                   >
-                    {isRerunning ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <RefreshCw className="h-3.5 w-3.5" />
-                    )}
+                    {isRerunning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                     Reexecutar validação das IAs
                   </Button>
                 </CardContent>
@@ -384,17 +368,13 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                       <CardTitle className="text-base font-bold text-[#0F1D3A]">
                         {item.userName}
                         {item.clinicName && item.clinicName !== item.userName ? (
-                          <span className="ml-2 text-xs font-normal text-[#51607A]">
-                            ({item.clinicName})
-                          </span>
+                          <span className="ml-2 text-xs font-normal text-[#51607A]">({item.clinicName})</span>
                         ) : null}
                       </CardTitle>
                       <CardDescription className="flex flex-wrap items-center gap-2 text-xs text-[#51607A]">
                         <span>{item.userEmail}</span>
                         <span>•</span>
-                        <span className="font-semibold text-[#0F1D3A]">
-                          {formatCrpRegistryLabel(item.crpCode)}
-                        </span>
+                        <span className="font-semibold text-[#0F1D3A]">{formatCrpRegistryLabel(item.crpCode)}</span>
                         {regionInfo ? (
                           <>
                             <span>•</span>
@@ -446,79 +426,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                 </CardHeader>
 
                 <CardContent className="space-y-4">
-                  {/* Pareceres das IAs ou aviso explícito de Sem análise de IA */}
-                  {item.crpAiConsensusStatus === "NO_AI" ? (
-                    <div className="rounded-xl border border-[#DFE6F2] bg-slate-50 p-3 text-xs leading-relaxed text-[#0F1D3A]">
-                      <p className="font-bold text-[#51607A]">Sem análise de IA</p>
-                      <p className="mt-1 text-[#51607A]">
-                        As validações por IA estão desativadas temporariamente. Abra e confira manualmente a Carteira do CRP e o RG/CNH anexados, além do Cadastro Nacional do CFP, antes de aprovar.
-                      </p>
-                    </div>
-                  ) : (
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <div className="rounded-xl border border-[#DFE6F2] bg-[#F5F8FD]/80 p-3 text-xs leading-relaxed text-[#0F1D3A]">
-                      <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className="font-bold text-[#005EFF]">
-                          {formatCrpAiCheckStatusLabel(item.crpAiCheckStatus)}
-                        </span>
-                        {item.crpAiCheck1Model && (
-                          <span className="font-mono text-[10px] text-[#51607A]">
-                            {item.crpAiCheck1Model}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] font-medium text-[#51607A]">
-                        Função: formato, validade, dados, nomes e se os documentos parecem legítimos.
-                      </p>
-                      <p className="mt-1.5">{item.crpAiCheckSummary ?? "Sem resumo registrado."}</p>
-                    </div>
-
-                    <div
-                      className={`rounded-xl border p-3 text-xs leading-relaxed text-[#0F1D3A] ${
-                        item.crpAiCheck2Status === "SUSPICIOUS"
-                          ? "border-red-200 bg-red-50/70"
-                          : item.crpAiCheck2Status === "DISABLED"
-                            ? "border-[#DFE6F2] bg-slate-50"
-                            : "border-[#DFE6F2] bg-[#F5F8FD]/80"
-                      }`}
-                    >
-                      <div className="mb-1 flex items-center justify-between gap-2">
-                        <span
-                          className={`font-bold ${
-                            item.crpAiCheck2Status === "SUSPICIOUS"
-                              ? "text-red-700"
-                              : item.crpAiCheck2Status === "DISABLED"
-                                ? "text-[#51607A]"
-                                : "text-[#0F1D3A]"
-                          }`}
-                        >
-                          {formatCrpAiFraudStatusLabel(item.crpAiCheck2Status)}
-                        </span>
-                        {item.crpAiCheck2Model && (
-                          <span className="font-mono text-[10px] text-[#51607A]">
-                            {item.crpAiCheck2Model}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] font-medium text-[#51607A]">
-                        Função: procurar sinais de falsificação ou alteração nos dois documentos.
-                      </p>
-                      <p className="mt-1.5">
-                        {item.crpAiCheck2Status === "DISABLED"
-                          ? "IA 2 desativada temporariamente (não executada). A conferência manual no CFP e a inspeção humana continuam obrigatórias."
-                          : (item.crpAiCheck2Summary ?? "Sem resumo registrado.")}
-                      </p>
-                      {item.crpAiCheck2Status === "NO_SIGNALS" && (
-                        <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] font-semibold text-amber-900">
-                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                          <span>
-                            &quot;Nenhum sinal encontrado&quot; não significa que os documentos são autênticos. A conferência manual no CFP continua obrigatória.
-                          </span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  )}
+                  <AdminCrpAiAssessments item={item} />
 
                   {item.crpRejectionReason && (
                     <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
@@ -527,213 +435,35 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                     </div>
                   )}
 
-                  {/* Dados prontos para busca manual no Cadastro Nacional do CFP */}
                   {item.crpVerificationStatus === "SUBMITTED" && (
-                    <div className="space-y-3 rounded-xl border border-[#DFE6F2] bg-[#F5F8FD]/60 p-3.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#0F1D3A]">
-                          Conferência manual obrigatória no Cadastro Nacional do CFP
-                        </p>
-                        <Button
-                          asChild
-                          size="sm"
-                          variant="outline"
-                          className="h-7 gap-1 rounded-lg border-[#005EFF]/30 bg-white px-2.5 text-[11px] font-semibold text-[#005EFF]"
-                        >
-                          <a
-                            href="https://cadastro.cfp.org.br/"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            Abrir cadastro.cfp.org.br
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        </Button>
-                      </div>
-
-                      <div className="grid gap-2 text-xs sm:grid-cols-3">
-                        <div className="rounded-lg border border-[#DFE6F2] bg-white p-2.5">
-                          <span className="block text-[10px] font-semibold uppercase text-[#51607A]">
-                            Nome para busca
-                          </span>
-                          <div className="mt-0.5 flex items-center justify-between gap-1">
-                            <span className="font-semibold text-[#0F1D3A]">{item.userName}</span>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyText(`name:${item.configId}`, item.userName, "Nome")}
-                              className="text-[#51607A] hover:text-[#005EFF]"
-                              title="Copiar nome"
-                            >
-                              {copiedId === `name:${item.configId}` ? (
-                                <Check className="h-3.5 w-3.5 text-[#0D9488]" />
-                              ) : (
-                                <Copy className="h-3.5 w-3.5" />
-                              )}
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="rounded-lg border border-[#DFE6F2] bg-white p-2.5">
-                          <span className="block text-[10px] font-semibold uppercase text-[#51607A]">
-                            Número de registro
-                          </span>
-                          <div className="mt-0.5 flex items-center justify-between gap-1">
-                            <span className="font-semibold text-[#0F1D3A]">
-                              {regionInfo ? regionInfo.registrationNumber : item.crpCode}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCopyText(
-                                  `num:${item.configId}`,
-                                  regionInfo ? regionInfo.registrationNumber : item.crpCode,
-                                  "Número do CRP"
-                                )
-                              }
-                              className="text-[#51607A] hover:text-[#005EFF]"
-                              title="Copiar número de registro"
-                            >
-                              {copiedId === `num:${item.configId}` ? (
-                                <Check className="h-3.5 w-3.5 text-[#0D9488]" />
-                              ) : (
-                                <Copy className="h-3.5 w-3.5" />
-                              )}
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="rounded-lg border border-[#DFE6F2] bg-white p-2.5">
-                          <span className="block text-[10px] font-semibold uppercase text-[#51607A]">
-                            Região / Estado
-                          </span>
-                          <span className="mt-0.5 block font-semibold text-[#0F1D3A]">
-                            {regionInfo ? regionInfo.label : "Região não identificada"}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
-                        <label className="flex items-center gap-2 font-medium text-[#0F1D3A]">
-                          <span>Situação no CFP:</span>
-                          <select
-                            value={draft.status}
-                            onChange={(e) =>
-                              setCfpDrafts((prev) => ({
-                                ...prev,
-                                [item.configId]: {
-                                  ...draft,
-                                  status: e.target.value as CfpCheckStatus,
-                                },
-                              }))
-                            }
-                            className="rounded-lg border border-[#DFE6F2] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0F1D3A]"
-                          >
-                            <option value="ACTIVE">Ativo</option>
-                            <option value="OTHER_STATUS">Outra situação (inativo/suspenso/etc.)</option>
-                            <option value="NOT_FOUND">Não encontrado</option>
-                          </select>
-                        </label>
-
-                        <label className="flex cursor-pointer items-center gap-2 text-[#0F1D3A]">
-                          <input
-                            type="checkbox"
-                            checked={draft.nameMatches}
-                            onChange={(e) =>
-                              setCfpDrafts((prev) => ({
-                                ...prev,
-                                [item.configId]: {
-                                  ...draft,
-                                  nameMatches: e.target.checked,
-                                },
-                              }))
-                            }
-                            className="h-3.5 w-3.5 rounded border-[#DFE6F2] accent-[#005EFF]"
-                          />
-                          <span>Nome completo confere no CFP</span>
-                        </label>
-
-                        <label className="flex cursor-pointer items-center gap-2 text-[#0F1D3A]">
-                          <input
-                            type="checkbox"
-                            checked={draft.documentsChecked}
-                            onChange={(e) =>
-                              setCfpDrafts((prev) => ({
-                                ...prev,
-                                [item.configId]: {
-                                  ...draft,
-                                  documentsChecked: e.target.checked,
-                                },
-                              }))
-                            }
-                            className="h-3.5 w-3.5 rounded border-[#DFE6F2] accent-[#005EFF]"
-                          />
-                          <span>Conferi manualmente os documentos (CRP e RG/CNH)</span>
-                        </label>
-
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={isSavingCfp}
-                          onClick={() => handleSaveCfpCheck(item)}
-                          className="gap-1.5 rounded-xl border-[#005EFF]/40 bg-white text-xs font-semibold text-[#005EFF] hover:bg-[#EBF3FF]"
-                        >
-                          {isSavingCfp ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <ShieldCheck className="h-3.5 w-3.5" />
-                          )}
-                          Registrar conferência CFP
-                        </Button>
-                      </div>
-
-                      {item.cfpCheckedAtIso && (
-                        <p className="text-[11px] text-[#51607A]">
-                          Última conferência CFP:{" "}
-                          <strong className="text-[#0F1D3A]">
-                            {formatCfpCheckStatusLabel(item.cfpCheckStatus)}
-                          </strong>{" "}
-                          ({item.cfpNameMatches ? "nome confere" : "nome não conferido"} ·{" "}
-                          {item.cfpDocumentsChecked ? "documentos conferidos" : "documentos não confirmados"}) — por{" "}
-                          <strong className="text-[#0F1D3A]">
-                            {item.cfpCheckedByName || item.cfpCheckedByEmail || "Admin"}
-                          </strong>{" "}
-                          em {formatAuditDateTimePtBr(item.cfpCheckedAtIso)}.
-                        </p>
-                      )}
-                    </div>
+                    <AdminCrpCfpCheckPanel
+                      item={item}
+                      regionInfo={regionInfo}
+                      draft={draft}
+                      copiedId={copiedId}
+                      isSavingCfp={isSavingCfp}
+                      onCopyText={handleCopyText}
+                      onDraftChange={(next) => setCfpDrafts((prev) => ({ ...prev, [item.configId]: next }))}
+                      onSaveCfpCheck={() => handleSaveCfpCheck(item)}
+                      formatAuditDate={formatAuditDateTimePtBr}
+                    />
                   )}
 
-                  {/* Auditoria CFP em registros já decididos */}
                   {item.crpVerificationStatus !== "SUBMITTED" && item.cfpCheckedAtIso && (
                     <p className="text-[11px] text-[#51607A]">
                       Conferência CFP registrada:{" "}
-                      <strong className="text-[#0F1D3A]">
-                        {formatCfpCheckStatusLabel(item.cfpCheckStatus)}
-                      </strong>{" "}
-                      ({item.cfpNameMatches ? "nome confere" : "nome não conferido"}) — por{" "}
-                      <strong className="text-[#0F1D3A]">
-                        {item.cfpCheckedByName || item.cfpCheckedByEmail || "Admin"}
-                      </strong>{" "}
-                      em {formatAuditDateTimePtBr(item.cfpCheckedAtIso)}.
+                      <strong className="text-[#0F1D3A]">{formatCfpCheckStatusLabel(item.cfpCheckStatus)}</strong> (
+                      {item.cfpNameMatches ? "nome confere" : "nome não conferido"}) — por{" "}
+                      <strong className="text-[#0F1D3A]">{item.cfpCheckedByName || item.cfpCheckedByEmail || "Admin"}</strong> em{" "}
+                      {formatAuditDateTimePtBr(item.cfpCheckedAtIso)}.
                     </p>
                   )}
 
-                  {/* Documentos e botões de decisão */}
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
                       {item.hasCrpDocument && (
-                        <Button
-                          asChild
-                          size="sm"
-                          variant="outline"
-                          className="gap-1.5 rounded-xl border-[#DFE6F2] text-xs font-semibold"
-                        >
-                          <a
-                            href={`/api/admin/crp/${item.configId}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
+                        <Button asChild size="sm" variant="outline" className="gap-1.5 rounded-xl border-[#DFE6F2] text-xs font-semibold">
+                          <a href={`/api/admin/crp/${item.configId}`} target="_blank" rel="noopener noreferrer">
                             <FileText className="h-3.5 w-3.5 text-[#005EFF]" />
                             Ver CRP ({item.crpDocumentName ?? "anexo"})
                           </a>
@@ -741,17 +471,8 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                       )}
 
                       {item.hasIdentityDocument && (
-                        <Button
-                          asChild
-                          size="sm"
-                          variant="outline"
-                          className="gap-1.5 rounded-xl border-[#DFE6F2] text-xs font-semibold"
-                        >
-                          <a
-                            href={`/api/admin/crp/${item.configId}?doc=identity`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
+                        <Button asChild size="sm" variant="outline" className="gap-1.5 rounded-xl border-[#DFE6F2] text-xs font-semibold">
+                          <a href={`/api/admin/crp/${item.configId}?doc=identity`} target="_blank" rel="noopener noreferrer">
                             <FileText className="h-3.5 w-3.5 text-[#0D9488]" />
                             Ver Identidade ({item.identityDocumentName ?? "RG/CNH"})
                           </a>
@@ -773,11 +494,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                           onClick={() => handleDecision(item.configId, "VERIFIED")}
                           className="gap-1.5 rounded-xl bg-[#0D9488] px-4 text-xs font-semibold text-white hover:bg-[#0F766E] disabled:opacity-50"
                         >
-                          {isBusy ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                          )}
+                          {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                           Aprovar CRP
                         </Button>
                       )}
@@ -788,9 +505,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                           size="sm"
                           variant="outline"
                           disabled={isBusy || !item.bothAiChecksComplete}
-                          onClick={() =>
-                            setRejectingId(isRejectOpen ? null : item.configId)
-                          }
+                          onClick={() => setRejectingId(isRejectOpen ? null : item.configId)}
                           className="gap-1.5 rounded-xl border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50"
                         >
                           <XCircle className="h-3.5 w-3.5" />
@@ -804,12 +519,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                     <div className="flex flex-col gap-2 rounded-xl border border-red-200 bg-red-50/60 p-3 sm:flex-row sm:items-center">
                       <Input
                         value={rejectionReasons[item.configId] ?? ""}
-                        onChange={(e) =>
-                          setRejectionReasons((prev) => ({
-                            ...prev,
-                            [item.configId]: e.target.value,
-                          }))
-                        }
+                        onChange={(e) => setRejectionReasons((prev) => ({ ...prev, [item.configId]: e.target.value }))}
                         placeholder="Ex.: Foto ilegível ou CRP não localizado como ativo no CFP."
                         className="rounded-xl border-red-200 bg-white text-xs"
                       />
@@ -820,11 +530,7 @@ export function AdminCrpQueueClient({ initialItems, embedded = false }: AdminCrp
                         onClick={() => handleDecision(item.configId, "REJECTED")}
                         className="shrink-0 gap-1.5 rounded-xl bg-red-600 text-xs font-semibold text-white hover:bg-red-700"
                       >
-                        {isBusy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <ShieldAlert className="h-3.5 w-3.5" />
-                        )}
+                        {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldAlert className="h-3.5 w-3.5" />}
                         Confirmar recusa
                       </Button>
                     </div>

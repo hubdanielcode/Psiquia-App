@@ -1,12 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { hasUltraAccess } from "@/lib/billing";
 import {
-  DEFAULT_SCHEDULE_CONFIG,
   checkScheduleAvailabilityForDate,
   findOverlappingAppointment,
-  type BlockedSlotDTO,
-  type ScheduleConfigDTO,
 } from "@/lib/clinic-utils";
+import { mapBlockedSlotRow, mapScheduleConfigRow } from "@/shared/schedule/schedule-mappers";
 import {
   GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE,
   buildGoogleEventBody,
@@ -367,23 +365,9 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
     throw new Error(GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE);
   }
 
-  const scheduleConfig: ScheduleConfigDTO = scheduleRow
-    ? {
-        workStartMinutes: scheduleRow.workStartMinutes,
-        workEndMinutes: scheduleRow.workEndMinutes,
-        slotDurationMinutes: scheduleRow.slotDurationMinutes,
-        workingDays: scheduleRow.workingDays.length > 0 ? scheduleRow.workingDays : DEFAULT_SCHEDULE_CONFIG.workingDays,
-      }
-    : DEFAULT_SCHEDULE_CONFIG;
+  const scheduleConfig = mapScheduleConfigRow(scheduleRow);
 
-  const blockedSlots: BlockedSlotDTO[] = blockRows.map((b) => ({
-    id: b.id,
-    title: b.title,
-    dayOfWeek: b.dayOfWeek,
-    dateIso: b.dateIso,
-    startMinutes: b.startMinutes,
-    endMinutes: b.endMinutes,
-  }));
+  const blockedSlots = blockRows.map(mapBlockedSlotRow);
 
   const accessToken = await getValidGoogleAccessToken(integration);
   const calendarPath = encodeURIComponent(integration.calendarId || "primary");

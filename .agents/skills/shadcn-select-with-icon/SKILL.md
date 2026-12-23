@@ -9,7 +9,7 @@ description: Renders an icon next to the selected value inside a shadcn/ui Selec
 
 The project's `SelectTrigger` (`src/components/ui/select.tsx`) has `[&>span]:line-clamp-1`, which sets
 `display: -webkit-box; -webkit-box-orient: vertical` on every **direct child `<span>`**. Placing an icon and
-`<SelectValue />` inside such a span stacks them vertically. (Learned rule 1.)
+`<SelectValue />` inside such a span stacks them vertically.
 
 ## Steps
 

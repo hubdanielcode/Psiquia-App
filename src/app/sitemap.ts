@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
-import { getAppBaseUrl } from "@/lib/stripe";
+import { getAppBaseUrl } from "@/shared/config/app-url";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 3600;

@@ -14,7 +14,7 @@ Read those first and mirror their patterns.
 
 ## Prerequisites
 
-- Read `GEMINI.md` (scope, stack) and `.agents/rules/learned-rules.md`.
+- Read `GEMINI.md` (scope, stack).
 - Confirm the entity fits the scope. External integrations and consumption tracking are out of scope.
 
 ## Steps
@@ -27,7 +27,7 @@ Read those first and mirror their patterns.
 3. **Sync DB.** Run `npm run db:generate`, then ask the user before `npm run db:push`.
 4. **Validation.** Add a Zod schema to `src/lib/validations.ts` from
    [entity-schema.ts.template](./assets/entity-schema.ts.template). Messages are in PT-BR.
-5. **Server actions.** Create `src/actions/<entity>.ts` from
+5. **Server actions.** Prisma and business rules go in `src/modules/<domain>/application/`; the action only authenticates, validates, delegates and responds. Create `src/actions/<entity>.ts` from
    [entity-actions.ts.template](./assets/entity-actions.ts.template). Every action must:
    - start with `requireUserId()` and return a friendly message when there is no session,
    - validate with `schema.safeParse` and return `fieldErrors` on failure,

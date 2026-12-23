@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getAppBaseUrl } from "@/lib/stripe";
+import { getAppBaseUrl } from "@/shared/config/app-url";
 
 /**
  * Robots policy for the Psiquia marketplace.

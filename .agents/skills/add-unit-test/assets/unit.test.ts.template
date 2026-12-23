@@ -1,18 +1,11 @@
-// Copy to src/lib/__tests__/<module>.test.ts and rename imports/cases.
-import { expect, test } from "vitest";
+import test from "node:test";
+import assert from "node:assert/strict";
 import { targetFunction } from "../target-module";
 
-test("should return the expected output for valid input", () => {
-  expect(targetFunction("valid")).toBe("expected");
+test("should return the expected value for valid input", () => {
+  assert.equal(targetFunction("valid"), "expected");
 });
 
-test.each([
-  ["the lower boundary", "min", "expected-min"],
-  ["the upper boundary", "max", "expected-max"],
-])("should handle %s", (_description, input, expected) => {
-  expect(targetFunction(input)).toBe(expected);
-});
-
-test("should reject an empty input", () => {
-  expect(targetFunction("")).toBeNull();
+test("should reject an empty value", () => {
+  assert.throws(() => targetFunction(""));
 });

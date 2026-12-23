@@ -1,12 +1,14 @@
 # Rule 05 - Clean Architecture
 
+Current layout: pure rules in `src/modules/<domain>/domain` or `src/lib`, use cases in `src/modules/<domain>/application`, shared code in `src/shared`. See `docs/architecture/dependency-rules.md`.
+
 Before completing any of these tasks, check the entire implementation against every applicable restriction below.
 
 ## When This Rule Applies
 
-This rule is always active. It applies to any task that creates or modifies a Server Action (`src/actions`), a Route Handler (`src/app/api`), a page or layout that reads data (`src/app`), a service in `src/lib/services`, a pure rule module in `src/lib` (`clinic-utils.ts`, `billing.ts`, `directory-utils.ts`, and similar), or any file that adds business logic in any layer, even when the task does not explicitly mention architecture.
+This rule is always active. It applies to any task that creates or modifies a Server Action (`src/actions`), a Route Handler (`src/app/api`), a page or layout that reads data (`src/app`), a service in `src/modules/<domain>/application`, a pure rule module in `src/lib` (`clinic-utils.ts`, `billing.ts`, `directory-utils.ts`, and similar), or any file that adds business logic in any layer, even when the task does not explicitly mention architecture.
 
-Names used in this rule (`src/lib/services`, `requireUserId`, `ActionResult`) are illustrative. When the project already has an equivalent, use the existing implementation. Never create a second structure in parallel, and never rename existing code just to match these examples.
+Names used in this rule (`src/modules/<domain>/application`, `requireUserId`, `ActionResult`) are illustrative. When the project already has an equivalent, use the existing implementation. Never create a second structure in parallel, and never rename existing code just to match these examples.
 
 This project deliberately avoids overcomplicated architecture and unnecessary abstractions (see the `add-crud-feature` skill). This rule does not ask for repositories, generic CRUD helpers, dependency injection, or one service per entity. A service exists only when there is a business rule to protect, as defined in Restriction 1.
 
@@ -25,7 +27,7 @@ Business rules that live in entry points get duplicated, drift apart, and become
 | ----------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Client components | `src/components`                                                                                                 | Presentation and interaction. Import only pure modules, never `node:*` modules, directly or indirectly.                  |
 | Pure rules        | `src/lib/*-utils.ts`, `billing.ts`, `confirmation-status.ts`, `whatsapp-video.ts`, `validations.ts`              | Deterministic decisions and formatting. No Prisma, no `node:*`, no `process.env`, safe for the browser, tested.          |
-| Services          | `src/lib/services`                                                                                               | Orchestration with Prisma and external providers (Stripe, Meta, Google, Gemini, Resend). Server-only. Receives `userId`. |
+| Services          | `src/modules/<domain>/application`                                                                                               | Orchestration with Prisma and external providers (Stripe, Meta, Google, Gemini, Resend). Server-only. Receives `userId`. |
 | Entry points      | `src/actions`, `src/app/api`, pages and layouts in `src/app`                                                     | Session, rate limit, Zod validation, call the service, map the result, `revalidatePath`.                                 |
 | Infrastructure    | `src/lib/prisma.ts`, `rate-limit.ts`, `friendly-errors.ts`, `date-utils.ts`, `src/auth.ts`, `src/auth.config.ts` | Shared singletons and cross-cutting helpers.                                                                             |
 
@@ -36,7 +38,7 @@ Dependencies point in one direction: entry points call services, services call p
 This rule complements Rules 01 to 04 and does not restate them:
 
 - Authentication, Zod validation, `userId` from the session, ownership in the query, and rate limiting stay mandatory under Rule 01. An entry point that delegates to a service never skips them.
-- `src/lib/services` is the folder that Rule 02 already audits. Every service follows Rule 02: async and awaited, timeouts on external calls, no queries inside loops.
+- `src/modules/<domain>/application` is the folder that Rule 02 already audits. Every service follows Rule 02: async and awaited, timeouts on external calls, no queries inside loops.
 - Rule 01, Restriction 2 requires `import "server-only";` in server-only modules, and services are server-only. The `server-only` package is not a dependency yet, and existing tests import Route Handlers directly under `tsx --test` (`api-routes.test.ts`, `stripe-webhook.test.ts`), so the first service that adds it must also adjust whatever the `test` script needs and confirm that `npm test` still passes. Never drop the import to make a test pass.
 - Rule 03 governs how services read configuration and secrets. Rule 04 governs sessions and cookies, and a service never touches either.
 
@@ -47,9 +49,9 @@ Architecture must never be bent to ship a feature faster.
 ### 1. Business Rules Live in Pure Modules or Services, Never in Entry Points
 
 - A decision with no I/O lives in a pure module, following the existing pattern (`clinic-utils.ts`, `directory-utils.ts`, `billing.ts`, `booking-utils.ts`).
-- Orchestration that reads or writes Prisma, or calls an external provider, lives in `src/lib/services`.
+- Orchestration that reads or writes Prisma, or calls an external provider, lives in `src/modules/<domain>/application`.
 - In this project, these are business rules: the Free plan limit and Pro gating; session package credit debit; availability and conflict checks; recurrence series creation; the acquisition lead and commission lifecycle (`BOOKED`, `COMPLETED`, `INVOICED`, `PAID`, `NO_SHOW_WAIVED`); the financial summary; WhatsApp reminder eligibility and reply handling; Google Calendar two-way sync; Copilot prompt building, model failover, and proposed action sanitizing; Stripe subscription sync; account export assembly; receipt eligibility.
-- These are not business rules and stay in the action: validate, `findFirst` with `id` and `userId`, write, `revalidatePath`, for a single entity (the `add-crud-feature` template). Never wrap plain CRUD in a service for symmetry.
+- Prisma access, including plain CRUD, lives in `src/modules/<domain>/application`; actions stay thin adapters.
 - A service has a single responsibility and a descriptive file name by domain (for example, appointments, acquisition leads, billing plan, WhatsApp reminders). When a service for the domain already exists, extend it. Never create a parallel one.
 - When a pure rule already exists, use it. Never re-implement a rule that a pure module exports.
 
@@ -114,7 +116,6 @@ Architecture must never be bent to ship a feature faster.
 
 Parts of the existing code predate this rule. When a task touches one of these files, move the touched logic into a service in the same task when it is in scope, or report it. Never copy these patterns into new code, and never treat them as precedent.
 
-- `src/lib/services` does not exist yet, although Rule 02 already refers to it. Orchestration modules sit flat in `src/lib`: `stripe.ts` (`syncSubscriptionFromStripe`), `whatsapp-dispatcher.ts`, and `google-calendar-sync.ts`. Move them when a task substantially changes them, updating imports in actions, routes, and `src/lib/__tests__`.
 - `src/actions/appointments.ts` holds the lead lifecycle (`syncAcquisitionLeadPaymentStatus`, `handleAcquisitionLeadsOnAppointmentDelete`), the schedule loading (`loadUserScheduleGuard`), the package credit debit, the recurrence series creation, and the conflict checks. The pure `resolveLeadStatusOnAppointmentDelete` in `directory-utils.ts` exists and is tested, but the action does not use it and hardcodes the same rule in an `updateMany`.
 - The commission lifecycle is split across three files: lead creation in `booking.ts` (`createPublicBookingAction`), status transitions in `appointments.ts`, and aggregation in `directory.ts` (`getMarketingDashboardForCurrentUser`).
 - `src/actions/assistant.ts` (`askAssistantCopilotAction`) loads the context, builds the Gemini system instruction, runs the model failover loop, and parses and sanitizes the reply, all inside the action.
@@ -139,10 +140,10 @@ Before completing any task that creates or modifies a Server Action, a Route Han
 ### Required Verification Checklist
 
 1. Identify every file the task creates or modifies and the layer each one belongs to.
-2. Verify that every business rule lives in a pure module or in `src/lib/services`, and in no Server Action, Route Handler, page, layout, or component.
+2. Verify that every business rule lives in a pure module or in `src/modules/<domain>/application`, and in no Server Action, Route Handler, page, layout, or component.
 3. Verify that every entry point only verifies the session, applies the rate limit, validates with Zod, calls a service, maps the result, and calls `revalidatePath`, with no decision, calculation, multi-table write, or provider payload building.
 4. Verify that no new page or layout imports `@/lib/prisma`.
-5. Verify that plain single-entity CRUD was not wrapped in a service without a business rule.
+5. Verify that actions do not access Prisma directly.
 6. Verify that every service is server-only, never calls `auth()`, cookies, headers, `revalidatePath`, or `@/actions`, receives `userId`, enforces ownership in every query, and uses explicit `select` for client-bound reads.
 7. Verify that every export of each touched `"use server"` file is meant to be called from the browser, performs its own session check, and receives no client-controllable `userId`.
 8. Verify that the project was searched for an existing rule or mapping before writing a new one, and that no logic was duplicated (Pro gating, schedule loading, appointment serialization, commission status, receipt number, base URL).

@@ -35,7 +35,7 @@ Psiquia stores health-related data of patients, which the LGPD treats as sensiti
 | Browser                  | `src/components`, serialized props                           | No secrets. Only the fields the UI needs, through explicit `select` and DTOs.              |
 | Entry points             | `src/actions`, `src/app/api`, pages and layouts              | Session, rate limit, Zod, ownership in the query, in that order (Restriction 8).           |
 | Edge middleware          | `src/middleware.ts`                                          | Signature and expiration only. Never Prisma.                                               |
-| Server modules           | `src/lib`, `src/lib/services`                                | `server-only`, receive `userId` from the entry point, never trust the client.              |
+| Server modules           | `src/lib`, `src/modules/<domain>/application`                                | `server-only`, receive `userId` from the entry point, never trust the client.              |
 | Database                 | Supabase PostgreSQL, reached only through Prisma             | RLS enabled and `anon`/`authenticated` revoked on every table (`prisma/rls-lockdown.sql`). |
 | Public surface by design | `/agendar/[slug]`, the directory, sign-up, password recovery | Rate limiting and abuse prevention (Restrictions 8 and 12).                                |
 | Machine callers          | Stripe and Meta webhooks, `/api/cron/*`                      | Signature verification or `CRON_SECRET`, never a session.                                  |

@@ -76,7 +76,10 @@ function createSignedWebhookRequest(eventPayload: Record<string, unknown>): Requ
 }
 
 test("QA-20: billing.ts creates standalone card_plan_upgrade checkout with fixed difference and Psiquia branding", () => {
-  const billingSource = readFileSync(resolve(process.cwd(), "src/actions/billing.ts"), "utf8");
+  const billingSource = readFileSync(
+    resolve(process.cwd(), "src/modules/billing/application/billing-checkout.application.ts"),
+    "utf8",
+  );
   assert.match(billingSource, /kind:\s*"card_plan_upgrade"/);
   assert.match(billingSource, /allowed_payment_method_types:\s*\["card"\]/);
   assert.match(billingSource, /branding_settings:\s*\{\s*display_name:\s*"Psiquia",?\s*\}/);
