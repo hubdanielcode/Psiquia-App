@@ -6,7 +6,7 @@ Before completing any of these tasks, check the entire implementation against ev
 
 This rule is always active. It applies to any task that creates or modifies files inside `src/app/api` or `src/modules/<domain>/application`, and to any other code that calls the database or an external provider: Server Actions in `src/actions`, pages and layouts that read data, and the flat orchestration modules in `src/lib` (`stripe.ts`, `whatsapp-cloud.ts`, `whatsapp-dispatcher.ts`, `google-calendar.ts`, `google-calendar-sync.ts`, `email.ts`, `assistant-copilot.ts`), even when the task does not explicitly mention performance.
 
-Names used in this rule and in the examples (`db`, `enqueueJob`, `callModel`) are illustrative. When the project already has an equivalent (for example `prisma` from `lib/prisma.ts`, `getStripe()` from `lib/stripe.ts`, `sendMetaWhatsAppMessage` from `lib/whatsapp-cloud.ts`, or an existing queue client), use the existing implementation. Never create duplicate wrappers, and never rename existing code just to match these examples.
+Names used in this rule and in the examples (`db`, `enqueueJob`, `callModel`) are illustrative. When the project already has an equivalent (for example `prisma` from `src/shared/database/prisma.ts`, `getStripe()` from `src/modules/billing/infrastructure/stripe.ts`, `sendMetaWhatsAppMessage` from `src/modules/integrations/infrastructure/whatsapp-cloud.ts`, or an existing queue client), use the existing implementation. Never create duplicate wrappers, and never rename existing code just to match these examples.
 
 This rule establishes mandatory performance boundaries for the request lifecycle:
 
@@ -31,12 +31,12 @@ A Next.js request on a serverless platform has a hard time budget, a limited num
 
 | Provider                    | Used by                                                            | Timeout and retry policy today                                                              |
 | --------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| Database (Prisma, Supabase) | Every layer, through the singleton in `src/lib/prisma.ts`          | Shared pool (`max: 10`). Transactions must stay short (Restriction 11).                     |
+| Database (Prisma, Supabase) | Every layer, through the singleton in `src/shared/database/prisma.ts`          | Shared pool (`max: 10`). Transactions must stay short (Restriction 11).                     |
 | Gemini                      | `askAssistantCopilotAction` in `src/actions/assistant.ts`          | `timeout_ms: 15_000`, no SDK retries, bounded model failover between the configured models. |
-| Stripe                      | `src/lib/stripe.ts`, `src/actions/billing.ts`, the Stripe webhook  | No explicit timeout or retry setting yet (see Legacy Patterns).                             |
-| Meta WhatsApp Cloud API     | `src/lib/whatsapp-cloud.ts`, `src/lib/whatsapp-dispatcher.ts`      | `AbortSignal.timeout(12_000)`. Messages are never retried automatically (Restriction 6).    |
-| Google OAuth and Calendar   | `src/lib/google-calendar-sync.ts`, the OAuth routes, the sync cron | `AbortSignal.timeout(8_000 to 15_000)` per call.                                            |
-| Resend                      | `src/lib/email.ts`                                                 | `AbortSignal.timeout(10_000)`.                                                              |
+| Stripe                      | `src/modules/billing/infrastructure/stripe.ts`, `src/actions/billing.ts`, the Stripe webhook  | No explicit timeout or retry setting yet (see Legacy Patterns).                             |
+| Meta WhatsApp Cloud API     | `src/modules/integrations/infrastructure/whatsapp-cloud.ts`, `src/modules/integrations/application/whatsapp-dispatcher.application.ts`      | `AbortSignal.timeout(12_000)`. Messages are never retried automatically (Restriction 6).    |
+| Google OAuth and Calendar   | `src/modules/integrations/application/google-calendar-sync.application.ts`, the OAuth routes, the sync cron | `AbortSignal.timeout(8_000 to 15_000)` per call.                                            |
+| Resend                      | `src/shared/notifications/email.ts`                                                 | `AbortSignal.timeout(10_000)`.                                                              |
 
 ## Relationship With Other Rules
 
@@ -338,7 +338,7 @@ await db.item.update({ where: { id: itemId }, data }).catch(() => {});
 
 - Timeouts on every provider call: `AbortSignal.timeout(...)` in `google-calendar-sync.ts`, `whatsapp-cloud.ts`, and `email.ts`, and `timeout_ms: 15_000` with `retries: { strategy: "none" }` on Gemini.
 - Parallel independent work: the six account-export queries in `src/app/api/export/account/route.ts` run in one `Promise.all`.
-- Shared clients: `prisma` from `src/lib/prisma.ts` and `getStripe()` from `src/lib/stripe.ts`.
+- Shared clients: `prisma` from `src/shared/database/prisma.ts` and `getStripe()` from `src/modules/billing/infrastructure/stripe.ts`.
 - Bounded batches: the reminder candidates in `whatsapp-dispatcher.ts` use `take: 100`, and the catch-up push in `google-calendar-sync.ts` is capped at 25.
 - Background execution today: this project has no Celery worker or queue. Scheduled work runs in `src/app/api/cron/*` routes protected by `CRON_SECRET`, and `src/app/api/cron/whatsapp-reminders/route.ts` is the model: verify the secret, delegate to one function, respond with counters. Introducing a real worker infrastructure is an architectural decision for the project owner, and it is never introduced as a side effect of another task. Until then, every cron job must be bounded, time-boxed, and idempotent (Restrictions 7 and 9).
 
@@ -347,15 +347,15 @@ await db.item.update({ where: { id: itemId }, data }).catch(() => {});
 Parts of the existing code predate this rule. When a task touches one of these files, fix the pattern as part of the task when it is in scope, or report it. Never copy it into new code, and never treat it as precedent.
 
 - `src/actions/assistant.ts` (`askAssistantCopilotAction`): creates `new GoogleGenAI({ apiKey })` on every call instead of one shared client (Restriction 12).
-- `src/lib/stripe.ts` (`getStripe`): the Stripe client sets neither `timeout` nor `maxNetworkRetries`, so the SDK defaults decide how long a request waits and how often it is retried (Restrictions 5 and 6).
+- `src/modules/billing/infrastructure/stripe.ts` (`getStripe`): the Stripe client sets neither `timeout` nor `maxNetworkRetries`, so the SDK defaults decide how long a request waits and how often it is retried (Restrictions 5 and 6).
 - No route declares `maxDuration`, including the crons, the account export, and the webhooks, so the rule that a timeout is shorter than the route duration cannot be verified (Restriction 5).
-- `src/lib/whatsapp-dispatcher.ts` (`dispatchDueWhatsAppReminders`): runs one `findMany` per clinic and one awaited WhatsApp send per reminder, sequentially, and the clinic query has no `take` and includes the whole `user` (Restrictions 4, 7, and 11).
+- `src/modules/integrations/application/whatsapp-dispatcher.application.ts` (`dispatchDueWhatsAppReminders`): runs one `findMany` per clinic and one awaited WhatsApp send per reminder, sequentially, and the clinic query has no `take` and includes the whole `user` (Restrictions 4, 7, and 11).
 - `src/app/api/cron/google-sync/route.ts`: loads every active integration with `include: { user: ... }` and no `take`, then runs `syncGoogleCalendarTwoWay` one account after another inside the route, with no concurrency limit (Restrictions 4, 7, and 11).
-- `src/lib/google-calendar-sync.ts` (`syncGoogleCalendarTwoWay`): runs one `prisma` write per imported event and up to 25 sequential `pushAppointmentToGoogleCalendar` calls in loops, and two `findMany` calls have no `take` (Restrictions 4 and 11).
-- `src/lib/google-calendar-sync.ts` (`pushAppointmentToGoogleCalendar`): swallows a failed `lastSyncError` update with `.catch(() => {})` (Restriction 13).
+- `src/modules/integrations/application/google-calendar-sync.application.ts` (`syncGoogleCalendarTwoWay`): runs one `prisma` write per imported event and up to 25 sequential `pushAppointmentToGoogleCalendar` calls in loops, and two `findMany` calls have no `take` (Restrictions 4 and 11).
+- `src/modules/integrations/application/google-calendar-sync.application.ts` (`pushAppointmentToGoogleCalendar`): swallows a failed `lastSyncError` update with `.catch(() => {})` (Restriction 13).
 - `src/actions/appointments.ts` (recurring series): creates up to 24 rows with one `tx.appointment.create` per occurrence inside the transaction, then runs `Promise.all` over up to 24 Google Calendar pushes with no concurrency limit (Restriction 4).
 - `src/app/api/webhooks/whatsapp/route.ts`: loops over status updates and inbound messages with up to three awaited queries per message, in a route that must answer Meta quickly (Restriction 4).
-- `src/lib/gemini-env.ts`: uses `fs.existsSync` and `fs.readFileSync` to read `.env` from disk at runtime (Restriction 3, and Rule 03, Restriction 2).
+- `src/shared/config/ai/gemini.ts`: uses `fs.existsSync` and `fs.readFileSync` to read `.env` from disk at runtime (Restriction 3, and Rule 03, Restriction 2).
 - `findMany` calls without `take` in `src/actions/appointments.ts`, `patients.ts`, `booking.ts`, `fiscal.ts`, `clinical-notes.ts`, `assistant.ts`, and the account export. Review each one when the file is touched (Restriction 11).
 
 ## Mandatory Performance Audit
@@ -386,7 +386,7 @@ Before completing any task that creates or modifies files inside `src/app/api`, 
 20. Verify that every provider client is a shared singleton and none is created per request.
 21. Verify that every legacy pattern the task touched was fixed or reported, and that none was copied.
 22. Verify that Rule 01 protections were not weakened, and that Rules 03, 04, 05, and 06 were not weakened either.
-23. Verify that the implementation compiles and that relevant tests pass, when available (`npm run typecheck` and `npm test`).
+23. Verify that the implementation compiles and that relevant tests pass, when available (`npm run typecheck` and `npm run test`).
 
 ### Audit Reporting Requirements
 

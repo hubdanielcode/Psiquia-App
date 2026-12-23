@@ -4,9 +4,9 @@ Before completing any of these tasks, check the entire implementation against ev
 
 ## When This Rule Applies
 
-This rule is always active. It applies to any task that creates, modifies, or affects components, Server Actions, API routes (including webhooks and crons), pages and layouts that read data, authentication, authorization, middleware, `next.config.ts`, Prisma schema, database queries, migrations, or RLS SQL files (`prisma/rls-lockdown.sql`), even when the task does not explicitly mention security.
+This rule is always active. It applies to any task that creates, modifies, or affects components, Server Actions, API routes (including webhooks and crons), pages and layouts that read data, authentication, authorization, middleware, `next.config.ts`, Prisma schema, database queries, migrations, or RLS SQL files (`src/prisma/rls-lockdown.sql`), even when the task does not explicitly mention security.
 
-Names used in this rule and in the examples (`db`, `getSession`, `ownerId`, `lib/db.ts`) are illustrative. When the project already has an equivalent (for example `prisma` from `lib/prisma.ts`, or `auth()` from Auth.js with `session.user.id`, and `userId` as the ownership column), use the existing implementation. Never create duplicate wrappers, and never rename existing code just to match these examples.
+Names used in this rule and in the examples (`db`, `getSession`, `ownerId`, `lib/db.ts`) are illustrative. When the project already has an equivalent (for example `prisma` from `src/shared/database/prisma.ts`, or `auth()` from Auth.js with `session.user.id`, and `userId` as the ownership column), use the existing implementation. Never create duplicate wrappers, and never rename existing code just to match these examples.
 
 This rule establishes mandatory security boundaries for all projects using the standard stack:
 
@@ -36,7 +36,7 @@ Psiquia stores health-related data of patients, which the LGPD treats as sensiti
 | Entry points             | `src/actions`, `src/app/api`, pages and layouts              | Session, rate limit, Zod, ownership in the query, in that order (Restriction 8).           |
 | Edge middleware          | `src/middleware.ts`                                          | Signature and expiration only. Never Prisma.                                               |
 | Server modules           | `src/lib`, `src/modules/<domain>/application`                                | `server-only`, receive `userId` from the entry point, never trust the client.              |
-| Database                 | Supabase PostgreSQL, reached only through Prisma             | RLS enabled and `anon`/`authenticated` revoked on every table (`prisma/rls-lockdown.sql`). |
+| Database                 | Supabase PostgreSQL, reached only through Prisma             | RLS enabled and `anon`/`authenticated` revoked on every table (`src/prisma/rls-lockdown.sql`). |
 | Public surface by design | `/agendar/[slug]`, the directory, sign-up, password recovery | Rate limiting and abuse prevention (Restrictions 8 and 12).                                |
 | Machine callers          | Stripe and Meta webhooks, `/api/cron/*`                      | Signature verification or `CRON_SECRET`, never a session.                                  |
 
@@ -67,7 +67,7 @@ When two rules seem to conflict, the stricter requirement wins.
 - Server-only modules (database clients, encryption helpers, secret-handling utilities, and privileged services) must include `import "server-only";`. This ensures the build fails if these modules are imported into a Client Component bundle.
 - Never import server-only modules into Client Components, even indirectly.
 - Keep server-side business logic separated from client-side presentation and interaction.
-- The `server-only` package is not a dependency yet. The first module that adds it must also confirm that `npm test` still passes, because tests import Route Handlers directly (Rule 05, Relationship With Other Rules). Never drop the import to make a test pass.
+- The `server-only` package is not a dependency yet. The first module that adds it must also confirm that `npm run test` still passes, because tests import Route Handlers directly (Rule 05, Relationship With Other Rules). Never drop the import to make a test pass.
 
 ### 3. No Raw Database Records Passed to Client Components
 
@@ -108,7 +108,7 @@ When two rules seem to conflict, the stricter requirement wins.
 - Never create policies or grants that open tables to those roles.
 - Never weaken existing RLS restrictions to make an application feature work.
 - Database access must continue through the established trusted Prisma server-side connection.
-- The RLS SQL file is `prisma/rls-lockdown.sql`. A task that adds a model or a column to `prisma/schema.prisma` updates that file in the same task, and the data model documented in `GEMINI.md` stays in sync with the schema.
+- The RLS SQL file is `src/prisma/rls-lockdown.sql`. A task that adds a model or a column to `src/prisma/schema.prisma` updates that file in the same task, and the data model documented in `GEMINI.md` stays in sync with the schema.
 
 ### 8. Writes Must Always Be Validated on the Server
 
@@ -235,7 +235,7 @@ Additional requirements:
 - Apply reasonable payload size limits and request timeouts.
 - Avoid allowing unauthenticated users to trigger expensive operations repeatedly.
 - Do not introduce new infrastructure or external services without considering the existing project architecture.
-- Use the existing `checkRateLimit` from `src/lib/rate-limit.ts` and its `formatRateLimitMessage`, and never write a second limiter. A store that survives across instances can be built on the database already in the stack, which adds no new infrastructure.
+- Use the existing `checkRateLimit` from `src/shared/security/rate-limit.ts` and its `formatRateLimitMessage`, and never write a second limiter. A store that survives across instances can be built on the database already in the stack, which adds no new infrastructure.
 
 ### 13. Secure Logging and Error Handling
 
@@ -388,10 +388,10 @@ Additional requirements:
 
 ## Existing Patterns to Follow
 
-- The `prisma` singleton in `src/lib/prisma.ts` and the Auth.js helper `auth()` with `session.user.id` as the only identity.
+- The `prisma` singleton in `src/shared/database/prisma.ts` and the Auth.js helper `auth()` with `session.user.id` as the only identity.
 - Ownership in the query: `findFirst({ where: { id, userId } })` in the `add-crud-feature` template and in the receipts route (`where: { id: appointmentId, userId }`).
-- Zod schemas for writes in `src/lib/validations.ts`, and DTO serializers such as `serializePatient`.
-- Machine callers: `verifyCronSecret` and `verifyMetaWebhookSignature` in `src/lib/whatsapp-cloud.ts`, Stripe webhook signature verification, and the signed OAuth `state` in `src/app/api/integrations/google/connect/route.ts`.
+- Zod schemas for writes in `src/modules/<contexto>/presentation/schemas/`, and DTO serializers such as `serializePatient`.
+- Machine callers: `verifyCronSecret` and `verifyMetaWebhookSignature` in `src/modules/integrations/infrastructure/whatsapp-cloud.ts`, Stripe webhook signature verification, and the signed OAuth `state` in `src/app/api/integrations/google/connect/route.ts`.
 - `checkRateLimit` on sign-in, sign-up, password reset request, public booking creation, the Copilot, and the account export.
 - The RLS lockdown file with `ENABLE ROW LEVEL SECURITY` on the tables it covers, and no Supabase client library in `package.json`.
 
@@ -401,13 +401,13 @@ Parts of the existing code predate this rule. When a task touches one of these f
 
 - `next.config.ts` has no `headers()`, and no CSP or anti-clickjacking header is defined anywhere in the project (Restriction 9).
 - No module imports `server-only`, and the package is not installed (Restriction 2).
-- `prisma/rls-lockdown.sql` has no entry for `whatsapp_reminder_logs` or `google_calendar_integrations`, and its `users` table has no `sessionVersion` column, so the file is out of sync with `prisma/schema.prisma` (Restriction 7).
+- `src/prisma/rls-lockdown.sql` has no entry for `whatsapp_reminder_logs` or `google_calendar_integrations`, and its `users` table has no `sessionVersion` column, so the file is out of sync with `src/prisma/schema.prisma` (Restriction 7).
 - `sessionVersion` exists in the schema but is never written into the JWT, never compared with the database, and never incremented by `resetPasswordAction` (Authentication Standards, section 2, and Rule 04, Restriction 4).
 - Many `console.error` and `console.warn` calls pass the raw error object, for example in `src/actions/appointments.ts`, `patients.ts`, `clinical-notes.ts`, `auth.ts`, `billing.ts`, the Stripe webhook, and the Google OAuth callback (Restriction 13, and Rule 03, Restriction 10).
 - `createPatientAction` writes `...parsed.data` straight into `prisma.patient.create` (Restriction 14).
 - Rate limiting is missing on `resetPasswordAction` (the token confirmation), `getPublicDirectoryProfessionals`, `getPublicBookingPageData`, the receipts route, and the public `recordPublicProfileView` mutation, which any visitor can call to inflate `profileViews` (Restrictions 8 and 12).
-- `src/lib/rate-limit.ts` keeps its buckets in memory, per instance, and `getClientIpFromHeaders` takes the first value of `x-forwarded-for` without checking that it comes from the platform's trusted proxy (Restriction 12).
-- Cron and dispatcher queries (`src/app/api/cron/google-sync/route.ts`, `src/lib/whatsapp-dispatcher.ts`) load the related `user` without an explicit `select`, which brings `passwordHash` into memory (Restriction 3, and Rule 03, Restriction 5).
+- `src/shared/security/rate-limit.ts` keeps its buckets in memory, per instance, and `getClientIpFromHeaders` takes the first value of `x-forwarded-for` without checking that it comes from the platform's trusted proxy (Restriction 12).
+- Cron and dispatcher queries (`src/app/api/cron/google-sync/route.ts`, `src/modules/integrations/application/whatsapp-dispatcher.application.ts`) load the related `user` without an explicit `select`, which brings `passwordHash` into memory (Restriction 3, and Rule 03, Restriction 5).
 - `src/auth.config.ts` sets `allowDangerousEmailAccountLinking: true` and `trustHost: true` (Rule 04, Restriction 5 and its legacy list).
 
 ## Mandatory Security Audit
@@ -431,13 +431,13 @@ Before completing any task that creates or modifies security-sensitive code, per
 13. Verify rate limiting and abuse prevention for sensitive and public endpoints.
 14. Verify that logs and error responses do not expose secrets or sensitive information, and that no raw error object is logged.
 15. Verify CSP and Anti-Clickjacking headers on every route; only embed routes may relax `frame-ancestors`.
-16. Verify that RLS remains enabled and restrictive for all database tables, and that `prisma/rls-lockdown.sql` matches `prisma/schema.prisma`.
+16. Verify that RLS remains enabled and restrictive for all database tables, and that `src/prisma/rls-lockdown.sql` matches `src/prisma/schema.prisma`.
 17. Verify that no new Supabase service, authentication mechanism, or unauthorized database access path was introduced.
 18. Verify that existing security protections were not weakened or bypassed.
 19. Verify that the implementation does not introduce unintended privilege escalation or information disclosure.
 20. Verify that every legacy pattern the task touched was fixed or reported, and that none was copied.
 21. Verify that Rules 02 to 06 protections were not weakened.
-22. Verify that the implementation compiles and that relevant tests pass, when available (`npm run typecheck` and `npm test`).
+22. Verify that the implementation compiles and that relevant tests pass, when available (`npm run typecheck` and `npm run test`).
 
 ### Audit Reporting Requirements
 

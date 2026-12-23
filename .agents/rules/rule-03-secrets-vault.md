@@ -6,12 +6,12 @@ Before completing any of these tasks, check the entire implementation against ev
 
 This rule is always active. It applies to any task that creates, modifies, or affects API keys, tokens, passwords, credentials, secrets, environment variables, `.env*` files, `next.config.ts`, configuration modules, encryption, hashing, or signing helpers, OAuth flows, webhooks, crons, integrations with external providers (Stripe, Meta WhatsApp Cloud API, Google, Gemini, Resend), Prisma schema fields that store credentials or sensitive personal data, deployment configuration, and any `console.*` call, error handler, or debug output that could contain sensitive data, even when the task does not explicitly mention secrets.
 
-Names used in this rule and in the examples (`env`, `@/lib/env.server`, `safeEqual`, `logSafeError`) are illustrative. When the project already has an equivalent, use the existing implementation:
+Names used in this rule and in the examples (`env`, `@/shared/config/env.server`, `safeEqual`, `logSafeError`) are illustrative. When the project already has an equivalent, use the existing implementation:
 
-- `src/lib/clinical-crypto.ts` for AES-256-GCM encryption and decryption.
-- `verifyCronSecret` and `verifyMetaWebhookSignature` in `src/lib/whatsapp-cloud.ts` for secret verification.
-- `getStripe()` in `src/lib/stripe.ts` for the Stripe client.
-- `prisma` from `src/lib/prisma.ts` for database access.
+- `src/modules/clinical/infrastructure/clinical-crypto.ts` for AES-256-GCM encryption and decryption.
+- `verifyCronSecret` and `verifyMetaWebhookSignature` in `src/modules/integrations/infrastructure/whatsapp-cloud.ts` for secret verification.
+- `getStripe()` in `src/modules/billing/infrastructure/stripe.ts` for the Stripe client.
+- `prisma` from `src/shared/database/prisma.ts` for database access.
 
 Never create duplicate wrappers (a second encryption service, a second Stripe client), and never rename existing code just to match these examples.
 
@@ -88,7 +88,7 @@ const stripe = new Stripe("sk_live_51Example1234567890");
 
 ### 2. One Centralized, Validated Configuration Module
 
-- Read secrets in one dedicated `server-only` module (for example `src/lib/env.server.ts`) and validate every variable with Zod. Import the typed `env` object instead of reading `process.env.X` across the codebase.
+- Read secrets in one dedicated `server-only` module (for example `src/shared/config/env.server.ts`) and validate every variable with Zod. Import the typed `env` object instead of reading `process.env.X` across the codebase.
 - Validation runs when the server starts, not at the first request that needs the secret. Import the module from `src/instrumentation.ts` (`register()`, Node.js runtime) so a missing or malformed secret stops the server immediately.
 - Never provide fallback defaults or fallback chains for secrets (`?? "dev-secret"`, `AUTH_SECRET ?? GOOGLE_CLIENT_SECRET`, `GEMINI_API_KEY || GOOGLE_API_KEY`). A missing secret is an error, not a default.
 - Never read `.env` files from disk at runtime (for example with `fs` and `dotenv`) to recover a missing variable. The platform provides the environment.
@@ -99,12 +99,12 @@ const stripe = new Stripe("sk_live_51Example1234567890");
 - Variables used only by the Prisma CLI (`DIRECT_URL`) are not required by the runtime schema.
 - Never log the parsed `env` object. When validation fails, log only the names of the invalid variables, never their values.
 - Never declare secrets in the `env` option of `next.config.ts`. Values listed there are inlined into the client bundle. Any new `NEXT_PUBLIC_` variable must hold public information only.
-- Pure helpers (crypto, signature verification) receive secrets as parameters and never import `env` directly. This keeps them unit-testable with `npm test`, where `server-only` would throw outside the Next.js server bundle.
+- Pure helpers (crypto, signature verification) receive secrets as parameters and never import `env` directly. This keeps them unit-testable with `npm run test`, where `server-only` would throw outside the Next.js server bundle.
 
 **Correct example:**
 
 ```ts
-// src/lib/env.server.ts
+// src/shared/config/env.server.ts
 import "server-only";
 
 import { z } from "zod";
@@ -192,7 +192,7 @@ const encryptedPassword = encryptClinicalText(input.password, aad);
 
 ### 4. Encryption Uses the Existing AES-256-GCM Helper, With Bound Context
 
-- Use `encryptClinicalText` and `decryptClinicalText` from `src/lib/clinical-crypto.ts` (the name is historical), or a thin typed wrapper over them such as `encryptGoogleTokens`. Never write a second cipher helper, never call `createCipher`, never use ECB or CBC, and never derive a key from a short passphrase.
+- Use `encryptClinicalText` and `decryptClinicalText` from `src/modules/clinical/infrastructure/clinical-crypto.ts` (the name is historical), or a thin typed wrapper over them such as `encryptGoogleTokens`. Never write a second cipher helper, never call `createCipher`, never use ECB or CBC, and never derive a key from a short passphrase.
 - Every encryption uses a new random 12-byte IV. Never reuse an IV with the same key.
 - Every encryption binds Additional Authenticated Data (AAD) to the owner and purpose, in the format `<purpose>:<userId>[:<field>]` (for example `google-calendar-oauth:<userId>:refresh`, or `userId:patientId` for clinical notes). A ciphertext must fail to decrypt when copied to another user, patient, or field.
 - A new credential category uses a new purpose prefix in its AAD. Never reuse the prefix of another category.
@@ -200,7 +200,7 @@ const encryptedPassword = encryptClinicalText(input.password, aad);
 - Key resolution fails closed. A missing key throws and never produces a weaker key.
 - Every encrypted row stores the `keyVersion` that encrypted it, and decryption selects the key by that version (Restriction 7).
 - Bulk encryption or re-encryption never runs inside the request lifecycle (Rule 02, Restriction 7).
-- Every new encryption path has unit tests in `src/lib/__tests__/` covering: round trip, wrong key, tampered ciphertext, wrong AAD, and missing key.
+- Every new encryption path has unit tests in `tests/` covering: round trip, wrong key, tampered ciphertext, wrong AAD, and missing key.
 
 **Correct example:**
 
@@ -424,7 +424,7 @@ When professionals connect their own third-party credentials (the Google Calenda
 Parts of the existing code predate this rule. When a task touches one of these files, fix the pattern as part of the task when it is in scope, or report it. Never copy it into new code, and never treat it as precedent.
 
 - Scattered `process.env.X` reads and `.trim()` checks across `src/lib`, `src/actions`, and `src/app/api` (Restriction 2).
-- `src/lib/gemini-env.ts` reads `.env` from disk at runtime and accepts the `GOOGLE_API_KEY` alias (Restriction 2).
+- `src/shared/config/ai/gemini.ts` reads `.env` from disk at runtime and accepts the `GOOGLE_API_KEY` alias (Restriction 2).
 - `resolveClinicalEncryptionKey` falls back to `AUTH_SECRET` outside production and hashes arbitrary passphrases into a key (Restriction 4).
 - `CLINICAL_NOTES_ENCRYPTION_KEY` encrypts both clinical notes and Google OAuth tokens, and `getValidGoogleAccessToken` keeps a legacy decrypt path with `AUTH_SECRET`. Remove that path once the data is migrated, and do not extend the shared key to new categories (Restrictions 4 and 6).
 - `getOAuthStateSecret` falls back from `AUTH_SECRET` to `GOOGLE_CLIENT_SECRET` (Restrictions 2 and 6).
@@ -433,7 +433,7 @@ Parts of the existing code predate this rule. When a task touches one of these f
 - Auth.js stores Google sign-in tokens in `accounts` in plaintext (Restriction 3).
 - `include: { user: ... }` in cron and dispatcher queries loads `passwordHash` (Restriction 5).
 - `console.error(..., error)` of raw Prisma and provider errors in actions, and `lastSyncError` and `errorMessage` columns that store raw provider messages (Restriction 10).
-- `ssl: { rejectUnauthorized: false }` in `src/lib/prisma.ts` (Restriction 13).
+- `ssl: { rejectUnauthorized: false }` in `src/shared/database/prisma.ts` (Restriction 13).
 - `.gitignore` excludes only `.env` and `.env.local`, and the project does not import `server-only` anywhere yet (Restrictions 1 and 2, Rule 01, Restriction 2).
 - `requestPasswordResetAction` generates the reset token with `crypto.randomBytes(32)`, which Restriction 9 no longer allows. Move it to `crypto.getRandomValues` through the shared generator of Rule 06 (Restriction 9).
 
@@ -465,7 +465,7 @@ Before completing any task that creates or modifies code, configuration, or infr
 20. Verify that all credential-carrying connections use verified TLS.
 21. Verify that no parallel secret mechanism, Supabase Vault, or `pgsodium` feature was introduced.
 22. Verify that Rule 01 and Rule 02 protections were not weakened.
-23. Verify that `npm run typecheck` and `npm test` pass, and that new secret helpers have tests for missing key, wrong key, tampering, and wrong AAD.
+23. Verify that `npm run typecheck` and `npm run test` pass, and that new secret helpers have tests for missing key, wrong key, tampering, and wrong AAD.
 
 ### Audit Reporting Requirements
 

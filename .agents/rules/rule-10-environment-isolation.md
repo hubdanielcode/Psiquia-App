@@ -4,9 +4,9 @@ Before completing any of these tasks, check the entire implementation against ev
 
 ## When This Rule Applies
 
-This rule is always active. It applies to any task that creates, modifies, or affects environment variables, `.env*` files, `.env.example`, connection strings (`DATABASE_URL`, `DIRECT_URL`), `prisma.config.ts`, `src/lib/prisma.ts`, `next.config.ts`, deploy configuration (the Vercel project settings, `vercel.json` if one is ever added, cron schedules), seeds, migrations, the `db:push` script, data exports and backups, any code that builds a base URL or an OAuth or webhook callback, any code that branches on `NODE_ENV`, and any integration with an external provider (Stripe, Meta WhatsApp Cloud API, Google, Gemini, Resend), even when the task does not explicitly mention environments.
+This rule is always active. It applies to any task that creates, modifies, or affects environment variables, `.env*` files, `.env.example`, connection strings (`DATABASE_URL`, `DIRECT_URL`), `prisma.config.ts`, `src/shared/database/prisma.ts`, `next.config.ts`, deploy configuration (the Vercel project settings, `vercel.json` if one is ever added, cron schedules), seeds, migrations, Prisma CLI commands, data exports and backups, any code that builds a base URL or an OAuth or webhook callback, any code that branches on `NODE_ENV`, and any integration with an external provider (Stripe, Meta WhatsApp Cloud API, Google, Gemini, Resend), even when the task does not explicitly mention environments.
 
-Names used in this rule and in the examples (`APP_ENV`, `assertEnvironmentConsistency`, `extractSupabaseProjectRef`) are illustrative. When the project already has an equivalent (`getAppBaseUrl` in `src/lib/stripe.ts`, the central configuration module required by Rule 03, Restriction 2, the `withEnv` helper in `src/lib/__tests__/api-routes.test.ts`), use the existing implementation. Never create a second configuration mechanism in parallel, and never rename existing code just to match these examples.
+Names used in this rule and in the examples (`APP_ENV`, `assertEnvironmentConsistency`, `extractSupabaseProjectRef`) are illustrative. When the project already has an equivalent (`getAppBaseUrl` in `src/modules/billing/infrastructure/stripe.ts`, the central configuration module required by Rule 03, Restriction 2, the `withEnv` helper in `tests/api-routes.test.ts`), use the existing implementation. Never create a second configuration mechanism in parallel, and never rename existing code just to match these examples.
 
 This rule establishes three environments, and each one is a closed world:
 
@@ -53,7 +53,7 @@ When two rules seem to conflict, the stricter requirement wins.
 
 - Development, staging, and production each have their own Supabase PostgreSQL project. Two environments never share a project, a schema, or a connection string, not even temporarily and not even read-only.
 - `DATABASE_URL` (the pooler used at runtime) and `DIRECT_URL` (the connection used by the Prisma CLI) of one environment point to the same Supabase project. A pair that points to two different projects is a startup error.
-- Every database, in every environment, has the RLS lockdown of `prisma/rls-lockdown.sql` applied (Rule 01, Restriction 7). A schema change reaches development first, then staging, then production, and never skips a step.
+- Every database, in every environment, has the RLS lockdown of `src/prisma/rls-lockdown.sql` applied (Rule 01, Restriction 7). A schema change reaches development first, then staging, then production, and never skips a step.
 - `prisma db push` is a development command. Against staging or production, any schema command, and above all a destructive one (`--accept-data-loss`, `--force-reset`, `migrate reset`), runs only after the person confirms it with the target environment named in the request.
 - Never run a destructive command against a database whose environment was not confirmed first (Restriction 2).
 
@@ -88,7 +88,7 @@ When two rules seem to conflict, the stricter requirement wins.
 **Correct example:**
 
 ```ts
-// src/lib/env.server.ts (excerpt): one name per variable, validated against the environment.
+// src/shared/config/env.server.ts (excerpt): one name per variable, validated against the environment.
 const environmentSchema = z
   .object({
     APP_ENV: z.enum(["development", "staging", "production"]),
@@ -148,7 +148,7 @@ const databaseUrl = process.env.PROD_DATABASE_URL ?? process.env.DEV_DATABASE_UR
 
 ### 8. Unfinished Code Does Not Reach `main`, and Dark Launches Default to Off
 
-- Unfinished work is never committed directly to `main`. It lives on a branch, and `main` always compiles and passes `npm run typecheck` and `npm test` (Rule 09, Restrictions 7 and 9).
+- Unfinished work is never committed directly to `main`. It lives on a branch, and `main` always compiles and passes `npm run typecheck` and `npm run test` (Rule 09, Restrictions 7 and 9).
 - When a change must be merged before it is ready, it ships disabled behind a boolean read by the central configuration module, validated with Zod, defaulting to off in every environment, including production.
 - A flag is a temporary switch. The task that finishes the feature removes the flag. A flag never replaces authentication, plan gating, or ownership checks (Rule 01).
 - Plan gating (Free versus Psiquia Pro) and per-clinic settings such as `bookingEnabled` are product behavior, not feature flags, and they are never used to hide unfinished code.
@@ -172,7 +172,7 @@ const databaseUrl = process.env.PROD_DATABASE_URL ?? process.env.DEV_DATABASE_UR
 
 ### 11. Environment Logic Is Pure and Tested Without Any Environment
 
-- The consistency checks of Restrictions 1, 3, and 4 are pure functions that receive values as parameters, and they live in `src/lib` with tests in `src/lib/__tests__/<module>.test.ts` (Rule 05, Restriction 6, and Rule 08).
+- The consistency checks of Restrictions 1, 3, and 4 are pure functions that receive values as parameters, and they live in `src/lib` with tests in `tests/<module>.test.ts` (Rule 05, Restriction 6, and Rule 08).
 - The tests cover each mismatch and each valid case: a missing `APP_ENV`, an unknown `APP_ENV`, `VERCEL_ENV` and `APP_ENV` that disagree, a live Stripe key outside production, a local origin in production, a production origin outside production, and `DATABASE_URL` and `DIRECT_URL` that point to different projects. Each test asserts the named failure (Rule 08, Restriction 5).
 - Tests never read the real `.env`, never connect to any database, and never use a real connection string. They set values through `withEnv` and restore them in `finally` (Rule 08, Restriction 6).
 - A rule that depends on the platform (the scope of a Vercel variable, the contents of a provider dashboard) is not tested by a mock. It is verified by review, and the task states that it was verified by review (Rule 08, Restriction 9).
@@ -186,23 +186,23 @@ const databaseUrl = process.env.PROD_DATABASE_URL ?? process.env.DEV_DATABASE_UR
 ## Existing Patterns to Follow
 
 - `.env.example` as the documented list of variables, with placeholders only and the pooler (`6543`) and direct (`5432`) connection roles of `DATABASE_URL` and `DIRECT_URL` explained.
-- `getAppBaseUrl` in `src/lib/stripe.ts` as the one place that builds the application origin, and the tests in `src/lib/__tests__/stripe.test.ts` that exercise it with a staging origin.
+- `getAppBaseUrl` in `src/modules/billing/infrastructure/stripe.ts` as the one place that builds the application origin, and the tests in `tests/stripe.test.ts` that exercise it with a staging origin.
 - Optional integrations that stay disabled when their variables are absent, and the `sk_test_` placeholder for Stripe in `.env.example`.
-- Helpers that receive the environment as a parameter instead of reading it: `resolveClinicalEncryptionKey(rawOverride, nodeEnv)` in `src/lib/clinical-crypto.ts` and the `nodeEnv` option in `src/lib/email.ts`.
-- `withEnv` in `src/lib/__tests__/api-routes.test.ts` to set and restore the environment in a test.
-- `prisma/rls-lockdown.sql` as the single lockdown applied to every database.
+- Helpers that receive the environment as a parameter instead of reading it: `resolveClinicalEncryptionKey(rawOverride, nodeEnv)` in `src/modules/clinical/infrastructure/clinical-crypto.ts` and the `nodeEnv` option in `src/shared/notifications/email.ts`.
+- `withEnv` in `tests/api-routes.test.ts` to set and restore the environment in a test.
+- `src/prisma/rls-lockdown.sql` as the single lockdown applied to every database.
 - The `db-migrate` workflow (development first, then staging, then production), the `db-seed` workflow (never seed production without confirmation, fake data only), and the `deploy` workflow (never deploy to production without confirmation).
 
 ## Legacy Patterns Not To Copy
 
 Parts of the existing code and tooling predate this rule. When a task touches one of these, fix the pattern as part of the task when it is in scope, or report it. Never copy it into new code, and never treat it as precedent.
 
-- There is no environment marker. `NODE_ENV` is the only switch (`src/lib/prisma.ts`, `src/actions/auth.ts`, `src/lib/clinical-crypto.ts`, `src/lib/email.ts`), and it is `production` in Preview deployments, so staging cannot be told apart from production (Restriction 3).
-- `prisma.config.ts` loads `.env` and reads `DIRECT_URL`, and `package.json` exposes `db:push`, so the Prisma CLI changes whichever database the local `.env` names, with no environment check. The `prisma` folder has no `migrations` directory, although the config declares one, so there is no promotion path from development to production (Restrictions 1 and 2).
-- `src/lib/prisma.ts` reads `process.env.DATABASE_URL` directly, never checks that it belongs to the current environment, and disables certificate verification for Supabase hosts with `rejectUnauthorized: false` (Restrictions 1 and 3, and Rule 03, Restriction 13).
+- There is no environment marker. `NODE_ENV` is the only switch (`src/shared/database/prisma.ts`, `src/actions/auth.ts`, `src/modules/clinical/infrastructure/clinical-crypto.ts`, `src/shared/notifications/email.ts`), and it is `production` in Preview deployments, so staging cannot be told apart from production (Restriction 3).
+- `prisma.config.ts` loads `.env` and reads `DIRECT_URL`. The project no longer exposes `db:push` or `db:generate` package scripts; Prisma CLI operations are invoked explicitly with `npx prisma`. The schema, generated client, RLS SQL and certificate live under `src/prisma/`. Before introducing or applying migrations to an existing environment, establish a baseline and verify the real database state; never assume an empty migration history means an empty database (Restrictions 1 and 2).
+- `src/shared/database/prisma.ts` reads `process.env.DATABASE_URL` directly, never checks that it belongs to the current environment, and disables certificate verification for Supabase hosts with `rejectUnauthorized: false` (Restrictions 1 and 3, and Rule 03, Restriction 13).
 - `getAppBaseUrl` chains `NEXT_PUBLIC_APP_URL`, `AUTH_URL`, `VERCEL_PROJECT_PRODUCTION_URL`, and `VERCEL_URL`, and ends with `http://localhost:3000`, also in production, so a missing configuration silently produces reset links and return URLs that point to `localhost` (Restrictions 3, 4, and 7, and Rule 03, Restriction 2).
-- `src/lib/email.ts` falls back to the sender `psiquia <onboarding@resend.dev>` when `EMAIL_FROM` is not set, in every environment, including production (Restriction 7).
-- `src/lib/legal.ts` hardcodes the production addresses `suporte@psiquia.app` and `privacidade@psiquia.app` as fallbacks in source (Restriction 7).
+- `src/shared/notifications/email.ts` falls back to the sender `psiquia <onboarding@resend.dev>` when `EMAIL_FROM` is not set, in every environment, including production (Restriction 7).
+- `src/shared/content/legal.ts` hardcodes the production addresses `suporte@psiquia.app` and `privacidade@psiquia.app` as fallbacks in source (Restriction 7).
 - `.env.example` uses the production identity as sample values (`EMAIL_FROM`, the legal e-mail addresses), so copying it to a development `.env` yields a development environment that sends as production (Restrictions 5 and 7).
 - `.gitignore` excludes only `.env` and `.env.local`, so per-environment files such as `.env.staging` and `.env.production` are not ignored (Rule 03, legacy list, and Restriction 2).
 - Tests use the production domain `https://psiquia.app` as a fixture in `stripe.test.ts`, `differentiators-and-hardening.test.ts`, `directory-utils.test.ts`, and `phase3-integrations.test.ts` (Restriction 7).
@@ -232,7 +232,7 @@ Before completing any task that creates or modifies environment variables, `.env
 15. Verify that no protection was weakened or made conditional on the environment, and that the encryption key has no fallback.
 16. Verify that the consistency checks are pure, that each mismatch has a test that asserts a named failure, and that no test reads a real `.env` or connects to a database.
 17. Verify that every legacy pattern the task touched was fixed or reported, and that none was copied.
-18. Verify that Rules 01 to 09 protections were not weakened, and that `npm run typecheck` and `npm test` pass.
+18. Verify that Rules 01 to 09 protections were not weakened, and that `npm run typecheck` and `npm run test` pass.
 
 ### Audit Reporting Requirements
 

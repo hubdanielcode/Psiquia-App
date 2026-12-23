@@ -25,7 +25,7 @@ Git history is the permanent record of the project. Anything written to it stays
 
 - **Unreadable history:** messages such as `update`, `fix stuff`, or a single commit that mixes a feature, a refactor, and a dependency bump make debugging, `git bisect`, code review, and changelog generation guesswork.
 - **Secrets and useral data in history:** a secret that was committed once is compromised even in a deleted branch (Rule 03, Restriction 1), and a patient's name or CPF in a message or in a staged file is a privacy leak that no later commit undoes.
-- **Unverified commits:** a commit that does not compile or fails `npm test` breaks the history for every later `bisect` and for every release built from it.
+- **Unverified commits:** a commit that does not compile or fails `npm run test` breaks the history for every later `bisect` and for every release built from it.
 - **Unsafe history operations:** a commit, an amend, a rebase, or a force push made without the user's knowledge can destroy work or rewrite shared history.
 
 ### Commit Map
@@ -34,7 +34,7 @@ Git history is the permanent record of the project. Anything written to it stays
 | ------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
 | Before staging      | Working tree                                           | No `.env*` file, no secret, no useral data staged (Restriction 8).                                                        |
 | Inspecting          | `git status`, `git diff --staged`                      | The exact files and changes that are staged are confirmed before any message is written (Restriction 10).                 |
-| Before committing   | `pre-commit-check` skill                               | Secret check, typecheck, and `npm test` pass (Restriction 9).                                                             |
+| Before committing   | `pre-commit-check` skill                               | Secret check, typecheck, and `npm run test` pass (Restriction 9).                                                             |
 | Writing the message | `git-commit` workflow                                  | Conventional Commits format, allowed type, subject of at most 72 characters (Restrictions 1 to 6).                        |
 | Committing          | Terminal                                               | One logical change, and only after the user confirms the message (Restrictions 7 and 10).                                 |
 | After committing    | `git show --stat HEAD`, `git status`                   | The commit contains only what was intended, and the checks pass on the resulting commit (Restriction 9).                  |
@@ -47,10 +47,10 @@ Git history is the permanent record of the project. Anything written to it stays
 This rule complements Rules 01 to 08 and does not restate them:
 
 - Rule 03, Restriction 1, requires a secret scan before every commit and treats a committed secret as compromised. Restriction 10 of Rule 03 forbids real secrets and useral data in commit messages and pull request descriptions. Restrictions 8 and 9 below apply both to the commit.
-- Rule 08 requires `npm run typecheck` and `npm test` to pass before a task is declared done, and requires a test to fail before the implementation exists. This rule decides how that work is recorded, and never asks for a commit to hide a failing test.
+- Rule 08 requires `npm run typecheck` and `npm run test` to pass before a task is declared done, and requires a test to fail before the implementation exists. This rule decides how that work is recorded, and never asks for a commit to hide a failing test.
 - Rule 08, Restriction 10, forbids deleting, skipping, or loosening a test to get green. A commit message never describes such a change as a fix.
 - Rule 05 decides where code lives. A commit that moves logic between layers is a `refactor` and never changes behavior.
-- Rule 01, Restriction 7, requires `prisma/rls-lockdown.sql` and the data model in `GEMINI.md` to change in the same task as `prisma/schema.prisma`. They also belong in the same commit, so the history never contains a schema without its lockdown.
+- Rule 01, Restriction 7, requires `src/prisma/rls-lockdown.sql` and the data model in `GEMINI.md` to change in the same task as `src/prisma/schema.prisma`. They also belong in the same commit, so the history never contains a schema without its lockdown.
 
 When two rules seem to conflict, the stricter requirement wins.
 
@@ -178,8 +178,8 @@ order. Anything that parses the file by position must be updated.
 - A commit contains one change that can be described by one subject, can be reverted alone, and leaves the project compiling with the tests passing.
 - A feature, a refactor, a dependency bump, and a formatting pass are four commits, never one.
 - A change and the tests that protect it travel together (a `fix` carries its regression test), unless the tests are added alone as a `test` commit. A commit that changes production behavior and removes or weakens the test that guarded it is rejected (Rule 08, Restriction 10).
-- A schema change and its `prisma/rls-lockdown.sql` and `GEMINI.md` updates travel together (Rule 01, Restriction 7).
-- Never commit generated files, build output, `tsconfig.tsbuildinfo`, or `src/generated/prisma`. Generated files stay in `.gitignore`.
+- A schema change and its `src/prisma/rls-lockdown.sql` and `GEMINI.md` updates travel together (Rule 01, Restriction 7).
+- Never commit generated files, build output, `tsconfig.tsbuildinfo`, or `src/prisma/generated/prisma`. Generated files stay in `.gitignore`.
 
 ### 8. No Secrets or Useral Data in the Message or in the Staged Files
 
@@ -191,13 +191,13 @@ order. Anything that parses the file by position must be updated.
 
 ### 9. Verify Before and After Committing
 
-- Run the `pre-commit-check` skill before every commit, every pull request, and before declaring a feature or bug fix done. It checks staged `.env` files, the `SelectTrigger` rule, `npm run typecheck`, and `npm test`.
+- Run the `pre-commit-check` skill before every commit, every pull request, and before declaring a feature or bug fix done. It checks staged `.env` files, the `SelectTrigger` rule, `npm run typecheck`, and `npm run test`.
 - The commit happens only after every check passes (`ALL CHECKS PASSED`, exit code `0`). A commit made on a failing check, or on the assumption that the failure is "probably fine", is a violation.
 - After every commit, verify the commit itself: run `git show --stat HEAD` to confirm that it contains only the intended files, and `git status` to confirm that nothing was left unstaged or untracked by mistake.
 - The checks run on the working tree, not only on the commit. When anything was left unstaged, run the checks again, because a passing result may depend on a change that is not in the commit.
 - Never skip, disable, or edit a check to get a commit through. A check that is wrong is fixed in its own commit, with the owner's knowledge.
 - Never use `--no-verify` or any other option that bypasses a hook or a check.
-- When the checks cannot run in the current environment (for example, the PowerShell script on a system without PowerShell), say so, run the equivalent commands by hand (`npm run typecheck`, `npm test`, and a review of `git diff --cached --name-only`), and report what remains unverified.
+- When the checks cannot run in the current environment (for example, the PowerShell script on a system without PowerShell), say so, run the equivalent commands by hand (`npm run typecheck`, `npm run test`, and a review of `git diff --cached --name-only`), and report what remains unverified.
 
 ### 10. Commits and Pushes Need Confirmation, and History Is Not Rewritten Silently
 
@@ -227,7 +227,7 @@ order. Anything that parses the file by position must be updated.
 ## Existing Patterns to Follow
 
 - The `git-commit` workflow (`.agents/workflows/git-commit.md`): analyze only staged changes, choose the type and the scope, write the message in imperative mood, present it, and confirm before committing.
-- The `pre-commit-check` skill and its script (`.agents/skills/pre-commit-check/scripts/pre-commit-check.ps1`) as the deterministic gate: staged `.env` check, `SelectTrigger` check, typecheck, and `npm test`.
+- The `pre-commit-check` skill and its script (`.agents/skills/pre-commit-check/scripts/pre-commit-check.ps1`) as the deterministic gate: staged `.env` check, `SelectTrigger` check, typecheck, and `npm run test`.
 - The `git-pr` workflow for pull request descriptions, with a title in the same `<type>: <description>` shape.
 - The `git-rebase` and `git-conflict` workflows for any history rewrite or conflict, with a backup branch and the user's confirmation.
 - `git log --oneline -10` to match the scopes and the style already in use.
@@ -257,7 +257,7 @@ Before completing any task that writes, suggests, or reviews a commit message, s
 6. Verify that every body explains what and why and not how, is wrapped at 72 characters, and exists where the reason is not obvious.
 7. Verify that every breaking change has `!` and a `BREAKING CHANGE:` footer, and that issue references are in the footer.
 8. Verify that each commit is one logical change that can be reverted alone, and that no commit mixes a feature, a refactor, a dependency bump, or a formatting pass.
-9. Verify that every fix carries its regression test, and that a schema change travels with `prisma/rls-lockdown.sql` and the `GEMINI.md` data model.
+9. Verify that every fix carries its regression test, and that a schema change travels with `src/prisma/rls-lockdown.sql` and the `GEMINI.md` data model.
 10. Verify that no message, pull request text, branch name, or tag contains a secret, a token, a reset link, a CPF, a phone number, an e-mail address, a patient name, or clinical content.
 11. Verify that no `.env*` file other than `.env.example` is staged, that no staged file contains a known key prefix, and that no generated file or build output is staged.
 12. Verify that the `pre-commit-check` skill ran and passed before the commit, that no check was skipped, and that `--no-verify` was not used. When the checks could not run, verify that the equivalent commands were run and that the gap was reported.
@@ -268,7 +268,7 @@ Before completing any task that writes, suggests, or reviews a commit message, s
 17. Verify that no force push of any kind (`-f`, `--force`, `--force-with-lease`, or a `+` refspec) happened without an explicit request, and that any rewritten history had a backup branch and a warning.
 18. Verify that a release bump is its own commit, that the version follows the commit types, and that the changelog was generated from the history.
 19. Verify that every legacy pattern the task touched was fixed or reported, and that none was copied.
-20. Verify that Rules 01 to 08 protections were not weakened, and that `npm run typecheck` and `npm test` pass.
+20. Verify that Rules 01 to 08 protections were not weakened, and that `npm run typecheck` and `npm run test` pass.
 
 ### Audit Reporting Requirements
 

@@ -6,7 +6,7 @@ Before completing any of these tasks, check the entire implementation against ev
 
 This rule is always active. It applies to any task that creates or modifies a function, a class, a module, a file, a hook, a component, a Server Action (`src/actions`), a Route Handler (`src/app/api`), a pure module or service in `src/lib`, or the `README.md`, even when the task does not explicitly mention documentation.
 
-Names used in this rule and in the examples (`calculateMonthlyRevenueCents`, `isSlotWithinWorkingHours`, `AppointmentRevenueInput`) are illustrative. When the project already has an equivalent (the comment style of `src/lib/clinical-crypto.ts`, the `readme` workflow, the `add-crud-feature` and `add-unit-test` skills, `.env.example`), use the existing implementation. Never install a documentation generator, never create a parallel `docs/` folder for what the code and the README can say, and never rename existing code just to match these examples.
+Names used in this rule and in the examples (`calculateMonthlyRevenueCents`, `isSlotWithinWorkingHours`, `AppointmentRevenueInput`) are illustrative. When the project already has an equivalent (the comment style of `src/modules/clinical/infrastructure/clinical-crypto.ts`, the `readme` workflow, the `add-crud-feature` and `add-unit-test` skills, `.env.example`), use the existing implementation. Never install a documentation generator, never create a parallel `docs/` folder for what the code and the README can say, and never rename existing code just to match these examples.
 
 ## What This Rule Protects
 
@@ -196,7 +196,7 @@ index += 1; // increment index
 
 ## Existing Patterns to Follow
 
-- The comments in `src/lib/clinical-crypto.ts` (`resolveClinicalEncryptionKey`, `encryptClinicalText`, `decryptClinicalText`): they say what the function guarantees and why (fail closed in production, AAD bound to `userId:patientId`, throws when tampered). They are the model for the content of a description. Add the `@param`, `@returns`, and `@throws` tags they lack.
+- The comments in `src/modules/clinical/infrastructure/clinical-crypto.ts` (`resolveClinicalEncryptionKey`, `encryptClinicalText`, `decryptClinicalText`): they say what the function guarantees and why (fail closed in production, AAD bound to `userId:patientId`, throws when tampered). They are the model for the content of a description. Add the `@param`, `@returns`, and `@throws` tags they lack.
 - Names that carry meaning and unit in the schema and in the code: `priceCents`, `durationMinutes`, `isPaid`, `confirmationStatus`.
 - Descriptive test names that list the cases (Rule 08).
 - `.env.example` as the documented list of variables, with placeholders only (Rule 10).
@@ -235,7 +235,7 @@ Before completing any task that creates or modifies a function, a class, a modul
 13. Verify that no TSDoc block, comment, README section, or example contains a real secret, real personal data, a production connection string, or the production domain.
 14. Verify that the documentation was written in the same change as the code and that no known-false comment was left behind.
 15. Verify that every legacy pattern the task touched was fixed or reported, and that none was copied.
-16. Verify that the protections of Rules 01 to 13 were not weakened, and that `npm run typecheck` and `npm test` pass.
+16. Verify that the protections of Rules 01 to 13 were not weakened, and that `npm run typecheck` and `npm run test` pass.
 
 ### Audit Reporting Requirements
 

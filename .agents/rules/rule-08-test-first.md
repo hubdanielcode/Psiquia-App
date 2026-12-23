@@ -2,7 +2,7 @@
 
 Always active for new features, business functions, entry points, bug fixes and behavior changes.
 
-The runner is `node:test` via `tsx` (`npm test`), with `node:assert/strict`. Never install Vitest, Jest, Mocha or Chai. See `docs/adr/003-testing-strategy.md`.
+The runner is `node:test` via `tsx` (`npm run test`), with `node:assert/strict`. Never install Vitest, Jest, Mocha or Chai. See `docs/adr/003-testing-strategy.md`.
 
 ## Restrictions
 
@@ -25,7 +25,7 @@ Assert the named failure, not just any error. Route Handler tests assert status 
 No database, network, real secrets or personal data. Pass the clock and random values as arguments. Restore `process.env` in `finally`.
 
 ### 7. Where tests live
-`src/lib/__tests__/*.test.ts`, with relative imports, named after the module. Test business rules through their pure core.
+`tests/*.test.ts`, with relative imports, named after the module. Test business rules through their pure core.
 
 ### 8. Behavior, not implementation
 Assert results and observable effects. Write expected values by hand. Names are in English and start with `should`.
@@ -43,4 +43,4 @@ Only copy, styling, documentation and logic-free configuration may skip test-fir
 Testing never justifies weakening any other rule.
 
 ## Before finishing
-Run `npm run typecheck` and `npm test`, and report which tests failed first and which pass now.
+Run `npm run typecheck` and `npm run test`, and report which tests failed first and which pass now.

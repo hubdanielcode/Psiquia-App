@@ -4,7 +4,7 @@ Before completing any of these tasks, check the entire implementation against ev
 
 ## When This Rule Applies
 
-This rule is always active. It applies to any task that creates, modifies, or affects how a password is validated, hashed, compared, or stored, or how a single-use token (password reset, invite, e-mail verification, or any similar link) is generated, hashed, stored, or consumed. That includes `src/actions/auth.ts`, `src/auth.ts`, `src/lib/validations.ts` (`signInSchema`, `signUpSchema`, `confirmPasswordResetSchema`), `User.passwordHash`, `PasswordResetToken`, the password fields of `auth-form.tsx` and `recover-password-form.tsx`, any future change-password or invite feature, and any import of `bcryptjs` or of a random-number API, even when the task does not explicitly mention credentials.
+This rule is always active. It applies to any task that creates, modifies, or affects how a password is validated, hashed, compared, or stored, or how a single-use token (password reset, invite, e-mail verification, or any similar link) is generated, hashed, stored, or consumed. That includes `src/actions/auth.ts`, `src/auth.ts`, `src/modules/<contexto>/presentation/schemas/` (`signInSchema`, `signUpSchema`, `confirmPasswordResetSchema`), `User.passwordHash`, `PasswordResetToken`, the password fields of `auth-form.tsx` and `recover-password-form.tsx`, any future change-password or invite feature, and any import of `bcryptjs` or of a random-number API, even when the task does not explicitly mention credentials.
 
 Names used in this rule (`BCRYPT_COST`, `hashPassword`, `needsRehash`, `newPasswordSchema`, `generateSecureToken`, `hashToken`) are illustrative. When the project already has an equivalent, use the existing implementation. Never create a second hashing or token mechanism in parallel, and never rename existing code just to match these examples.
 
@@ -51,14 +51,14 @@ Credential hygiene must never be weakened to make a feature work, to speed up te
 - **Timing:** the dummy hash used when the user does not exist (Rule 04, Restriction 6) is a bcrypt hash at `BCRYPT_COST`, so a missing account and a wrong password take the same time.
 - **Complexity:** validate every new password against all four checks: at least 8 characters, at least 1 uppercase letter, at least 1 lowercase letter, and at least 1 digit. The four checks are the whole policy. Never add or relax a check without the owner's approval.
 - **Where the policy applies:** on every path that sets a password: `signUpSchema`, `confirmPasswordResetSchema`, and any future change-password. It never applies to `signInSchema`. Sign-in only requires a non-empty password within the length ceiling, so that existing users are not locked out and the login form never reveals the policy or whether an account exists (Rule 04, Restriction 6).
-- **One shared definition:** the policy is a single Zod schema (`newPasswordSchema`) in `src/lib/validations.ts`, reused by every schema that sets a password, and its regexes live with the existing ones in `src/lib/regex.ts`. It is also wired into the sign-up and reset forms (live hint and client-side check), because a pattern that exists only in a helper file does not protect an input. Messages are in PT-BR and may state exactly which check failed, because the person is choosing their own password.
+- **One shared definition:** the policy is a single Zod schema (`newPasswordSchema`) in `src/modules/<contexto>/presentation/schemas/`, reused by every schema that sets a password, and its regexes live with the existing ones in `src/shared/validation/regex.ts`. It is also wired into the sign-up and reset forms (live hint and client-side check), because a pattern that exists only in a helper file does not protect an input. Messages are in PT-BR and may state exactly which check failed, because the person is choosing their own password.
 - **Maximum length in bytes:** bcrypt reads only the first 72 bytes. The ceiling is 72 UTF-8 bytes, not 72 characters, because accented letters and emojis use more than one byte. Never trim, normalize, or silently truncate a password. Reject it instead.
 - **Existing passwords are not re-validated:** the policy applies when a password is set. Never reject a correct login because the stored password predates the policy.
 
 **Correct example:**
 
 ```ts
-// src/lib/validations.ts (pure module, importable by client components)
+// src/modules/<contexto>/presentation/schemas/ (pure module, importable by client components)
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_BYTES = 72; // bcrypt ignores everything after 72 bytes
 
@@ -79,7 +79,7 @@ export const signInSchema = z.object({
   password: z.string().min(1, "Informe sua senha."),
 });
 
-// src/lib/password.ts (server-only, never exported from a "use server" file)
+// src/modules/authentication/infrastructure/password.ts (server-only, never exported from a "use server" file)
 import bcrypt from "bcryptjs";
 
 export const BCRYPT_COST = 12;
@@ -137,7 +137,7 @@ export const signInSchema = z.object({ email: emailSchema, password: newPassword
 **Correct example:**
 
 ```ts
-// src/lib/credential-tokens.ts (server-only)
+// src/modules/authentication/infrastructure/credential-tokens.ts (server-only)
 import { createHash } from "node:crypto";
 
 export function generateSecureToken(byteLength = 32): string {
@@ -175,9 +175,9 @@ const inviteToken = crypto.randomUUID();
 
 Parts of the existing code predate this rule. When a task touches one of these files, fix the pattern as part of the task when it is in scope, or report it. Never copy it into new code, and never treat it as precedent.
 
-- `src/lib/validations.ts`: `signInSchema`, `signUpSchema`, and `confirmPasswordResetSchema` use `.min(6)` with no complexity check, and `.max(72)` counts characters instead of bytes (Restriction 1). `signInSchema` also enforces a 6-character minimum that the policy does not call for.
+- `src/modules/<contexto>/presentation/schemas/`: `signInSchema`, `signUpSchema`, and `confirmPasswordResetSchema` use `.min(6)` with no complexity check, and `.max(72)` counts characters instead of bytes (Restriction 1). `signInSchema` also enforces a 6-character minimum that the policy does not call for.
 - `src/components/auth/recover-password-form.tsx`: the placeholder says "Mínimo 6 caracteres" and the form runs no client-side password check. The sign-up mode of `auth-form.tsx` validates only name and e-mail on the client (Restriction 1).
-- `src/lib/__tests__/validations.test.ts`: fixtures and boundary tests use `"123456"` and a 6-character minimum. Update them to the new policy. Never weaken the policy to keep a test green.
+- `tests/validations.test.ts`: fixtures and boundary tests use `"123456"` and a 6-character minimum. Update them to the new policy. Never weaken the policy to keep a test green.
 - `src/actions/auth.ts`: the literal `12` is repeated in `signUpAction` and `resetPasswordAction` (Restriction 1).
 - `src/actions/auth.ts` (`requestPasswordResetAction`): generates the reset token with `crypto.randomBytes(32)` and inlines the SHA-256 digest, here and in `resetPasswordAction` (Restriction 2).
 - `src/auth.ts` (`authorize`): never rewrites a legacy or lower-cost hash after a successful login. It also returns before any `bcrypt.compare` when the user does not exist (Rule 04, Restriction 6).
@@ -203,7 +203,7 @@ Before completing any task that creates or modifies code that touches passwords,
 10. Verify that the token helper is not exported from a `"use server"` file and that no client component imports a `node:*` module.
 11. Verify that `/privacidade` and `/dpa` still describe the hashing accurately.
 12. Verify that Rules 01 to 05 protections were not weakened.
-13. Verify that `npm run typecheck` and `npm test` pass, and that tests cover: policy boundaries (7 characters fails, 8 passes), each missing character class, the 72-byte boundary with multi-byte characters, `signInSchema` accepting a password that fails the policy, `needsRehash` for cost 10, cost 12, and a non-bcrypt value, and the token generator (length, hex format, two calls differ).
+13. Verify that `npm run typecheck` and `npm run test` pass, and that tests cover: policy boundaries (7 characters fails, 8 passes), each missing character class, the 72-byte boundary with multi-byte characters, `signInSchema` accepting a password that fails the policy, `needsRehash` for cost 10, cost 12, and a non-bcrypt value, and the token generator (length, hex format, two calls differ).
 
 ### Audit Reporting Requirements
 

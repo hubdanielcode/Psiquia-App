@@ -106,7 +106,7 @@ cookieStore.set("session", token, {
 **Correct example:**
 
 ```ts
-// src/lib/session-policy.ts (pure module, importable by Edge and Node). Values in seconds.
+// src/modules/authentication/domain/session-policy.ts (pure module, importable by Edge and Node). Values in seconds.
 export const SESSION_TTL = 8 * 60 * 60; // short session window
 export const SESSION_MAX_LIFETIME = 24 * 60 * 60; // short session hard cap: 24 hours
 export const REMEMBER_TTL = 7 * 24 * 60 * 60; // "remember me" window
@@ -176,7 +176,7 @@ cookieStore.set("session", token, { maxAge: 60 * 60 * 24 * 365 });
 import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
 import { authConfig } from "@/auth.config";
-import { clearAuthCookies } from "@/lib/auth-cookies";
+import { clearAuthCookies } from "@/modules/authentication/infrastructure/auth-cookies";
 
 const { auth } = NextAuth(authConfig);
 
@@ -255,7 +255,7 @@ Parts of the existing code predate this rule. When a task touches one of these f
 - `signOutAction`: calls `signOut` only. It does not invalidate other sessions or clear client-side caches (Restrictions 4 and 7).
 - `public/sw.js`: in production, successful navigations under `/dashboard` are stored in `psiquia-pwa-v2`, and the offline fallback serves the cached `/dashboard`. Server-rendered patient data stays on the device after logout (Restriction 7).
 - `console.error(..., error)` in `signInWithCredentialsAction`, `signUpAction`, `signInWithGoogleAction`, `requestPasswordResetAction`, and `resetPasswordAction` (Rule 03, Restriction 10).
-- `src/lib/rate-limit.ts` keeps its buckets in memory, per server instance. On a serverless platform this does not limit distributed login attempts (Rule 01, Restriction 12).
+- `src/shared/security/rate-limit.ts` keeps its buckets in memory, per server instance. On a serverless platform this does not limit distributed login attempts (Rule 01, Restriction 12).
 
 ## Mandatory Session Hardening Audit
 
@@ -277,7 +277,7 @@ Before completing any task that creates or modifies code that touches cookies, s
 12. Verify that no cookie value, token, or session object is logged or returned to the client, and that no raw error object is logged.
 13. Verify that the service worker caches no authenticated page or data, that authenticated responses are `no-store`, and that logout clears client-side caches.
 14. Verify that Rules 01, 02, and 03 protections were not weakened.
-15. Verify that `npm run typecheck` and `npm test` pass, and that the cleanup helper, expiration logic, and `sessionVersion` check have tests for expired, tampered, missing, wrong-version, and remember-me sessions.
+15. Verify that `npm run typecheck` and `npm run test` pass, and that the cleanup helper, expiration logic, and `sessionVersion` check have tests for expired, tampered, missing, wrong-version, and remember-me sessions.
 
 ### Audit Reporting Requirements
 

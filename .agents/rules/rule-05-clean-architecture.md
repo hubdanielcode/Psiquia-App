@@ -29,7 +29,7 @@ Business rules that live in entry points get duplicated, drift apart, and become
 | Pure rules        | `src/lib/*-utils.ts`, `billing.ts`, `confirmation-status.ts`, `whatsapp-video.ts`, `validations.ts`              | Deterministic decisions and formatting. No Prisma, no `node:*`, no `process.env`, safe for the browser, tested.          |
 | Services          | `src/modules/<domain>/application`                                                                                               | Orchestration with Prisma and external providers (Stripe, Meta, Google, Gemini, Resend). Server-only. Receives `userId`. |
 | Entry points      | `src/actions`, `src/app/api`, pages and layouts in `src/app`                                                     | Session, rate limit, Zod validation, call the service, map the result, `revalidatePath`.                                 |
-| Infrastructure    | `src/lib/prisma.ts`, `rate-limit.ts`, `friendly-errors.ts`, `date-utils.ts`, `src/auth.ts`, `src/auth.config.ts` | Shared singletons and cross-cutting helpers.                                                                             |
+| Infrastructure    | `src/shared/database/prisma.ts`, `rate-limit.ts`, `friendly-errors.ts`, `date-utils.ts`, `src/auth.ts`, `src/auth.config.ts` | Shared singletons and cross-cutting helpers.                                                                             |
 
 Dependencies point in one direction: entry points call services, services call pure rules and infrastructure, and client components call only pure rules. A service never imports an entry point or a component. A pure rule never imports Prisma or a service.
 
@@ -39,7 +39,7 @@ This rule complements Rules 01 to 04 and does not restate them:
 
 - Authentication, Zod validation, `userId` from the session, ownership in the query, and rate limiting stay mandatory under Rule 01. An entry point that delegates to a service never skips them.
 - `src/modules/<domain>/application` is the folder that Rule 02 already audits. Every service follows Rule 02: async and awaited, timeouts on external calls, no queries inside loops.
-- Rule 01, Restriction 2 requires `import "server-only";` in server-only modules, and services are server-only. The `server-only` package is not a dependency yet, and existing tests import Route Handlers directly under `tsx --test` (`api-routes.test.ts`, `stripe-webhook.test.ts`), so the first service that adds it must also adjust whatever the `test` script needs and confirm that `npm test` still passes. Never drop the import to make a test pass.
+- Rule 01, Restriction 2 requires `import "server-only";` in server-only modules, and services are server-only. The `server-only` package is not a dependency yet, and existing tests import Route Handlers directly under `tsx --test` (`api-routes.test.ts`, `stripe-webhook.test.ts`), so the first service that adds it must also adjust whatever the `test` script needs and confirm that `npm run test` still passes. Never drop the import to make a test pass.
 - Rule 03 governs how services read configuration and secrets. Rule 04 governs sessions and cookies, and a service never touches either.
 
 Architecture must never be bent to ship a feature faster.
@@ -65,7 +65,7 @@ Architecture must never be bent to ship a feature faster.
 - An entry point does, in this order (Rule 01, Restriction 8): verify the session through `auth()`, apply the rate limit when the operation is sensitive or public, validate with Zod, call the service with the `userId` derived from the session, translate the result into `ActionResult` or `NextResponse`, and call `revalidatePath` (actions only).
 - An entry point never decides, calculates, branches on business state, writes to more than one table, loops over records calling a provider, builds a provider prompt or payload, assembles an export, or hardcodes a status transition.
 - Webhooks and crons follow the same shape after signature or `CRON_SECRET` verification: parse, delegate, respond. `src/app/api/cron/whatsapp-reminders/route.ts` is the model.
-- Pages and layouts never import `@/lib/prisma` in new code. They read through a service.
+- Pages and layouts never import `@/shared/database/prisma` in new code. They read through a service.
 - Error handling in an entry point translates the outcome into a response and logs under Rule 01, Restriction 13. Nothing more.
 - A service never imports from `@/actions`, including the `ActionResult` type that lives in `src/actions/auth.ts` today. Types shared between layers live in a types-only module outside `src/actions`, or in the service itself.
 
@@ -101,7 +101,7 @@ Architecture must never be bent to ship a feature faster.
 
 ### 6. Business Rules Are Tested Through Their Pure Core
 
-- Tests run with `node:test` and `tsx`, live only in `src/lib/__tests__/*.test.ts`, import with relative paths, and never touch a database or the network. Never install Jest, Vitest, or a mocking framework (`add-unit-test` skill).
+- Tests run with `node:test` and `tsx`, live only in `tests/*.test.ts`, import with relative paths, and never touch a database or the network. Never install Jest, Vitest, or a mocking framework (`add-unit-test` skill).
 - Therefore, every new or moved business decision is written as a pure function and tested there, and the service is a thin Prisma and provider wrapper around it, following `clinic-utils` and `directory-utils`.
 - A business rule without a test of its pure core is incomplete.
 - Moving logic into a service never changes behavior. The existing tests for that logic keep passing, with imports updated in the same task.
@@ -129,8 +129,8 @@ Parts of the existing code predate this rule. When a task touches one of these f
 - `src/app/api/cron/google-sync/route.ts` loops over integrations, filters Pro, and runs the sync per account inside the route.
 - `src/app/api/export/account/route.ts` runs six queries, decrypts the notes, and assembles the payload inside the route. Only the formatters live in `account-export.ts`.
 - `src/app/api/integrations/google/callback/route.ts` checks scopes, encrypts tokens, creates or updates the integration, and runs the first sync inside the route.
-- `src/app/(main)/layout.tsx` and `src/app/(main)/dashboard/page.tsx` import `@/lib/prisma` directly.
-- `getAppBaseUrl` lives in `src/lib/stripe.ts` and is imported by nine files, including `google-calendar.ts`, which makes unrelated modules depend on the Stripe module.
+- `src/app/(main)/layout.tsx` and `src/app/(main)/dashboard/page.tsx` import `@/shared/database/prisma` directly.
+- `getAppBaseUrl` lives in `src/modules/billing/infrastructure/stripe.ts` and is imported by nine files, including `google-calendar.ts`, which makes unrelated modules depend on the Stripe module.
 - `ActionResult` is defined in `src/actions/auth.ts` and imported by the other actions, so a shared type lives inside a `"use server"` file.
 
 ## Mandatory Clean Architecture Audit
@@ -142,7 +142,7 @@ Before completing any task that creates or modifies a Server Action, a Route Han
 1. Identify every file the task creates or modifies and the layer each one belongs to.
 2. Verify that every business rule lives in a pure module or in `src/modules/<domain>/application`, and in no Server Action, Route Handler, page, layout, or component.
 3. Verify that every entry point only verifies the session, applies the rate limit, validates with Zod, calls a service, maps the result, and calls `revalidatePath`, with no decision, calculation, multi-table write, or provider payload building.
-4. Verify that no new page or layout imports `@/lib/prisma`.
+4. Verify that no new page or layout imports `@/shared/database/prisma`.
 5. Verify that actions do not access Prisma directly.
 6. Verify that every service is server-only, never calls `auth()`, cookies, headers, `revalidatePath`, or `@/actions`, receives `userId`, enforces ownership in every query, and uses explicit `select` for client-bound reads.
 7. Verify that every export of each touched `"use server"` file is meant to be called from the browser, performs its own session check, and receives no client-controllable `userId`.
@@ -150,7 +150,7 @@ Before completing any task that creates or modifies a Server Action, a Route Han
 9. Verify that pure decisions sit in modules without Prisma, `node:*`, or `process.env`, and that client components import only those modules.
 10. Verify that every legacy pattern the task touched was moved to a service or reported, and that none was copied.
 11. Verify that Rules 01, 02, 03, and 04 protections were not weakened by moving logic between layers.
-12. Verify that `npm run typecheck` and `npm test` pass, and that each new or moved rule has a test of its pure core in `src/lib/__tests__/*.test.ts` using `node:test`, without a database, network, or new test framework.
+12. Verify that `npm run typecheck` and `npm run test` pass, and that each new or moved rule has a test of its pure core in `tests/*.test.ts` using `node:test`, without a database, network, or new test framework.
 
 ### Audit Reporting Requirements
 

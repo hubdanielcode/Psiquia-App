@@ -4,9 +4,9 @@ Before completing any of these tasks, check the entire implementation against ev
 
 ## When This Rule Applies
 
-This rule is always active. It applies to any task that creates or modifies a `try/catch` or `.catch`, an `ActionResult`, a Server Action (`src/actions`), a Route Handler (`src/app/api`, including webhooks and crons), a service or provider module in `src/lib`, an error boundary (`error.tsx`, `global-error.tsx`, `not-found.tsx`), `src/lib/friendly-errors.ts`, a client component that calls an action or an endpoint, or any column or field that stores error text (`GoogleCalendarIntegration.lastSyncError`, `WhatsAppReminderLog.errorMessage`), even when the task does not explicitly mention errors.
+This rule is always active. It applies to any task that creates or modifies a `try/catch` or `.catch`, an `ActionResult`, a Server Action (`src/actions`), a Route Handler (`src/app/api`, including webhooks and crons), a service or provider module in `src/lib`, an error boundary (`error.tsx`, `global-error.tsx`, `not-found.tsx`), `src/shared/errors/friendly-errors.ts`, a client component that calls an action or an endpoint, or any column or field that stores error text (`GoogleCalendarIntegration.lastSyncError`, `WhatsAppReminderLog.errorMessage`), even when the task does not explicitly mention errors.
 
-Names used in this rule and in the examples (`renameItemAction`, `db`, `ERROR_CODES`) are illustrative. When the project already has an equivalent (`getFriendlyErrorMessage` and `isNextRedirectError` from `src/lib/friendly-errors.ts`, `ActionResult` from `src/actions/auth.ts`, `FriendlyErrorState`, `sonner` toasts), use the existing implementation. Never create a second error translator, a second result type, or an error class hierarchy, and never rename existing code just to match these examples. This project avoids unnecessary abstractions (Rule 05), so this rule asks for a convention, not a framework.
+Names used in this rule and in the examples (`renameItemAction`, `db`, `ERROR_CODES`) are illustrative. When the project already has an equivalent (`getFriendlyErrorMessage` and `isNextRedirectError` from `src/shared/errors/friendly-errors.ts`, `ActionResult` from `src/actions/auth.ts`, `FriendlyErrorState`, `sonner` toasts), use the existing implementation. Never create a second error translator, a second result type, or an error class hierarchy, and never rename existing code just to match these examples. This project avoids unnecessary abstractions (Rule 05), so this rule asks for a convention, not a framework.
 
 ## What This Rule Protects
 
@@ -127,9 +127,9 @@ export async function renameItemAction(input: { itemId: string; name: string }) 
 
 ### 3. One Translation Point for User-Facing Messages
 
-- Every message that leaves the server for a person comes from a fixed string written in the code or from `getFriendlyErrorMessage(error, contextFallback)` in `src/lib/friendly-errors.ts`. Never from `error.message`, a Prisma code, a SQL fragment, a provider payload, a file path, or an environment variable name.
+- Every message that leaves the server for a person comes from a fixed string written in the code or from `getFriendlyErrorMessage(error, contextFallback)` in `src/shared/errors/friendly-errors.ts`. Never from `error.message`, a Prisma code, a SQL fragment, a provider payload, a file path, or an environment variable name.
 - Every call passes a **context fallback** that says what the person was trying to do ("Não foi possível cadastrar o paciente agora."). The generic default is only a last resort.
-- A new known failure (a Prisma code, a provider status) is added to `friendly-errors.ts` with a test in `src/lib/__tests__/friendly-errors.test.ts`. Never add ad hoc string matching on `error.message` inside an action or a component.
+- A new known failure (a Prisma code, a provider status) is added to `friendly-errors.ts` with a test in `tests/friendly-errors.test.ts`. Never add ad hoc string matching on `error.message` inside an action or a component.
 - Messages are in PT-BR, say what happened in plain language, and say what to do next. They never blame the person, never use technical terms (`P2002`, `timeout`, `500`, `token`), and never describe how the system is configured.
 - A message states that data is safe or saved only when the code knows that is true.
 - Authentication messages stay generic (Rule 04, Restriction 6).
@@ -253,7 +253,7 @@ data: { lastSyncError: error instanceof Error ? error.message.slice(0, 400) : "e
 
 ### 11. Error Paths Are Tested Through Their Pure Core
 
-- The translator, the code-to-text maps, and the status-and-body decisions are pure, so they are tested in `src/lib/__tests__/*.test.ts` with `node:test`, without a database or a network (Rule 05, Restriction 6).
+- The translator, the code-to-text maps, and the status-and-body decisions are pure, so they are tested in `tests/*.test.ts` with `node:test`, without a database or a network (Rule 05, Restriction 6).
 - A new Prisma code, provider status, or stored error code adds a case to the existing test file for it.
 - A Route Handler error branch (an invalid signature, a missing secret, a bad payload) is tested for its status and for the shape of its body, including that the body does not contain a variable name, a provider message, or an identifier (see `api-routes.test.ts` and `stripe-webhook.test.ts`).
 - A test never relaxes an error assertion to pass. A failing error-path test points at a real defect.
@@ -267,7 +267,7 @@ data: { lastSyncError: error instanceof Error ? error.message.slice(0, 400) : "e
 
 ## Existing Patterns to Follow
 
-- `getFriendlyErrorMessage(error, fallback)` and `isNextRedirectError` in `src/lib/friendly-errors.ts`, with `src/lib/__tests__/friendly-errors.test.ts`, and the context fallback used in `src/actions/patients.ts` (`createPatientAction`, `updatePatientAction`).
+- `getFriendlyErrorMessage(error, fallback)` and `isNextRedirectError` in `src/shared/errors/friendly-errors.ts`, with `tests/friendly-errors.test.ts`, and the context fallback used in `src/actions/patients.ts` (`createPatientAction`, `updatePatientAction`).
 - The `isNextRedirectError` rethrow in `src/actions/auth.ts`.
 - `ActionResult` with `fieldErrors`, and the toast pattern in `src/components/patients/patients-workspace.tsx` (`toast.error(res.message)`, and `getFriendlyErrorMessage` in the client `catch`).
 - `FriendlyErrorState` with a segment-specific `error.tsx` in the root, `(auth)`, and dashboard, plus `global-error.tsx` and `not-found.tsx`.
@@ -280,7 +280,7 @@ data: { lastSyncError: error instanceof Error ? error.message.slice(0, 400) : "e
 
 Parts of the existing code predate this rule. When a task touches one of these files, fix the pattern as part of the task when it is in scope, or report it. Never copy it into new code, and never treat it as precedent.
 
-- `src/lib/google-calendar-sync.ts` writes `error.message.slice(0, 400)` into `lastSyncError` in two places, and `src/lib/whatsapp-dispatcher.ts` stores `sendResult.errorMessage`, which `whatsapp-cloud.ts` and `email.ts` build from `error.message` (Restriction 8, and Rule 03, Restriction 10).
+- `src/modules/integrations/application/google-calendar-sync.application.ts` writes `error.message.slice(0, 400)` into `lastSyncError` in two places, and `src/modules/integrations/application/whatsapp-dispatcher.application.ts` stores `sendResult.errorMessage`, which `whatsapp-cloud.ts` and `email.ts` build from `error.message` (Restriction 8, and Rule 03, Restriction 10).
 - `src/components/integrations/integrations-workspace.tsx` prints `lastSyncError` as "Último aviso: …", and `src/actions/appointments.ts` returns it in a message, so a stored provider text reaches the screen (Restrictions 3 and 8).
 - The crons and the webhooks answer a misconfiguration with a message that names the variable: `CRON_SECRET não configurado no servidor.` in both cron routes, `WHATSAPP_WEBHOOK_VERIFY_TOKEN não configurado.` and `WHATSAPP_APP_SECRET não configurado.` in the Meta webhook, and `Webhook do Stripe não configurado.` (Restriction 6, and Rule 03, Restriction 2).
 - `error.tsx`, `(auth)/error.tsx`, the dashboard `error.tsx`, and `global-error.tsx` pass the raw `error` object to `console.error`, and the Stripe webhook does the same for `err` on signature failure and on event handling (Restrictions 4 and 9).
@@ -314,7 +314,7 @@ Before completing any task that creates or modifies error handling, a Server Act
 15. Verify that each new error mapping, stored code, or route error branch has a test of its pure core or its status and body shape, without a database or a network (Restriction 11).
 16. Verify that Rules 01 to 06 protections were not weakened, and that no message reveals whether an account or a resource exists for someone else (Restriction 12).
 17. Verify that every legacy pattern the task touched was fixed or reported, and that none was copied.
-18. Verify that `npm run typecheck` and `npm test` pass.
+18. Verify that `npm run typecheck` and `npm run test` pass.
 
 ### Audit Reporting Requirements
 
