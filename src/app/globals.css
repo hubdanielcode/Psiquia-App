@@ -454,3 +454,9 @@ html[data-discreet="true"] [data-privacy-blur="true"] {
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+/*
+  Dark mode overrides: never use [class*="bg-..."] or [class*="text-..."] selectors.
+  They also match hover:, focus: and disabled: utilities and apply hover colors permanently.
+  Use exact escaped class selectors (.bg-white, .text-\[\#0F1D3A\]) or semantic CSS variables.
+*/

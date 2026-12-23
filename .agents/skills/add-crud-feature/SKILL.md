@@ -14,7 +14,7 @@ Read those first and mirror their patterns.
 
 ## Prerequisites
 
-- Read `GEMINI.md` (scope, stack) and `.agents/rules/learned-rules.md`.
+- Read `GEMINI.md` (scope, stack).
 - Confirm the entity fits the scope. External integrations and consumption tracking are out of scope.
 
 ## Steps

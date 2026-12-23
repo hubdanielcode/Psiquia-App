@@ -282,12 +282,6 @@ The app is considered done when the user can:
 Before declaring a task done, run `npm run typecheck` and `npm test`. Both must pass.
 After completing any meaningful implementation, bug fix, refactor, schema/config update, or skill/rule change, automatically invoke the `generate-changelog` skill (without asking the user) to record a concise entry in `CHANGELOG.md`. Consult `CHANGELOG.md` first whenever resuming or continuing previous work.
 
-## Ruleset
+## Naming
 
-1. Whenever the user corrects you or you make a mistake, **immediately append a new rule** to `.agents/rules/learned-rules.md` (below its marker comment).
-2. Rules are numbered sequentially and written as clear, imperative instructions.
-3. **Format:** `N. [CATEGORY] Never/Always do X — because Y`.
-4. **Categories:** `[STYLE], [CODE], [ARCH], [TOOL], [PROCESS], [DATA], [UX], [OTHER]`.
-5. Before starting any task, scan all rules in `.agents/rules/learned-rules.md` for relevant constraints.
-6. If two rules conflict, the higher-numbered (newer) rule wins.
-7. **Never delete a rule.** If a rule becomes obsolete, immediately append a new rule that supersedes it.
+Name internal code files (actions, modules, components, tests) in English. Portuguese is only for user-facing UI text and public URL routes (e.g. `/fiscal`, `/agendar`).

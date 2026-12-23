@@ -48,7 +48,7 @@ Restrictions 8, 13, and 14 apply to all three.
 This rule complements Rule 01 and Rule 02 and does not restate them. The following are already mandatory and apply to every secret covered here:
 
 - No secrets in Client Components, `NEXT_PUBLIC_` variables, API responses, Server Action results, serialized props, or browser storage (Rule 01, Restriction 1), and no raw database records passed to the client (Rule 01, Restriction 3).
-- `server-only` boundaries for modules that handle secrets (Rule 01, Restriction 2). Modules that use `node:*` builtins never enter Client Components, as recorded in `learned-rules.md`.
+- `server-only` boundaries for modules that handle secrets (Rule 01, Restriction 2). Modules that use `node:*` builtins never enter Client Components.
 - Supabase used only as PostgreSQL, and the RLS lockdown for every table that stores sensitive data (Rule 01, Restrictions 5 and 7).
 - Authentication, Zod validation, session identity, and ownership checks on every operation involving a protected resource (Rule 01, Restrictions 8 and 10), and rate limiting of sensitive endpoints (Rule 01, Restriction 12).
 - Safe logging and generic error responses (Rule 01, Restriction 13). Restriction 10 of this rule is stricter for code that touches the data protected here.
