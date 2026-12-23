@@ -4,7 +4,7 @@ Before completing any of these tasks, check the entire implementation against ev
 
 ## When This Rule Applies
 
-This rule is always active. It applies to any task that creates or modifies files inside `src/app/api` or `src/lib/services`, and to any other code that calls the database or an external provider: Server Actions in `src/actions`, pages and layouts that read data, and the flat orchestration modules in `src/lib` (`stripe.ts`, `whatsapp-cloud.ts`, `whatsapp-dispatcher.ts`, `google-calendar.ts`, `google-calendar-sync.ts`, `email.ts`, `assistant-copilot.ts`), even when the task does not explicitly mention performance.
+This rule is always active. It applies to any task that creates or modifies files inside `src/app/api` or `src/modules/<domain>/application`, and to any other code that calls the database or an external provider: Server Actions in `src/actions`, pages and layouts that read data, and the flat orchestration modules in `src/lib` (`stripe.ts`, `whatsapp-cloud.ts`, `whatsapp-dispatcher.ts`, `google-calendar.ts`, `google-calendar-sync.ts`, `email.ts`, `assistant-copilot.ts`), even when the task does not explicitly mention performance.
 
 Names used in this rule and in the examples (`db`, `enqueueJob`, `callModel`) are illustrative. When the project already has an equivalent (for example `prisma` from `lib/prisma.ts`, `getStripe()` from `lib/stripe.ts`, `sendMetaWhatsAppMessage` from `lib/whatsapp-cloud.ts`, or an existing queue client), use the existing implementation. Never create duplicate wrappers, and never rename existing code just to match these examples.
 
@@ -45,7 +45,7 @@ This rule complements Rules 01, 03, 04, 05, and 06 and does not restate them:
 - Rule 01 stays mandatory in every optimized path. Authentication, validation, ownership in the query, and rate limiting (Restriction 12) are never removed for speed.
 - Rule 03, Restriction 10 decides what the logs of a failed async call may contain. The example in Restriction 13 below follows it: safe fields only, never a raw error object.
 - Rule 04 explains why the middleware runs on the Edge runtime and never queries Prisma. Anything that needs the database runs on the Node side.
-- Rule 05 decides where the code lives. `src/lib/services` is the folder this rule already audits, and entry points stay thin: they delegate to a service, which owns the awaiting, the timeouts, and the batching.
+- Rule 05 decides where the code lives. `src/modules/<domain>/application` is the folder this rule already audits, and entry points stay thin: they delegate to a service, which owns the awaiting, the timeouts, and the batching.
 - Rule 06 requires the asynchronous `bcryptjs` API. Restriction 3 below forbids the synchronous variants.
 
 Performance must never be bought with security, ownership checks, or generic error messages.
@@ -360,7 +360,7 @@ Parts of the existing code predate this rule. When a task touches one of these f
 
 ## Mandatory Performance Audit
 
-Before completing any task that creates or modifies files inside `src/app/api`, `src/lib/services`, `src/actions`, or any module that calls the database or an external provider, perform an audit of the entire affected implementation.
+Before completing any task that creates or modifies files inside `src/app/api`, `src/modules/<domain>/application`, `src/actions`, or any module that calls the database or an external provider, perform an audit of the entire affected implementation.
 
 ### Required Verification Checklist
 
