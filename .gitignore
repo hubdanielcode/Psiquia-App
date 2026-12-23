@@ -29,7 +29,7 @@ yarn-error.log*
 next-env.d.ts
 
 # prisma generated client
-/src/generated/prisma
+/src/prisma/generated/prisma
 
 # local editor / extension files
 .github/instructions/postman-*.instructions.md
@@ -45,4 +45,3 @@ config.bat
 
 # Local development files
 .vscode/
-scratch_qa/

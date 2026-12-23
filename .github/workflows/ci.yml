@@ -39,7 +39,7 @@ jobs:
         run: npm run typecheck
 
       - name: Unit & Architecture tests
-        run: npm test
+        run: npm run test
 
       - name: Production build
         env:

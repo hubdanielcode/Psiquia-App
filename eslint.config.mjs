@@ -21,7 +21,7 @@ const eslintConfig = [
     ignores: [
       ".next/**",
       "node_modules/**",
-      "src/generated/**",
+      "src/prisma/generated/**",
       "coverage/**",
       "next-env.d.ts",
     ],

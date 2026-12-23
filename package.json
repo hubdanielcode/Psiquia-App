@@ -9,10 +9,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --require ./test-setup.cjs --test src/lib/__tests__/*.test.ts",
-    "test:coverage": "tsx --require ./test-setup.cjs --test --experimental-test-coverage src/lib/__tests__/*.test.ts",
-    "db:push": "prisma db push",
-    "db:generate": "prisma generate"
+    "test": "tsx --require ./test-setup.cjs --test tests/*.test.ts tests/integration/*.integration.test.ts",
+    "test:coverage": "tsx --require ./test-setup.cjs --test --experimental-test-coverage tests/*.test.ts tests/integration/*.integration.test.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.9.0",
