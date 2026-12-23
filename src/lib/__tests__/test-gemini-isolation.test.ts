@@ -73,7 +73,10 @@ test("isolamento de testes: test-setup.cjs e assistant.ts garantem bloqueio cent
   assert.ok(setupSrc.includes("delete process.env.GEMINI_API_KEY"), "test-setup.cjs deve limpar GEMINI_API_KEY");
   assert.ok(setupSrc.includes("delete process.env.GOOGLE_API_KEY"), "test-setup.cjs deve limpar GOOGLE_API_KEY");
 
-  const assistantSrc = fs.readFileSync(path.join(root, "src/actions/assistant.ts"), "utf8");
+  const assistantSrc = fs.readFileSync(
+    path.join(root, "src/modules/assistant/application/copilot.application.ts"),
+    "utf8"
+  );
   const guardIdx = assistantSrc.indexOf("isTestRuntime()");
   const sdkIdx = assistantSrc.indexOf("new GoogleGenAI(");
   assert.ok(guardIdx !== -1 && sdkIdx !== -1 && guardIdx < sdkIdx, "assistant.ts deve bloquear chamadas ao Gemini em ambiente de teste antes de instanciar GoogleGenAI");

@@ -81,26 +81,27 @@ test("dispatcher exposes a stale-claim recovery sweep with a bounded timeout", a
 // ---------------------------------------------------------------------------
 
 test("createAppointmentSeriesAction enforces the Free plan limit", () => {
-  const source = readRepoFile("src/actions/appointments.ts");
+  const helpersSource = readRepoFile("src/modules/appointments/application/appointments-helpers.server.ts");
+  const mutationsSource = readRepoFile("src/modules/appointments/application/appointments-mutations.application.ts");
 
-  assert.match(source, /async function assertFreeAppointmentCapacity\(/, "helper de limite deve existir");
+  assert.match(helpersSource, /export async function assertFreeAppointmentCapacity\(/, "helper de limite deve existir");
 
-  const seriesStart = source.indexOf("export async function createAppointmentSeriesAction");
+  const seriesStart = mutationsSource.indexOf("export async function createAppointmentSeriesForUser");
   assert.ok(seriesStart !== -1);
-  const seriesBody = source.slice(seriesStart);
+  const seriesBody = mutationsSource.slice(seriesStart, mutationsSource.indexOf("export async function updateAppointmentForUser"));
 
   assert.match(
     seriesBody,
-    /assertFreeAppointmentCapacity\(tx, userId, dates\.length\)/,
+    /assertFreeAppointmentCapacity\(\s*tx,\s*userId,\s*dates\.length,?\s*\)/,
     "a série precisa checar o limite ANTES de criar as ocorrências",
   );
 
   // O caminho de agendamento único continua protegido.
-  assert.match(source, /assertFreeAppointmentCapacity\(tx, userId, 1\)/);
+  assert.match(mutationsSource, /assertFreeAppointmentCapacity\(tx, userId, 1\)/);
 
   // A checagem tem de acontecer dentro da transação, sob o advisory lock da agenda.
   const lockIndex = seriesBody.indexOf("pg_advisory_xact_lock");
-  const limitIndex = seriesBody.indexOf("assertFreeAppointmentCapacity(tx, userId, dates.length)");
+  const limitIndex = seriesBody.search(/assertFreeAppointmentCapacity\(\s*tx,\s*userId,\s*dates\.length,?\s*\)/);
   assert.ok(lockIndex !== -1 && limitIndex > lockIndex, "limite deve ser checado sob o lock da agenda");
 });
 
@@ -109,12 +110,12 @@ test("createAppointmentSeriesAction enforces the Free plan limit", () => {
 // ---------------------------------------------------------------------------
 
 test("clinical notes decrypt per row and never fail the whole record", () => {
-  const source = readRepoFile("src/actions/clinical-notes.ts");
+  const source = readRepoFile("src/modules/clinical/application/clinical-notes.application.ts");
   const cryptoSource = readRepoFile("src/lib/clinical-crypto.ts");
 
-  const fnStart = source.indexOf("export async function getClinicalNotesForPatientAction");
+  const fnStart = source.indexOf("export async function listClinicalNotesForPatient");
   assert.ok(fnStart !== -1);
-  const body = source.slice(fnStart, source.indexOf("export async function createClinicalNoteAction"));
+  const body = source.slice(fnStart, source.indexOf("export async function createClinicalNoteForPatient"));
 
   assert.match(body, /try \{\s*\n\s*content = decryptClinicalText\(/, "cada nota deve ter try/catch próprio");
   assert.match(body, /catch \(error\) \{/, "falha de descriptografia deve ser capturada por linha");
@@ -271,7 +272,7 @@ test("public booking pages do not accept bookings while the CRP is pending", asy
   const fs = await import("node:fs");
   const path = await import("node:path");
   const root = path.resolve(__dirname, "../../..");
-  const booking = fs.readFileSync(path.join(root, "src/actions/booking.ts"), "utf8");
+  const booking = fs.readFileSync(path.join(root, "src/modules/booking/application/public-booking.application.ts"), "utf8");
 
   assert.ok(booking.includes("isBookingPagePublishable"), "booking não checa o CRP");
   assert.ok(
@@ -360,7 +361,12 @@ test("the pre-check sends the document bytes to the model and never drops the MI
   assert.ok(src.includes("CRP_AI_ATTEMPT_TIMEOUT_MS"), "sem timeout por tentativa");
   assert.ok(!src.includes("timeout_ms: 15_000"), "timeout maior que o do chamador voltou");
 
-  for (const caller of ["src/actions/auth.ts", "src/actions/directory.ts"]) {
+  for (const caller of [
+    "src/actions/auth.ts",
+    "src/modules/authentication/application/auth-signup.application.ts",
+    "src/actions/directory.ts",
+    "src/modules/directory/application/crp-submission.application.ts",
+  ]) {
     const text = fs.readFileSync(path.join(root, caller), "utf8");
     assert.ok(!text.includes("resolve(null), 8_000)"), `${caller} ainda corta a IA em 8s`);
   }

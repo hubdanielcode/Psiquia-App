@@ -597,10 +597,11 @@ test("QA-12: TermsOfUsePage includes the approved Vitrine commission clause", as
 });
 
 test("QA-12: AdminHubClient uses 15%–20% labels and ProfileHubClient does not claim sem taxas", () => {
-  const adminSource = readFileSync(
-    path.join(process.cwd(), "src/components/admin/admin-hub-client.tsx"),
-    "utf8",
-  );
+  const adminSource = [
+    readFileSync(path.join(process.cwd(), "src/components/admin/admin-hub-client.tsx"), "utf8"),
+    readFileSync(path.join(process.cwd(), "src/components/admin/admin-overview-tab.tsx"), "utf8"),
+    readFileSync(path.join(process.cwd(), "src/components/admin/admin-ops-tab.tsx"), "utf8"),
+  ].join("\n");
   assert.ok(
     adminSource.includes('label="Comissões Marketplace (15%–20%)"'),
     "Expected AdminHubClient KPI label to show 15%–20%",

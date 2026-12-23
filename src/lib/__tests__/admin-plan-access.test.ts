@@ -70,6 +70,7 @@ const googleConnectRoutePromise = import("../../app/api/integrations/google/conn
 const receiptPdfRoutePromise = import("../../app/api/receipts/[appointmentId]/route");
 const documentPdfRoutePromise = import("../../app/api/documents/[documentId]/pdf/route");
 const billingActionsPromise = import("../../actions/billing");
+const billingSummaryPromise = import("../../modules/billing/application/billing-summary.application");
 const appointmentsActionsPromise = import("../../actions/appointments");
 const integrationsActionsPromise = import("../../actions/integrations");
 const clinicalNotesActionsPromise = import("../../actions/clinical-notes");
@@ -856,7 +857,7 @@ test("Admin por cargo e por e-mail sem assinatura tem acesso completo as demais 
       ],
     }),
     async () => {
-      const { getBillingSummaryForUserId } = await billingActionsPromise;
+      const { getBillingSummaryForUserId } = await billingSummaryPromise;
       const { createAppointmentAction, createAppointmentSeriesAction } = await appointmentsActionsPromise;
       const { getClinicalNotesForPatientAction } = await clinicalNotesActionsPromise;
       const { listClinicalDocumentsForPatientAction } = await clinicalDocumentsActionsPromise;

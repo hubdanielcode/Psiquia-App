@@ -2,36 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  Copy,
-  ExternalLink,
-  Eye,
-  FileCheck2,
-  FileUp,
-  Globe,
-  HeartHandshake,
-  Instagram,
-  Loader2,
-  MapPin,
-  Megaphone,
-  Percent,
-  Share2,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  TrendingUp,
-  Users,
-  Video,
-} from "lucide-react";
+import { ArrowRight, ExternalLink, Eye, Globe, Megaphone, Percent, ShieldCheck, TrendingUp, Users } from "lucide-react";
 import { toast } from "sonner";
-import {
-  submitCrpVerificationAction,
-  updateDirectoryProfileAction,
-  type MarketingDashboardDTO,
-} from "@/actions/directory";
+import { updateDirectoryProfileAction, type MarketingDashboardDTO } from "@/actions/directory";
 import {
   createStripeConnectOnboardingAction,
   openStripeConnectDashboardAction,
@@ -39,22 +12,16 @@ import {
 } from "@/actions/connect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
+import { Card, CardContent } from "@/components/ui/card";
 import { formatBRL } from "@/lib/assistant-utils";
-import {
-  ALLOWED_CRP_DOCUMENT_MIME_TYPES,
-  MAX_CRP_DOCUMENT_BYTES,
-  canPublishToDirectory,
-  formatCrpVerificationStatusLabel,
-  isValidCrpCode,
-  type CrpVerificationStatus,
-} from "@/lib/crp-validation";
-import { BRAZIL_UF_LIST, DIRECTORY_APPROACHES, DIRECTORY_SPECIALTIES, formatLeadStatusLabel, type DirectoryModality } from "@/lib/directory-utils";
+import { canPublishToDirectory, type CrpVerificationStatus } from "@/lib/crp-validation";
+import type { DirectoryModality } from "@/lib/directory-utils";
 import { getMarketplacePayoutPercent } from "@/lib/stripe-connect-utils";
+import { CrpVerificationCard } from "@/components/marketing/crp-verification-card";
+import { StripeConnectPayoutCard } from "@/components/marketing/stripe-connect-payout-card";
+import { DirectoryProfileFormCard } from "@/components/marketing/directory-profile-form-card";
+import { ShareLinksCard } from "@/components/marketing/share-links-card";
+import { VitrineLeadsLedgerCard } from "@/components/marketing/vitrine-leads-ledger-card";
 
 interface MarketingDashboardClientProps {
   initialData: MarketingDashboardDTO;
@@ -88,16 +55,11 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
   const [hasCrpDocument, setHasCrpDocument] = React.useState(initialData.hasCrpDocument);
   const [crpDocumentName, setCrpDocumentName] = React.useState<string | null>(initialData.crpDocumentName);
   const [crpVerificationStatus, setCrpVerificationStatus] = React.useState<CrpVerificationStatus>(
-    initialData.crpVerificationStatus
+    initialData.crpVerificationStatus,
   );
   const [crpRejectionReason, setCrpRejectionReason] = React.useState<string | null>(
-    initialData.crpRejectionReason
+    initialData.crpRejectionReason,
   );
-  const [pendingDocDataUrl, setPendingDocDataUrl] = React.useState<string | null>(null);
-  const [pendingDocName, setPendingDocName] = React.useState<string | null>(null);
-  const [savingCrp, setSavingCrp] = React.useState(false);
-  const [crpError, setCrpError] = React.useState<string | null>(null);
-  const crpFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const publishEligibility = canPublishToDirectory({
     bookingEnabled: initialData.bookingEnabled,
@@ -174,95 +136,6 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
     }
   };
 
-  const handleCrpFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setCrpError(null);
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!(ALLOWED_CRP_DOCUMENT_MIME_TYPES as readonly string[]).includes(file.type)) {
-      const msg = "Formato inválido. Envie uma foto JPG, PNG, WebP ou um arquivo PDF do seu CRP.";
-      setCrpError(msg);
-      toast.error(msg);
-      e.target.value = "";
-      return;
-    }
-
-    if (file.size > MAX_CRP_DOCUMENT_BYTES) {
-      const msg = "O arquivo ultrapassa o limite de 2 MB. Reduza o tamanho e tente novamente.";
-      setCrpError(msg);
-      toast.error(msg);
-      e.target.value = "";
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setPendingDocDataUrl(reader.result);
-        setPendingDocName(file.name);
-      }
-    };
-    reader.onerror = () => {
-      const msg = "Não foi possível ler o arquivo selecionado. Tente novamente.";
-      setCrpError(msg);
-      toast.error(msg);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleSaveCrp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setCrpError(null);
-
-    if (!isValidCrpCode(crpCode)) {
-      const msg = "Informe um código de CRP válido (ex.: 06/123456, regiões 01 a 24).";
-      setCrpError(msg);
-      toast.error(msg);
-      return;
-    }
-
-    if (!pendingDocDataUrl && !hasCrpDocument) {
-      const msg = "Anexe a foto ou PDF da sua Carteira de Identidade Profissional (CRP).";
-      setCrpError(msg);
-      toast.error(msg);
-      return;
-    }
-
-    setSavingCrp(true);
-    try {
-      const res = await submitCrpVerificationAction({
-        crpCode: crpCode.trim(),
-        documentDataUrl: pendingDocDataUrl ?? undefined,
-        documentName: pendingDocName ?? undefined,
-      });
-
-      if (!res.success || !res.data) {
-        setCrpError(res.message);
-        toast.error(res.message);
-        return;
-      }
-
-      setCrpCode(res.data.crpCode);
-      setHasCrpDocument(true);
-      setCrpDocumentName(res.data.crpDocumentName);
-      setCrpVerificationStatus(res.data.crpVerificationStatus);
-      setCrpRejectionReason(null);
-      setDirectoryListed(false);
-      setPendingDocDataUrl(null);
-      setPendingDocName(null);
-      if (crpFileInputRef.current) {
-        crpFileInputRef.current.value = "";
-      }
-      toast.success(res.message);
-    } catch {
-      const msg = "Não foi possível enviar os dados do seu CRP agora. Tente novamente.";
-      setCrpError(msg);
-      toast.error(msg);
-    } finally {
-      setSavingCrp(false);
-    }
-  };
-
   const toggleSpecialty = (item: string) => {
     setSpecialties((prev) => {
       if (prev.includes(item)) {
@@ -330,7 +203,6 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -376,7 +248,6 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
         </Button>
       </div>
 
-      {/* Friendly prerequisite banner if online booking is not active yet */}
       {!bookingReady && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#005EFF]/20 bg-[#EBF3FF]/60 p-5">
           <div className="max-w-2xl space-y-1">
@@ -398,227 +269,38 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
         </div>
       )}
 
-      {/* Mandatory CRP verification card */}
-      <Card className="rounded-2xl border-[#DFE6F2] shadow-xs">
-        <CardHeader className="pb-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <CardTitle className="flex items-center gap-2 text-lg font-bold text-[#0F1D3A]">
-                <ShieldCheck className="h-5 w-5 text-[#005EFF]" />
-                Comprovação de Registro Profissional (CRP)
-              </CardTitle>
-              <CardDescription className="text-[#51607A]">
-                Para garantir que apenas psicólogos habilitados apareçam na página Psicólogos, informe seu código de CRP e anexe sua carteira ou declaração do Conselho Regional de Psicologia.
-              </CardDescription>
-            </div>
-            <Badge
-              variant="outline"
-              className={
-                crpVerificationStatus === "VERIFIED"
-                  ? "rounded-full border-[#0D9488]/30 bg-[#ECFDFB] text-xs font-semibold text-[#0F766E]"
-                  : crpVerificationStatus === "REJECTED"
-                    ? "rounded-full border-red-200 bg-red-50 text-xs font-semibold text-red-700"
-                    : "rounded-full border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800"
-              }
-            >
-              {crpVerificationStatus === "VERIFIED" ? (
-                <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-              ) : (
-                <ShieldAlert className="mr-1 h-3.5 w-3.5" />
-              )}
-              {formatCrpVerificationStatusLabel(crpVerificationStatus)}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <form
-            onSubmit={handleSaveCrp}
-            className="space-y-4"
-          >
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-              <div className="space-y-1.5 md:col-span-4">
-                <Label
-                  htmlFor="crpCode"
-                  className="text-xs font-semibold text-[#0F1D3A]"
-                >
-                  Código do CRP *
-                </Label>
-                <Input
-                  id="crpCode"
-                  value={crpCode}
-                  onChange={(e) => {
-                    setCrpCode(e.target.value);
-                    setCrpError(null);
-                  }}
-                  placeholder="06/123456"
-                  maxLength={24}
-                  className="discreet-blur rounded-xl border-[#DFE6F2]"
-                />
-                <p className="text-[11px] text-[#51607A]">
-                  Formato: região (01 a 24) + número, ex.: <span className="font-medium text-[#0F1D3A]">06/123456</span>
-                </p>
-              </div>
+      <CrpVerificationCard
+        crpCode={crpCode}
+        onCrpCodeChange={setCrpCode}
+        hasCrpDocument={hasCrpDocument}
+        crpDocumentName={crpDocumentName}
+        crpVerificationStatus={crpVerificationStatus}
+        crpRejectionReason={crpRejectionReason}
+        onSubmitted={(data) => {
+          setCrpCode(data.crpCode);
+          setHasCrpDocument(true);
+          setCrpDocumentName(data.crpDocumentName);
+          setCrpVerificationStatus(data.crpVerificationStatus);
+          setCrpRejectionReason(null);
+          setDirectoryListed(false);
+        }}
+      />
 
-              <div className="space-y-1.5 md:col-span-8">
-                <Label
-                  htmlFor="crpDocument"
-                  className="text-xs font-semibold text-[#0F1D3A]"
-                >
-                  Documento do CRP (Carteira Profissional ou Declaração) *
-                </Label>
-                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-[#D6D2E4] bg-[#F5F8FD]/70 px-4 py-3">
-                  <input
-                    ref={crpFileInputRef}
-                    id="crpDocument"
-                    type="file"
-                    accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-                    onChange={handleCrpFileChange}
-                    className="hidden"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => crpFileInputRef.current?.click()}
-                    className="gap-1.5 rounded-xl border-[#DFE6F2] bg-white text-xs font-semibold text-[#0F1D3A] hover:border-[#005EFF]/40 hover:bg-[#EBF3FF]/40"
-                  >
-                    <FileUp className="h-3.5 w-3.5 text-[#005EFF]" />
-                    {hasCrpDocument || pendingDocName ? "Trocar documento" : "Anexar foto ou PDF"}
-                  </Button>
-                  <div className="min-w-0 flex-1 text-xs text-[#51607A]">
-                    {pendingDocName ? (
-                      <span className="inline-flex items-center gap-1.5 font-medium text-[#005EFF]">
-                        <FileCheck2 className="h-4 w-4 shrink-0" />
-                        <span className="truncate">Pronto para enviar: {pendingDocName}</span>
-                      </span>
-                    ) : hasCrpDocument ? (
-                      <span className="inline-flex items-center gap-1.5 font-medium text-[#0F766E]">
-                        <FileCheck2 className="h-4 w-4 shrink-0" />
-                        <span className="truncate">Documento anexado: {crpDocumentName ?? "documento-crp"}</span>
-                      </span>
-                    ) : (
-                      <span>JPG, PNG, WebP ou PDF (máx. 2 MB). Nunca exibido publicamente.</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
+      <StripeConnectPayoutCard
+        payoutPercent={payoutPercent}
+        commissionPercent={commissionPercent}
+        connectReady={connectReady}
+        connectOnboardingComplete={connectOnboardingComplete}
+        connectAccountId={connectAccountId}
+        stripeConfigured={initialData.stripeConfigured}
+        connectingStripe={connectingStripe}
+        openingConnectDashboard={openingConnectDashboard}
+        syncingConnect={syncingConnect}
+        onStartOnboarding={handleStartConnectOnboarding}
+        onOpenDashboard={handleOpenConnectDashboard}
+        onSyncStatus={() => void handleSyncConnectStatus(false)}
+      />
 
-            {crpVerificationStatus === "REJECTED" && crpRejectionReason && (
-              <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
-                Motivo da recusa: {crpRejectionReason}
-              </p>
-            )}
-
-            {crpError && (
-              <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
-                {crpError}
-              </p>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="text-[11px] text-[#51607A]">
-                Seu documento fica restrito à comprovação do registro profissional (LGPD) e não aparece na página pública.
-              </p>
-              <Button
-                type="submit"
-                disabled={savingCrp}
-                className="gap-2 rounded-xl bg-[#005EFF] px-5 text-white hover:bg-[#004AD4]"
-              >
-                {savingCrp ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-                {savingCrp ? "Validando..." : "Salvar e validar CRP"}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      {/* Stripe Connect Payouts Card */}
-      <Card className="rounded-2xl border-[#DFE6F2] shadow-xs">
-        <CardHeader className="pb-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <CardTitle className="flex items-center gap-2 text-lg font-bold text-[#0F1D3A]">
-                <HeartHandshake className="h-5 w-5 text-[#0D9488]" />
-                Recebimentos da Vitrine ({payoutPercent}% direto na sua conta)
-              </CardTitle>
-              <CardDescription className="text-[#51607A]">
-                Para receber automaticamente os {payoutPercent}% líquidos da 1ª consulta de novos pacientes,
-                conecte sua conta bancária via Stripe (os {commissionPercent}% do Psiquia e as taxas de cartão já são descontados automaticamente).
-              </CardDescription>
-            </div>
-            <Badge
-              variant="outline"
-              className={
-                connectReady
-                  ? "rounded-full border-[#0D9488]/30 bg-[#ECFDFB] text-xs font-semibold text-[#0F766E]"
-                  : connectAccountId
-                    ? "rounded-full border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800"
-                    : "rounded-full border-[#DFE6F2] bg-[#F5F8FD] text-xs font-semibold text-[#51607A]"
-              }
-            >
-              {connectReady
-                ? "Pronto para receber"
-                : connectAccountId
-                  ? "Em validação na Stripe"
-                  : "Conta não conectada"}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-xl text-xs leading-relaxed text-[#51607A]">
-            {connectReady
-              ? `Sua conta bancária está verificada! Sempre que um novo paciente sem histórico anterior com você agendar enquanto seu perfil estiver na Vitrine, o pagamento cai automaticamente com split ${payoutPercent}% para você e ${commissionPercent}% para o Psiquia.`
-              : "O cadastro leva cerca de 3 minutos em ambiente seguro da Stripe (CPF/CNPJ e dados bancários para transferência)."}
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            {connectReady && connectOnboardingComplete ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={openingConnectDashboard}
-                onClick={handleOpenConnectDashboard}
-                className="h-9 gap-1.5 rounded-xl border-[#DFE6F2] text-xs font-semibold text-[#0F1D3A]"
-              >
-                {openingConnectDashboard ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <ExternalLink className="h-3.5 w-3.5 text-[#0D9488]" />
-                )}
-                Ver meus repasses
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                disabled={connectingStripe || !initialData.stripeConfigured}
-                onClick={handleStartConnectOnboarding}
-                className="h-9 gap-1.5 rounded-xl bg-[#0D9488] px-4 text-xs font-semibold text-white hover:bg-[#0F766E]"
-              >
-                {connectingStripe ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <ArrowRight className="h-3.5 w-3.5" />
-                )}
-                {connectAccountId ? "Continuar cadastro bancário" : "Conectar conta bancária"}
-              </Button>
-            )}
-            {connectAccountId && !connectReady && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={syncingConnect}
-                onClick={() => handleSyncConnectStatus(false)}
-                className="h-9 gap-1.5 rounded-xl border-[#DFE6F2] text-xs font-medium"
-              >
-                {syncingConnect && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Atualizar status
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* KPI Summary Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="rounded-2xl border-[#DFE6F2] shadow-xs">
           <CardContent className="p-5">
@@ -676,460 +358,46 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Public Profile Settings */}
-        <Card className="rounded-2xl border-[#DFE6F2] shadow-xs lg:col-span-7">
-          <CardHeader className="pb-4">
-            <CardTitle className="text-lg font-bold text-[#0F1D3A]">Seu perfil na busca de psicólogos</CardTitle>
-            <CardDescription className="text-[#51607A]">
-              Defina como os pacientes encontram você quando procuram atendimento no Psiquia ou no Google.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={handleSave}
-              className="space-y-6"
-            >
-              {/* Visibility switches */}
-              <div className="divide-y divide-[#DFE6F2] rounded-2xl border border-[#DFE6F2] bg-[#F5F8FD]/70">
-                <div className="flex items-center justify-between gap-4 p-4">
-                  <div className="space-y-0.5">
-                    <Label
-                      htmlFor="directoryListed"
-                      className="text-sm font-semibold text-[#0F1D3A]"
-                    >
-                      Mostrar meu perfil na Vitrine de Psicólogos
-                    </Label>
-                    <p className="text-xs leading-relaxed text-[#51607A]">
-                      Exibe seu nome, CRP, especialidades e um botão para agendar direto nos seus horários livres.
-                    </p>
-                    {!publishEligibility.allowed && (
-                      <p className="pt-1 text-xs font-medium text-amber-800">{publishEligibility.reason}</p>
-                    )}
-                  </div>
-                  <Switch
-                    id="directoryListed"
-                    checked={directoryListed}
-                    disabled={!canPublish}
-                    onCheckedChange={(checked) => {
-                      setDirectoryListed(checked);
-                      if (checked) {
-                        setCommissionOptIn(true);
-                      }
-                    }}
-                  />
-                </div>
+        <DirectoryProfileFormCard
+          directoryListed={directoryListed}
+          onDirectoryListedChange={setDirectoryListed}
+          vitrineTermsAccepted={vitrineTermsAccepted}
+          onVitrineTermsAcceptedChange={setVitrineTermsAccepted}
+          acceptingNewPatients={acceptingNewPatients}
+          onAcceptingNewPatientsChange={setAcceptingNewPatients}
+          commissionOptIn={commissionOptIn}
+          onCommissionOptInChange={setCommissionOptIn}
+          canPublish={canPublish}
+          publishReason={publishEligibility.allowed ? undefined : publishEligibility.reason}
+          commissionPercent={commissionPercent}
+          payoutPercent={payoutPercent}
+          modality={modality}
+          onModalityChange={setModality}
+          approach={approach}
+          onApproachChange={setApproach}
+          city={city}
+          onCityChange={setCity}
+          state={state}
+          onStateChange={setState}
+          specialties={specialties}
+          onToggleSpecialty={toggleSpecialty}
+          saving={saving}
+          onSubmit={handleSave}
+        />
 
-                {directoryListed && (
-                  <div className="bg-[#F5F8FD] p-4 space-y-3">
-                    <div className="flex items-start gap-2">
-                      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#005EFF]" />
-                      <div className="space-y-1">
-                        <p className="text-xs font-semibold text-[#0F1D3A]">Termo de Aceitação — Vitrine Psiquia</p>
-                        <p className="text-xs leading-relaxed text-[#51607A]">
-                          Antes de publicar seu perfil na Vitrine de Psicólogos, confira como funciona o procedimento:
-                        </p>
-                      </div>
-                    </div>
-
-                    <ul className="space-y-1.5 pl-6 text-xs leading-relaxed text-[#51607A] list-disc">
-                      <li>
-                        <strong className="text-[#0F1D3A]">Exposição do perfil:</strong> seu nome, foto, CRP verificado,
-                        especialidades, abordagem, valor da sessão e horários livres ficarão visíveis publicamente na
-                        página de Psicólogos para novos pacientes.
-                      </li>
-                      <li>
-                        <strong className="text-[#0F1D3A]">Validação automática da agenda:</strong> ao escolher um
-                        horário, o sistema valida automaticamente seus dias de atendimento, bloqueios (como almoço e
-                        feriados) e consultas já marcadas, evitando conflitos. A sessão entra direto na sua agenda com
-                        nome completo e e-mail verificados do paciente.
-                      </li>
-                      <li>
-                        <strong className="text-[#0F1D3A]">
-                          Comissão de {commissionPercent}% apenas na 1ª consulta:
-                        </strong>{" "}
-                        enquanto seu perfil estiver listado na Vitrine, para cada paciente novo sem registro anterior
-                        válido com você (mesmo quando agendar pelo seu link direto), {commissionPercent}% do valor da
-                        primeira sessão será destinado como comissão ao Psiquia (e {payoutPercent}% fica com você). A
-                        partir da 2ª sessão do mesmo paciente, <strong>100% do valor é seu</strong>. Caso você altere
-                        seu plano, a taxa acompanha automaticamente o plano ativo na data do agendamento (20% no Pro e
-                        15% no Ultra). A comissão não é devolvida por cancelamento, remarcação ou qualquer ação do
-                        psicólogo.
-                      </li>
-                    </ul>
-
-                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#005EFF]/25 bg-white p-3 text-xs text-[#0F1D3A]">
-                      <input
-                        type="checkbox"
-                        checked={vitrineTermsAccepted}
-                        onChange={(e) => setVitrineTermsAccepted(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 shrink-0 accent-[#005EFF]"
-                      />
-                      <span className="leading-relaxed">
-                        Li e concordo que meu perfil fique exposto na Vitrine do Psiquia, que os agendamentos validem
-                        meus horários livres e entrem automaticamente na minha agenda, e aceito a comissão de{" "}
-                        <strong>{commissionPercent}% sobre a primeira consulta</strong> de cada paciente novo sem
-                        histórico anterior válido (acompanhando o plano ativo: 20% no Pro ou 15% no Ultra).
-                      </span>
-                    </label>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between gap-4 p-4">
-                  <div className="space-y-0.5">
-                    <Label
-                      htmlFor="acceptingNewPatients"
-                      className="text-sm font-semibold text-[#0F1D3A]"
-                    >
-                      Estou aceitando novos pacientes
-                    </Label>
-                    <p className="text-xs leading-relaxed text-[#51607A]">
-                      Pause temporariamente quando sua agenda estiver cheia, sem perder suas informações.
-                    </p>
-                  </div>
-                  <Switch
-                    id="acceptingNewPatients"
-                    checked={acceptingNewPatients}
-                    onCheckedChange={setAcceptingNewPatients}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-4 p-4">
-                  <div className="space-y-0.5">
-                    <Label
-                      htmlFor="commissionOptIn"
-                      className="text-sm font-semibold text-[#0F1D3A]"
-                    >
-                      Participar da Vitrine do Psiquia ({commissionPercent}% só na 1ª consulta)
-                    </Label>
-                    <p className="text-xs leading-relaxed text-[#51607A]">
-                      Enquanto seu perfil estiver listado na Vitrine, a contribuição de {commissionPercent}% (20% no
-                      Pro, 15% no Ultra) vale apenas na 1ª consulta paga de pacientes novos sem histórico anterior
-                      válido com você, inclusive pelo link direto. A partir da 2ª sessão, 100% do valor é seu.
-                    </p>
-                  </div>
-                  <Switch
-                    id="commissionOptIn"
-                    checked={commissionOptIn}
-                    onCheckedChange={setCommissionOptIn}
-                  />
-                </div>
-              </div>
-
-              {/* Clinical Details */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-[#0F1D3A]">Como você atende</Label>
-                  <Select
-                    value={modality}
-                    onValueChange={(v) => setModality(v as DirectoryModality)}
-                  >
-                    <SelectTrigger className="h-10 w-full rounded-xl">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Video className="h-3.5 w-3.5 shrink-0 text-[#005EFF]" />
-                        <SelectValue />
-                      </div>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ONLINE">Online (Todo o Brasil)</SelectItem>
-                      <SelectItem value="PRESENCIAL">Presencial</SelectItem>
-                      <SelectItem value="AMBOS">Online e Presencial</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-[#0F1D3A]">Abordagem clínica</Label>
-                  <Select
-                    value={approach}
-                    onValueChange={setApproach}
-                  >
-                    <SelectTrigger className="h-10 w-full rounded-xl">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#005EFF]" />
-                        <SelectValue placeholder="Escolha sua abordagem" />
-                      </div>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="NONE">Prefiro não informar</SelectItem>
-                      {DIRECTORY_APPROACHES.map((item) => (
-                        <SelectItem
-                          key={item}
-                          value={item}
-                        >
-                          {item}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor="city"
-                    className="text-xs font-semibold text-[#0F1D3A]"
-                  >
-                    Cidade
-                  </Label>
-                  <Input
-                    id="city"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="Ex: São Paulo, Belo Horizonte, Salvador"
-                    className="h-10 rounded-xl"
-                    maxLength={60}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-[#0F1D3A]">Estado</Label>
-                  <Select
-                    value={state}
-                    onValueChange={setState}
-                  >
-                    <SelectTrigger className="h-10 w-full rounded-xl">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#005EFF]" />
-                        <SelectValue placeholder="Escolha o estado" />
-                      </div>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="NONE">Prefiro não informar</SelectItem>
-                      {BRAZIL_UF_LIST.map((uf) => (
-                        <SelectItem
-                          key={uf}
-                          value={uf}
-                        >
-                          {uf}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {/* Specialties */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-[#0F1D3A]">Temas e demandas que você atende ({specialties.length}/6)</Label>
-                  <span className="text-xs text-[#51607A]">Toque para agendar</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {DIRECTORY_SPECIALTIES.map((spec) => {
-                    const active = specialties.includes(spec);
-                    return (
-                      <button
-                        key={spec}
-                        type="button"
-                        onClick={() => toggleSpecialty(spec)}
-                        className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                          active
-                            ? "border-[#005EFF] bg-[#005EFF] text-white"
-                            : "border-[#DFE6F2] bg-white text-[#51607A] hover:border-[#005EFF]/40 hover:text-[#0F1D3A]"
-                        }`}
-                      >
-                        {spec}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end border-t border-[#DFE6F2] pt-4">
-                <Button
-                  type="submit"
-                  disabled={saving}
-                  className="h-10 w-full rounded-xl bg-[#005EFF] px-6 font-semibold text-white hover:bg-[#004AD4] sm:w-auto"
-                >
-                  {saving ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Salvando...
-                    </>
-                  ) : (
-                    "Salvar alterações"
-                  )}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-
-        {/* Shareable Links */}
-        <Card className="rounded-2xl border-[#DFE6F2] shadow-xs lg:col-span-5">
-          <CardHeader className="pb-4">
-            <CardTitle className="text-lg font-bold text-[#0F1D3A]">Compartilhe sua agenda</CardTitle>
-            <CardDescription className="text-[#51607A]">
-              Envie seu link direto no Instagram ou WhatsApp. Pacientes com histórico anterior com você continuam sem
-              comissão; enquanto seu perfil estiver na Vitrine, a taxa da 1ª sessão aplica-se a novos pacientes.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {bioLink && referralLink ? (
-              <>
-                {/* Social / Bio Card */}
-                <div className="space-y-3 rounded-2xl border border-[#DFE6F2] bg-[#F5F8FD]/70 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBF3FF] text-[#005EFF]">
-                        <Instagram className="h-4 w-4" />
-                      </span>
-                      <div>
-                        <p className="text-sm font-semibold text-[#0F1D3A]">Para Instagram e redes sociais</p>
-                        <p className="text-xs text-[#51607A]">Ideal para colocar na bio ou no cartão de visitas</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleCopy("bio", bioLink, "Link para redes sociais")}
-                      className="h-9 flex-1 gap-1.5 rounded-xl bg-white text-xs font-semibold"
-                    >
-                      {copiedKey === "bio" ? <Check className="h-3.5 w-3.5 text-[#0D9488]" /> : <Copy className="h-3.5 w-3.5 text-[#005EFF]" />}
-                      {copiedKey === "bio" ? "Link copiado" : "Copiar link"}
-                    </Button>
-                    <Button
-                      asChild
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-9 gap-1.5 rounded-xl text-xs font-medium text-[#51607A] hover:text-[#0F1D3A]"
-                    >
-                      <Link
-                        href={bioLink}
-                        target="_blank"
-                      >
-                        Visualizar
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Referral / Word of mouth Card */}
-                <div className="space-y-3 rounded-2xl border border-[#DFE6F2] bg-[#F5F8FD]/70 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ECFDFB] text-[#0D9488]">
-                        <HeartHandshake className="h-4 w-4" />
-                      </span>
-                      <div>
-                        <p className="text-sm font-semibold text-[#0F1D3A]">Para indicações de pacientes</p>
-                        <p className="text-xs text-[#51607A]">Mensagem pronta para enviar no WhatsApp</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {whatsappReferralShareUrl && (
-                      <Button
-                        asChild
-                        type="button"
-                        size="sm"
-                        className="h-9 flex-1 gap-1.5 rounded-xl bg-[#0D9488] text-xs font-semibold text-white hover:bg-[#0F766E]"
-                      >
-                        <a
-                          href={whatsappReferralShareUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <Share2 className="h-3.5 w-3.5" />
-                          Enviar no WhatsApp
-                        </a>
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleCopy("ref", referralLink, "Link de indicação")}
-                      className="h-9 gap-1.5 rounded-xl bg-white text-xs font-semibold"
-                    >
-                      {copiedKey === "ref" ? <Check className="h-3.5 w-3.5 text-[#0D9488]" /> : <Copy className="h-3.5 w-3.5 text-[#0D9488]" />}
-                      {copiedKey === "ref" ? "Copiado" : "Copiar"}
-                    </Button>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="space-y-3 rounded-2xl border border-dashed border-[#D6D3E3] bg-[#F5F8FD]/50 p-6 text-center">
-                <p className="text-sm font-semibold text-[#0F1D3A]">Sua agenda online ainda não está ativa</p>
-                <p className="text-xs leading-relaxed text-[#51607A]">
-                  Ative seu link de agendamento para compartilhar seus horários no Instagram e no WhatsApp.
-                </p>
-                <Button
-                  asChild
-                  size="sm"
-                  variant="outline"
-                  className="rounded-xl border-[#005EFF]/30 text-[#005EFF] hover:bg-[#EBF3FF]"
-                >
-                  <Link href="/fiscal">Criar meu link de agenda</Link>
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <ShareLinksCard
+          bioLink={bioLink}
+          referralLink={referralLink}
+          whatsappReferralShareUrl={whatsappReferralShareUrl}
+          copiedKey={copiedKey}
+          onCopy={handleCopy}
+        />
       </div>
 
-      {/* Transparent New Patients Ledger */}
-      <Card className="rounded-2xl border-[#DFE6F2] shadow-xs">
-        <CardHeader className="pb-4">
-          <CardTitle className="text-lg font-bold text-[#0F1D3A]">Novos pacientes vindos da Vitrine</CardTitle>
-          <CardDescription className="text-[#51607A]">
-            Acompanhe com transparência: a taxa de {initialData.commissionPercent}% só entra na conta depois que você agendar a 1ª consulta como paga.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {initialData.leads.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#D6D3E3] bg-[#F5F8FD]/50 p-8 text-center">
-              <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-[#EBF3FF] text-[#005EFF]">
-                <Users className="h-5 w-5" />
-              </div>
-              <p className="text-sm font-semibold text-[#0F1D3A]">Nenhum paciente novo por aqui ainda</p>
-              <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[#51607A]">
-                Assim que seu perfil estiver ativo na Vitrine de Psicólogos, os novos agendamentos aparecerão aqui automaticamente.
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#DFE6F2] text-xs font-semibold text-[#51607A]">
-                    <th className="py-2.5 pr-4">Paciente</th>
-                    <th className="py-2.5 pr-4">Data da 1ª consulta</th>
-                    <th className="py-2.5 pr-4">Valor da consulta</th>
-                    <th className="py-2.5 pr-4">Taxa</th>
-                    <th className="py-2.5">Situação</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EBF0F8]">
-                  {initialData.leads.map((lead) => (
-                    <tr key={lead.id}>
-                      <td className="discreet-blur py-3 pr-4 font-medium text-[#0F1D3A]">{lead.patientName}</td>
-                      <td className="py-3 pr-4 text-[#51607A]">{lead.appointmentDateFormatted}</td>
-                      <td className="discreet-blur py-3 pr-4 font-medium text-[#0F1D3A]">{formatBRL(lead.sessionPriceCents)}</td>
-                      <td className="discreet-blur py-3 pr-4 font-semibold text-[#005EFF]">
-                        {formatBRL(lead.commissionCents)} ({lead.commissionPercent}%)
-                      </td>
-                      <td className="py-3">
-                        <Badge
-                          variant={lead.status === "COMPLETED" || lead.status === "PAID" ? "default" : "secondary"}
-                          className="rounded-full text-[11px]"
-                        >
-                          {formatLeadStatusLabel(lead.status)}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <VitrineLeadsLedgerCard
+        commissionPercent={initialData.commissionPercent}
+        leads={initialData.leads}
+      />
     </div>
   );
 }

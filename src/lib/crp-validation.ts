@@ -823,6 +823,7 @@ export const cfpManualCheckSchema = z.object({
 });
 
 export type CfpManualCheckInput = z.input<typeof cfpManualCheckSchema>;
+export type CfpManualCheckParsed = z.output<typeof cfpManualCheckSchema>;
 
 export function canApproveCrpOnServer(state: {
   crpCode: string | null | undefined;

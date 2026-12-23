@@ -2,7 +2,7 @@
 --
 -- Schema DDL (tables, columns, indexes) is managed exclusively by Prisma (`prisma/schema.prisma`).
 -- Run `npx prisma db push` (or Prisma migrations) first, then run this script in Supabase SQL Editor
--- to lock down direct PostgREST (`anon` / `authenticated`) access across all 19 tables.
+-- to lock down direct PostgREST (`anon` / `authenticated`) access across all 21 tables.
 
 -- 1. Enable Row Level Security on every application table (no permissive policies => default deny)
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
@@ -11,6 +11,8 @@ ALTER TABLE public.password_reset_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.email_verification_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pix_plan_payments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.plan_refund_records ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.processed_stripe_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.patients ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.clinic_schedule_configs ENABLE ROW LEVEL SECURITY;
@@ -32,6 +34,8 @@ REVOKE ALL ON TABLE public.password_reset_tokens FROM anon, authenticated;
 REVOKE ALL ON TABLE public.email_verification_tokens FROM anon, authenticated;
 REVOKE ALL ON TABLE public.appointments FROM anon, authenticated;
 REVOKE ALL ON TABLE public.subscriptions FROM anon, authenticated;
+REVOKE ALL ON TABLE public.pix_plan_payments FROM anon, authenticated;
+REVOKE ALL ON TABLE public.plan_refund_records FROM anon, authenticated;
 REVOKE ALL ON TABLE public.processed_stripe_events FROM anon, authenticated;
 REVOKE ALL ON TABLE public.patients FROM anon, authenticated;
 REVOKE ALL ON TABLE public.clinic_schedule_configs FROM anon, authenticated;

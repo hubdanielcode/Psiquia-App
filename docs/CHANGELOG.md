@@ -6,6 +6,16 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo    | Escopo            | Resumo                                                                                                                                                       | Status    |
 | :--------------- | :------ | :---------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 23/12/2026 03:10 | `refactor` | `fase-6` | Fase 6 (Clareza e Modularização Final): extração de `stripe/webhook/route.ts` (546 → 57), decomposição de `dashboard-workspace`, `auth-form`, `admin-crp-queue-client` e `profile-hub-client` + guia `how-it-works.md` | Concluído |
+| 23/12/2026 02:41 | `chore`    | `fase-5` | Conclusão da Fase 5 (Governança e CI): GitHub Actions (`.github/workflows/ci.yml`), testes de fronteira arquitetural e RLS, e remoção de `vitest.config.js`/`vitest.setup.ts` | Concluído |
+| 23/12/2026 02:32 | `refactor` | `fase-4` | Conclusão da Fase 4: decomposição dos 5 componentes grandes (`appointment-dialog`, `virtual-assistant-drawer`, `patients-workspace`, `marketing-dashboard-client` e `admin-hub-client`) + `next build` verde | Concluído |
+| 23/12/2026 02:15 | `refactor` | `fase-3-final` | Conclusão da Fase 3 (Monólito Modular): extração de `auth.ts`, `assistant.ts`, `integrations.ts`, `patient-portal.ts`, `profile.ts` e `document-verification.ts` para `src/modules/` + `next build` verde | Concluído |
+| 23/12/2026 02:02 | `refactor` | `billing` | Extração modular de `billing.ts` (666 → 188 linhas) e `connect.ts` (195 → 112 linhas) para `src/modules/billing/` + `next build` verde | Concluído |
+| 23/12/2026 01:55 | `refactor` | `directory` | Extração modular de `directory.ts` (996 → 205 linhas) para `src/modules/directory/` preservando elegibilidade da Vitrine, comissão e persistência do CRP antes da IA | Concluído |
+| 23/12/2026 01:45 | `refactor` | `admin` | Extração modular de `admin.ts` (1.023 → 324 linhas) e `admin-crp.ts` (540 → 166 linhas) para `src/modules/admin/`, mantendo fail-closed de administrador | Concluído |
+| 23/12/2026 01:35 | `refactor` | `booking,clinical` | Extração modular de `booking.ts` (877 → 266 linhas) e `clinical-documents.ts` (774 → 232 linhas) para `src/modules/` sem alterar regras de segurança | Concluído |
+| 23/12/2026 01:30 | `refactor` | `patients,appointments` | Extração completa de `patients.ts` (754 → 285 linhas) e `appointments.ts` (1.140 → 344 linhas) para `src/modules/`, unificando vínculo paciente↔agenda | Concluído |
+| 23/12/2026 01:25 | `refactor` | `architecture` | Fundação do Monólito Modular (`AI_CONTEXT/`, `docs/adr/`, `src/shared/`, `src/modules/`), RLS 21/21, zero imports cross-action e `getAppBaseUrl` desacoplado de `stripe.ts` | Concluído |
 | 22/12/2026 15:52 | `feat`  | `billing`         | QA-20: upgrade Pro → Ultra no cartão via Checkout avulso fixo (R$ 30/R$ 288) com troca sem pro rata no webhook, auto-estorno e reembolso/disputa restritos ao upgrade | Concluído |
 | 22/12/2026 03:52 | `fix`   | `billing`         | Envia `branding_settings: { display_name: "Psiquia" }` em todas as criações de Stripe Checkout Session (cartão, Pix avulso, upgrade e consulta)              | Concluído |
 | 22/12/2026 02:57 | `fix`   | `billing`         | QA-19c: tratamento de contestação (`charge.dispute.created`) de assinatura no cartão (Pro, upgrade, cascata segura e histórico por CRP)                      | Concluído |
@@ -73,6 +83,130 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-23 03:10 UTC-3] Fase 6 — Clareza e Modularização Final (`refactor` · `fase-6`)
+
+- **O quê:** Reduzida a complexidade dos maiores arquivos restantes para facilitar leitura e manutenção: rota de webhook Stripe (`546 → 57` linhas) extraída para `src/modules/billing/`, mais 4 componentes grandes (`dashboard-workspace`, `auth-form`, `admin-crp-queue-client` e `profile-hub-client`) decompostos em hooks e subcomponentes, além da criação do guia didático `docs/architecture/how-it-works.md`.
+- **Quando:** 23/12/2026 às 03:10 (UTC-3) · branch `refactor/modular-monolith`.
+- **Como:**
+  - `src/modules/billing/application/stripe-webhook.application.ts` _(criado)_ e `src/app/api/stripe/webhook/route.ts` _(alterado)_ — handlers de `checkout.session.*`, `account.updated`, `charge.*`, `customer.subscription.*` e `invoice.*` isolados no módulo `billing`.
+  - `src/components/dashboard/` _(criados)_ — `use-dashboard-workspace.ts`, `dashboard-metrics-row.tsx` e `dashboard-upgrade-dialog.tsx`.
+  - `src/components/auth/` _(criados)_ — `use-auth-form.ts`, `auth-google-section.tsx` e `auth-professional-docs-fields.tsx`.
+  - `src/components/admin/` _(criados)_ — `admin-crp-ai-assessments.tsx` e `admin-crp-cfp-check-panel.tsx`.
+  - `src/components/profile/` _(criados)_ — `profile-professional-card.tsx` e `profile-management-hub.tsx`.
+  - `docs/architecture/how-it-works.md` _(criado)_ e `docs/architecture/refactoring-roadmap.md` _(alterado)_ — guia passo a passo em linguagem simples da arquitetura do Psiquia.
+- **Resultado:** `npm run typecheck` OK (`EXIT=0`), `npm test` OK (`422/422` passando) e `npx next build` OK (`EXIT=0`).
+- **Retomada:** Projeto pronto para revisão e merge da branch `refactor/modular-monolith`.
+
+### [2026-12-23 02:41 UTC-3] Conclusão da Fase 5 — Governança e CI (`chore` · `fase-5`)
+
+- **O quê:** Encerrada a Fase 5 do roadmap de refatoração com pipeline de CI no GitHub Actions, testes automatizados de governança arquitetural/RLS e remoção da configuração legada do Vitest.
+- **Quando:** 23/12/2026 às 02:41 (UTC-3) · branch `refactor/modular-monolith`.
+- **Como:**
+  - `.github/workflows/ci.yml` _(criado)_ — executa `npm ci`, `npx prisma generate`, `npm run typecheck`, `npm test` e `npm run build` em `push` (`main`, `develop`, `refactor/**`) e `pull_request`.
+  - `src/lib/__tests__/architecture-boundaries.test.ts` _(criado)_ — valida automaticamente ausência de imports cross-action em `src/actions/`, ausência de imports para `@/actions/` ou `@/components/` em `src/modules/` e `src/shared/`, e presença de `ENABLE ROW LEVEL SECURITY` em `prisma/rls-lockdown.sql` para todas as tabelas `@@map` do `prisma/schema.prisma`.
+  - `vitest.config.js` e `vitest.setup.ts` _(removidos)_ — configuração legada não acionada por `npm test`.
+  - `AI_CONTEXT/rules/testing.md` e `docs/architecture/refactoring-roadmap.md` _(alterados)_ — atualizados para refletir a remoção do legado Vitest e a conclusão da Fase 5 (incluindo nota de baseline para adoção futura de `prisma/migrations/`).
+- **Resultado:** `npm run typecheck` OK (`EXIT=0`), `npm test` OK (`422/422` passando) e `npx next build` OK (`EXIT=0`).
+- **Retomada:** Todas as 5 fases do Monólito Modular concluídas; pronto para revisão de diff e merge da branch `refactor/modular-monolith`.
+
+### [2026-12-23 02:32 UTC-3] Conclusão da Fase 4 — Decomposição de Componentes Grandes (`refactor` · `fase-4`)
+
+- **O quê:** Decompostos os 5 componentes grandes de `src/components/` em hooks e subcomponentes coesos sem alterar fluxos de UX nem contratos de props: `appointment-dialog.tsx` (1.140 → 628), `virtual-assistant-drawer.tsx` (1.364 → 479), `patients-workspace.tsx` (1.267 → 392), `marketing-dashboard-client.tsx` (1.135 → 403) e `admin-hub-client.tsx` (1.345 → 221 linhas).
+- **Quando:** 23/12/2026 às 02:32 (UTC-3) · branch `refactor/modular-monolith`.
+- **Como:**
+  - `src/components/dashboard/` _(criados)_ — `use-appointment-dialog.ts`, `appointment-telehealth-banners.tsx`, `assistant-upgrade-gate.tsx`, `assistant-copilot-tab.tsx`, `assistant-finance-tab.tsx` e `assistant-reminders-tab.tsx`.
+  - `src/components/patients/` _(criados)_ — `patient-card.tsx`, `patient-form-dialog.tsx` e `patient-history-sheet.tsx`.
+  - `src/components/marketing/` _(criados)_ — `crp-verification-card.tsx`, `stripe-connect-payout-card.tsx`, `directory-profile-form-card.tsx`, `share-links-card.tsx` e `vitrine-leads-ledger-card.tsx`.
+  - `src/components/admin/` _(criados)_ — `admin-overview-tab.tsx`, `admin-tokens-tab.tsx`, `admin-users-tab.tsx` e `admin-ops-tab.tsx`.
+  - `src/lib/__tests__/qa12-vitrine-commission-display-and-acceptance.test.ts` e `docs/architecture/refactoring-roadmap.md` _(alterados)_ — verificação estática do Admin atualizada para ler os novos arquivos de aba e Fase 4 marcada como concluída.
+- **Resultado:** `npm run typecheck` OK (`EXIT=0`), `npm test` OK (`419/419` passando) e `npx next build` OK (`EXIT=0`).
+- **Retomada:** Fase 5 (Governança e CI: GitHub Actions para `typecheck`, `npm test` e `build`).
+
+### [2026-12-23 02:15 UTC-3] Conclusão da Fase 3 do Monólito Modular (`refactor` · `fase-3-final`)
+
+- **O quê:** Extraídas as 6 fatias finais de `src/actions/` para `src/modules/` (`auth.ts` 850 → 511, `assistant.ts` 602 → 77, `integrations.ts` 531 → 251, `patient-portal.ts` 426 → 116, `profile.ts` 292 → 128 e `document-verification.ts` 250 → 107 linhas), encerrando a Fase 3 com todos os 19 arquivos de `src/actions/*.ts` convertidos em adaptadores finos `"use server"`.
+- **Quando:** 23/12/2026 às 02:15 (UTC-3) · branch `refactor/modular-monolith`.
+- **Como:**
+  - `src/modules/authentication/application/` _(criados)_ — `auth-signin.application.ts`, `auth-signup.application.ts` e `auth-password-reset.application.ts`; `README.md` atualizado.
+  - `src/modules/assistant/application/` _(criado)_ — `copilot.application.ts` (texto e voz no Gemini com minimização LGPD/CFP e sanitização de ações); `README.md` atualizado.
+  - `src/modules/integrations/application/` _(criados)_ — `integrations-overview.application.ts`, `whatsapp-automation.application.ts` e `google-calendar.application.ts`; `README.md` atualizado.
+  - `src/modules/patients/application/patient-portal.application.ts`, `src/modules/directory/application/profile-hub.application.ts` e `src/modules/clinical/application/document-verification.application.ts` _(criados)_ — extração de portal do paciente/ativação profissional, perfil e verificação pública de hash SHA-256; `README.md` dos 3 módulos atualizados.
+  - `src/actions/` _(alterados)_ — `auth.ts`, `assistant.ts`, `integrations.ts`, `patient-portal.ts`, `profile.ts` e `document-verification.ts` mantidos como adaptadores finos (sessão, Zod, rate limit, cookies/headers, `revalidatePath` e tradução de erros).
+  - `src/lib/__tests__/qa-remediation.test.ts`, `src/lib/__tests__/test-gemini-isolation.test.ts` e `docs/architecture/refactoring-roadmap.md` _(alterados)_ — testes estáticos apontados para os novos módulos e Fase 3 marcada como concluída.
+- **Resultado:** `npm run typecheck` OK (`EXIT=0`), `npm test` OK (`419/419` passando), `npx next build` OK (`EXIT=0`), `0` imports cross-action e `0` violações de dependência em `src/modules/` e `src/shared/`.
+- **Retomada:** Fase 4 (decomposição gradual de componentes grandes: `admin-hub-client.tsx`, `virtual-assistant-drawer.tsx`, `patients-workspace.tsx`, `marketing-dashboard-client.tsx` e `appointment-dialog.tsx`) ou Fase 5 (GitHub Actions CI).
+
+### [2026-12-23 02:02 UTC-3] Extração modular de `billing` e `connect` (`refactor` · `billing`)
+
+- **O quê:** Extraídas as regras de negócio e chamadas Stripe/Prisma de `src/actions/billing.ts` (666 → 188 linhas) e `src/actions/connect.ts` (195 → 112 linhas) para `src/modules/billing/application/`, removendo a exportação pública de `getBillingSummaryForUserId` do arquivo `"use server"`.
+- **Quando:** 23/12/2026 às 02:02 (UTC-3) · branch `refactor/modular-monolith`.
+- **Como:**
+  - `src/modules/billing/application/` _(criados)_ — `billing-summary.application.ts`, `billing-checkout.application.ts` e `stripe-connect.application.ts`; `README.md` atualizado.
+  - `src/actions/billing.ts` e `src/actions/connect.ts` _(alterados)_ — convertidos em adaptadores finos (sessão, Zod, delegação, `revalidatePath` e tradução de erros).
+  - `src/lib/__tests__/qa20-card-upgrade-checkout.test.ts` e `src/lib/__tests__/admin-plan-access.test.ts` _(alterados)_ — apontados para `billing-checkout.application.ts` e `billing-summary.application.ts`.
+- **Resultado:** `npm run typecheck` OK (`EXIT=0`), `npm test` OK (`419/419` passando) e `npx next build` OK (`EXIT=0`).
+- **Retomada:** Próximas fatias restantes em `src/actions/`: `auth.ts` (850), `assistant.ts` (602), `integrations.ts` (531), `patient-portal.ts` (426), `profile.ts` (292) e `document-verification.ts` (250).
+
+### [2026-12-23 01:55 UTC-3] Extração modular de `directory` (`refactor` · `directory`)
+
+- **O quê:** Extraídas as regras e operações Prisma de `src/actions/directory.ts` (996 linhas) para `src/modules/directory/`, mantendo a Action como adaptador fino com contratos idênticos (DTOs reexportados).
+- **Quando:** 23/12/2026 às 01:55 (UTC-3) · branch `refactor/modular-monolith`.
+- **Como:**
+  - `src/modules/directory/application/` _(criados)_ — `directory-search.application.ts` (busca pública, nunca seleciona `crpDocumentData`), `marketing-dashboard.application.ts`, `directory-profile.application.ts` (aceite de comissão, Stripe Connect e elegibilidade) e `crp-submission.application.ts` (persiste antes da IA dupla, limite de 25 s); `README.md` atualizado.
+  - `src/actions/directory.ts` _(alterado)_ — sessão, rate limit, Zod, delegação e `revalidatePath`.
+  - `src/lib/__tests__/directory-utils.test.ts`, `privacy-and-qa-fixes.test.ts` e `qa-remediation.test.ts` _(alterados)_ — testes estáticos apontados para os novos módulos.
+- **Resultado:** `npm run typecheck` OK (`EXIT=0`), `npm test` OK (`419/419` passando) e `0` imports cross-action.
+- **Retomada:** Próximas fatias: `auth.ts` (850), `billing.ts` (666), `assistant.ts` (602) e `integrations.ts` (531). Rodar `next build` antes de mexer em `auth` e `billing`.
+
+### [2026-12-23 01:45 UTC-3] Extração modular de `admin` e `admin-crp` (`refactor` · `admin`)
+
+- **O quê:** Extraídas as regras e operações Prisma de `src/actions/admin.ts` (1.023 → 324 linhas) e `src/actions/admin-crp.ts` (540 → 166 linhas) para `src/modules/admin/`, mantendo as Actions como adaptadores finos fail-closed (`requireAdminSessionContext`) com contratos idênticos.
+- **Quando:** 23/12/2026 às 01:45 (UTC-3) · branch `refactor/modular-monolith`.
+- **Como:**
+  - `src/modules/admin/application/` _(criados)_ — `crp-moderation.application.ts` (conferência CFP, reanálise de IA dupla com timeout de 25 s, aprovação/rejeição com guards no servidor), `admin-dashboard.application.ts` (agregação do Hub e DTOs), `admin-users.application.ts` (override de assinatura, troca de papel, revogação de sessões) e `admin-marketplace.application.ts` (Vitrine, status de lead, reembolsos); `README.md` atualizado.
+  - `src/actions/admin.ts` e `src/actions/admin-crp.ts` _(alterados)_ — adaptadores finos; DTOs reexportados para não quebrar consumidores.
+  - `src/lib/crp-validation.ts` _(alterado)_ — novo tipo `CfpManualCheckParsed` (`z.output`) usado pelo módulo.
+- **Resultado:** `npm run typecheck` OK (`EXIT=0`), `npm test` OK (`419/419` passando) e `0` imports cross-action. O ajuste de tipo final foi apenas em nível de tipos (sem alteração de runtime).
+- **Retomada:** Próximas fatias: `directory.ts` (996), `auth.ts` (850), `billing.ts` (666), `assistant.ts` (602) e `integrations.ts` (531).
+
+### [2026-12-23 01:35 UTC-3] Extração modular de `booking` e `clinical-documents` (`refactor` · `booking`, `clinical`)
+
+- **O quê:** Extraídas as regras de negócio e operações Prisma de `src/actions/booking.ts` (877 → 266 linhas) e `src/actions/clinical-documents.ts` (774 → 232 linhas) para `src/modules/booking/` e `src/modules/clinical/`, mantendo ambas as Actions como adaptadores finos com contratos e garantias de segurança idênticos.
+- **Quando:** 23/12/2026 às 01:35 (UTC-3) · branch `refactor/modular-monolith`.
+- **Como:**
+  - `src/modules/booking/` _(criados)_ — `application/booking-profile.application.ts` e `application/public-booking.application.ts` (preservando `isBookingPagePublishable`, `pg_advisory_xact_lock`, holds de pagamento, cálculo de comissão no servidor e rollback Stripe Checkout); `README.md` atualizado.
+  - `src/modules/clinical/` _(criados)_ — `application/clinical-document-helpers.server.ts` e `application/clinical-documents.application.ts` (preservando AAD `clinical-doc:<userId>:<patientId>`, descriptografia isolada por linha e persistência de token antes do envio externo); `README.md` atualizado.
+  - `src/actions/booking.ts` e `src/actions/clinical-documents.ts` _(alterados)_ — convertidos em adaptadores finos (sessão, validação Zod, rate limit, delegação, `revalidatePath` e tratamento de erro).
+  - `src/lib/__tests__/privacy-and-qa-fixes.test.ts`, `src/lib/__tests__/qa-remediation.test.ts` e `docs/architecture/refactoring-roadmap.md` _(alterados)_ — testes estáticos apontados para os novos módulos e roadmap atualizado.
+- **Resultado:** `npm run typecheck` OK (`EXIT=0`), `npm test` OK (`419/419` passando, `EXIT=0`) e `0` imports cross-action.
+- **Retomada:** Próximas fatias recomendadas: `admin.ts` / `admin-crp.ts`, `directory.ts` e `billing.ts` / `connect.ts`.
+
+### [2026-12-23 01:30 UTC-3] Extração modular de `patients` e `appointments` (`refactor` · `patients`, `appointments`)
+
+- **O quê:** Extraídas as regras de negócio e operações Prisma de `src/actions/patients.ts` (754 → 285 linhas) e `src/actions/appointments.ts` (1.140 → 344 linhas) para `src/modules/patients/` e `src/modules/appointments/`, mantendo ambas as Actions como adaptadores finos com contratos idênticos. Unificada a lógica duplicada de vínculo paciente↔agenda (`resolveOrCreatePatientIdInTx`) e reutilizada a regra pura `resolveLeadStatusOnAppointmentDelete`.
+- **Quando:** 23/12/2026 às 01:30 (UTC-3) · branch `refactor/modular-monolith`.
+- **Como:**
+  - `src/modules/patients/` _(criados)_ — `domain/patient-mappers.ts`, `application/patient-linking.application.ts` e `application/patients.application.ts`; `README.md` atualizado.
+  - `src/modules/appointments/` _(criados)_ — `application/appointments-helpers.server.ts`, `application/appointments-queries.application.ts` e `application/appointments-mutations.application.ts`; `README.md` atualizado.
+  - `src/actions/patients.ts` e `src/actions/appointments.ts` _(alterados)_ — convertidos em adaptadores finos (autenticação, validação Zod, delegação, `revalidatePath` e tradução de erros).
+  - `src/lib/__tests__/qa-remediation.test.ts` e `docs/architecture/refactoring-roadmap.md` _(alterados)_ — checagem estática de BUG-03 apontada para `appointments-helpers.server.ts` / `appointments-mutations.application.ts` e roadmap atualizado.
+- **Resultado:** `npm run typecheck` OK (`EXIT=0`), `npm test` OK (`419/419` passando, `EXIT=0`) e `0` imports cross-action.
+- **Retomada:** Próximas fatias recomendadas: `booking.ts`, `clinical-documents.ts` e `admin.ts`, seguidos de `billing`/`connect`, `directory`, `integrations`, `assistant` e `authentication`.
+
+### [2026-12-23 01:25 UTC-3] Fundação do Monólito Modular e desacoplamento das Actions (`refactor` · `architecture`)
+
+- **O quê:** Executada a primeira grande onda de refatoração incremental do Psiquia conforme o plano em `CONTEXT_ai.odt`, corrigindo a lacuna de RLS para 21/21 tabelas, criando a documentação arquitetural (`AI_CONTEXT/`, `docs/adr/`, `docs/architecture/`), introduzindo `src/shared/` e `src/modules/`, eliminando todos os imports cross-action e desacoplando `getAppBaseUrl` e mappers duplicados sem alterar comportamento funcional.
+- **Quando:** 23/12/2026 às 01:25 (UTC-3) · branch `refactor/modular-monolith`.
+- **Como:**
+  - `prisma/rls-lockdown.sql` _(alterado)_ — adicionadas `public.pix_plan_payments` e `public.plan_refund_records` (21/21 modelos com `ENABLE ROW LEVEL SECURITY` e `REVOKE ALL`).
+  - `AI_CONTEXT/` e `docs/adr/001..003` + `docs/architecture/refactoring-roadmap.md` _(criados)_ — estrutura oficial de instruções, fronteiras, regras de dependência, skills, workflows e ADRs (incluindo decisão formal por `node:test`).
+  - `src/shared/` _(criado)_ — `contracts/` (`ActionResult`, `AppointmentDTO`/`serializeAppointment`, `BookingAndFiscalProfileDTO`, `AdminCrpSubmissionDTO`), `config/app-url.ts` (`getAppBaseUrl`), `auth/access-context.server.ts`, `database/`, `errors/`, `schedule/` (`mapScheduleConfigRow`, `mapBlockedSlotRow`, `loadUserScheduleGuard`) e `billing/` (`formatReceiptNumber`, `checkUserProAccess`).
+  - `src/modules/` _(criado)_ — casos de uso extraídos em `schedule`, `tax`, `reviews`, `clinical` (notes com AES-256-GCM/AAD intactos) e `admin` (fila CRP), helper puro `patients/domain/patient-name.ts` e `README.md` de fronteira em todos os 13 domínios.
+  - `src/actions/*.ts` (19 arquivos), `src/lib/stripe.ts`, `src/lib/google-calendar-sync.ts`, `src/lib/clinical-documents-pdf.server.ts`, `src/app/api/receipts/[appointmentId]/route.ts`, `src/app/robots.ts`, `src/app/sitemap.ts` _(alterados)_ — zero imports cross-action restantes, adapters finos nas actions extraídas, reuso único de `mapScheduleConfigRow`/`mapBlockedSlotRow`, `serializeAppointment`, `formatReceiptNumber` e `getAppBaseUrl`.
+  - `src/lib/__tests__/shared-foundation.test.ts` _(criado)_ e `src/lib/__tests__/qa-remediation.test.ts` _(alterado)_ — 7 novos testes unitários dos helpers compartilhados e atualização do caminho do módulo inspecionado na checagem estática de descriptografia por linha.
+- **Resultado:** `npm run typecheck` OK (`EXIT=0`), `npm test` OK (`419/419` passando, `EXIT=0`) e `npx next build` OK (`EXIT=0`).
+- **Retomada:** Próximas fatias recomendadas em `docs/architecture/refactoring-roadmap.md`: extrair casos de uso completos de `patients`, `appointments`, `booking`, `clinical-documents`, `billing`/`connect`, `directory`, `integrations`, `assistant` e `authentication`; depois decompor os componentes React maiores (`admin-hub-client.tsx`, `virtual-assistant-drawer.tsx`, `patients-workspace.tsx`, etc.) e adicionar CI no GitHub Actions.
 
 ### [2026-12-22 15:52 UTC-3] QA-20: upgrade Pro → Ultra no cartão via Checkout avulso com diferença fixa (`feat` · `billing`)
 

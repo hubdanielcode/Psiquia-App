@@ -7,6 +7,7 @@ import { canAccessProfessionalWorkspace, isAdminAccount } from "@/lib/profession
 import { generateReceiptPdfBytes } from "@/lib/tax-utils";
 import { resolvePatientCpfWithUserFallback } from "@/lib/clinical-documents-pdf.server";
 import { checkDistributedRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
+import { formatReceiptNumber } from "@/shared/billing/receipt-utils";
 import { logSafeError } from "@/lib/log-safe-error";
 
 export const runtime = "nodejs";
@@ -109,7 +110,7 @@ export async function GET(_request: Request, context: { params: Promise<{ appoin
       return NextResponse.json({ error: "Informe o valor da sessão (R$) antes de emitir o recibo PDF." }, { status: 400 });
     }
 
-    const receiptNumber = appointment.id.slice(0, 8).toUpperCase();
+    const receiptNumber = formatReceiptNumber(appointment.id);
     const resolvedPatientCpf = appointment.patient
       ? await resolvePatientCpfWithUserFallback(appointment.patient)
       : null;

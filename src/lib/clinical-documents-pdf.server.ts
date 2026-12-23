@@ -9,7 +9,7 @@ import {
   formatShortFingerprint,
 } from "@/lib/clinical-documents-security";
 import { formatCrpRegistryLabel } from "@/lib/crp-validation";
-import { getAppBaseUrl } from "@/lib/stripe";
+import { getAppBaseUrl } from "@/shared/config/app-url";
 import type { ClinicalDocumentPayload, ClinicalDocumentType } from "@/lib/clinical-documents";
 
 export interface StoredClinicalDocumentForPdf {

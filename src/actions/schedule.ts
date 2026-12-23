@@ -1,24 +1,21 @@
 "use server";
 
-import { logSafeError } from "@/lib/log-safe-error";
-
 import { revalidatePath } from "next/cache";
-import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
-import { requireProfessionalActionContext } from "@/lib/professional-access.server";
-import {
-  DEFAULT_SCHEDULE_CONFIG,
-  type BlockedSlotDTO,
-  type ScheduleConfigDTO,
-} from "@/lib/clinic-utils";
+import { requireProfessionalActionContext } from "@/shared/auth/access-context.server";
+import { getFriendlyErrorMessage, logSafeError } from "@/shared/errors";
+import type { ActionResult } from "@/shared/contracts/action-result";
+import type { BlockedSlotDTO, ScheduleConfigDTO } from "@/lib/clinic-utils";
 import { blockedSlotSchema, scheduleConfigSchema } from "@/lib/validations";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
-import type { ActionResult } from "@/actions/auth";
+import {
+  createBlockedSlotForUser,
+  deleteBlockedSlotForUser,
+  getDefaultScheduleSettings,
+  getScheduleSettingsForUser,
+  updateScheduleConfigForUser,
+  type ScheduleSettingsDTO,
+} from "@/modules/schedule/application/schedule.application";
 
-export interface ScheduleSettingsDTO {
-  config: ScheduleConfigDTO;
-  blockedSlots: BlockedSlotDTO[];
-}
+export type { ScheduleSettingsDTO };
 
 async function requireUserId(): Promise<string | null> {
   const check = await requireProfessionalActionContext();
@@ -33,39 +30,9 @@ async function requireUserId(): Promise<string | null> {
 export async function getScheduleSettingsForCurrentUser(): Promise<ScheduleSettingsDTO> {
   const userId = await requireUserId();
   if (!userId) {
-    return { config: DEFAULT_SCHEDULE_CONFIG, blockedSlots: [] };
+    return getDefaultScheduleSettings();
   }
-
-  const [configRow, blockRows] = await Promise.all([
-    prisma.clinicScheduleConfig.findUnique({ where: { userId } }),
-    prisma.blockedSlot.findMany({
-      where: { userId },
-      orderBy: [{ dateIso: "asc" }, { dayOfWeek: "asc" }, { startMinutes: "asc" }],
-    }),
-  ]);
-
-  const config: ScheduleConfigDTO = configRow
-    ? {
-        workStartMinutes: configRow.workStartMinutes,
-        workEndMinutes: configRow.workEndMinutes,
-        slotDurationMinutes: configRow.slotDurationMinutes,
-        workingDays:
-          configRow.workingDays.length > 0
-            ? configRow.workingDays
-            : DEFAULT_SCHEDULE_CONFIG.workingDays,
-      }
-    : DEFAULT_SCHEDULE_CONFIG;
-
-  const blockedSlots: BlockedSlotDTO[] = blockRows.map((b) => ({
-    id: b.id,
-    title: b.title,
-    dayOfWeek: b.dayOfWeek,
-    dateIso: b.dateIso,
-    startMinutes: b.startMinutes,
-    endMinutes: b.endMinutes,
-  }));
-
-  return { config, blockedSlots };
+  return getScheduleSettingsForUser(userId);
 }
 
 /**
@@ -75,7 +42,7 @@ export async function getScheduleSettingsForCurrentUser(): Promise<ScheduleSetti
  * @returns The saved configuration on success, or a PT-BR failure message.
  */
 export async function updateScheduleConfigAction(
-  input: ScheduleConfigDTO
+  input: ScheduleConfigDTO,
 ): Promise<ActionResult<ScheduleConfigDTO>> {
   const userId = await requireUserId();
   if (!userId) {
@@ -93,34 +60,12 @@ export async function updateScheduleConfigAction(
   }
 
   try {
-    const uniqueDays = Array.from(new Set(parsed.data.workingDays));
-    const saved = await prisma.clinicScheduleConfig.upsert({
-      where: { userId },
-      create: {
-        userId,
-        workStartMinutes: parsed.data.workStartMinutes,
-        workEndMinutes: parsed.data.workEndMinutes,
-        slotDurationMinutes: parsed.data.slotDurationMinutes,
-        workingDays: uniqueDays,
-      },
-      update: {
-        workStartMinutes: parsed.data.workStartMinutes,
-        workEndMinutes: parsed.data.workEndMinutes,
-        slotDurationMinutes: parsed.data.slotDurationMinutes,
-        workingDays: uniqueDays,
-      },
-    });
-
+    const saved = await updateScheduleConfigForUser(userId, parsed.data);
     revalidatePath("/painel");
     return {
       success: true,
       message: "Configuração da agenda salva com sucesso!",
-      data: {
-        workStartMinutes: saved.workStartMinutes,
-        workEndMinutes: saved.workEndMinutes,
-        slotDurationMinutes: saved.slotDurationMinutes,
-        workingDays: saved.workingDays,
-      },
+      data: saved,
     };
   } catch (error) {
     logSafeError("updateScheduleConfigAction", error);
@@ -128,7 +73,7 @@ export async function updateScheduleConfigAction(
       success: false,
       message: getFriendlyErrorMessage(
         error,
-        "Não foi possível salvar os horários agora."
+        "Não foi possível salvar os horários agora.",
       ),
     };
   }
@@ -163,29 +108,12 @@ export async function createBlockedSlotAction(input: {
   }
 
   try {
-    const created = await prisma.blockedSlot.create({
-      data: {
-        userId,
-        title: parsed.data.title,
-        dayOfWeek: parsed.data.dateIso ? null : (parsed.data.dayOfWeek ?? null),
-        dateIso: parsed.data.dateIso ?? null,
-        startMinutes: parsed.data.startMinutes,
-        endMinutes: parsed.data.endMinutes,
-      },
-    });
-
+    const created = await createBlockedSlotForUser(userId, parsed.data);
     revalidatePath("/painel");
     return {
       success: true,
       message: `Bloqueio "${created.title}" adicionado à agenda.`,
-      data: {
-        id: created.id,
-        title: created.title,
-        dayOfWeek: created.dayOfWeek,
-        dateIso: created.dateIso,
-        startMinutes: created.startMinutes,
-        endMinutes: created.endMinutes,
-      },
+      data: created,
     };
   } catch (error) {
     logSafeError("createBlockedSlotAction", error);
@@ -193,7 +121,7 @@ export async function createBlockedSlotAction(input: {
       success: false,
       message: getFriendlyErrorMessage(
         error,
-        "Não foi possível criar o bloqueio agora."
+        "Não foi possível criar o bloqueio agora.",
       ),
     };
   }
@@ -212,28 +140,18 @@ export async function deleteBlockedSlotAction(id: string): Promise<ActionResult>
   }
 
   try {
-    const existing = await prisma.blockedSlot.findFirst({
-      where: { id, userId },
-    });
-
-    if (!existing) {
-      return { success: false, message: "Bloqueio não encontrado." };
+    const result = await deleteBlockedSlotForUser(userId, id);
+    if (result.success) {
+      revalidatePath("/painel");
     }
-
-    await prisma.blockedSlot.delete({ where: { id: existing.id } });
-
-    revalidatePath("/painel");
-    return {
-      success: true,
-      message: `Bloqueio "${existing.title}" removido.`,
-    };
+    return result;
   } catch (error) {
     logSafeError("deleteBlockedSlotAction", error);
     return {
       success: false,
       message: getFriendlyErrorMessage(
         error,
-        "Não foi possível remover o bloqueio agora."
+        "Não foi possível remover o bloqueio agora.",
       ),
     };
   }

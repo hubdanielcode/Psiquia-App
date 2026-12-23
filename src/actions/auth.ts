@@ -3,9 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { AuthError } from "next-auth";
-import { prisma } from "@/lib/prisma";
 import { signIn, signOut, isGoogleAuthConfigured } from "@/auth";
-import { SESSION_COOKIE_NAME, SESSION_COOKIE_NAME_ALT } from "@/lib/auth-cookies";
 import {
   confirmPasswordResetSchema,
   professionalRegistrationSchema,
@@ -13,110 +11,41 @@ import {
   signInSchema,
   signUpSchema,
 } from "@/lib/validations";
-import {
-  getFriendlyErrorMessage,
-  isNextRedirectError,
-} from "@/lib/friendly-errors";
+import { getFriendlyErrorMessage, isNextRedirectError } from "@/lib/friendly-errors";
 import {
   checkDistributedRateLimit,
   formatRateLimitMessage,
   getClientIpFromHeaders,
 } from "@/lib/rate-limit";
-import { sendEmailVerificationEmail, sendPasswordResetEmail } from "@/lib/email";
-import { getAppBaseUrl } from "@/lib/stripe";
-import { comparePassword, hashPassword } from "@/lib/password";
-import { generateSecureToken, hasCredentialTokenShape, hashToken } from "@/lib/credential-tokens";
+import type { ActionResult } from "@/shared/contracts/action-result";
+import { hasCredentialTokenShape } from "@/lib/credential-tokens";
 import { logSafeError } from "@/lib/log-safe-error";
 import { normalizeSafeNextPath } from "@/lib/auth-utils";
 import {
-  formatCrpRegistryLabel,
   validateProfessionalIdentityDocuments,
   type CrpDocumentMimeType,
 } from "@/lib/crp-validation";
-import { runDualCrpDocumentAiCheck } from "@/lib/crp-ai-check";
-import { isCrpAi1Enabled } from "@/lib/gemini-env";
-import { isCrpAi2Enabled } from "@/lib/anthropic-env";
 import { parsePublicSignUpRole, type PublicSignUpRole } from "@/lib/professional-access";
+import {
+  checkCredentialsBeforeSignIn,
+  isSignInErrorReturn,
+  readSessionCookieValue,
+} from "@/modules/authentication/application/auth-signin.application";
+import {
+  registerUserAccount,
+  resendEmailVerificationForEmail,
+  verifyEmailByToken,
+} from "@/modules/authentication/application/auth-signup.application";
+import {
+  confirmPasswordReset,
+  createPasswordResetRequest,
+} from "@/modules/authentication/application/auth-password-reset.application";
 
-export interface ActionResult<T = undefined> {
-  success: boolean;
-  message: string;
-  fieldErrors?: Record<string, string[] | undefined>;
-  data?: T;
-}
+export type { ActionResult };
 
 /**
  * Signs in with e-mail and password, returning generic messages for every auth failure.
- *
- * @param input - The e-mail and password submitted by the form.
- * @returns A PT-BR success or failure message.
  */
-async function issueEmailVerificationToken(email: string, recipientName?: string | null): Promise<{
-  sent: boolean;
-  devVerifyUrl?: string;
-}> {
-  const rawToken = generateSecureToken();
-  const tokenHash = hashToken(rawToken);
-  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
-  await prisma.emailVerificationToken.create({
-    data: {
-      email,
-      tokenHash,
-      expiresAt,
-    },
-  });
-
-  const verifyUrl = `${getAppBaseUrl()}/verificar-email?token=${encodeURIComponent(rawToken)}`;
-  const mailResult = await sendEmailVerificationEmail({
-    to: email,
-    recipientName,
-    verifyUrl,
-  });
-
-  return {
-    sent: mailResult.sent,
-    devVerifyUrl: !mailResult.sent && process.env.NODE_ENV !== "production" ? verifyUrl : undefined,
-  };
-}
-
-function readSessionCookieValue(cookieStore: {
-  get(name: string): { value: string } | undefined;
-}): string | null {
-  const candidates = [
-    SESSION_COOKIE_NAME,
-    SESSION_COOKIE_NAME_ALT,
-    `${SESSION_COOKIE_NAME}.0`,
-    `${SESSION_COOKIE_NAME_ALT}.0`,
-  ];
-  for (const name of candidates) {
-    const value = cookieStore.get(name)?.value?.trim();
-    if (value) {
-      return value;
-    }
-  }
-  return null;
-}
-
-function isSignInErrorReturn(result: unknown): boolean {
-  if (typeof result === "string") {
-    const trimmed = result.trim();
-    if (!trimmed) return false;
-    try {
-      const parsed = new URL(trimmed, "https://psiquia.invalid");
-      if (parsed.searchParams.has("error")) return true;
-      if (parsed.pathname.includes("/api/auth/callback/credentials")) return true;
-    } catch {
-      if (/[?&]error=/.test(trimmed)) return true;
-    }
-    return false;
-  }
-  if (result && typeof result === "object" && "error" in result) {
-    return Boolean((result as { error?: unknown }).error);
-  }
-  return false;
-}
-
 export async function signInWithCredentialsAction(input: {
   email: string;
   password: string;
@@ -151,20 +80,16 @@ export async function signInWithCredentialsAction(input: {
   }
 
   try {
-    const existing = await prisma.user.findUnique({
-      where: { email: parsed.data.email },
-      select: { passwordHash: true, emailVerified: true },
-    });
-    if (existing?.passwordHash && !existing.emailVerified) {
-      const passwordMatches = await comparePassword(parsed.data.password, existing.passwordHash);
-      if (passwordMatches) {
-        return {
-          success: false,
-          message: "Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada ou reenvie o link abaixo.",
-          data: { needsEmailVerification: true, email: parsed.data.email },
-        };
-      }
-      // Avoid running bcrypt a second time inside NextAuth authorize() when password already failed.
+    const precheck = await checkCredentialsBeforeSignIn(parsed.data.email, parsed.data.password);
+    if (precheck.status === "needs_email_verification") {
+      return {
+        success: false,
+        message:
+          "Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada ou reenvie o link abaixo.",
+        data: { needsEmailVerification: true, email: precheck.email },
+      };
+    }
+    if (precheck.status === "invalid_credentials") {
       return {
         success: false,
         message: "E-mail ou senha incorretos. Confira seus dados e tente novamente.",
@@ -224,10 +149,7 @@ export async function signInWithCredentialsAction(input: {
 }
 
 /**
- * Creates an account with a hashed password and then starts a session.
- *
- * @param input - The name, e-mail, and matching password fields.
- * @returns A PT-BR success or failure message.
+ * Creates an account with a hashed password and sends an e-mail verification link.
  */
 export async function signUpAction(input: {
   name: string;
@@ -325,128 +247,28 @@ export async function signUpAction(input: {
   }
 
   try {
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) {
-      return {
-        success: false,
-        message: "Já existe uma conta cadastrada com este e-mail.",
-        fieldErrors: { email: ["Este e-mail já está em uso."] },
-      };
-    }
-
-    const passwordHash = await hashPassword(password);
-    const createdUser = await prisma.user.create({
-      data: {
-        name,
-        cpf: cleanedCpf,
-        phone,
-        email,
-        passwordHash,
-        role,
-        ...(role === "PROFESSIONAL" && normalizedCrp && cleanedCpf && crpDocData && crpDocMimeType && identityDocData && identityDocMimeType
-          ? {
-              scheduleConfig: {
-                create: {
-                  crpCode: normalizedCrp,
-                  professionalRegistry: formatCrpRegistryLabel(normalizedCrp),
-                  professionalCpf: cleanedCpf,
-                  crpDocumentData: crpDocData,
-                  crpDocumentName: crpDocName,
-                  crpDocumentMimeType: crpDocMimeType,
-                  identityDocumentData: identityDocData,
-                  identityDocumentName: identityDocName,
-                  identityDocumentMimeType: identityDocMimeType,
-                  crpVerificationStatus: "SUBMITTED",
-                  crpAiCheckStatus: isCrpAi1Enabled() ? "SKIPPED" : "DISABLED",
-                  crpAiCheckSummary: isCrpAi1Enabled()
-                    ? "Validação por IA 1 (Gemini) em processamento ou aguardando reexecução."
-                    : "IA 1 desativada temporariamente (CRP_AI1_ENABLED=false). Conferência manual dos documentos e do CFP obrigatória.",
-                  crpAiCheck1Model: null,
-                  crpAiCheck2Status: isCrpAi2Enabled() ? "SKIPPED" : "DISABLED",
-                  crpAiCheck2Summary: isCrpAi2Enabled()
-                    ? "Perícia por IA 2 (Claude) em processamento ou aguardando reexecução."
-                    : "IA 2 desativada temporariamente (CRP_AI2_ENABLED=false). Conferência manual no CFP continua obrigatória.",
-                  crpAiCheck2Model: null,
-                  crpAiConsensusStatus: !isCrpAi1Enabled() && !isCrpAi2Enabled() ? "NO_AI" : "PENDING",
-                  cfpCheckStatus: null,
-                  cfpNameMatches: null,
-                  cfpDocumentsChecked: null,
-                  cfpCheckedAt: null,
-                  cfpCheckedByUserId: null,
-                  crpSubmittedAt: new Date(),
-                },
-              },
-            }
-          : {}),
-      },
-      select: {
-        id: true,
-        scheduleConfig: { select: { id: true } },
-      },
+    const result = await registerUserAccount({
+      role,
+      name,
+      cleanedCpf,
+      phone,
+      email,
+      password,
+      normalizedCrp,
+      crpDocData,
+      crpDocName,
+      crpDocMimeType,
+      identityDocData,
+      identityDocName,
+      identityDocMimeType,
     });
 
-    if (role === "PROFESSIONAL" && createdUser.scheduleConfig?.id && normalizedCrp && crpDocData && crpDocMimeType) {
-      if (isCrpAi1Enabled() || isCrpAi2Enabled()) {
-        let aiTimeoutId: ReturnType<typeof setTimeout> | undefined;
-        try {
-          const dualCheck = await Promise.race([
-            runDualCrpDocumentAiCheck({
-              userId: createdUser.id,
-              crpDocumentDataUrl: crpDocData,
-              crpMimeType: crpDocMimeType,
-              identityDocumentDataUrl: identityDocData,
-              identityMimeType: identityDocMimeType,
-              submittedCrpCode: normalizedCrp,
-              accountName: name,
-            }),
-            new Promise<null>((resolve) => {
-              aiTimeoutId = setTimeout(() => resolve(null), 25_000);
-            }),
-          ]);
-          if (dualCheck) {
-            await prisma.clinicScheduleConfig.update({
-              where: { id: createdUser.scheduleConfig.id },
-              data: {
-                crpAiCheckStatus: dualCheck.ai1.status,
-                crpAiCheckSummary: dualCheck.ai1.summary,
-                crpAiCheck1Model: dualCheck.ai1.model ?? null,
-                crpAiCheck2Status: dualCheck.ai2.status,
-                crpAiCheck2Summary: dualCheck.ai2.summary,
-                crpAiCheck2Model: dualCheck.ai2.model ?? null,
-                crpAiConsensusStatus: dualCheck.consensus,
-              },
-            });
-          } else {
-            await prisma.clinicScheduleConfig.update({
-              where: { id: createdUser.scheduleConfig.id },
-              data: {
-                crpAiConsensusStatus: "FAILED",
-              },
-            });
-          }
-        } catch (aiError) {
-          logSafeError("signUpAction.crpAiPreCheck", aiError);
-        } finally {
-          if (aiTimeoutId !== undefined) {
-            clearTimeout(aiTimeoutId);
-          }
-        }
-      }
+    if (result.success && role === "PROFESSIONAL") {
       revalidatePath("/admin");
       revalidatePath("/admin/crp");
     }
 
-    const verification = await issueEmailVerificationToken(email, name);
-
-    return {
-      success: true,
-      message: "Conta criada! Confirme seu e-mail pelo link enviado antes de entrar.",
-      data: {
-        role,
-        requiresEmailVerification: true,
-        devVerifyUrl: verification.devVerifyUrl,
-      },
-    };
+    return result;
   } catch (error) {
     if (isNextRedirectError(error)) {
       throw error;
@@ -464,12 +286,8 @@ export async function signUpAction(input: {
 
 /**
  * Starts the Google OAuth flow and returns the provider URL for the client to open.
- *
- * @returns The Google consent URL on success, or a PT-BR failure message.
  */
-export async function signInWithGoogleAction(nextPath?: string): Promise<
-  ActionResult<{ url: string }>
-> {
+export async function signInWithGoogleAction(nextPath?: string): Promise<ActionResult<{ url: string }>> {
   if (!isGoogleAuthConfigured()) {
     return {
       success: false,
@@ -520,9 +338,6 @@ export async function signOutAction(): Promise<void> {
 
 /**
  * Starts a password reset without revealing whether the account exists.
- *
- * @param input - The e-mail address submitted by the form.
- * @returns A generic success message, plus a development-only reset URL when e-mail is not configured.
  */
 export async function requestPasswordResetAction(input: {
   email: string;
@@ -537,7 +352,6 @@ export async function requestPasswordResetAction(input: {
   }
 
   const { email } = parsed.data;
-
   const reqHeaders = await headers();
   const ip = getClientIpFromHeaders(reqHeaders);
   const [ipRate, emailRate] = await Promise.all([
@@ -558,51 +372,7 @@ export async function requestPasswordResetAction(input: {
   }
 
   try {
-    const user = await prisma.user.findUnique({ where: { email } });
-
-    if (!user) {
-      return {
-        success: true,
-        message:
-          "Se existir uma conta com este e-mail, enviaremos um link de redefinição válido por 1 hora.",
-      };
-    }
-
-    const rawToken = generateSecureToken();
-    const tokenHash = hashToken(rawToken);
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
-
-    await prisma.passwordResetToken.create({
-      data: {
-        email,
-        tokenHash,
-        expiresAt,
-      },
-    });
-
-    const baseUrl = getAppBaseUrl();
-    const resetUrl = `${baseUrl}/recuperar-senha?token=${rawToken}`;
-
-    const emailResult = await sendPasswordResetEmail({
-      to: email,
-      recipientName: user.name,
-      resetUrl,
-    });
-
-    if (process.env.NODE_ENV === "production" && !emailResult.sent) {
-      // The provider message can embed the recipient address, so only the fixed context is logged.
-      console.error("[auth] Password reset email delivery failed");
-    }
-
-    return {
-      success: true,
-      message:
-        "Se existir uma conta com este e-mail, enviaremos um link de redefinição válido por 1 hora.",
-      data:
-        process.env.NODE_ENV !== "production" && !emailResult.sent
-          ? { devResetUrl: `/recuperar-senha?token=${rawToken}` }
-          : undefined,
-    };
+    return await createPasswordResetRequest(email);
   } catch (error) {
     logSafeError("requestPasswordResetAction", error);
     return {
@@ -617,9 +387,6 @@ export async function requestPasswordResetAction(input: {
 
 /**
  * Consumes a single-use reset token, stores the new password hash, and revokes other sessions.
- *
- * @param input - The reset token and the new password pair.
- * @returns A PT-BR success or failure message.
  */
 export async function resetPasswordAction(input: {
   token: string;
@@ -655,62 +422,8 @@ export async function resetPasswordAction(input: {
     };
   }
 
-  const tokenHash = hashToken(parsed.data.token);
-
   try {
-    const resetRecord = await prisma.passwordResetToken.findUnique({
-      where: { tokenHash },
-    });
-
-    const now = new Date();
-    if (
-      !resetRecord ||
-      resetRecord.usedAt !== null ||
-      resetRecord.expiresAt < now
-    ) {
-      return {
-        success: false,
-        message: "Este link de recuperação é inválido ou já expirou.",
-      };
-    }
-
-    const passwordHash = await hashPassword(parsed.data.password);
-
-    const consumed = await prisma.$transaction(async (tx) => {
-      const claimed = await tx.passwordResetToken.updateMany({
-        where: { id: resetRecord.id, usedAt: null, expiresAt: { gt: now } },
-        data: { usedAt: now },
-      });
-      if (claimed.count !== 1) return false;
-
-      // Invalidate any other outstanding reset links for the same account.
-      await tx.passwordResetToken.updateMany({
-        where: { email: resetRecord.email, usedAt: null, id: { not: resetRecord.id } },
-        data: { usedAt: now },
-      });
-
-      await tx.user.update({
-        where: { email: resetRecord.email },
-        data: {
-          passwordHash,
-          // Invalidates every session issued before the password change.
-          sessionVersion: { increment: 1 },
-        },
-      });
-      return true;
-    });
-
-    if (!consumed) {
-      return {
-        success: false,
-        message: "Este link de recuperação é inválido ou já expirou.",
-      };
-    }
-
-    return {
-      success: true,
-      message: "Senha redefinida com sucesso! Você já pode entrar.",
-    };
+    return await confirmPasswordReset(parsed.data.token, parsed.data.password);
   } catch (error) {
     logSafeError("resetPasswordAction", error);
     return {
@@ -751,24 +464,8 @@ export async function resendEmailVerificationAction(input: {
     };
   }
 
-  const genericMessage =
-    "Se esta conta existir e ainda não estiver confirmada, enviamos um novo link de confirmação para o seu e-mail.";
-
   try {
-    const user = await prisma.user.findUnique({
-      where: { email },
-      select: { name: true, emailVerified: true },
-    });
-    if (!user || user.emailVerified) {
-      return { success: true, message: genericMessage };
-    }
-
-    const verification = await issueEmailVerificationToken(email, user.name);
-    return {
-      success: true,
-      message: genericMessage,
-      data: verification.devVerifyUrl ? { devVerifyUrl: verification.devVerifyUrl } : undefined,
-    };
+    return await resendEmailVerificationForEmail(email);
   } catch (error) {
     logSafeError("resendEmailVerificationAction", error);
     return {
@@ -802,46 +499,8 @@ export async function verifyEmailTokenAction(token: string): Promise<ActionResul
     };
   }
 
-  const tokenHash = hashToken(token);
-
   try {
-    const record = await prisma.emailVerificationToken.findUnique({
-      where: { tokenHash },
-    });
-
-    const now = new Date();
-    if (!record || record.usedAt !== null || record.expiresAt < now) {
-      return {
-        success: false,
-        message: "Este link de confirmação é inválido ou já expirou. Solicite um novo link na tela de login.",
-      };
-    }
-
-    const consumed = await prisma.$transaction(async (tx) => {
-      const claimed = await tx.emailVerificationToken.updateMany({
-        where: { id: record.id, usedAt: null, expiresAt: { gt: now } },
-        data: { usedAt: now },
-      });
-      if (claimed.count !== 1) return false;
-
-      await tx.user.update({
-        where: { email: record.email },
-        data: { emailVerified: now },
-      });
-      return true;
-    });
-
-    if (!consumed) {
-      return {
-        success: false,
-        message: "Este link de confirmação é inválido ou já expirou. Solicite um novo link na tela de login.",
-      };
-    }
-
-    return {
-      success: true,
-      message: "Seu e-mail foi confirmado com sucesso! Agora você já pode entrar na sua conta.",
-    };
+    return await verifyEmailByToken(token);
   } catch (error) {
     logSafeError("verifyEmailTokenAction", error);
     return {
