@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 24/12/2026 14:49 | `feat`     | `email`                 | Envio de e-mail transacional pelo Gmail, com Resend como alternativa                                                                                                                                                   | Concluído |
 | 24/12/2026 01:36 | `style`    | `admin`                 | Ampliação da tabela de usuários em `/admin`, remoção do scroll horizontal, scroll vertical com cabeçalho fixo e itens mantidos em linha                                                                                | Concluído |
 | 24/12/2026 01:15 | `fix`      | `build`                 | Inclusão de `npx prisma generate` antes de `next build` no script `build` do `package.json` para gerar o cliente Prisma no deploy                                                                                      | Concluído |
 | 23/12/2026 22:36 | `chore`    | `db`                    | Baseline do Prisma Migrate no `Psiquia-Dev` com a migration `init`                                                                                                                                                     | Concluído |
@@ -88,6 +89,16 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-24 14:49 UTC-3] Envio de e-mail transacional pelo Gmail (`feat` · `email`)
+
+- **O quê:** Sem domínio verificado, o Resend só entrega para o dono da conta. Com o Gmail configurado, o envio passa a ser feito por ele.
+- **Quando:** 24/12/2026 às 04:05 (UTC-3).
+- **Como:**
+  - `src/shared/notifications/gmail-transport.ts` _(criado)_ e `email.ts` _(alterado)_.
+  - `package.json` e `package-lock.json` _(alterados)_ — `nodemailer`, tipos e `overrides`.
+  - `tests/gmail-transport.test.ts` _(criado)_.
+- **Resultado:** `Concluído` — typecheck OK, 443 testes passando, 1 pulado.
 
 ### [2026-12-24 01:36 UTC-3] Ajuste de layout e scroll vertical na tabela de usuários do Admin (`style` · `admin`)
 
