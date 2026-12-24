@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 24/12/2026 20:38 | `fix`      | `theme`                 | Melhora o contraste dos placeholders de `input` e `textarea` no tema escuro (`html.dark`) usando `color-mix(in srgb, var(--muted-text) 75%, transparent)` fora de `@layer` em `src/app/globals.css`                    | Concluído |
 | 24/12/2026 14:49 | `feat`     | `email`                 | Envio de e-mail transacional pelo Gmail, com Resend como alternativa                                                                                                                                                   | Concluído |
 | 24/12/2026 01:36 | `style`    | `admin`                 | Ampliação da tabela de usuários em `/admin`, remoção do scroll horizontal, scroll vertical com cabeçalho fixo e itens mantidos em linha                                                                                | Concluído |
 | 24/12/2026 01:15 | `fix`      | `build`                 | Inclusão de `npx prisma generate` antes de `next build` no script `build` do `package.json` para gerar o cliente Prisma no deploy                                                                                      | Concluído |
@@ -89,6 +90,14 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-24 20:38 UTC-3] Contraste dos placeholders no tema escuro (`fix` · `theme`)
+
+- **O quê:** Corrigido o baixo contraste de placeholders em `<input>` e `<textarea>` no tema escuro (`html.dark`), mantendo o tema claro intacto.
+- **Quando:** 24/12/2026 às 20:38 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/app/globals.css` _(alterado)_ — adicionada regra não-camada (`html.dark input::placeholder, html.dark textarea::placeholder`) com `color: color-mix(in srgb, var(--muted-text) 75%, transparent)` ao final do arquivo para cobrir utilitários `placeholder:*` no login, cadastro e demais formulários.
+- **Resultado:** `npm run typecheck` OK (`EXIT=0`) e `npm test` OK (`443` passaram, `1` skipped, `0` falhas).
 
 ### [2026-12-24 14:49 UTC-3] Envio de e-mail transacional pelo Gmail (`feat` · `email`)
 
