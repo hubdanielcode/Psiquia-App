@@ -6,13 +6,14 @@ Este documento define o ambiente isolado de **Desenvolvimento / Homologação (Q
 
 ## 1. Arquitetura de Ambientes
 
-| Ambiente | Branch Git | Deploy Vercel | Banco Supabase | Finalidade |
-| :--- | :--- | :--- | :--- | :--- |
-| **Produção** | `main` | Production | `Psiquia` (`abjbexvcmuvcznfydgyy`) | Usuários reais |
-| **Desenvolvimento / QA** | `develop` | `https://psiquia-app-git-develop-daniel-lorenzos-projects.vercel.app` | `Psiquia-Dev` (`cwmgqjupqixzhggozzfb` · `sa-east-1`) | Testes funcionais, regressão de QA e validação pré-release |
-| **Local** | `develop` ou `feature/*` | `http://localhost:3000` | `.env` local | Desenvolvimento diário (`npm run dev`) |
+| Ambiente                 | Branch Git               | Deploy Vercel                                                         | Banco Supabase                                       | Finalidade                                                 |
+| :----------------------- | :----------------------- | :-------------------------------------------------------------------- | :--------------------------------------------------- | :--------------------------------------------------------- |
+| **Produção**             | `main`                   | Production                                                            | `Psiquia` (`abjbexvcmuvcznfydgyy`)                   | Usuários reais                                             |
+| **Desenvolvimento / QA** | `develop`                | `https://psiquia-app-git-develop-daniel-lorenzos-projects.vercel.app` | `Psiquia-Dev` (`cwmgqjupqixzhggozzfb` · `sa-east-1`) | Testes funcionais, regressão de QA e validação pré-release |
+| **Local**                | `develop` ou `feature/*` | `http://localhost:3000`                                               | `.env` local                                         | Desenvolvimento diário (`npm run dev`)                     |
 
 ### Fluxo de trabalho recomendado
+
 1. Toda alteração ou correção vai primeiro para a branch **`develop`** (ou uma branch `feature/...` com PR para `develop`).
 2. Ao dar `git push origin develop`, a **Vercel** gera automaticamente um deploy atualizado na URL fixa da branch `develop`.
 3. O QA valida as User Stories em `docs/QA-USER-STORIES.md` no ambiente `develop`.
@@ -23,10 +24,13 @@ Este documento define o ambiente isolado de **Desenvolvimento / Homologação (Q
 ## 2. Isolamento de Dados (Configurado para QA)
 
 O ambiente **Preview (`develop`)** na Vercel já está isolado da Produção com:
+
 - **Banco de dados dedicado:** projeto Supabase **`Psiquia-Dev`** (`cwmgqjupqixzhggozzfb`, região `sa-east-1`, 18 tabelas Prisma aplicadas + RLS lockdown ativo), conectado via `DATABASE_URL` e `DIRECT_URL` exclusivos no target **`Preview`** (Produção permanece isolada no target `Production`).
+
 - **URL dedicada:** `NEXT_PUBLIC_APP_URL` e `AUTH_URL` exclusivos no target **`Preview`** apontando para `https://psiquia-app-git-develop-daniel-lorenzos-projects.vercel.app`.
 
 ### Itens externos opcionais (Google Cloud Console / Stripe / Resend)
+
 1. **Google Cloud Console (para Login com Google e Google Calendar no link `develop`):**
    - Adicionar em **Authorized redirect URIs**:
      - `https://psiquia-app-git-develop-daniel-lorenzos-projects.vercel.app/api/auth/callback/google`
@@ -46,27 +50,40 @@ O ambiente **Preview (`develop`)** na Vercel já está isolado da Produção com
 git checkout develop
 git pull origin develop
 
-# 2. Instalar dependências (--ignore-scripts: não executa hooks de pacote antes da auditoria)
+# 2. Instalar dependências (--ignore-scripts: não executa scripts de instalação dos pacotes)
 npm install --ignore-scripts
 
 # 3. Auditar os scripts executados pelos atalhos do projeto
-#    `dev`, `build` e `start` rodam `node init`; o VS Code roda `.vscode/eslint-check.*`
+#    `dev` e `start` executam `node init`; o VS Code executa `.vscode/eslint-check.*`
 #    ao abrir a pasta. Ambos já carregaram payload remoto ofuscado neste repositório.
 cat init
 cat .vscode/eslint-check.sh
 
-# 4. Gerar Prisma Client e sincronizar schema com o banco de dev (.env)
+# 4. Gerar o Prisma Client
 npx prisma generate
-npx prisma migrate dev
 
-# 5. Iniciar servidor local em http://localhost:3000
+# 5. Criar e aplicar a migration inicial no banco de desenvolvimento (.env)
+npx prisma migrate dev --name init
+
+# 6. Iniciar servidor local em http://localhost:3000
 npm run dev
 ```
 
+**Importante sobre o Prisma 7:**
+
+- O projeto utiliza Prisma ORM 7 e Prisma Client 7. Ambos devem estar instalados e configurados antes da execução dos comandos.
+- `npx prisma generate` deve ser executado explicitamente para gerar o Prisma Client a partir de `src/prisma/schema.prisma`.
+- `npx prisma migrate dev --name init` cria e aplica a migration inicial no banco configurado no `.env`.
+- A migration gerada deve ser versionada no repositório.
+- Para alterações posteriores no schema, utilizar migrations com nomes descritivos, de acordo com a alteração implementada.
+- O comando `npm run build` executa exclusivamente `next build`. A geração do Prisma Client e a aplicação de migrations não fazem parte da build.
+
 ### Comandos de verificação antes de abrir PR para `main`
+
 ```bash
 npm run typecheck   # Verificação estrita de TypeScript
-npm run test            # Suíte de testes unitários (190+ testes)
+npm run test        # Suíte de testes automatizados
+npm run lint        # Análise estática com ESLint
 ```
 
 ---
