@@ -87,6 +87,7 @@ test("verifyMetaWebhookSignature and verifyCronSecret enforce HMAC-SHA256 and co
   assert.equal(verifyCronSecret("Bearer super-secret-cron", "super-secret-cron"), true);
   assert.equal(verifyCronSecret("bearer super-secret-cron", "super-secret-cron"), true);
   assert.equal(verifyCronSecret("Bearer wrong-secret", "super-secret-cron"), false);
+  assert.equal(verifyCronSecret("Bearer super-secret-crom", "super-secret-cron"), false);
   assert.equal(verifyCronSecret("Basic abc", "super-secret-cron"), false);
   assert.equal(verifyCronSecret(null, "super-secret-cron"), false);
 });
