@@ -6,6 +6,8 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 24/12/2026 01:36 | `style`    | `admin`                 | Ampliação da tabela de usuários em `/admin`, remoção do scroll horizontal, scroll vertical com cabeçalho fixo e itens mantidos em linha                                                                                | Concluído |
+| 24/12/2026 01:15 | `fix`      | `build`                 | Inclusão de `npx prisma generate` antes de `next build` no script `build` do `package.json` para gerar o cliente Prisma no deploy                                                                                      | Concluído |
 | 23/12/2026 22:36 | `chore`    | `db`                    | Baseline do Prisma Migrate no `Psiquia-Dev` com a migration `init`                                                                                                                                                     | Concluído |
 | 23/12/2026 22:00 | `fix`      | `git`                   | Correção e sincronização do histórico remoto de develop                                                                                                                                                                | Concluído |
 | 23/12/2026 20:19 | `refactor` | `architecture`          | Reorganização de estrutura e de `src/lib`, testes em `tests/`, Prisma em `src/prisma/` e documentação em português                                                                                                     | Concluído |
@@ -86,6 +88,22 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-24 01:36 UTC-3] Ajuste de layout e scroll vertical na tabela de usuários do Admin (`style` · `admin`)
+
+- **O quê:** Reformulado o layout da tabela de usuários no `/admin` para ampliar a legibilidade da interface, eliminar a barra de rolagem horizontal, adicionar rolagem vertical com cabeçalho fixo e manter badges e botões de ação alinhados em linha sem quebrar em coluna.
+- **Quando:** 24/12/2026 às 01:36 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/components/admin/admin-users-tab.tsx` _(alterado)_ — ampliados títulos, filtros e espaçamentos do card, aplicado container `max-h-[460px] overflow-x-hidden overflow-y-auto` com `TableHeader` fixo (`sticky top-0`), encurtados os rótulos dos botões de ação (`Plano`, `Publicar`/`Ocultar`) mantendo `title` completo no hover, e preservado o alinhamento horizontal (`whitespace-nowrap` / `flex-nowrap`) nas células.
+- **Resultado:** `Concluído` — deploy de Preview na branch `develop` validado visualmente.
+
+### [2026-12-24 01:15 UTC-3] Geração automática do Prisma Client no script de build (`fix` · `build`)
+
+- **O quê:** Atualizado o script `build` no `package.json` para executar `npx prisma generate` antes de `next build`, corrigindo o erro `Module not found: Can't resolve '@/prisma/generated/prisma/client'` durante o build sem depender de override externo na Vercel.
+- **Quando:** 24/12/2026 às 01:15 (UTC-3) · branch `develop`.
+- **Como:**
+  - `package.json` _(alterado)_ — script `"build"` atualizado de `"next build"` para `"npx prisma generate && next build"`.
+- **Resultado:** `Concluído` — build da branch `develop` concluído com sucesso (`Ready`).
 
 ### [2026-12-23 22:36 UTC-3] Baseline do Prisma Migrate no banco de desenvolvimento (`chore` · `db`)
 

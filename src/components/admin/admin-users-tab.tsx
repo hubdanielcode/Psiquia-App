@@ -242,22 +242,18 @@ export function AdminUsersTab({ users, setUsers, currentAdminId, usdToBrlRate }:
             </div>
           ) : (
             <div className="max-h-115 w-full overflow-x-hidden overflow-y-auto rounded-xl border border-[#DFE6F2]">
-              <Table className="w-full table-fixed">
+              <Table className="w-full">
                 <TableHeader className="sticky top-0 z-10 bg-[#F8FAFD] shadow-xs">
-                  <TableRow>
-                    <TableHead className="w-[23%] px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#51607A]">Usuário</TableHead>
-                    <TableHead className="w-[10%] px-3 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#51607A]">Role</TableHead>
-                    <TableHead className="w-[16%] px-3 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#51607A]">Plano</TableHead>
-                    <TableHead className="w-[15%] px-3 py-3.5 text-center text-xs font-semibold uppercase tracking-wide text-[#51607A]">
+                  <TableRow className="whitespace-nowrap">
+                    <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wide text-[#51607A]">Usuário</TableHead>
+                    <TableHead className="px-2.5 py-3 text-xs font-semibold uppercase tracking-wide text-[#51607A]">Role</TableHead>
+                    <TableHead className="px-2.5 py-3 text-xs font-semibold uppercase tracking-wide text-[#51607A]">Plano</TableHead>
+                    <TableHead className="px-2.5 py-3 text-center text-xs font-semibold uppercase tracking-wide text-[#51607A]">
                       CRP / Vitrine
                     </TableHead>
-                    <TableHead className="w-[14%] px-3 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-[#51607A]">
-                      Agenda / IA
-                    </TableHead>
-                    <TableHead className="w-[8%] px-3 py-3.5 text-xs font-semibold uppercase tracking-wide text-[#51607A]">Cadastro</TableHead>
-                    <TableHead className="w-[14%] px-4 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-[#51607A]">
-                      Ações
-                    </TableHead>
+                    <TableHead className="px-2.5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-[#51607A]">Agenda / IA</TableHead>
+                    <TableHead className="px-2.5 py-3 text-xs font-semibold uppercase tracking-wide text-[#51607A]">Cadastro</TableHead>
+                    <TableHead className="px-3 py-3 text-right text-xs font-semibold uppercase tracking-wide text-[#51607A]">Ações</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -267,23 +263,23 @@ export function AdminUsersTab({ users, setUsers, currentAdminId, usdToBrlRate }:
                     return (
                       <TableRow
                         key={u.id}
-                        className="hover:bg-[#F5F8FD]/50"
+                        className="whitespace-nowrap hover:bg-[#F5F8FD]/50"
                       >
-                        <TableCell className="px-4 py-4 align-middle">
+                        <TableCell className="px-3 py-3 align-middle">
                           <div
-                            className="truncate text-sm font-semibold text-[#0F1D3A]"
+                            className="max-w-45 truncate text-sm font-semibold text-[#0F1D3A]"
                             title={u.name}
                           >
                             {u.name}
                           </div>
                           <div
-                            className="truncate text-xs text-[#51607A]"
+                            className="max-w-45 truncate text-xs text-[#51607A]"
                             title={u.email}
                           >
                             {u.email}
                           </div>
                         </TableCell>
-                        <TableCell className="px-3 py-4 align-middle">
+                        <TableCell className="px-2.5 py-3 align-middle">
                           <button
                             type="button"
                             title="Clique para alterar entre Admin, Psicólogo e Paciente"
@@ -295,33 +291,33 @@ export function AdminUsersTab({ users, setUsers, currentAdminId, usdToBrlRate }:
                             className="cursor-pointer transition-opacity hover:opacity-80"
                           >
                             {u.role === "ADMIN" ? (
-                              <Badge className="gap-1 rounded-full bg-[#001B5E] px-3 py-1 text-xs font-semibold text-white hover:bg-[#001B5E]">
-                                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                              <Badge className="gap-1 whitespace-nowrap rounded-full bg-[#001B5E] px-2.5 py-0.5 text-xs font-semibold text-white hover:bg-[#001B5E]">
+                                <ShieldCheck className="h-3 w-3 shrink-0" />
                                 Admin
                               </Badge>
                             ) : u.role === "PROFESSIONAL" ? (
-                              <Badge className="rounded-full border border-[#005EFF]/20 bg-[#EBF3FF] px-3 py-1 text-xs font-semibold text-[#005EFF] hover:bg-[#EBF3FF]">
+                              <Badge className="whitespace-nowrap rounded-full border border-[#005EFF]/20 bg-[#EBF3FF] px-2.5 py-0.5 text-xs font-semibold text-[#005EFF] hover:bg-[#EBF3FF]">
                                 Psicólogo
                               </Badge>
                             ) : (
-                              <Badge className="rounded-full border border-[#0D9488]/25 bg-[#ECFDFB] px-3 py-1 text-xs font-semibold text-[#0F766E] hover:bg-[#ECFDFB]">
+                              <Badge className="whitespace-nowrap rounded-full border border-[#0D9488]/25 bg-[#ECFDFB] px-2.5 py-0.5 text-xs font-semibold text-[#0F766E] hover:bg-[#ECFDFB]">
                                 Paciente
                               </Badge>
                             )}
                           </button>
                         </TableCell>
-                        <TableCell className="px-3 py-4 align-middle">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                        <TableCell className="px-2.5 py-3 align-middle">
+                          <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
                             {u.role === "ADMIN" ? (
                               <span className="text-xs text-[#51607A]">Acesso total</span>
                             ) : u.isUltra ? (
-                              <Badge className="rounded-full bg-indigo-600 px-3 py-1 text-xs text-white hover:bg-indigo-600">
-                                <Zap className="mr-1 h-3.5 w-3.5 shrink-0" />
+                              <Badge className="whitespace-nowrap rounded-full bg-indigo-600 px-2.5 py-0.5 text-xs text-white hover:bg-indigo-600">
+                                <Zap className="mr-1 h-3 w-3 shrink-0" />
                                 Ultra {u.interval === "yearly" ? "Anual" : "Mensal"}
                               </Badge>
                             ) : u.isPro ? (
-                              <Badge className="rounded-full bg-[#EBF3FF] px-3 py-1 text-xs text-[#005EFF] hover:bg-[#EBF3FF]">
-                                <Crown className="mr-1 h-3.5 w-3.5 shrink-0" />
+                              <Badge className="whitespace-nowrap rounded-full bg-[#EBF3FF] px-2.5 py-0.5 text-xs text-[#005EFF] hover:bg-[#EBF3FF]">
+                                <Crown className="mr-1 h-3 w-3 shrink-0" />
                                 Pro {u.interval === "yearly" ? "Anual" : "Mensal"}
                               </Badge>
                             ) : u.role === "PATIENT" ? (
@@ -329,7 +325,7 @@ export function AdminUsersTab({ users, setUsers, currentAdminId, usdToBrlRate }:
                             ) : (
                               <Badge
                                 variant="secondary"
-                                className="rounded-full px-3 py-1 text-xs"
+                                className="whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs"
                               >
                                 Gratuito
                               </Badge>
@@ -338,14 +334,14 @@ export function AdminUsersTab({ users, setUsers, currentAdminId, usdToBrlRate }:
                               u.isStripeManaged ? (
                                 <Badge
                                   variant="outline"
-                                  className="rounded-full px-2.5 py-0.5 text-xs"
+                                  className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px]"
                                 >
                                   Stripe
                                 </Badge>
                               ) : (
                                 <Badge
                                   variant="outline"
-                                  className="rounded-full border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs text-indigo-700"
+                                  className="whitespace-nowrap rounded-full border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] text-indigo-700"
                                 >
                                   Cortesia
                                 </Badge>
@@ -353,49 +349,53 @@ export function AdminUsersTab({ users, setUsers, currentAdminId, usdToBrlRate }:
                             ) : null}
                           </div>
                         </TableCell>
-                        <TableCell className="px-3 py-4 text-center align-middle">
+                        <TableCell className="px-2.5 py-3 text-center align-middle">
                           {u.role === "PATIENT" ? (
                             <span className="inline-block text-xs text-[#51607A]">—</span>
                           ) : u.role === "ADMIN" ? (
                             u.directoryListed ? (
-                              <Badge className="rounded-full bg-[#ECFDFB] px-2.5 py-1 text-xs text-[#0F766E] hover:bg-[#ECFDFB]">Na Vitrine</Badge>
+                              <Badge className="whitespace-nowrap rounded-full bg-[#ECFDFB] px-2 py-0.5 text-[11px] text-[#0F766E] hover:bg-[#ECFDFB]">
+                                Vitrine
+                              </Badge>
                             ) : (
                               <span className="inline-block text-xs text-[#51607A]">—</span>
                             )
                           ) : (
-                            <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs">
+                            <div className="flex flex-nowrap items-center justify-center gap-1 whitespace-nowrap text-xs">
                               <Badge
                                 variant="outline"
-                                className="rounded-full px-2.5 py-1 text-xs"
+                                className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px]"
                               >
                                 {formatCrpVerificationStatusLabel(u.crpVerificationStatus as "UNSUBMITTED" | "SUBMITTED" | "VERIFIED" | "REJECTED")}
                               </Badge>
                               {u.directoryListed ? (
-                                <Badge className="rounded-full bg-[#ECFDFB] px-2.5 py-1 text-xs text-[#0F766E] hover:bg-[#ECFDFB]">Na Vitrine</Badge>
+                                <Badge className="whitespace-nowrap rounded-full bg-[#ECFDFB] px-2 py-0.5 text-[11px] text-[#0F766E] hover:bg-[#ECFDFB]">
+                                  Vitrine
+                                </Badge>
                               ) : null}
                             </div>
                           )}
                         </TableCell>
-                        <TableCell className="px-3 py-4 text-right align-middle text-xs tabular-nums">
+                        <TableCell className="px-2.5 py-3 text-right align-middle text-xs tabular-nums">
                           {u.role === "PATIENT" ? (
                             <span className="text-xs text-[#51607A]">—</span>
                           ) : (
-                            <div>
-                              <div className="text-sm font-medium text-[#0F1D3A]">
+                            <div className="whitespace-nowrap">
+                              <div className="font-medium text-[#0F1D3A]">
                                 {u.appointmentsCount} {u.appointmentsCount === 1 ? "sessão" : "sessões"} • {u.patientsCount}{" "}
                                 {u.patientsCount === 1 ? "paciente" : "pacientes"}
                               </div>
-                              <div className="text-xs text-[#51607A]">
+                              <div className="text-[11px] text-[#51607A]">
                                 {u.aiRequestsCount} IA ({formatBrlFromMicros(u.aiCostUsdMicros, usdToBrlRate)})
                               </div>
                             </div>
                           )}
                         </TableCell>
-                        <TableCell className="px-3 py-4 align-middle text-xs tabular-nums text-[#51607A]">
+                        <TableCell className="px-2.5 py-3 align-middle text-xs tabular-nums text-[#51607A]">
                           {formatDateDDMMYY(new Date(u.createdAtIso))}
                         </TableCell>
-                        <TableCell className="px-4 py-4 text-right align-middle">
-                          <div className="flex flex-wrap justify-end gap-1.5">
+                        <TableCell className="px-3 py-3 text-right align-middle">
+                          <div className="flex flex-nowrap justify-end gap-1.5 whitespace-nowrap">
                             {u.role !== "ADMIN" && (u.role === "PROFESSIONAL" || u.isPro) && (
                               <Button
                                 type="button"
@@ -407,7 +407,7 @@ export function AdminUsersTab({ users, setUsers, currentAdminId, usdToBrlRate }:
                                   setCourtesyTier(u.isUltra ? "ULTRA" : u.isPro ? "PRO" : "ULTRA");
                                   setProModalUser(u);
                                 }}
-                                className="h-9 gap-1.5 rounded-lg px-3 text-xs font-semibold"
+                                className="h-8 shrink-0 gap-1 rounded-lg px-2.5 text-xs font-semibold"
                               >
                                 {u.isUltra ? (
                                   <Zap className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
@@ -426,7 +426,7 @@ export function AdminUsersTab({ users, setUsers, currentAdminId, usdToBrlRate }:
                                 disabled={isBusy}
                                 onClick={() => handleToggleDirectory(u)}
                                 title={u.directoryListed ? "Remover da Vitrine pública" : "Publicar na Vitrine pública"}
-                                className={`h-9 gap-1.5 rounded-lg px-3 text-xs font-semibold ${
+                                className={`h-8 shrink-0 gap-1 rounded-lg px-2.5 text-xs font-semibold ${
                                   u.directoryListed
                                     ? "border-amber-200 text-amber-800 hover:bg-amber-50"
                                     : "border-[#99F6E4] text-[#0F766E] hover:bg-[#ECFDFB]"
@@ -454,7 +454,7 @@ export function AdminUsersTab({ users, setUsers, currentAdminId, usdToBrlRate }:
                                 disabled={isBusy}
                                 onClick={() => handleRevokeSessions(u)}
                                 title="Revogar sessões ativas do usuário"
-                                className="h-9 rounded-lg border-red-200 px-2.5 text-xs text-red-700 hover:bg-red-50"
+                                className="h-8 shrink-0 rounded-lg border-red-200 px-2 text-xs text-red-700 hover:bg-red-50"
                               >
                                 <LogOut className="h-3.5 w-3.5 shrink-0" />
                               </Button>
