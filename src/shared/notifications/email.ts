@@ -1,3 +1,5 @@
+import { createGmailFetch, getGmailCredentials } from "@/shared/notifications/gmail-transport";
+
 export interface PasswordResetEmailPayload {
   to: string;
   recipientName?: string | null;
@@ -22,6 +24,16 @@ export interface SendEmailResult {
   errorCode?: EmailErrorCode;
 }
 
+/** Gmail takes precedence over Resend when both are configured. */
+function resolveEmailApiKey(): string | undefined {
+  return getGmailCredentials() ? "gmail-smtp" : process.env.RESEND_API_KEY?.trim();
+}
+
+function resolveEmailFetch(): typeof fetch {
+  const gmail = getGmailCredentials();
+  return gmail ? createGmailFetch(gmail) : fetch;
+}
+
 function classifyEmailError(status: number | null, error?: unknown): EmailErrorCode {
   if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
     return "PROVIDER_TIMEOUT";
@@ -42,7 +54,7 @@ function classifyEmailError(status: number | null, error?: unknown): EmailErrorC
  * @returns `true` when a Resend API key is present.
  */
 export function isTransactionalEmailConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY?.trim());
+  return Boolean(resolveEmailApiKey());
 }
 
 /**
@@ -110,10 +122,10 @@ export async function sendPasswordResetEmail(
     fetchImpl?: typeof fetch;
   },
 ): Promise<SendEmailResult> {
-  const apiKey = options?.apiKey ?? process.env.RESEND_API_KEY?.trim();
+  const apiKey = options?.apiKey ?? resolveEmailApiKey();
   const from = options?.from ?? process.env.EMAIL_FROM?.trim() ?? "Psiquia <onboarding@resend.dev>";
   const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV ?? "development";
-  const fetchFn = options?.fetchImpl ?? fetch;
+  const fetchFn = options?.fetchImpl ?? resolveEmailFetch();
 
   const content = buildPasswordResetEmailContent(input);
 
@@ -259,10 +271,10 @@ export async function sendClinicalDocumentEmail(
     fetchImpl?: typeof fetch;
   },
 ): Promise<SendEmailResult> {
-  const apiKey = options?.apiKey ?? process.env.RESEND_API_KEY?.trim();
+  const apiKey = options?.apiKey ?? resolveEmailApiKey();
   const from = options?.from ?? process.env.EMAIL_FROM?.trim() ?? "Psiquia <onboarding@resend.dev>";
   const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV ?? "development";
-  const fetchFn = options?.fetchImpl ?? fetch;
+  const fetchFn = options?.fetchImpl ?? resolveEmailFetch();
 
   const content = buildClinicalDocumentEmailContent(input);
 
@@ -386,10 +398,10 @@ export async function sendEmailVerificationEmail(
     fetchImpl?: typeof fetch;
   },
 ): Promise<SendEmailResult> {
-  const apiKey = options?.apiKey ?? process.env.RESEND_API_KEY?.trim();
+  const apiKey = options?.apiKey ?? resolveEmailApiKey();
   const from = options?.from ?? process.env.EMAIL_FROM?.trim() ?? "Psiquia <onboarding@resend.dev>";
   const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV ?? "development";
-  const fetchFn = options?.fetchImpl ?? fetch;
+  const fetchFn = options?.fetchImpl ?? resolveEmailFetch();
 
   const content = buildEmailVerificationContent(input);
 
@@ -522,10 +534,10 @@ export async function sendPixExpirationEmail(
     fetchImpl?: typeof fetch;
   },
 ): Promise<SendEmailResult> {
-  const apiKey = options?.apiKey ?? process.env.RESEND_API_KEY?.trim();
+  const apiKey = options?.apiKey ?? resolveEmailApiKey();
   const from = options?.from ?? process.env.EMAIL_FROM?.trim() ?? "Psiquia <onboarding@resend.dev>";
   const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV ?? "development";
-  const fetchFn = options?.fetchImpl ?? fetch;
+  const fetchFn = options?.fetchImpl ?? resolveEmailFetch();
 
   const content = buildPixExpirationEmailContent(input);
 
