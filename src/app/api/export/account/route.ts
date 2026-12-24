@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
-import { decryptClinicalText } from "@/lib/clinical-crypto";
-import { formatBRL } from "@/lib/assistant-utils";
-import { formatDateDDMMYY, formatDateISOKeyUTC3, formatHourUTC3 } from "@/lib/date-utils";
-import { buildAccountExportCsv, buildAccountExportJson, type FullAccountExportPayload } from "@/lib/account-export";
-import { checkDistributedRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
-import { logSafeError } from "@/lib/log-safe-error";
+import { prisma } from "@/shared/database/prisma";
+import { decryptClinicalText } from "@/modules/clinical/infrastructure/clinical-crypto";
+import { formatBRL } from "@/modules/assistant/domain/assistant-utils";
+import { formatDateDDMMYY, formatDateISOKeyUTC3, formatHourUTC3 } from "@/shared/datetime/date-utils";
+import { buildAccountExportCsv, buildAccountExportJson, type FullAccountExportPayload } from "@/modules/patients/application/account-export";
+import { checkDistributedRateLimit, formatRateLimitMessage } from "@/shared/security/rate-limit";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

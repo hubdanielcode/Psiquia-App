@@ -1,15 +1,15 @@
 import type Stripe from "stripe";
-import { prisma } from "@/lib/prisma";
-import { getStripe, pruneOldProcessedStripeEvents, syncSubscriptionFromStripe } from "@/lib/stripe";
-import { fulfillPixPlanCheckoutSession, revokePixPlanPaymentByPaymentIntent } from "@/lib/pix-billing.server";
-import { fulfillCardUpgradeCheckoutSession } from "@/lib/card-upgrade.server";
-import { handleCardSubscriptionDisputeCreated } from "@/lib/plan-refunds.server";
-import { syncConnectAccountToDb } from "@/lib/stripe-connect.server";
-import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
-import { findOverlappingAppointment } from "@/lib/clinic-utils";
-import { releaseExpiredPaymentHoldsInTx } from "@/lib/payment-holds";
-import { pushAppointmentToGoogleCalendar } from "@/lib/google-calendar-sync";
-import { logSafeError } from "@/lib/log-safe-error";
+import { prisma } from "@/shared/database/prisma";
+import { getStripe, pruneOldProcessedStripeEvents, syncSubscriptionFromStripe } from "@/modules/billing/infrastructure/stripe";
+import { fulfillPixPlanCheckoutSession, revokePixPlanPaymentByPaymentIntent } from "@/modules/billing/application/pix-billing.application";
+import { fulfillCardUpgradeCheckoutSession } from "@/modules/billing/application/card-upgrade.application";
+import { handleCardSubscriptionDisputeCreated } from "@/modules/billing/application/plan-refunds.application";
+import { syncConnectAccountToDb } from "@/modules/billing/infrastructure/stripe-connect.server";
+import { isActiveAppointmentSlotOccupant } from "@/modules/billing/domain/stripe-connect-utils";
+import { findOverlappingAppointment } from "@/modules/clinical/domain/clinic-utils";
+import { releaseExpiredPaymentHoldsInTx } from "@/modules/booking/application/release-expired-payment-holds.application";
+import { pushAppointmentToGoogleCalendar } from "@/modules/integrations/application/google-calendar-sync.application";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 
 const CONFLICT_WINDOW_MS = 24 * 60 * 60 * 1000;
 

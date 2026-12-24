@@ -3,7 +3,7 @@
 import * as React from "react";
 import { CalendarDays, CheckCircle2, Clock, CreditCard } from "lucide-react";
 import { StaggerGroup, StaggerItem } from "@/components/motion/motion-primitives";
-import { describeRelativeTimeUTC3 } from "@/lib/date-utils";
+import { describeRelativeTimeUTC3 } from "@/shared/datetime/date-utils";
 import type { AppointmentDTO } from "@/actions/appointments";
 
 interface DashboardMetricsRowProps {

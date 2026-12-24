@@ -5,9 +5,9 @@ import { BellRing, CalendarClock, Check, CheckCircle2, Copy, CreditCard, Message
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { describeRelativeTimeUTC3, formatDateDDMMYY, formatDateISOKeyUTC3, formatHourUTC3 } from "@/lib/date-utils";
-import { buildWhatsAppMessage, buildWhatsAppUrl, formatBRL, type WhatsAppMessageOptions } from "@/lib/assistant-utils";
-import { generatePixBrCode, type PixSettingsDTO } from "@/lib/pix-brcode";
+import { describeRelativeTimeUTC3, formatDateDDMMYY, formatDateISOKeyUTC3, formatHourUTC3 } from "@/shared/datetime/date-utils";
+import { buildWhatsAppMessage, buildWhatsAppUrl, formatBRL, type WhatsAppMessageOptions } from "@/modules/assistant/domain/assistant-utils";
+import { generatePixBrCode, type PixSettingsDTO } from "@/modules/billing/domain/pix-brcode";
 import type { AppointmentDTO } from "@/actions/appointments";
 
 interface AssistantRemindersTabProps {

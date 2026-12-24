@@ -18,11 +18,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { formatHourLabel } from "@/lib/date-utils";
-import { buildWhatsAppUrl, formatBRL } from "@/lib/assistant-utils";
-import type { ProactiveCopilotInsights } from "@/lib/copilot-insights";
+import { formatHourLabel } from "@/shared/datetime/date-utils";
+import { buildWhatsAppUrl, formatBRL } from "@/modules/assistant/domain/assistant-utils";
+import type { ProactiveCopilotInsights } from "@/modules/assistant/application/copilot-insights";
 import type { CopilotProposedAction, CopilotWhatsAppDraft } from "@/actions/assistant";
-import { formatRecordingDuration, MAX_VOICE_DURATION_SECONDS } from "@/lib/voice-utils";
+import { formatRecordingDuration, MAX_VOICE_DURATION_SECONDS } from "@/modules/assistant/presentation/voice-utils";
 
 export interface AssistantChatMessageItem {
   id: string;

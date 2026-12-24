@@ -1,40 +1,40 @@
 import "server-only";
 import { prisma } from "@/shared/database";
-import { isAdminEmail } from "@/lib/admin-auth";
-import { canAccessProfessionalWorkspace, isAdminAccount } from "@/lib/professional-access";
+import { isAdminEmail } from "@/modules/admin/domain/admin-auth";
+import { canAccessProfessionalWorkspace, isAdminAccount } from "@/modules/authentication/domain/professional-access";
 import {
   ULTRA_MARKETPLACE_COMMISSION_PERCENT,
   getMarketplaceCommissionPercent,
   isProSubscription,
-} from "@/lib/billing";
+} from "@/modules/billing/domain/billing";
 import {
   checkScheduleAvailabilityForDate,
   generateScheduleSlots,
   type BlockedSlotDTO,
   type ScheduleConfigDTO,
-} from "@/lib/clinic-utils";
+} from "@/modules/clinical/domain/clinic-utils";
 import {
   computePublicAvailableSlots,
   doesSlotOverlapBooked,
   type PublicAvailableDay,
-} from "@/lib/booking-utils";
+} from "@/modules/booking/domain/booking-utils";
 import {
   addDaysUTC3,
   formatDateISOKeyUTC3,
   formatHourLabel,
   getUTC3Parts,
-} from "@/lib/date-utils";
-import { normalizeBrazilWhatsAppPhone } from "@/lib/assistant-utils";
+} from "@/shared/datetime/date-utils";
+import { normalizeBrazilWhatsAppPhone } from "@/modules/assistant/domain/assistant-utils";
 import { logSafeError } from "@/shared/errors";
-import { pushAppointmentToGoogleCalendar } from "@/lib/google-calendar-sync";
-import { calculateLeadCommissionCents } from "@/lib/directory-utils";
+import { pushAppointmentToGoogleCalendar } from "@/modules/integrations/application/google-calendar-sync.application";
+import { calculateLeadCommissionCents } from "@/modules/directory/domain/directory-utils";
 import {
   doesPatientRecordMatchBooking,
   hasActivePendingMarketplaceHoldForPatient,
   hasValidPriorHistoryForCommission,
   isPsychologistListedForCommission,
   normalizeCpfDigits,
-} from "@/lib/vitrine-commission";
+} from "@/modules/directory/domain/vitrine-commission";
 import {
   BOOKING_HOLD_MINUTES,
   calculateMarketplaceSplitCents,
@@ -42,9 +42,9 @@ import {
   isStripeConnectReady,
   MIN_MARKETPLACE_SESSION_CENTS,
   shouldRequireMarketplaceCheckout,
-} from "@/lib/stripe-connect-utils";
-import { releaseExpiredPaymentHoldsInTx } from "@/lib/payment-holds";
-import { createMarketplaceBookingCheckoutSession } from "@/lib/stripe-connect.server";
+} from "@/modules/billing/domain/stripe-connect-utils";
+import { releaseExpiredPaymentHoldsInTx } from "@/modules/booking/application/release-expired-payment-holds.application";
+import { createMarketplaceBookingCheckoutSession } from "@/modules/billing/infrastructure/stripe-connect.server";
 import {
   mapBlockedSlotRow,
   mapScheduleConfigRow,

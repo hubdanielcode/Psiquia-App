@@ -14,7 +14,7 @@ import {
   type CheckoutPaymentMethod,
   type PaidPlanTier,
   type PlanTier,
-} from "@/lib/billing";
+} from "@/modules/billing/domain/billing";
 
 interface PricingSectionProps {
   mode: "landing" | "billing";

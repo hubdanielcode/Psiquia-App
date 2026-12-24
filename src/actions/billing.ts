@@ -11,8 +11,8 @@ import {
   type BillingSummaryDTO,
   type CheckoutPaymentMethod,
   type PaidPlanTier,
-} from "@/lib/billing";
-import type { RefundScope } from "@/lib/plan-refunds.server";
+} from "@/modules/billing/domain/billing";
+import type { RefundScope } from "@/modules/billing/application/plan-refunds.application";
 import { getBillingSummaryForUserId } from "@/modules/billing/application/billing-summary.application";
 import {
   createBillingPortalSessionForUser,

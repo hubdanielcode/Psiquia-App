@@ -15,7 +15,7 @@ import {
   formatCrpVerificationStatusLabel,
   isValidCrpCode,
   type CrpVerificationStatus,
-} from "@/lib/crp-validation";
+} from "@/modules/directory/domain/crp-validation";
 
 interface CrpVerificationCardProps {
   crpCode: string;

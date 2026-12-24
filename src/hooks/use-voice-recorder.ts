@@ -9,7 +9,7 @@ import {
   normalizeAudioMimeType,
   pickPreferredRecorderMimeType,
   type SupportedVoiceMimeType,
-} from "@/lib/voice-utils";
+} from "@/modules/assistant/presentation/voice-utils";
 
 export type VoiceRecorderStatus = "idle" | "requesting" | "recording" | "stopping";
 

@@ -26,11 +26,11 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ClinicalNoteDTO } from "@/actions/clinical-notes";
 import type { ClinicalDocumentDTO } from "@/actions/clinical-documents";
-import { CLINICAL_DOCUMENT_STATUS_LABELS, CLINICAL_DOCUMENT_TYPE_META } from "@/lib/clinical-documents";
+import { CLINICAL_DOCUMENT_STATUS_LABELS, CLINICAL_DOCUMENT_TYPE_META } from "@/modules/clinical/domain/clinical-documents";
 import type { PatientHistoryDTO } from "@/actions/patients";
-import { formatBRL } from "@/lib/assistant-utils";
-import { masks } from "@/lib/masks";
-import { formatDateDDMMYY, formatHourUTC3 } from "@/lib/date-utils";
+import { formatBRL } from "@/modules/assistant/domain/assistant-utils";
+import { masks } from "@/shared/validation/masks";
+import { formatDateDDMMYY, formatHourUTC3 } from "@/shared/datetime/date-utils";
 
 interface PatientHistorySheetProps {
   open: boolean;

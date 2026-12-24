@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { Calendar, ChevronDown, ChevronUp } from "lucide-react";
-import { buildUTC3Date, formatDateISOKeyUTC3, getUTC3Parts, isoDateToDDMMYY, PT_BR_MONTHS } from "@/lib/date-utils";
-import { cn } from "@/lib/utils";
+import { buildUTC3Date, formatDateISOKeyUTC3, getUTC3Parts, isoDateToDDMMYY, PT_BR_MONTHS } from "@/shared/datetime/date-utils";
+import { cn } from "@/lib/utils/cn";
 
 const WEEKDAY_HEADERS = [
   { key: 0, label: "D", title: "Domingo" },

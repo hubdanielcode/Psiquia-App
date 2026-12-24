@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
-import { requireProfessionalWorkspaceAccess } from "@/lib/professional-access.server";
+import { prisma } from "@/shared/database/prisma";
+import { requireProfessionalWorkspaceAccess } from "@/modules/authentication/application/professional-access.application";
 import { getDashboardAppointmentsForCurrentUser } from "@/actions/appointments";
 import { getBillingSummaryForCurrentUser } from "@/actions/billing";
 import { getPatientsForCurrentUser } from "@/actions/patients";
 import { getScheduleSettingsForCurrentUser } from "@/actions/schedule";
-import { isServerGeminiConfigured } from "@/lib/gemini-env";
+import { isServerGeminiConfigured } from "@/shared/config/ai/gemini";
 import { DashboardWorkspace } from "@/components/dashboard/dashboard-workspace";
 
 export const dynamic = "force-dynamic";

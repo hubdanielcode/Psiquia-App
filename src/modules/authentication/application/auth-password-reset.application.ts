@@ -1,7 +1,7 @@
-import { prisma } from "@/lib/prisma";
-import { hashPassword } from "@/lib/password";
-import { generateSecureToken, hashToken } from "@/lib/credential-tokens";
-import { sendPasswordResetEmail } from "@/lib/email";
+import { prisma } from "@/shared/database/prisma";
+import { hashPassword } from "@/modules/authentication/infrastructure/password";
+import { generateSecureToken, hashToken } from "@/modules/authentication/infrastructure/credential-tokens";
+import { sendPasswordResetEmail } from "@/shared/notifications/email";
 import { getAppBaseUrl } from "@/shared/config/app-url";
 import type { ActionResult } from "@/shared/contracts/action-result";
 

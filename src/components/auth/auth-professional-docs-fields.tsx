@@ -5,7 +5,7 @@ import { BadgeCheck, FileCheck2, FileUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { isValidCrpCode } from "@/lib/crp-validation";
+import { isValidCrpCode } from "@/modules/directory/domain/crp-validation";
 
 interface AuthProfessionalDocsFieldsProps {
   crpCode: string;

@@ -3,22 +3,22 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, Calendar, Clock, MapPin, Search, ShieldCheck, Sparkles, Star, UserPlus, Video, X } from "lucide-react";
-import { formatRatingPTBR } from "@/lib/reviews";
-import { getUserInitials } from "@/lib/profile-utils";
+import { formatRatingPTBR } from "@/modules/reviews/domain/reviews";
+import { getUserInitials } from "@/modules/directory/domain/profile-utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CityCombobox } from "@/components/ui/city-combobox";
-import { isValidBrazilCity } from "@/lib/brazil-cities";
-import { formatBRL } from "@/lib/assistant-utils";
+import { isValidBrazilCity } from "@/shared/locale/brazil/cities";
+import { formatBRL } from "@/modules/assistant/domain/assistant-utils";
 import {
   BRAZIL_UF_LIST,
   DIRECTORY_SPECIALTIES,
   filterDirectoryProfessionals,
   formatLocationLabel,
   type DirectoryProfessionalCardDTO,
-} from "@/lib/directory-utils";
+} from "@/modules/directory/domain/directory-utils";
 
 interface DirectoryWorkspaceProps {
   professionals: DirectoryProfessionalCardDTO[];

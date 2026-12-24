@@ -16,8 +16,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import type { PatientDTO } from "@/actions/patients";
-import { buildWhatsAppUrl, extractFirstName, formatBRL } from "@/lib/assistant-utils";
-import { formatCPF } from "@/lib/clinic-utils";
+import { buildWhatsAppUrl, extractFirstName, formatBRL } from "@/modules/assistant/domain/assistant-utils";
+import { formatCPF } from "@/modules/clinical/domain/clinic-utils";
 
 interface PatientCardProps {
   patient: PatientDTO;

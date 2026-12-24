@@ -7,27 +7,24 @@ import {
   type AppointmentDTO,
 } from "@/shared/contracts/appointments.dto";
 import { resolveOrCreatePatientIdInTx } from "@/modules/patients/application/patient-linking.application";
-import { isProSubscription, isUltraSubscription } from "@/lib/billing";
+import { isProSubscription, isUltraSubscription } from "@/modules/billing/domain/billing";
 import {
   checkScheduleAvailabilityForDate,
   findOverlappingAppointment,
   formatAppointmentConflictMessage,
   generateRecurrenceDates,
   type RecurrenceFrequency,
-} from "@/lib/clinic-utils";
-import { formatDateDDMMYY } from "@/lib/date-utils";
-import { GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE } from "@/lib/google-calendar";
+} from "@/modules/clinical/domain/clinic-utils";
+import { formatDateDDMMYY } from "@/shared/datetime/date-utils";
+import { GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE } from "@/modules/integrations/infrastructure/google-calendar";
 import {
   deleteAppointmentFromGoogleCalendar,
   pushAppointmentToGoogleCalendar,
-} from "@/lib/google-calendar-sync";
-import { googleSyncErrorText } from "@/lib/google-sync-errors";
-import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
-import {
-  ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE,
-  isActivePaymentHold,
-  releaseExpiredPaymentHoldsInTx,
-} from "@/lib/payment-holds";
+} from "@/modules/integrations/application/google-calendar-sync.application";
+import { googleSyncErrorText } from "@/modules/integrations/domain/google-sync-errors";
+import { isActiveAppointmentSlotOccupant } from "@/modules/billing/domain/stripe-connect-utils";
+import { ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE, isActivePaymentHold } from "@/modules/booking/domain/payment-hold-policy";
+import { releaseExpiredPaymentHoldsInTx } from "@/modules/booking/application/release-expired-payment-holds.application";
 import {
   CONFLICT_WINDOW_MS,
   assertFreeAppointmentCapacity,

@@ -4,7 +4,7 @@ import type {
   CrpAiConsensusStatus,
   CrpAiFraudCheckStatus,
   CrpVerificationStatus,
-} from "@/lib/crp-validation";
+} from "@/modules/directory/domain/crp-validation";
 
 /**
  * Shared admin CRP verification queue item DTO used by `admin` and `admin-crp`.

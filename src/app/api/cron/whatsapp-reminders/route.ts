@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { verifyCronSecret } from "@/lib/whatsapp-cloud";
-import { dispatchDueWhatsAppReminders } from "@/lib/whatsapp-dispatcher";
-import { logSafeError } from "@/lib/log-safe-error";
+import { verifyCronSecret } from "@/modules/integrations/infrastructure/whatsapp-cloud";
+import { dispatchDueWhatsAppReminders } from "@/modules/integrations/application/whatsapp-dispatcher.application";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

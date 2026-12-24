@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getPublicDirectoryProfessionals } from "@/actions/directory";
-import { getCurrentUserAccessContext } from "@/lib/professional-access.server";
+import { getCurrentUserAccessContext } from "@/modules/authentication/application/professional-access.application";
 import { DirectoryWorkspace } from "@/components/directory/directory-workspace";
 
 export const dynamic = "force-dynamic";

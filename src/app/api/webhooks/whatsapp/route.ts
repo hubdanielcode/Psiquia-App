@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { deleteAppointmentFromGoogleCalendar } from "@/lib/google-calendar-sync";
-import { logSafeError } from "@/lib/log-safe-error";
-import { safeEqualStrings } from "@/lib/safe-compare";
-import { extractMetaWebhookEvents, parsePatientConfirmationReply, verifyMetaWebhookSignature } from "@/lib/whatsapp-cloud";
+import { prisma } from "@/shared/database/prisma";
+import { deleteAppointmentFromGoogleCalendar } from "@/modules/integrations/application/google-calendar-sync.application";
+import { logSafeError } from "@/shared/observability/log-safe-error";
+import { safeEqualStrings } from "@/shared/security/safe-compare";
+import { extractMetaWebhookEvents, parsePatientConfirmationReply, verifyMetaWebhookSignature } from "@/modules/integrations/infrastructure/whatsapp-cloud";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

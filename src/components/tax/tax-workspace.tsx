@@ -30,18 +30,18 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { updateBookingAndFiscalProfileAction, type BookingAndFiscalProfileDTO } from "@/actions/booking";
 import type { FiscalPageDataDTO } from "@/actions/tax";
-import { formatBRL, formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
-import { formatCPF, isValidCPF } from "@/lib/clinic-utils";
-import { isValidProfessionalRegistry, isValidSpecialtyTitle } from "@/lib/masks-and-regex";
-import { masks } from "@/lib/masks";
-import { buildReceitaSaudeCsv } from "@/lib/tax-utils";
-import { formatDateDDMMYY, formatHourUTC3, getUTC3Parts } from "@/lib/date-utils";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { formatBRL, formatCentsForInput, parseBRLInputToCents } from "@/modules/assistant/domain/assistant-utils";
+import { formatCPF, isValidCPF } from "@/modules/clinical/domain/clinic-utils";
+import { isValidProfessionalRegistry, isValidSpecialtyTitle } from "@/shared/validation/masks-and-regex";
+import { masks } from "@/shared/validation/masks";
+import { buildReceitaSaudeCsv } from "@/modules/tax/application/tax-utils";
+import { formatDateDDMMYY, formatHourUTC3, getUTC3Parts } from "@/shared/datetime/date-utils";
+import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
 import {
   getPixKeyConfirmationPreview,
   isValidPixKey,
   type PixKeyConfirmationPreview,
-} from "@/lib/pix-brcode";
+} from "@/modules/billing/domain/pix-brcode";
 
 interface FiscalWorkspaceProps {
   data: FiscalPageDataDTO;

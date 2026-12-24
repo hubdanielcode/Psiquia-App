@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireProfessionalActionContext } from "@/shared/auth/access-context.server";
 import { getFriendlyErrorMessage, logSafeError } from "@/shared/errors";
 import type { ActionResult } from "@/shared/contracts/action-result";
-import { patientInputSchema } from "@/lib/validations";
+import { patientInputSchema } from "@/modules/patients/presentation/schemas/patient.schema";
 import type {
   PatientDTO,
   PatientHistoryDTO,

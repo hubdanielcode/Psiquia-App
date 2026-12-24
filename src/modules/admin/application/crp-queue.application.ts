@@ -8,9 +8,9 @@ import {
   type CrpAiConsensusStatus,
   type CrpAiFraudCheckStatus,
   type CrpVerificationStatus,
-} from "@/lib/crp-validation";
-import { isCrpAi1Enabled } from "@/lib/gemini-env";
-import { isCrpAi2Enabled } from "@/lib/anthropic-env";
+} from "@/modules/directory/domain/crp-validation";
+import { isCrpAi1Enabled } from "@/shared/config/ai/gemini";
+import { isCrpAi2Enabled } from "@/shared/config/ai/anthropic";
 import type { AdminCrpSubmissionDTO } from "@/shared/contracts/admin-crp.dto";
 
 /**

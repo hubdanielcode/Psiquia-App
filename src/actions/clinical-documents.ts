@@ -10,7 +10,7 @@ import {
   sendClinicalDocumentSchema,
   type CreateClinicalDocumentInput,
   type SendClinicalDocumentInput,
-} from "@/lib/clinical-documents";
+} from "@/modules/clinical/domain/clinical-documents";
 import type {
   ClinicalDocumentDeliveryLogDTO,
   ClinicalDocumentDTO,

@@ -1,4 +1,4 @@
-import { normalizeConfirmationStatus, type ConfirmationStatus } from "@/lib/confirmation-status";
+import { normalizeConfirmationStatus, type ConfirmationStatus } from "@/modules/appointments/domain/confirmation-status";
 
 /**
  * Serialized appointment representation shared across appointments, patients,

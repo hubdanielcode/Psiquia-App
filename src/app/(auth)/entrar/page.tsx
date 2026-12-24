@@ -1,6 +1,6 @@
 import { isGoogleAuthConfigured } from "@/auth";
 import { AuthForm } from "@/components/auth/auth-form";
-import { getAuthErrorMessage, normalizeSafeNextPath } from "@/lib/auth-utils";
+import { getAuthErrorMessage, normalizeSafeNextPath } from "@/modules/authentication/application/auth-utils";
 
 interface AuthPageProps {
   searchParams: Promise<{ modo?: string; mode?: string; error?: string; proximo?: string; next?: string }>;

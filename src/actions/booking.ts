@@ -12,14 +12,11 @@ import {
   checkDistributedRateLimit,
   formatRateLimitMessage,
   getClientIpFromHeaders,
-} from "@/lib/rate-limit";
-import { pixSettingsSchema } from "@/lib/pix-brcode";
-import { normalizeBookingSlug } from "@/lib/booking-utils";
-import {
-  bookingAndFiscalProfileSchema,
-  publicBookingRequestSchema,
-} from "@/lib/validations";
-import { isValidFullName } from "@/lib/masks-and-regex";
+} from "@/shared/security/rate-limit";
+import { pixSettingsSchema } from "@/modules/billing/domain/pix-brcode";
+import { normalizeBookingSlug } from "@/modules/booking/domain/booking-utils";
+import { bookingAndFiscalProfileSchema, publicBookingRequestSchema } from "@/modules/booking/presentation/schemas/booking.schema";
+import { isValidFullName } from "@/shared/validation/masks-and-regex";
 import {
   getBookingAndFiscalProfileForUser,
   getEmptyBookingProfile,

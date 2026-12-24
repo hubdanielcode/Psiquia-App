@@ -10,10 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { requestPasswordResetAction, resetPasswordAction } from "@/actions/auth";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
-import { isValidEmail } from "@/lib/masks-and-regex";
-import { newPasswordSchema } from "@/lib/validations";
-import { masks } from "@/lib/masks";
+import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
+import { isValidEmail } from "@/shared/validation/masks-and-regex";
+import { newPasswordSchema } from "@/modules/authentication/presentation/schemas/auth.schema";
+import { masks } from "@/shared/validation/masks";
 
 interface RecoverPasswordFormProps {
   token?: string;

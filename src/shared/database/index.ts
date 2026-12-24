@@ -1,1 +1,1 @@
-export { prisma } from "@/lib/prisma";
+export { prisma } from "./prisma";

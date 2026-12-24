@@ -4,7 +4,7 @@ import {
   serializeAppointment,
   type AppointmentDTO,
 } from "@/shared/contracts/appointments.dto";
-import { addDaysUTC3 } from "@/lib/date-utils";
+import { addDaysUTC3 } from "@/shared/datetime/date-utils";
 
 export interface DashboardAppointmentsWindowDTO {
   appointments: AppointmentDTO[];

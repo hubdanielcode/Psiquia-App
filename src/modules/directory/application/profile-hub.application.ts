@@ -1,17 +1,17 @@
-import { prisma } from "@/lib/prisma";
-import { isProSubscription, isUltraSubscription } from "@/lib/billing";
-import { isAdminEmail } from "@/lib/admin-auth";
+import { prisma } from "@/shared/database/prisma";
+import { isProSubscription, isUltraSubscription } from "@/modules/billing/domain/billing";
+import { isAdminEmail } from "@/modules/admin/domain/admin-auth";
 import {
   canAccessProfessionalWorkspace,
   explainProfessionalWorkspaceDenial,
   isAdminAccount,
   type ProfessionalWorkspaceDenial,
-} from "@/lib/professional-access";
-import { DIRECTORY_MODALITIES, type DirectoryModality } from "@/lib/directory-utils";
+} from "@/modules/authentication/domain/professional-access";
+import { DIRECTORY_MODALITIES, type DirectoryModality } from "@/modules/directory/domain/directory-utils";
 import type {
   ProfessionalProfileUpdateInput,
   ProfileUpdateInput,
-} from "@/lib/profile-utils";
+} from "@/modules/directory/domain/profile-utils";
 
 export interface ProfileHubDTO {
   id: string;

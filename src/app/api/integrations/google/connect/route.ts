@@ -1,18 +1,18 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
-import { isUltraSubscription } from "@/lib/billing";
-import { isAdminEmail } from "@/lib/admin-auth";
-import { canAccessProfessionalWorkspace, isAdminAccount } from "@/lib/professional-access";
+import { prisma } from "@/shared/database/prisma";
+import { isUltraSubscription } from "@/modules/billing/domain/billing";
+import { isAdminEmail } from "@/modules/admin/domain/admin-auth";
+import { canAccessProfessionalWorkspace, isAdminAccount } from "@/modules/authentication/domain/professional-access";
 import {
   GOOGLE_OAUTH_NONCE_COOKIE,
   buildGoogleCalendarAuthUrl,
   createSignedOAuthState,
   isGoogleCalendarOAuthConfigured,
-} from "@/lib/google-calendar";
-import { getAppBaseUrl } from "@/lib/stripe";
-import { logSafeError } from "@/lib/log-safe-error";
+} from "@/modules/integrations/infrastructure/google-calendar";
+import { getAppBaseUrl } from "@/modules/billing/infrastructure/stripe";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

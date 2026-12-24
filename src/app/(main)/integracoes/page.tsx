@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireProfessionalWorkspaceAccess } from "@/lib/professional-access.server";
+import { requireProfessionalWorkspaceAccess } from "@/modules/authentication/application/professional-access.application";
 import { getIntegrationsOverview } from "@/actions/integrations";
 import { IntegrationsWorkspace } from "@/components/integrations/integrations-workspace";
 

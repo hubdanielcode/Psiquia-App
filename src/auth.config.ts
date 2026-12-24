@@ -1,7 +1,7 @@
 import type { NextAuthConfig } from "next-auth";
 import Google from "next-auth/providers/google";
-import { getAuthCookieOptions } from "@/lib/auth-cookies";
-import { applySessionClaims, isSessionClaimValid } from "@/lib/session-policy";
+import { getAuthCookieOptions } from "@/modules/authentication/infrastructure/auth-cookies";
+import { applySessionClaims, isSessionClaimValid } from "@/modules/authentication/domain/session-policy";
 
 export function getGoogleOAuthCredentials(
   env: Record<string, string | undefined> = process.env

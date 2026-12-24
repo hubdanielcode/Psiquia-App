@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { CookieSettingsButton } from "@/components/legal/cookie-consent-provider";
-import { LEGAL_NAV_ITEMS } from "@/lib/legal";
+import { LEGAL_NAV_ITEMS } from "@/shared/content/legal";
 
 export function LegalFooter() {
   return (

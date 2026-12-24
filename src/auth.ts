@@ -2,11 +2,11 @@ import "server-only";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/database/prisma";
 import { authConfig, getGoogleOAuthCredentials } from "@/auth.config";
-import { signInSchema } from "@/lib/validations";
-import { applySessionClaims } from "@/lib/session-policy";
-import { comparePassword, DUMMY_PASSWORD_HASH, hashPassword, needsRehash } from "@/lib/password";
+import { signInSchema } from "@/modules/authentication/presentation/schemas/auth.schema";
+import { applySessionClaims } from "@/modules/authentication/domain/session-policy";
+import { comparePassword, DUMMY_PASSWORD_HASH, hashPassword, needsRehash } from "@/modules/authentication/infrastructure/password";
 
 const prismaAdapter = PrismaAdapter(prisma);
 

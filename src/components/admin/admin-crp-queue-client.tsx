@@ -38,7 +38,7 @@ import {
   getCrpRegionInfo,
   type CfpCheckStatus,
   type CrpVerificationStatus,
-} from "@/lib/crp-validation";
+} from "@/modules/directory/domain/crp-validation";
 
 interface AdminCrpQueueClientProps {
   initialItems: AdminCrpSubmissionDTO[];

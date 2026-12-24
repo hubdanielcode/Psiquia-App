@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { FriendlyErrorState } from "@/components/ui/friendly-error-state";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
 
 export default function AuthErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   React.useEffect(() => {

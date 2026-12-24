@@ -1,8 +1,11 @@
-# Module: `schedule`
+# Módulo `schedule`
 
-Gerencia configuração de horários de atendimento (`06:00`–`22:00`), duração de sessão (`30`/`45`/`50`/`60` min), dias ativos e bloqueios semanais/por data.
+Gerencia a configuração dos horários de atendimento (`06:00`–`22:00`), a duração das sessões (`30`, `45`, `50` ou `60` minutos), os dias ativos e os bloqueios semanais ou por data.
 
-- **Application**: `application/schedule.application.ts`
-- **Shared dependencies**: `@/shared/schedule/schedule-mappers`, `@/shared/database`, `@/shared/contracts/action-result`
-- **Entry point**: `src/actions/schedule.ts` (adaptador fino `"use server"`)
-- **Tests**: `src/lib/__tests__/clinic-utils.test.ts` (ou equivalente) e `src/lib/__tests__/shared-foundation.test.ts`
+- **Aplicação:** `application/schedule.application.ts`.
+
+- **Dependências compartilhadas:** `@/shared/schedule/schedule-mappers`, `@/shared/database` e `@/shared/contracts/action-result`.
+
+- **Ponto de entrada:** `src/actions/schedule.ts` (adaptador fino com `"use server"`).
+
+- **Testes:** `tests/clinic-utils.test.ts` (ou equivalente) e `tests/shared-foundation.test.ts`.

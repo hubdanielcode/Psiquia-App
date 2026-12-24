@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { reconcileStripeSubscriptions } from "@/lib/stripe-reconcile";
-import { verifyCronSecret } from "@/lib/whatsapp-cloud";
-import { logSafeError } from "@/lib/log-safe-error";
+import { reconcileStripeSubscriptions } from "@/modules/billing/application/stripe-reconcile.application";
+import { verifyCronSecret } from "@/modules/integrations/infrastructure/whatsapp-cloud";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

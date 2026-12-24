@@ -10,10 +10,10 @@ import {
   type CrpDocumentMimeType,
   type CrpVerificationStatus,
   type crpSubmissionSchema,
-} from "@/lib/crp-validation";
-import { runDualCrpDocumentAiCheck } from "@/lib/crp-ai-check";
-import { isCrpAi1Enabled } from "@/lib/gemini-env";
-import { isCrpAi2Enabled } from "@/lib/anthropic-env";
+} from "@/modules/directory/domain/crp-validation";
+import { runDualCrpDocumentAiCheck } from "@/modules/directory/infrastructure/crp-ai-check";
+import { isCrpAi1Enabled } from "@/shared/config/ai/gemini";
+import { isCrpAi2Enabled } from "@/shared/config/ai/anthropic";
 
 export type ValidatedCrpSubmission = z.output<typeof crpSubmissionSchema>;
 

@@ -3,17 +3,17 @@ import { prisma } from "@/shared/database";
 import { getAppBaseUrl } from "@/shared/config/app-url";
 import { logSafeError } from "@/shared/errors";
 import type { ActionResult } from "@/shared/contracts/action-result";
-import { encryptClinicalText } from "@/lib/clinical-crypto";
-import { resolvePatientCpfWithUserFallback } from "@/lib/clinical-documents-pdf.server";
+import { encryptClinicalText } from "@/modules/clinical/infrastructure/clinical-crypto";
+import { resolvePatientCpfWithUserFallback } from "@/modules/clinical/infrastructure/clinical-documents-pdf.server";
 import {
   buildWhatsAppUrl,
   normalizeBrazilWhatsAppPhone,
-} from "@/lib/assistant-utils";
-import { sendClinicalDocumentEmail } from "@/lib/email";
+} from "@/modules/assistant/domain/assistant-utils";
+import { sendClinicalDocumentEmail } from "@/shared/notifications/email";
 import {
   isWhatsAppCloudConfigured,
   sendWhatsAppDocumentMessage,
-} from "@/lib/whatsapp-cloud";
+} from "@/modules/integrations/infrastructure/whatsapp-cloud";
 import {
   buildClinicalDocumentWhatsAppMessage,
   CLINICAL_DOCUMENT_TYPE_META,
@@ -23,13 +23,13 @@ import {
   type ClinicalDocumentType,
   type CreateClinicalDocumentInput,
   type SendClinicalDocumentInput,
-} from "@/lib/clinical-documents";
+} from "@/modules/clinical/domain/clinical-documents";
 import {
   computeDocumentShareExpiry,
   generateDocumentCode,
   generateDocumentShareToken,
   hashDocumentShareToken,
-} from "@/lib/clinical-documents-security";
+} from "@/modules/clinical/infrastructure/document-security";
 import {
   decryptDocumentPayload,
   documentAad,

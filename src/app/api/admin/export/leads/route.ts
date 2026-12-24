@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUserAccessContext } from "@/lib/professional-access.server";
-import { buildAdminLeadsCsv } from "@/lib/admin-validations";
-import { formatDateISOKeyUTC3 } from "@/lib/date-utils";
-import type { LeadStatus } from "@/lib/directory-utils";
-import { logSafeError } from "@/lib/log-safe-error";
+import { prisma } from "@/shared/database/prisma";
+import { getCurrentUserAccessContext } from "@/modules/authentication/application/professional-access.application";
+import { buildAdminLeadsCsv } from "@/modules/admin/presentation/schemas/admin.schema";
+import { formatDateISOKeyUTC3 } from "@/shared/datetime/date-utils";
+import type { LeadStatus } from "@/modules/directory/domain/directory-utils";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -4,7 +4,7 @@ import {
   DEFAULT_SCHEDULE_CONFIG,
   type BlockedSlotDTO,
   type ScheduleConfigDTO,
-} from "@/lib/clinic-utils";
+} from "@/modules/clinical/domain/clinic-utils";
 import { mapBlockedSlotRow, mapScheduleConfigRow } from "@/shared/schedule/schedule-mappers";
 import type { ActionResult } from "@/shared/contracts/action-result";
 

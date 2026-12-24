@@ -14,11 +14,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
-import type { DirectoryModality } from "@/lib/directory-utils";
-import { masks } from "@/lib/masks";
-import { isValidFullName } from "@/lib/masks-and-regex";
-import { AVATAR_TARGET_SIZE_PX, getUserInitials, MAX_AVATAR_DATA_URL_LENGTH } from "@/lib/profile-utils";
+import { formatCentsForInput, parseBRLInputToCents } from "@/modules/assistant/domain/assistant-utils";
+import type { DirectoryModality } from "@/modules/directory/domain/directory-utils";
+import { masks } from "@/shared/validation/masks";
+import { isValidFullName } from "@/shared/validation/masks-and-regex";
+import { AVATAR_TARGET_SIZE_PX, getUserInitials, MAX_AVATAR_DATA_URL_LENGTH } from "@/modules/directory/domain/profile-utils";
 
 interface ProfileHubClientProps {
   initialData: ProfileHubDTO;

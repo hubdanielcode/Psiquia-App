@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import { Ban, CalendarPlus, Check, CheckCheck, Clock, PhoneCall, Plus, Repeat, Video } from "lucide-react";
-import { formatConfirmationStatusLabel } from "@/lib/confirmation-status";
-import { buildWhatsAppVideoCallLaunchUrl, type WhatsAppVideoSettingsDTO } from "@/lib/whatsapp-video";
+import { formatConfirmationStatusLabel } from "@/modules/appointments/domain/confirmation-status";
+import { buildWhatsAppVideoCallLaunchUrl, type WhatsAppVideoSettingsDTO } from "@/modules/integrations/domain/whatsapp-video";
 import { motion, useReducedMotion } from "motion/react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/utils/cn";
 import { Button } from "@/components/ui/button";
 import { MOTION_EASE_OUT } from "@/components/motion/motion-primitives";
-import { formatDateISOKeyUTC3, formatHourUTC3, getUTC3Parts } from "@/lib/date-utils";
+import { formatDateISOKeyUTC3, formatHourUTC3, getUTC3Parts } from "@/shared/datetime/date-utils";
 import {
   DEFAULT_SCHEDULE_CONFIG,
   generateScheduleSlots,
@@ -16,7 +16,7 @@ import {
   resolveGridRowMinutes,
   type BlockedSlotDTO,
   type ScheduleConfigDTO,
-} from "@/lib/clinic-utils";
+} from "@/modules/clinical/domain/clinic-utils";
 import type { AppointmentDTO } from "@/actions/appointments";
 
 interface WeekDayColumn {

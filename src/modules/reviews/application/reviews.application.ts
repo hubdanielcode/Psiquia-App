@@ -7,7 +7,7 @@ import {
   type AppointmentReviewDTO,
   type ProfessionalReviewsSummaryDTO,
   type ReviewInput,
-} from "@/lib/reviews";
+} from "@/modules/reviews/domain/reviews";
 import type { ActionResult } from "@/shared/contracts/action-result";
 
 export interface UpsertReviewOutcome {

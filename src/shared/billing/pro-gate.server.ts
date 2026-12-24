@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/shared/database";
-import { isProSubscription } from "@/lib/billing";
+import { isProSubscription } from "@/modules/billing/domain/billing";
 
 /**
  * Central server-side Pro subscription check for a verified `userId`.

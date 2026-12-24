@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { hasUltraAccess } from "@/lib/billing";
-import { parseAdminEmails } from "@/lib/admin-auth";
-import { verifyCronSecret } from "@/lib/whatsapp-cloud";
-import { syncGoogleCalendarTwoWay } from "@/lib/google-calendar-sync";
-import { logSafeError } from "@/lib/log-safe-error";
+import { prisma } from "@/shared/database/prisma";
+import { hasUltraAccess } from "@/modules/billing/domain/billing";
+import { parseAdminEmails } from "@/modules/admin/domain/admin-auth";
+import { verifyCronSecret } from "@/modules/integrations/infrastructure/whatsapp-cloud";
+import { syncGoogleCalendarTwoWay } from "@/modules/integrations/application/google-calendar-sync.application";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ async function handleGoogleSyncCron(request: Request) {
   let skippedAccounts = 0;
 
   try {
-    // Matches resolveEffectivePlan in src/lib/billing.ts: Admin (by role or ADMIN_EMAILS)
+    // Matches resolveEffectivePlan in src/modules/billing/domain/billing.ts: Admin (by role or ADMIN_EMAILS)
     // or ACTIVE/TRIALING ULTRA with null currentPeriodEnd or within the 24h grace window.
     const graceCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const adminEmailsList = [...parseAdminEmails(process.env.ADMIN_EMAILS)];

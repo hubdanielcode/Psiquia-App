@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Crown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { BILLING_PLANS, FREE_APPOINTMENT_LIMIT, type BillingInterval } from "@/lib/billing";
+import { BILLING_PLANS, FREE_APPOINTMENT_LIMIT, type BillingInterval } from "@/modules/billing/domain/billing";
 
 interface DashboardUpgradeDialogProps {
   open: boolean;

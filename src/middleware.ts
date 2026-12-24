@@ -1,9 +1,9 @@
 import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
 import { authConfig } from "@/auth.config";
-import { clearAuthCookies } from "@/lib/auth-cookies";
-import { isSessionClaimValid } from "@/lib/session-policy";
-import { resolveRouteAction } from "@/lib/route-access";
+import { clearAuthCookies } from "@/modules/authentication/infrastructure/auth-cookies";
+import { isSessionClaimValid } from "@/modules/authentication/domain/session-policy";
+import { resolveRouteAction } from "@/modules/authentication/presentation/route-access";
 
 const { auth } = NextAuth(authConfig);
 

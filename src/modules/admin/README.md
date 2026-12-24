@@ -1,12 +1,14 @@
-# Module: `admin`
+# Módulo `admin`
 
-Gerencia painel administrativo (`/admin`), moderação de CRP (`/admin/crp`), usuários, assinaturas cortesia, sessões, Vitrine, leads e reembolsos.
+Gerencia o painel administrativo (`/admin`), a moderação de CRP (`/admin/crp`), usuários, assinaturas de cortesia, sessões, Vitrine, leads e reembolsos.
 
-- **Application**:
-  - `application/crp-queue.application.ts` — leitura da fila de verificação de CRP (sem expor bytes brutos de documentos).
-  - `application/crp-moderation.application.ts` — conferência manual no CFP, reexecução de IA dupla (Gemini/Claude) e aprovação/rejeição.
-  - `application/admin-dashboard.application.ts` — agregação paralela de dados do `/admin` Hub e DTOs.
-  - `application/admin-users.application.ts` — overrides de assinatura, troca de papel (`PATIENT` / `PROFESSIONAL` / `ADMIN`) e revogação de sessões.
-  - `application/admin-marketplace.application.ts` — toggle de publicação na Vitrine, status de comissão e aprovação/recusa de reembolsos.
-- **Shared contracts**: `@/shared/contracts/admin-crp.dto`.
-- **Entry points**: `src/actions/admin.ts` e `src/actions/admin-crp.ts` (adaptadores finos `"use server"`, fail-closed via `requireAdminSessionContext`).
+- **Aplicação:**
+  - `application/crp-queue.application.ts` — leitura da fila de verificação de CRP, sem expor os bytes brutos dos documentos.
+  - `application/crp-moderation.application.ts` — conferência manual no CFP, reexecução da análise dupla por IA (Gemini/Claude) e aprovação ou rejeição.
+  - `application/admin-dashboard.application.ts` — agregação paralela dos dados do hub `/admin` e respectivos DTOs.
+  - `application/admin-users.application.ts` — ajustes administrativos de assinatura, alteração de papel (`PATIENT` / `PROFESSIONAL` / `ADMIN`) e revogação de sessões.
+  - `application/admin-marketplace.application.ts` — publicação na Vitrine, estado da comissão e aprovação ou recusa de reembolsos.
+
+- **Contratos compartilhados:** `@/shared/contracts/admin-crp.dto`.
+
+- **Pontos de entrada:** `src/actions/admin.ts` e `src/actions/admin-crp.ts` (adaptadores finos com `"use server"`, protegidos por `requireAdminSessionContext`).

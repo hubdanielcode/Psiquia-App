@@ -12,7 +12,7 @@ import {
   createCheckoutSessionAction,
   requestPlanRefundAction,
 } from "@/actions/billing";
-import { formatBRL } from "@/lib/assistant-utils";
+import { formatBRL } from "@/modules/assistant/domain/assistant-utils";
 import {
   FREE_APPOINTMENT_LIMIT,
   formatPlanLabel,
@@ -22,9 +22,9 @@ import {
   type BillingSummaryDTO,
   type CheckoutPaymentMethod,
   type PaidPlanTier,
-} from "@/lib/billing";
-import { formatDateDDMMYY } from "@/lib/date-utils";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+} from "@/modules/billing/domain/billing";
+import { formatDateDDMMYY } from "@/shared/datetime/date-utils";
+import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
 
 interface BillingPanelProps {
   billing: BillingSummaryDTO;

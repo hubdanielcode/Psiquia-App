@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalDocumentShell, LegalSection, type LegalTocItem } from "@/components/legal/legal-document-shell";
 import { CookieSettingsButton } from "@/components/legal/cookie-consent-provider";
-import { LEGAL_COOKIES, LEGAL_OPERATOR, LEGAL_SUBPROCESSORS } from "@/lib/legal";
+import { LEGAL_COOKIES, LEGAL_OPERATOR, LEGAL_SUBPROCESSORS } from "@/shared/content/legal";
 
 export const metadata: Metadata = {
   title: "Política de Privacidade e Cookies — Psiquia",

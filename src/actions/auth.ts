@@ -4,28 +4,22 @@ import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { AuthError } from "next-auth";
 import { signIn, signOut, isGoogleAuthConfigured } from "@/auth";
-import {
-  confirmPasswordResetSchema,
-  professionalRegistrationSchema,
-  requestPasswordResetSchema,
-  signInSchema,
-  signUpSchema,
-} from "@/lib/validations";
-import { getFriendlyErrorMessage, isNextRedirectError } from "@/lib/friendly-errors";
+import { confirmPasswordResetSchema, professionalRegistrationSchema, requestPasswordResetSchema, signInSchema, signUpSchema } from "@/modules/authentication/presentation/schemas/auth.schema";
+import { getFriendlyErrorMessage, isNextRedirectError } from "@/shared/errors/friendly-errors";
 import {
   checkDistributedRateLimit,
   formatRateLimitMessage,
   getClientIpFromHeaders,
-} from "@/lib/rate-limit";
+} from "@/shared/security/rate-limit";
 import type { ActionResult } from "@/shared/contracts/action-result";
-import { hasCredentialTokenShape } from "@/lib/credential-tokens";
-import { logSafeError } from "@/lib/log-safe-error";
-import { normalizeSafeNextPath } from "@/lib/auth-utils";
+import { hasCredentialTokenShape } from "@/modules/authentication/infrastructure/credential-tokens";
+import { logSafeError } from "@/shared/observability/log-safe-error";
+import { normalizeSafeNextPath } from "@/modules/authentication/application/auth-utils";
 import {
   validateProfessionalIdentityDocuments,
   type CrpDocumentMimeType,
-} from "@/lib/crp-validation";
-import { parsePublicSignUpRole, type PublicSignUpRole } from "@/lib/professional-access";
+} from "@/modules/directory/domain/crp-validation";
+import { parsePublicSignUpRole, type PublicSignUpRole } from "@/modules/authentication/domain/professional-access";
 import {
   checkCredentialsBeforeSignIn,
   isSignInErrorReturn,

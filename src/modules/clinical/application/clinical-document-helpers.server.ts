@@ -1,13 +1,13 @@
 import "server-only";
-import { decryptClinicalText } from "@/lib/clinical-crypto";
-import { buildUTC3Date } from "@/lib/date-utils";
-import { formatCrpRegistryLabel } from "@/lib/crp-validation";
+import { decryptClinicalText } from "@/modules/clinical/infrastructure/clinical-crypto";
+import { buildUTC3Date } from "@/shared/datetime/date-utils";
+import { formatCrpRegistryLabel } from "@/modules/directory/domain/crp-validation";
 import type {
   ClinicalDocumentChannel,
   ClinicalDocumentPayload,
   ClinicalDocumentStatus,
   ClinicalDocumentType,
-} from "@/lib/clinical-documents";
+} from "@/modules/clinical/domain/clinical-documents";
 
 export interface ClinicalDocumentDeliveryLogDTO {
   id: string;

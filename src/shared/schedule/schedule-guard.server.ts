@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/shared/database";
-import type { BlockedSlotDTO, ScheduleConfigDTO } from "@/lib/clinic-utils";
+import type { BlockedSlotDTO, ScheduleConfigDTO } from "@/modules/clinical/domain/clinic-utils";
 import { mapBlockedSlotRow, mapScheduleConfigRow } from "./schedule-mappers";
 
 export interface UserScheduleGuard {

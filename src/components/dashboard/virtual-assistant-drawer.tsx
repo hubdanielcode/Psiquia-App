@@ -6,13 +6,13 @@ import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatDateISOKeyUTC3 } from "@/lib/date-utils";
-import { computeFinancialSummary } from "@/lib/assistant-utils";
-import { computeProactiveCopilotInsights } from "@/lib/copilot-insights";
-import type { PixSettingsDTO } from "@/lib/pix-brcode";
-import type { WhatsAppVideoSettingsDTO } from "@/lib/whatsapp-video";
-import type { BlockedSlotDTO, ScheduleConfigDTO } from "@/lib/clinic-utils";
-import type { BillingInterval } from "@/lib/billing";
+import { formatDateISOKeyUTC3 } from "@/shared/datetime/date-utils";
+import { computeFinancialSummary } from "@/modules/assistant/domain/assistant-utils";
+import { computeProactiveCopilotInsights } from "@/modules/assistant/application/copilot-insights";
+import type { PixSettingsDTO } from "@/modules/billing/domain/pix-brcode";
+import type { WhatsAppVideoSettingsDTO } from "@/modules/integrations/domain/whatsapp-video";
+import type { BlockedSlotDTO, ScheduleConfigDTO } from "@/modules/clinical/domain/clinic-utils";
+import type { BillingInterval } from "@/modules/billing/domain/billing";
 import {
   askAssistantCopilotAction,
   askAssistantCopilotWithAudioAction,
@@ -21,7 +21,7 @@ import {
 import type { AppointmentDTO } from "@/actions/appointments";
 import { useAssistantDrawer } from "@/components/layout/assistant-context";
 import { useVoiceRecorder, type CapturedVoiceAudio } from "@/hooks/use-voice-recorder";
-import { MAX_VOICE_DURATION_SECONDS } from "@/lib/voice-utils";
+import { MAX_VOICE_DURATION_SECONDS } from "@/modules/assistant/presentation/voice-utils";
 import { AssistantUpgradeGate } from "@/components/dashboard/assistant-upgrade-gate";
 import { AssistantCopilotTab, type AssistantChatMessageItem } from "@/components/dashboard/assistant-copilot-tab";
 import { AssistantFinanceTab } from "@/components/dashboard/assistant-finance-tab";

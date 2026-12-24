@@ -5,8 +5,8 @@ import { requireProfessionalActionContext } from "@/shared/auth/access-context.s
 import { getFriendlyErrorMessage, logSafeError } from "@/shared/errors";
 import type { ActionResult } from "@/shared/contracts/action-result";
 import type { AppointmentDTO } from "@/shared/contracts/appointments.dto";
-import type { RecurrenceFrequency } from "@/lib/clinic-utils";
-import { flexibleAppointmentInputSchema } from "@/lib/validations";
+import type { RecurrenceFrequency } from "@/modules/clinical/domain/clinic-utils";
+import { flexibleAppointmentInputSchema } from "@/modules/appointments/presentation/schemas/appointment.schema";
 import {
   getAppointmentsInRangeForUser,
   getDashboardAppointmentsForUser,

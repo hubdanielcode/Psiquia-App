@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit } from "@/shared/security/rate-limit";
 import { getFriendlyErrorMessage, logSafeError } from "@/shared/errors";
 import type { ActionResult } from "@/shared/contracts/action-result";
 import {
@@ -10,7 +10,7 @@ import {
   type AppointmentReviewDTO,
   type ProfessionalReviewsSummaryDTO,
   type ReviewInput,
-} from "@/lib/reviews";
+} from "@/modules/reviews/domain/reviews";
 import {
   getPublicReviewsBySlug,
   upsertAppointmentReviewForUser,

@@ -12,8 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatBRL } from "@/lib/assistant-utils";
-import { formatDateDDMMYY } from "@/lib/date-utils";
+import { formatBRL } from "@/modules/assistant/domain/assistant-utils";
+import { formatDateDDMMYY } from "@/shared/datetime/date-utils";
 
 interface AdminRefundQueueClientProps {
   initialItems: AdminRefundRowDTO[];

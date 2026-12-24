@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdminSessionContext } from "@/shared/auth/access-context.server";
 import { getFriendlyErrorMessage, logSafeError } from "@/shared/errors";
 import type { ActionResult } from "@/shared/contracts/action-result";
-import type { AccountRole } from "@/lib/professional-access";
+import type { AccountRole } from "@/modules/authentication/domain/professional-access";
 import {
   adminRevokeSessionSchema,
   adminSubscriptionOverrideSchema,
@@ -16,7 +16,7 @@ import {
   type AdminToggleDirectoryInput,
   type AdminUpdateLeadStatusInput,
   type AdminUpdateUserRoleInput,
-} from "@/lib/admin-validations";
+} from "@/modules/admin/presentation/schemas/admin.schema";
 import {
   getAdminHubData,
   type AdminHubDataDTO,

@@ -3,12 +3,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/database/prisma";
 import { getPublicBookingPageData, recordPublicProfileView } from "@/actions/booking";
 import { getPublicReviewsByBookingSlug } from "@/actions/reviews";
 import { PublicBookingClient } from "@/components/booking/public-booking-client";
-import { buildProfessionalJsonLd, formatLocationLabel, normalizeAcquisitionSource, serializeJsonLd } from "@/lib/directory-utils";
-import { getAppBaseUrl } from "@/lib/stripe";
+import { buildProfessionalJsonLd, formatLocationLabel, normalizeAcquisitionSource, serializeJsonLd } from "@/modules/directory/domain/directory-utils";
+import { getAppBaseUrl } from "@/modules/billing/infrastructure/stripe";
 
 export const dynamic = "force-dynamic";
 

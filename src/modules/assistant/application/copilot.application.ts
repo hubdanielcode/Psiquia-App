@@ -1,18 +1,18 @@
 import { GoogleGenAI } from "@google/genai";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUserAccessContext } from "@/lib/professional-access.server";
-import { isUltraSubscription } from "@/lib/billing";
-import { isActiveAppointmentSlotOccupant } from "@/lib/stripe-connect-utils";
-import { addDaysUTC3, formatDateDDMMYY, formatHourUTC3, getUTC3Parts } from "@/lib/date-utils";
-import { computeFinancialSummary, formatBRL } from "@/lib/assistant-utils";
-import { computeProactiveCopilotInsights } from "@/lib/copilot-insights";
-import { checkRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
+import { prisma } from "@/shared/database/prisma";
+import { getCurrentUserAccessContext } from "@/modules/authentication/application/professional-access.application";
+import { isUltraSubscription } from "@/modules/billing/domain/billing";
+import { isActiveAppointmentSlotOccupant } from "@/modules/billing/domain/stripe-connect-utils";
+import { addDaysUTC3, formatDateDDMMYY, formatHourUTC3, getUTC3Parts } from "@/shared/datetime/date-utils";
+import { computeFinancialSummary, formatBRL } from "@/modules/assistant/domain/assistant-utils";
+import { computeProactiveCopilotInsights } from "@/modules/assistant/application/copilot-insights";
+import { checkRateLimit, formatRateLimitMessage } from "@/shared/security/rate-limit";
 import {
   formatMinutesToTimeLabel,
   type BlockedSlotDTO,
   type ScheduleConfigDTO,
-} from "@/lib/clinic-utils";
-import { computePublicAvailableSlots } from "@/lib/booking-utils";
+} from "@/modules/clinical/domain/clinic-utils";
+import { computePublicAvailableSlots } from "@/modules/booking/domain/booking-utils";
 import {
   getGeminiCandidateModels,
   isTransientGeminiError,
@@ -21,15 +21,15 @@ import {
   type CopilotHistoryTurn,
   type CopilotReplyDTO,
   type CopilotWhatsAppDraft,
-} from "@/lib/assistant-copilot";
-import type { SupportedVoiceMimeType } from "@/lib/voice-utils";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
-import { getServerGeminiApiKey, isTestRuntime } from "@/lib/gemini-env";
-import { recordAiUsageLog } from "@/lib/ai-usage-logger";
-import { logSafeError } from "@/lib/log-safe-error";
+} from "@/modules/assistant/application/copilot-engine";
+import type { SupportedVoiceMimeType } from "@/modules/assistant/presentation/voice-utils";
+import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
+import { getServerGeminiApiKey, isTestRuntime } from "@/shared/config/ai/gemini";
+import { recordAiUsageLog } from "@/modules/assistant/infrastructure/ai-usage-logger";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 import { getAppBaseUrl } from "@/shared/config/app-url";
 import { mapBlockedSlotRow, mapScheduleConfigRow } from "@/shared/schedule/schedule-mappers";
-import { formatLocationLabel } from "@/lib/directory-utils";
+import { formatLocationLabel } from "@/modules/directory/domain/directory-utils";
 import type { ActionResult } from "@/shared/contracts/action-result";
 
 const COPILOT_JSON_SCHEMA = {

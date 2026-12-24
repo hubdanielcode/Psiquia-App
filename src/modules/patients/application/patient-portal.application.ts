@@ -1,13 +1,13 @@
-import { prisma } from "@/lib/prisma";
-import { isAdminEmail } from "@/lib/admin-auth";
-import { isAdminAccount, normalizeAccountRole } from "@/lib/professional-access";
-import { formatCrpRegistryLabel, type CrpDocumentMimeType } from "@/lib/crp-validation";
-import { runDualCrpDocumentAiCheck } from "@/lib/crp-ai-check";
-import { isCrpAi1Enabled } from "@/lib/gemini-env";
-import { isCrpAi2Enabled } from "@/lib/anthropic-env";
-import type { ClinicalDocumentType } from "@/lib/clinical-documents";
-import type { AppointmentReviewDTO } from "@/lib/reviews";
-import { logSafeError } from "@/lib/log-safe-error";
+import { prisma } from "@/shared/database/prisma";
+import { isAdminEmail } from "@/modules/admin/domain/admin-auth";
+import { isAdminAccount, normalizeAccountRole } from "@/modules/authentication/domain/professional-access";
+import { formatCrpRegistryLabel, type CrpDocumentMimeType } from "@/modules/directory/domain/crp-validation";
+import { runDualCrpDocumentAiCheck } from "@/modules/directory/infrastructure/crp-ai-check";
+import { isCrpAi1Enabled } from "@/shared/config/ai/gemini";
+import { isCrpAi2Enabled } from "@/shared/config/ai/anthropic";
+import type { ClinicalDocumentType } from "@/modules/clinical/domain/clinical-documents";
+import type { AppointmentReviewDTO } from "@/modules/reviews/domain/reviews";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 import type { ActionResult } from "@/shared/contracts/action-result";
 
 const CRP_AI_TIMEOUT_MS = 25_000;

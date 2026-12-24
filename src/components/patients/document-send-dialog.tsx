@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { regenerateDocumentShareLinkAction, sendClinicalDocumentAction, type ClinicalDocumentDTO } from "@/actions/clinical-documents";
-import { CLINICAL_DOCUMENT_TYPE_META } from "@/lib/clinical-documents";
-import { formatDateDDMMYY } from "@/lib/date-utils";
+import { CLINICAL_DOCUMENT_TYPE_META } from "@/modules/clinical/domain/clinical-documents";
+import { formatDateDDMMYY } from "@/shared/datetime/date-utils";
 
 interface DocumentSendDialogProps {
   open: boolean;

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalDocumentShell, LegalSection, type LegalTocItem } from "@/components/legal/legal-document-shell";
-import { LEGAL_OPERATOR, LEGAL_SUBPROCESSORS } from "@/lib/legal";
+import { LEGAL_OPERATOR, LEGAL_SUBPROCESSORS } from "@/shared/content/legal";
 
 export const metadata: Metadata = {
   title: "Acordo de Processamento de Dados (DPA) — Psiquia",

@@ -1,10 +1,10 @@
-import { prisma } from "@/lib/prisma";
-import { isUltraSubscription } from "@/lib/billing";
-import { GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE } from "@/lib/google-calendar";
+import { prisma } from "@/shared/database/prisma";
+import { isUltraSubscription } from "@/modules/billing/domain/billing";
+import { GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE } from "@/modules/integrations/infrastructure/google-calendar";
 import {
   syncGoogleCalendarTwoWay,
   type GoogleTwoWaySyncSummary,
-} from "@/lib/google-calendar-sync";
+} from "@/modules/integrations/application/google-calendar-sync.application";
 import type { ActionResult } from "@/shared/contracts/action-result";
 
 export async function updateGoogleCalendarSettingsForUser(

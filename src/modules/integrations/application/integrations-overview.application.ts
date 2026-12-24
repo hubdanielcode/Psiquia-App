@@ -1,9 +1,9 @@
-import { prisma } from "@/lib/prisma";
-import { isProSubscription, isUltraSubscription } from "@/lib/billing";
+import { prisma } from "@/shared/database/prisma";
+import { isProSubscription, isUltraSubscription } from "@/modules/billing/domain/billing";
 import { getAppBaseUrl } from "@/shared/config/app-url";
-import { isWhatsAppCloudConfigured, isWhatsAppWebhookConfigured } from "@/lib/whatsapp-cloud";
-import { whatsappErrorText } from "@/lib/whatsapp-errors";
-import { isGoogleCalendarOAuthConfigured } from "@/lib/google-calendar";
+import { isWhatsAppCloudConfigured, isWhatsAppWebhookConfigured } from "@/modules/integrations/infrastructure/whatsapp-cloud";
+import { whatsappErrorText } from "@/modules/integrations/domain/whatsapp-errors";
+import { isGoogleCalendarOAuthConfigured } from "@/modules/integrations/infrastructure/google-calendar";
 
 export interface WhatsAppLogDTO {
   id: string;

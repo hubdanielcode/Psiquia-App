@@ -6,7 +6,7 @@ import { MapPin, Search, SlidersHorizontal, Sparkles, Video, X } from "lucide-re
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { BRAZIL_UF_LIST, DIRECTORY_SPECIALTIES } from "@/lib/directory-utils";
+import { BRAZIL_UF_LIST, DIRECTORY_SPECIALTIES } from "@/modules/directory/domain/directory-utils";
 
 interface DirectoryFiltersProps {
   initialQ: string;

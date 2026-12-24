@@ -3,7 +3,7 @@ import { ArrowLeft, Calendar, FileText, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LegalFooter } from "@/components/layout/legal-footer";
 import { LegalToc, type LegalTocItem } from "@/components/legal/legal-toc";
-import { LEGAL_LAST_UPDATED, LEGAL_NAV_ITEMS, LEGAL_OPERATOR, LEGAL_VERSION } from "@/lib/legal";
+import { LEGAL_LAST_UPDATED, LEGAL_NAV_ITEMS, LEGAL_OPERATOR, LEGAL_VERSION } from "@/shared/content/legal";
 
 export type { LegalTocItem };
 

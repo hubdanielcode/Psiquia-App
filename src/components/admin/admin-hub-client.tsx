@@ -15,8 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { resolveUsdToBrlRate } from "@/lib/ai-pricing";
-import { computePlatformAnalytics, type AnalyticsRange } from "@/lib/analytics-utils";
+import { resolveUsdToBrlRate } from "@/modules/assistant/domain/ai-pricing";
+import { computePlatformAnalytics, type AnalyticsRange } from "@/modules/admin/application/analytics";
 
 interface AdminHubClientProps {
   initialData: AdminHubDataDTO;

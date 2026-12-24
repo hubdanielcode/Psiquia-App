@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalDocumentShell, LegalSection, type LegalTocItem } from "@/components/legal/legal-document-shell";
-import { BILLING_PLANS, FREE_APPOINTMENT_LIMIT } from "@/lib/billing";
-import { CDC_WITHDRAWAL_DAYS, LEGAL_OPERATOR } from "@/lib/legal";
+import { BILLING_PLANS, FREE_APPOINTMENT_LIMIT } from "@/modules/billing/domain/billing";
+import { CDC_WITHDRAWAL_DAYS, LEGAL_OPERATOR } from "@/shared/content/legal";
 
 export const metadata: Metadata = {
   title: "Termos de Uso — Psiquia",

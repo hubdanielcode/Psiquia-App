@@ -1,4 +1,4 @@
-import { requireProfessionalWorkspaceAccess } from "@/lib/professional-access.server";
+import { requireProfessionalWorkspaceAccess } from "@/modules/authentication/application/professional-access.application";
 import { getPatientsForCurrentUser } from "@/actions/patients";
 import { getBillingSummaryForCurrentUser } from "@/actions/billing";
 import { PatientsWorkspace } from "@/components/patients/patients-workspace";

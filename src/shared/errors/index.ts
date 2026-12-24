@@ -2,9 +2,9 @@ export {
   getFriendlyErrorMessage,
   isNextRedirectError,
   isScheduleConflictDatabaseError,
-} from "@/lib/friendly-errors";
+} from "@/shared/errors/friendly-errors";
 export {
   describeErrorForLog,
   logSafeError,
   type SafeErrorFields,
-} from "@/lib/log-safe-error";
+} from "@/shared/observability/log-safe-error";

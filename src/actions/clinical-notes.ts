@@ -5,7 +5,7 @@ import { requireProfessionalActionContext } from "@/shared/auth/access-context.s
 import { checkUserProAccess } from "@/shared/billing/pro-gate.server";
 import { getFriendlyErrorMessage, logSafeError } from "@/shared/errors";
 import type { ActionResult } from "@/shared/contracts/action-result";
-import { clinicalNoteInputSchema } from "@/lib/validations";
+import { clinicalNoteInputSchema } from "@/modules/clinical/presentation/schemas/clinical-note.schema";
 import {
   createClinicalNoteForPatient,
   deleteClinicalNoteForUser,

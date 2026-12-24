@@ -4,7 +4,7 @@ import * as React from "react";
 import { Check, Copy, ExternalLink, Loader2, ShieldCheck } from "lucide-react";
 import type { AdminCrpSubmissionDTO } from "@/actions/admin-crp";
 import { Button } from "@/components/ui/button";
-import { formatCfpCheckStatusLabel, type CfpCheckStatus, type CrpRegionInfo } from "@/lib/crp-validation";
+import { formatCfpCheckStatusLabel, type CfpCheckStatus, type CrpRegionInfo } from "@/modules/directory/domain/crp-validation";
 
 interface AdminCrpCfpCheckPanelProps {
   item: AdminCrpSubmissionDTO;

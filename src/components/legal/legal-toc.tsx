@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { LEGAL_OPERATOR } from "@/lib/legal";
+import { LEGAL_OPERATOR } from "@/shared/content/legal";
 
 export interface LegalTocItem {
   id: string;

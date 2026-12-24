@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireProfessionalWorkspaceAccess } from "@/lib/professional-access.server";
+import { requireProfessionalWorkspaceAccess } from "@/modules/authentication/application/professional-access.application";
 import { getMarketingDashboardForCurrentUser } from "@/actions/directory";
 import { MarketingDashboardClient } from "@/components/marketing/marketing-dashboard-client";
 

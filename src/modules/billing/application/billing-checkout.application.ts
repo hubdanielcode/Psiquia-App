@@ -14,22 +14,22 @@ import {
   type CheckoutPaymentMethod,
   type PaidPlanTier,
   type PlanTier,
-} from "@/lib/billing";
+} from "@/modules/billing/domain/billing";
 import {
   getStripe,
   getStripePriceEnvName,
   getStripePriceId,
   syncSubscriptionFromStripe,
-} from "@/lib/stripe";
+} from "@/modules/billing/infrastructure/stripe";
 import {
   PIX_PLAN_QR_EXPIRES_SECONDS,
   fulfillPixPlanCheckoutSession,
-} from "@/lib/pix-billing.server";
+} from "@/modules/billing/application/pix-billing.application";
 import {
   createPlanRefundRequestForUser,
   type RefundScope,
-} from "@/lib/plan-refunds.server";
-import { formatDateDDMMYY } from "@/lib/date-utils";
+} from "@/modules/billing/application/plan-refunds.application";
+import { formatDateDDMMYY } from "@/shared/datetime/date-utils";
 import {
   getBillingSummaryForUserId,
   isRealStripeCustomerId,

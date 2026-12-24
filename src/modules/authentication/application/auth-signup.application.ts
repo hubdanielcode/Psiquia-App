@@ -1,14 +1,14 @@
-import { prisma } from "@/lib/prisma";
-import { hashPassword } from "@/lib/password";
-import { generateSecureToken, hashToken } from "@/lib/credential-tokens";
-import { sendEmailVerificationEmail } from "@/lib/email";
+import { prisma } from "@/shared/database/prisma";
+import { hashPassword } from "@/modules/authentication/infrastructure/password";
+import { generateSecureToken, hashToken } from "@/modules/authentication/infrastructure/credential-tokens";
+import { sendEmailVerificationEmail } from "@/shared/notifications/email";
 import { getAppBaseUrl } from "@/shared/config/app-url";
-import { logSafeError } from "@/lib/log-safe-error";
-import { formatCrpRegistryLabel, type CrpDocumentMimeType } from "@/lib/crp-validation";
-import { runDualCrpDocumentAiCheck } from "@/lib/crp-ai-check";
-import { isCrpAi1Enabled } from "@/lib/gemini-env";
-import { isCrpAi2Enabled } from "@/lib/anthropic-env";
-import type { PublicSignUpRole } from "@/lib/professional-access";
+import { logSafeError } from "@/shared/observability/log-safe-error";
+import { formatCrpRegistryLabel, type CrpDocumentMimeType } from "@/modules/directory/domain/crp-validation";
+import { runDualCrpDocumentAiCheck } from "@/modules/directory/infrastructure/crp-ai-check";
+import { isCrpAi1Enabled } from "@/shared/config/ai/gemini";
+import { isCrpAi2Enabled } from "@/shared/config/ai/anthropic";
+import type { PublicSignUpRole } from "@/modules/authentication/domain/professional-access";
 import type { ActionResult } from "@/shared/contracts/action-result";
 
 const CRP_AI_TIMEOUT_MS = 25_000;

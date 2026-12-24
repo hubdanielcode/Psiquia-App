@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
-import { isProSubscription } from "@/lib/billing";
-import { isAdminEmail } from "@/lib/admin-auth";
-import { canAccessProfessionalWorkspace, isAdminAccount } from "@/lib/professional-access";
-import { generateReceiptPdfBytes } from "@/lib/tax-utils";
-import { resolvePatientCpfWithUserFallback } from "@/lib/clinical-documents-pdf.server";
-import { checkDistributedRateLimit, formatRateLimitMessage } from "@/lib/rate-limit";
+import { prisma } from "@/shared/database/prisma";
+import { isProSubscription } from "@/modules/billing/domain/billing";
+import { isAdminEmail } from "@/modules/admin/domain/admin-auth";
+import { canAccessProfessionalWorkspace, isAdminAccount } from "@/modules/authentication/domain/professional-access";
+import { generateReceiptPdfBytes } from "@/modules/tax/application/tax-utils";
+import { resolvePatientCpfWithUserFallback } from "@/modules/clinical/infrastructure/clinical-documents-pdf.server";
+import { checkDistributedRateLimit, formatRateLimitMessage } from "@/shared/security/rate-limit";
 import { formatReceiptNumber } from "@/shared/billing/receipt-utils";
-import { logSafeError } from "@/lib/log-safe-error";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

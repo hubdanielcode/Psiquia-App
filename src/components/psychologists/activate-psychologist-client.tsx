@@ -14,9 +14,9 @@ import {
   ALLOWED_CRP_DOCUMENT_MIME_TYPES,
   isValidCrpCode,
   MAX_CRP_DOCUMENT_BYTES,
-} from "@/lib/crp-validation";
-import { isValidCPF } from "@/lib/clinic-utils";
-import { masks } from "@/lib/masks";
+} from "@/modules/directory/domain/crp-validation";
+import { isValidCPF } from "@/modules/clinical/domain/clinic-utils";
+import { masks } from "@/shared/validation/masks";
 
 export function ActivatePsychologistClient() {
   const router = useRouter();

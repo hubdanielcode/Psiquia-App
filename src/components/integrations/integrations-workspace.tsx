@@ -34,9 +34,9 @@ import {
   updateWhatsAppAutomationSettingsAction,
   type IntegrationsOverviewDTO,
 } from "@/actions/integrations";
-import { formatDateDDMMYY, formatHourUTC3 } from "@/lib/date-utils";
-import { googleSyncErrorText } from "@/lib/google-sync-errors";
-import { masks } from "@/lib/masks";
+import { formatDateDDMMYY, formatHourUTC3 } from "@/shared/datetime/date-utils";
+import { googleSyncErrorText } from "@/modules/integrations/domain/google-sync-errors";
+import { masks } from "@/shared/validation/masks";
 
 interface IntegrationsWorkspaceProps {
   initialOverview: IntegrationsOverviewDTO;

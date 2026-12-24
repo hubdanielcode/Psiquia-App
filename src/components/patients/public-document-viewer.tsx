@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BrandLogo } from "@/components/layout/brand-logo";
-import { formatDateDDMMYY } from "@/lib/date-utils";
+import { formatDateDDMMYY } from "@/shared/datetime/date-utils";
 
 interface PublicDocumentMetadata {
   documentCode: string;

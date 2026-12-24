@@ -4,13 +4,13 @@ import { headers } from "next/headers";
 import {
   normalizeDocumentCode,
   normalizeSha256Hex,
-} from "@/lib/clinical-documents-security";
+} from "@/modules/clinical/infrastructure/document-security";
 import {
   checkDistributedRateLimit,
   formatRateLimitMessage,
   getClientIpFromHeaders,
-} from "@/lib/rate-limit";
-import { logSafeError } from "@/lib/log-safe-error";
+} from "@/shared/security/rate-limit";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 import type { ActionResult } from "@/shared/contracts/action-result";
 import {
   lookupPublicDocumentVerificationByCode,

@@ -5,11 +5,11 @@ import type { ActionResult } from "@/shared/contracts/action-result";
 import {
   ULTRA_MARKETPLACE_COMMISSION_PERCENT,
   getMarketplaceCommissionPercent,
-} from "@/lib/billing";
-import type { directoryProfileSchema } from "@/lib/directory-utils";
-import { canPublishToDirectory } from "@/lib/crp-validation";
-import { isStripeConnectReady } from "@/lib/stripe-connect-utils";
-import { resolveNextDirectoryListedAt } from "@/lib/vitrine-commission";
+} from "@/modules/billing/domain/billing";
+import type { directoryProfileSchema } from "@/modules/directory/domain/directory-utils";
+import { canPublishToDirectory } from "@/modules/directory/domain/crp-validation";
+import { isStripeConnectReady } from "@/modules/billing/domain/stripe-connect-utils";
+import { resolveNextDirectoryListedAt } from "@/modules/directory/domain/vitrine-commission";
 
 export type ValidatedDirectoryProfile = z.output<typeof directoryProfileSchema>;
 

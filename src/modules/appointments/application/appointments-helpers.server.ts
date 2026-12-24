@@ -4,11 +4,11 @@ import {
   FREE_APPOINTMENT_LIMIT,
   canCreateAppointment,
   getRemainingFreeAppointments,
-} from "@/lib/billing";
+} from "@/modules/billing/domain/billing";
 import {
   calculateLeadCommissionCents,
   resolveLeadStatusOnAppointmentDelete,
-} from "@/lib/directory-utils";
+} from "@/modules/directory/domain/directory-utils";
 
 export const CONFLICT_WINDOW_MS = 24 * 60 * 60 * 1000;
 

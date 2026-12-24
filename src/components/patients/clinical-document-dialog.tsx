@@ -23,8 +23,8 @@ import {
   CLINICAL_DOCUMENT_TYPE_META,
   CLINICAL_DOCUMENT_TYPES,
   type ClinicalDocumentType,
-} from "@/lib/clinical-documents";
-import { formatDateISOKeyUTC3, isoDateToDDMMYY } from "@/lib/date-utils";
+} from "@/modules/clinical/domain/clinical-documents";
+import { formatDateISOKeyUTC3, isoDateToDDMMYY } from "@/shared/datetime/date-utils";
 
 interface ClinicalDocumentDialogProps {
   open: boolean;

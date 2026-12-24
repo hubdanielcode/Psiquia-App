@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
-import { formatCrpRegistryLabel } from "@/lib/crp-validation";
-import { CLINICAL_DOCUMENT_TYPE_META, type ClinicalDocumentType } from "@/lib/clinical-documents";
-import { hashDocumentShareToken } from "@/lib/clinical-documents-security";
-import { resolvePatientCpfWithUserFallback } from "@/lib/clinical-documents-pdf.server";
+import { prisma } from "@/shared/database/prisma";
+import { formatCrpRegistryLabel } from "@/modules/directory/domain/crp-validation";
+import { CLINICAL_DOCUMENT_TYPE_META, type ClinicalDocumentType } from "@/modules/clinical/domain/clinical-documents";
+import { hashDocumentShareToken } from "@/modules/clinical/infrastructure/document-security";
+import { resolvePatientCpfWithUserFallback } from "@/modules/clinical/infrastructure/clinical-documents-pdf.server";
 import { PublicDocumentViewer } from "@/components/patients/public-document-viewer";
 
 export const dynamic = "force-dynamic";

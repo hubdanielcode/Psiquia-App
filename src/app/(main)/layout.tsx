@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
-import { isAdminEmail } from "@/lib/admin-auth";
-import { canAccessProfessionalWorkspace, isAdminAccount } from "@/lib/professional-access";
+import { prisma } from "@/shared/database/prisma";
+import { isAdminEmail } from "@/modules/admin/domain/admin-auth";
+import { canAccessProfessionalWorkspace, isAdminAccount } from "@/modules/authentication/domain/professional-access";
 import { Header } from "@/components/layout/header";
 import { AssistantDrawerProvider } from "@/components/layout/assistant-context";
 

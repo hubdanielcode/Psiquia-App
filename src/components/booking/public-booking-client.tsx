@@ -3,9 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { Calendar, CheckCircle2, Clock, Loader2, Lock, LogIn, Phone, ShieldCheck, Star, User, UserPlus } from "lucide-react";
-import { formatDateDDMMYY } from "@/lib/date-utils";
-import { formatRatingPTBR, type ProfessionalReviewsSummaryDTO } from "@/lib/reviews";
-import { getUserInitials } from "@/lib/profile-utils";
+import { formatDateDDMMYY } from "@/shared/datetime/date-utils";
+import { formatRatingPTBR, type ProfessionalReviewsSummaryDTO } from "@/modules/reviews/domain/reviews";
+import { getUserInitials } from "@/modules/directory/domain/profile-utils";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,14 +13,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CalendarDatePicker } from "@/components/ui/calendar-date-picker";
 import { BrandLogo } from "@/components/layout/brand-logo";
-import { formatBRL } from "@/lib/assistant-utils";
-import { isValidCPF } from "@/lib/clinic-utils";
-import { isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
-import { masks } from "@/lib/masks";
+import { formatBRL } from "@/modules/assistant/domain/assistant-utils";
+import { isValidCPF } from "@/modules/clinical/domain/clinic-utils";
+import { isValidFullName, isValidPhoneBR } from "@/shared/validation/masks-and-regex";
+import { masks } from "@/shared/validation/masks";
 import { createPublicBookingAction, type PublicBookingConfirmationDTO, type PublicBookingPageDTO } from "@/actions/booking";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
 
-import type { AcquisitionSource } from "@/lib/directory-utils";
+import type { AcquisitionSource } from "@/modules/directory/domain/directory-utils";
 
 interface AuthenticatedBookingUser {
   name: string | null;

@@ -1,22 +1,22 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/database/prisma";
 import {
   renderStoredClinicalDocumentPdf,
   resolvePatientCpfWithUserFallback,
   withProfessionalCpfFallback,
-} from "@/lib/clinical-documents-pdf.server";
-import { formatCrpRegistryLabel } from "@/lib/crp-validation";
+} from "@/modules/clinical/infrastructure/clinical-documents-pdf.server";
+import { formatCrpRegistryLabel } from "@/modules/directory/domain/crp-validation";
 import {
   checkDistributedRateLimit,
   formatRateLimitMessage,
   getClientIpFromHeaders,
-} from "@/lib/rate-limit";
-import { logSafeError } from "@/lib/log-safe-error";
+} from "@/shared/security/rate-limit";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 import {
   CLINICAL_DOCUMENT_TYPE_META,
   type ClinicalDocumentType,
-} from "@/lib/clinical-documents";
-import { hashDocumentShareToken, verifyPatientCpfLast4 } from "@/lib/clinical-documents-security";
+} from "@/modules/clinical/domain/clinical-documents";
+import { hashDocumentShareToken, verifyPatientCpfLast4 } from "@/modules/clinical/infrastructure/document-security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

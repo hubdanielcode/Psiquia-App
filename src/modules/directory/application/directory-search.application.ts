@@ -1,18 +1,18 @@
 import "server-only";
 import { prisma } from "@/shared/database";
 import { logSafeError } from "@/shared/errors";
-import { isAdminEmail, parseAdminEmails } from "@/lib/admin-auth";
-import { isAdminAccount } from "@/lib/professional-access";
-import type { Prisma } from "@/generated/prisma/client";
-import { isProSubscription, isUltraSubscription } from "@/lib/billing";
+import { isAdminEmail, parseAdminEmails } from "@/modules/admin/domain/admin-auth";
+import { isAdminAccount } from "@/modules/authentication/domain/professional-access";
+import type { Prisma } from "@/prisma/generated/prisma/client";
+import { isProSubscription, isUltraSubscription } from "@/modules/billing/domain/billing";
 import {
   DIRECTORY_MODALITIES,
   isPublicDirectoryEntryEligible,
   type DirectoryModality,
   type DirectoryProfessionalCardDTO,
-} from "@/lib/directory-utils";
-import { formatCrpRegistryLabel } from "@/lib/crp-validation";
-import { isStripeConnectReady } from "@/lib/stripe-connect-utils";
+} from "@/modules/directory/domain/directory-utils";
+import { formatCrpRegistryLabel } from "@/modules/directory/domain/crp-validation";
+import { isStripeConnectReady } from "@/modules/billing/domain/stripe-connect-utils";
 
 export interface DirectorySearchFilters {
   q?: string;

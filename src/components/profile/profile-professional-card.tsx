@@ -9,9 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CityCombobox } from "@/components/ui/city-combobox";
-import { isValidBrazilCity } from "@/lib/brazil-cities";
-import { BRAZIL_UF_LIST, DIRECTORY_APPROACHES, DIRECTORY_SPECIALTIES, type DirectoryModality } from "@/lib/directory-utils";
-import { masks } from "@/lib/masks";
+import { isValidBrazilCity } from "@/shared/locale/brazil/cities";
+import { BRAZIL_UF_LIST, DIRECTORY_APPROACHES, DIRECTORY_SPECIALTIES, type DirectoryModality } from "@/modules/directory/domain/directory-utils";
+import { masks } from "@/shared/validation/masks";
 
 interface ProfileProfessionalCardProps {
   directoryListed: boolean;

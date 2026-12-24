@@ -1,12 +1,12 @@
-import { prisma } from "@/lib/prisma";
-import { isUltraSubscription } from "@/lib/billing";
-import { isWhatsAppCloudConfigured, type ConfirmationStatus } from "@/lib/whatsapp-cloud";
+import { prisma } from "@/shared/database/prisma";
+import { isUltraSubscription } from "@/modules/billing/domain/billing";
+import { isWhatsAppCloudConfigured, type ConfirmationStatus } from "@/modules/integrations/infrastructure/whatsapp-cloud";
 import {
   dispatchDueWhatsAppReminders,
   type ReminderDispatchSummary,
-} from "@/lib/whatsapp-dispatcher";
-import { deleteAppointmentFromGoogleCalendar } from "@/lib/google-calendar-sync";
-import { ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE, isActivePaymentHold } from "@/lib/payment-holds";
+} from "@/modules/integrations/application/whatsapp-dispatcher.application";
+import { deleteAppointmentFromGoogleCalendar } from "@/modules/integrations/application/google-calendar-sync.application";
+import { ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE, isActivePaymentHold } from "@/modules/booking/domain/payment-hold-policy";
 import type { ActionResult } from "@/shared/contracts/action-result";
 
 export interface WhatsAppSettingsData {

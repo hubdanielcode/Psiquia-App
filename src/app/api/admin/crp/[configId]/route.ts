@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUserAccessContext } from "@/lib/professional-access.server";
+import { prisma } from "@/shared/database/prisma";
+import { getCurrentUserAccessContext } from "@/modules/authentication/application/professional-access.application";
 import {
   ALLOWED_CRP_DOCUMENT_MIME_TYPES,
   sanitizeCrpDocumentFileName,
-} from "@/lib/crp-validation";
-import { logSafeError } from "@/lib/log-safe-error";
+} from "@/modules/directory/domain/crp-validation";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

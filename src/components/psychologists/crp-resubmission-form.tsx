@@ -12,7 +12,7 @@ import {
   ALLOWED_CRP_DOCUMENT_MIME_TYPES,
   MAX_CRP_DOCUMENT_BYTES,
   isValidCrpCode,
-} from "@/lib/crp-validation";
+} from "@/modules/directory/domain/crp-validation";
 
 interface CrpResubmissionFormProps {
   initialCrpCode: string;

@@ -4,13 +4,13 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { resendEmailVerificationAction, signInWithCredentialsAction, signInWithGoogleAction, signUpAction } from "@/actions/auth";
-import { getFriendlyErrorMessage, isNextRedirectError } from "@/lib/friendly-errors";
-import { detectInAppBrowser } from "@/lib/auth-utils";
-import { isValidEmail, isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
-import { ALLOWED_CRP_DOCUMENT_MIME_TYPES, isValidCrpCode, MAX_CRP_DOCUMENT_BYTES } from "@/lib/crp-validation";
-import { isValidCPF } from "@/lib/clinic-utils";
-import type { PublicSignUpRole } from "@/lib/professional-access";
-import { newPasswordSchema } from "@/lib/validations";
+import { getFriendlyErrorMessage, isNextRedirectError } from "@/shared/errors/friendly-errors";
+import { detectInAppBrowser } from "@/modules/authentication/application/auth-utils";
+import { isValidEmail, isValidFullName, isValidPhoneBR } from "@/shared/validation/masks-and-regex";
+import { ALLOWED_CRP_DOCUMENT_MIME_TYPES, isValidCrpCode, MAX_CRP_DOCUMENT_BYTES } from "@/modules/directory/domain/crp-validation";
+import { isValidCPF } from "@/modules/clinical/domain/clinic-utils";
+import type { PublicSignUpRole } from "@/modules/authentication/domain/professional-access";
+import { newPasswordSchema } from "@/modules/authentication/presentation/schemas/auth.schema";
 
 interface UseAuthFormParams {
   initialMode: "signin" | "signup";

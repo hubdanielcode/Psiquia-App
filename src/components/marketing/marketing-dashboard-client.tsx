@@ -13,10 +13,10 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatBRL } from "@/lib/assistant-utils";
-import { canPublishToDirectory, type CrpVerificationStatus } from "@/lib/crp-validation";
-import type { DirectoryModality } from "@/lib/directory-utils";
-import { getMarketplacePayoutPercent } from "@/lib/stripe-connect-utils";
+import { formatBRL } from "@/modules/assistant/domain/assistant-utils";
+import { canPublishToDirectory, type CrpVerificationStatus } from "@/modules/directory/domain/crp-validation";
+import type { DirectoryModality } from "@/modules/directory/domain/directory-utils";
+import { getMarketplacePayoutPercent } from "@/modules/billing/domain/stripe-connect-utils";
 import { CrpVerificationCard } from "@/components/marketing/crp-verification-card";
 import { StripeConnectPayoutCard } from "@/components/marketing/stripe-connect-payout-card";
 import { DirectoryProfileFormCard } from "@/components/marketing/directory-profile-form-card";

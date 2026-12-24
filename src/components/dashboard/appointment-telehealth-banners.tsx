@@ -3,17 +3,17 @@
 import * as React from "react";
 import { ExternalLink, Loader2, MessageCircle, PhoneCall, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { buildWhatsAppUrl, normalizeBrazilWhatsAppPhone } from "@/lib/assistant-utils";
-import { masks } from "@/lib/masks";
+import { buildWhatsAppUrl, normalizeBrazilWhatsAppPhone } from "@/modules/assistant/domain/assistant-utils";
+import { masks } from "@/shared/validation/masks";
 import {
   buildGoogleMeetHostUrl,
   buildGoogleMeetInviteUrl,
   buildWhatsAppCallInviteUrl,
   normalizeWhatsAppCallLink,
   type WhatsAppVideoSettingsDTO,
-} from "@/lib/whatsapp-video";
+} from "@/modules/integrations/domain/whatsapp-video";
 import type { AppointmentDTO } from "@/actions/appointments";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/utils/cn";
 
 interface TelehealthBannerCardProps {
   tone: "purple" | "green";

@@ -28,13 +28,13 @@ import { AppointmentsTable } from "@/components/dashboard/appointments-table";
 import { DashboardMetricsRow } from "@/components/dashboard/dashboard-metrics-row";
 import { DashboardUpgradeDialog } from "@/components/dashboard/dashboard-upgrade-dialog";
 import { useDashboardWorkspace } from "@/components/dashboard/use-dashboard-workspace";
-import { addDaysUTC3, formatDateDDMMYY } from "@/lib/date-utils";
-import { DEFAULT_SCHEDULE_CONFIG, type BlockedSlotDTO, type ScheduleConfigDTO } from "@/lib/clinic-utils";
+import { addDaysUTC3, formatDateDDMMYY } from "@/shared/datetime/date-utils";
+import { DEFAULT_SCHEDULE_CONFIG, type BlockedSlotDTO, type ScheduleConfigDTO } from "@/modules/clinical/domain/clinic-utils";
 import type { PatientDTO } from "@/actions/patients";
 import type { AppointmentDTO } from "@/actions/appointments";
-import { FREE_APPOINTMENT_LIMIT, formatPlanLabel, getPixExpirationBannerState, type BillingSummaryDTO } from "@/lib/billing";
-import type { PixSettingsDTO } from "@/lib/pix-brcode";
-import type { WhatsAppVideoSettingsDTO } from "@/lib/whatsapp-video";
+import { FREE_APPOINTMENT_LIMIT, formatPlanLabel, getPixExpirationBannerState, type BillingSummaryDTO } from "@/modules/billing/domain/billing";
+import type { PixSettingsDTO } from "@/modules/billing/domain/pix-brcode";
+import type { WhatsAppVideoSettingsDTO } from "@/modules/integrations/domain/whatsapp-video";
 
 const AppointmentDialog = dynamic(
   () => import("@/components/dashboard/appointment-dialog").then((m) => m.AppointmentDialog),

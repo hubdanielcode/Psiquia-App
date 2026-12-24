@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, Crown, Loader2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { BILLING_PLANS, type BillingInterval } from "@/lib/billing";
+import { BILLING_PLANS, type BillingInterval } from "@/modules/billing/domain/billing";
 
 interface AssistantUpgradeGateProps {
   busyInterval: BillingInterval | null;

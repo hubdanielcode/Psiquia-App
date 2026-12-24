@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireProfessionalWorkspaceAccess } from "@/lib/professional-access.server";
+import { requireProfessionalWorkspaceAccess } from "@/modules/authentication/application/professional-access.application";
 import { getBillingSummaryForCurrentUser } from "@/actions/billing";
 import { BillingPanel } from "@/components/billing/billing-panel";
 

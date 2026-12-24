@@ -121,7 +121,7 @@ export function PwaInstallBanner() {
       <div className="flex items-start gap-3 rounded-2xl border border-[#DFE6F2] bg-white/95 p-3.5 shadow-[0_14px_34px_-10px_rgba(0,27,94,0.18)] backdrop-blur-md">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/icons/icon-192.png"
+          src="/images/icons/icon-192.png"
           alt="Ícone do Psiquia"
           width={44}
           height={44}

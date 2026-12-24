@@ -2,15 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
-import { logSafeError } from "@/lib/log-safe-error";
-import { requireProfessionalActionContext } from "@/lib/professional-access.server";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { logSafeError } from "@/shared/observability/log-safe-error";
+import { requireProfessionalActionContext } from "@/modules/authentication/application/professional-access.application";
+import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
 import {
   professionalProfileUpdateSchema,
   profileUpdateSchema,
   type ProfessionalProfileUpdateInput,
   type ProfileUpdateInput,
-} from "@/lib/profile-utils";
+} from "@/modules/directory/domain/profile-utils";
 import type { ActionResult } from "@/shared/contracts/action-result";
 import {
   getProfileHubForUser,

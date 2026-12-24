@@ -20,8 +20,8 @@ import {
   ANALYTICS_RANGE_OPTIONS,
   type AnalyticsCategoryPoint,
   type AnalyticsRange,
-} from "@/lib/analytics-utils";
-import { formatCompactTokens } from "@/lib/ai-pricing";
+} from "@/modules/admin/application/analytics";
+import { formatCompactTokens } from "@/modules/assistant/domain/ai-pricing";
 
 export type AnalyticsValueFormat = "number" | "brl" | "tokens";
 

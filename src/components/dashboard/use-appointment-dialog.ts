@@ -3,20 +3,20 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { formatDateISOKeyUTC3, formatHourLabel, getUTC3Parts, isoDateToDDMMYY } from "@/lib/date-utils";
-import { formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
-import { isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
-import { masks } from "@/lib/masks";
+import { formatDateISOKeyUTC3, formatHourLabel, getUTC3Parts, isoDateToDDMMYY } from "@/shared/datetime/date-utils";
+import { formatCentsForInput, parseBRLInputToCents } from "@/modules/assistant/domain/assistant-utils";
+import { isValidFullName, isValidPhoneBR } from "@/shared/validation/masks-and-regex";
+import { masks } from "@/shared/validation/masks";
 import {
   generateScheduleSlots,
   type RecurrenceFrequency,
   type ScheduleConfigDTO,
-} from "@/lib/clinic-utils";
+} from "@/modules/clinical/domain/clinic-utils";
 import {
   isValidWhatsAppCallLink,
   normalizeWhatsAppCallLink,
   type WhatsAppVideoSettingsDTO,
-} from "@/lib/whatsapp-video";
+} from "@/modules/integrations/domain/whatsapp-video";
 import {
   createAppointmentAction,
   createAppointmentSeriesAction,
@@ -27,7 +27,7 @@ import {
 } from "@/actions/appointments";
 import { convertAppointmentToPatientAction, type PatientDTO } from "@/actions/patients";
 import type { ClinicalDocumentDTO } from "@/actions/clinical-documents";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
 
 interface UseAppointmentDialogParams {
   open: boolean;

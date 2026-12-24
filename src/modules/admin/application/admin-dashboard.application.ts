@@ -1,23 +1,23 @@
 import "server-only";
 import { prisma } from "@/shared/database";
-import { isAdminEmail } from "@/lib/admin-auth";
+import { isAdminEmail } from "@/modules/admin/domain/admin-auth";
 import { logSafeError } from "@/shared/errors";
 import type { AdminCrpSubmissionDTO } from "@/shared/contracts/admin-crp.dto";
-import type { PlatformAnalyticsInput } from "@/lib/analytics-utils";
-import { resolveUsdToBrlRate } from "@/lib/ai-pricing";
-import { resolveActivePlan } from "@/lib/billing";
+import type { PlatformAnalyticsInput } from "@/modules/admin/application/analytics";
+import { resolveUsdToBrlRate } from "@/modules/assistant/domain/ai-pricing";
+import { resolveActivePlan } from "@/modules/billing/domain/billing";
 import {
   hasValidProfessionalCrp,
   isAdminAccount,
   normalizeAccountRole,
   type AccountRole,
-} from "@/lib/professional-access";
-import { addDaysUTC3 } from "@/lib/date-utils";
-import type { LeadStatus } from "@/lib/directory-utils";
-import { isServerGeminiConfigured } from "@/lib/gemini-env";
-import { isServerAnthropicConfigured } from "@/lib/anthropic-env";
-import { isWhatsAppCloudConfigured } from "@/lib/whatsapp-cloud";
-import { isDistributedRateLimitConfigured } from "@/lib/rate-limit";
+} from "@/modules/authentication/domain/professional-access";
+import { addDaysUTC3 } from "@/shared/datetime/date-utils";
+import type { LeadStatus } from "@/modules/directory/domain/directory-utils";
+import { isServerGeminiConfigured } from "@/shared/config/ai/gemini";
+import { isServerAnthropicConfigured } from "@/shared/config/ai/anthropic";
+import { isWhatsAppCloudConfigured } from "@/modules/integrations/infrastructure/whatsapp-cloud";
+import { isDistributedRateLimitConfigured } from "@/shared/security/rate-limit";
 import { listAdminCrpSubmissions } from "./crp-queue.application";
 
 export interface AdminUserRowDTO {

@@ -18,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { signOutAction } from "@/actions/auth";
-import { getUserInitials } from "@/lib/profile-utils";
+import { getUserInitials } from "@/modules/directory/domain/profile-utils";
 
 const NAV_LINKS = [
   { href: "/psicologos", label: "Encontrar Psicólogo" },

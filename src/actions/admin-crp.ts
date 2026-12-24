@@ -12,7 +12,7 @@ import {
   type CfpManualCheckInput,
   type CrpAiConsensusStatus,
   type CrpReviewDecisionInput,
-} from "@/lib/crp-validation";
+} from "@/modules/directory/domain/crp-validation";
 import { listAdminCrpSubmissions } from "@/modules/admin/application/crp-queue.application";
 import {
   recordCfpManualCheck,

@@ -17,8 +17,8 @@ import {
   Users,
   Video,
 } from "lucide-react";
-import { getCurrentUserAccessContext } from "@/lib/professional-access.server";
-import { DIRECTORY_SPECIALTIES } from "@/lib/directory-utils";
+import { getCurrentUserAccessContext } from "@/modules/authentication/application/professional-access.application";
+import { DIRECTORY_SPECIALTIES } from "@/modules/directory/domain/directory-utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LegalFooter } from "@/components/layout/legal-footer";

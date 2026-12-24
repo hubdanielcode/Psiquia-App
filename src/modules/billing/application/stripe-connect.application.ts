@@ -1,21 +1,21 @@
 import "server-only";
 import { prisma } from "@/shared/database";
 import type { ActionResult } from "@/shared/contracts/action-result";
-import { getStripe } from "@/lib/stripe";
+import { getStripe } from "@/modules/billing/infrastructure/stripe";
 import {
   createConnectLoginLink,
   createConnectOnboardingLink,
   ensureExpressConnectAccount,
   syncConnectAccountToDb,
-} from "@/lib/stripe-connect.server";
+} from "@/modules/billing/infrastructure/stripe-connect.server";
 import {
   ULTRA_MARKETPLACE_COMMISSION_PERCENT,
   getMarketplaceCommissionPercent,
-} from "@/lib/billing";
+} from "@/modules/billing/domain/billing";
 import {
   getMarketplacePayoutPercent,
   isStripeConnectReady,
-} from "@/lib/stripe-connect-utils";
+} from "@/modules/billing/domain/stripe-connect-utils";
 
 export interface StripeConnectStatusDTO {
   accountId: string | null;

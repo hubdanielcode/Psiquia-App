@@ -8,11 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createPatientAction, updatePatientAction, type PatientDTO } from "@/actions/patients";
-import { formatCentsForInput, parseBRLInputToCents } from "@/lib/assistant-utils";
-import { formatCPF, isValidCPF } from "@/lib/clinic-utils";
-import { isValidEmail, isValidFullName, isValidPhoneBR } from "@/lib/masks-and-regex";
-import { masks } from "@/lib/masks";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { formatCentsForInput, parseBRLInputToCents } from "@/modules/assistant/domain/assistant-utils";
+import { formatCPF, isValidCPF } from "@/modules/clinical/domain/clinic-utils";
+import { isValidEmail, isValidFullName, isValidPhoneBR } from "@/shared/validation/masks-and-regex";
+import { masks } from "@/shared/validation/masks";
+import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
 
 interface PatientFormDialogProps {
   open: boolean;

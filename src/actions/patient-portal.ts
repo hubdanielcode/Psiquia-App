@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
-import { validateProfessionalIdentityDocuments } from "@/lib/crp-validation";
-import { professionalRegistrationSchema } from "@/lib/validations";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
-import { logSafeError } from "@/lib/log-safe-error";
+import { validateProfessionalIdentityDocuments } from "@/modules/directory/domain/crp-validation";
+import { professionalRegistrationSchema } from "@/modules/authentication/presentation/schemas/auth.schema";
+import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 import type { ActionResult } from "@/shared/contracts/action-result";
 import {
   activateProfessionalAccountForUser,

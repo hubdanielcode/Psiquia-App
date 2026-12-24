@@ -6,15 +6,15 @@ import {
   getMarketplaceCommissionPercent,
   isProSubscription,
   isUltraSubscription,
-} from "@/lib/billing";
-import { formatDateDDMMYY } from "@/lib/date-utils";
+} from "@/modules/billing/domain/billing";
+import { formatDateDDMMYY } from "@/shared/datetime/date-utils";
 import {
   DEFAULT_COMMISSION_PERCENT,
   DIRECTORY_MODALITIES,
   type DirectoryModality,
-} from "@/lib/directory-utils";
-import type { CrpVerificationStatus } from "@/lib/crp-validation";
-import { isStripeConnectReady } from "@/lib/stripe-connect-utils";
+} from "@/modules/directory/domain/directory-utils";
+import type { CrpVerificationStatus } from "@/modules/directory/domain/crp-validation";
+import { isStripeConnectReady } from "@/modules/billing/domain/stripe-connect-utils";
 
 export interface AcquisitionLeadDTO {
   id: string;

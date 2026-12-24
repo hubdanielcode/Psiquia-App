@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireProfessionalActionContext } from "@/shared/auth/access-context.server";
 import { getFriendlyErrorMessage, logSafeError } from "@/shared/errors";
 import type { ActionResult } from "@/shared/contracts/action-result";
-import type { BlockedSlotDTO, ScheduleConfigDTO } from "@/lib/clinic-utils";
-import { blockedSlotSchema, scheduleConfigSchema } from "@/lib/validations";
+import type { BlockedSlotDTO, ScheduleConfigDTO } from "@/modules/clinical/domain/clinic-utils";
+import { blockedSlotSchema, scheduleConfigSchema } from "@/modules/schedule/presentation/schemas/schedule.schema";
 import {
   createBlockedSlotForUser,
   deleteBlockedSlotForUser,

@@ -2,7 +2,7 @@ import {
   DEFAULT_SCHEDULE_CONFIG,
   type BlockedSlotDTO,
   type ScheduleConfigDTO,
-} from "@/lib/clinic-utils";
+} from "@/modules/clinical/domain/clinic-utils";
 
 export interface ScheduleConfigRowLike {
   workStartMinutes: number;

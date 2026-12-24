@@ -18,8 +18,8 @@ import {
   type PatientDTO,
   type PatientHistoryDTO,
 } from "@/actions/patients";
-import { formatDateISOKeyUTC3 } from "@/lib/date-utils";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { formatDateISOKeyUTC3 } from "@/shared/datetime/date-utils";
+import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
 import { PatientCard } from "@/components/patients/patient-card";
 import { PatientFormDialog } from "@/components/patients/patient-form-dialog";
 import { PatientHistorySheet } from "@/components/patients/patient-history-sheet";

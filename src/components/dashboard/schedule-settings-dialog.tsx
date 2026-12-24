@@ -23,15 +23,15 @@ import {
   parseHHMMToMinutes,
   type BlockedSlotDTO,
   type ScheduleConfigDTO,
-} from "@/lib/clinic-utils";
-import { PT_BR_WEEKDAYS } from "@/lib/date-utils";
+} from "@/modules/clinical/domain/clinic-utils";
+import { PT_BR_WEEKDAYS } from "@/shared/datetime/date-utils";
 import {
   createBlockedSlotAction,
   deleteBlockedSlotAction,
   updateScheduleConfigAction,
 } from "@/actions/schedule";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
-import { masks } from "@/lib/masks";
+import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
+import { masks } from "@/shared/validation/masks";
 
 interface ScheduleSettingsDialogProps {
   open: boolean;

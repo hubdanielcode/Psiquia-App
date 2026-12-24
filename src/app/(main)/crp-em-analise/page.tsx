@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Clock3, ShieldAlert, ShieldCheck, FileWarning, Mail } from "lucide-react";
-import { prisma } from "@/lib/prisma";
-import { getCurrentUserAccessContext } from "@/lib/professional-access.server";
-import { formatCrpRegistryLabel } from "@/lib/crp-validation";
-import { LEGAL_OPERATOR } from "@/lib/legal";
+import { prisma } from "@/shared/database/prisma";
+import { getCurrentUserAccessContext } from "@/modules/authentication/application/professional-access.application";
+import { formatCrpRegistryLabel } from "@/modules/directory/domain/crp-validation";
+import { LEGAL_OPERATOR } from "@/shared/content/legal";
 import { CrpResubmissionForm } from "@/components/psychologists/crp-resubmission-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";

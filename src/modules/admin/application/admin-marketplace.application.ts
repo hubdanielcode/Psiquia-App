@@ -1,19 +1,19 @@
 import "server-only";
 import { prisma } from "@/shared/database";
-import { isAdminEmail } from "@/lib/admin-auth";
+import { isAdminEmail } from "@/modules/admin/domain/admin-auth";
 import type { ActionResult } from "@/shared/contracts/action-result";
 import type {
   AdminToggleDirectoryInput,
   AdminUpdateLeadStatusInput,
-} from "@/lib/admin-validations";
-import { isProSubscription } from "@/lib/billing";
+} from "@/modules/admin/presentation/schemas/admin.schema";
+import { isProSubscription } from "@/modules/billing/domain/billing";
 import {
   hasValidProfessionalCrp,
   isAdminAccount,
-} from "@/lib/professional-access";
-import { isStripeConnectReady } from "@/lib/stripe-connect-utils";
-import { resolveNextDirectoryListedAt } from "@/lib/vitrine-commission";
-import { approvePlanRefundRequest } from "@/lib/plan-refunds.server";
+} from "@/modules/authentication/domain/professional-access";
+import { isStripeConnectReady } from "@/modules/billing/domain/stripe-connect-utils";
+import { resolveNextDirectoryListedAt } from "@/modules/directory/domain/vitrine-commission";
+import { approvePlanRefundRequest } from "@/modules/billing/application/plan-refunds.application";
 
 export async function toggleDirectoryListing(
   data: AdminToggleDirectoryInput,

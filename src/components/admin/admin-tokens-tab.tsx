@@ -4,8 +4,8 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import { Activity, Coins, Cpu, Sparkles } from "lucide-react";
 import { AnalyticsKpiCard } from "@/components/analytics/analytics-charts";
-import { formatBrlFromMicros, formatCompactTokens, formatUsdFromMicros } from "@/lib/ai-pricing";
-import type { AnalyticsRange, PlatformAnalyticsResult } from "@/lib/analytics-utils";
+import { formatBrlFromMicros, formatCompactTokens, formatUsdFromMicros } from "@/modules/assistant/domain/ai-pricing";
+import type { AnalyticsRange, PlatformAnalyticsResult } from "@/modules/admin/application/analytics";
 
 const AnalyticsAreaChart = dynamic(
   () => import("@/components/analytics/analytics-charts").then((m) => m.AnalyticsAreaChart),

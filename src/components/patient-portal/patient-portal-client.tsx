@@ -12,10 +12,10 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { PatientPortalAppointmentDTO, PatientPortalDocumentDTO } from "@/actions/patient-portal";
 import { upsertAppointmentReviewAction } from "@/actions/reviews";
-import { CLINICAL_DOCUMENT_TYPE_META } from "@/lib/clinical-documents";
-import { formatDateDDMMYY, formatHourUTC3 } from "@/lib/date-utils";
-import { formatConfirmationStatusLabel, normalizeConfirmationStatus } from "@/lib/confirmation-status";
-import { canReviewAppointment, REVIEW_MAX_COMMENT_LENGTH, type AppointmentReviewDTO } from "@/lib/reviews";
+import { CLINICAL_DOCUMENT_TYPE_META } from "@/modules/clinical/domain/clinical-documents";
+import { formatDateDDMMYY, formatHourUTC3 } from "@/shared/datetime/date-utils";
+import { formatConfirmationStatusLabel, normalizeConfirmationStatus } from "@/modules/appointments/domain/confirmation-status";
+import { canReviewAppointment, REVIEW_MAX_COMMENT_LENGTH, type AppointmentReviewDTO } from "@/modules/reviews/domain/reviews";
 
 interface PatientPortalClientProps {
   userName: string;

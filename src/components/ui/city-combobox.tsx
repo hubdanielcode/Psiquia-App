@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { Check, ChevronDown, MapPin, Search } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { getCitiesForUf, matchValidBrazilCity, normalizeCityLookup } from "@/lib/brazil-cities";
+import { cn } from "@/lib/utils/cn";
+import { getCitiesForUf, matchValidBrazilCity, normalizeCityLookup } from "@/shared/locale/brazil/cities";
 
 interface CityComboboxProps {
   id?: string;

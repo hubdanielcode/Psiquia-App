@@ -1,17 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { logSafeError } from "@/lib/log-safe-error";
-import { requireProfessionalActionContext } from "@/lib/professional-access.server";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
+import { logSafeError } from "@/shared/observability/log-safe-error";
+import { requireProfessionalActionContext } from "@/modules/authentication/application/professional-access.application";
+import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
 import {
   confirmationStatusSchema,
   whatsappSettingsSchema,
   type ConfirmationStatus,
-} from "@/lib/whatsapp-cloud";
-import type { ReminderDispatchSummary } from "@/lib/whatsapp-dispatcher";
-import { googleCalendarSettingsSchema } from "@/lib/google-calendar";
-import type { GoogleTwoWaySyncSummary } from "@/lib/google-calendar-sync";
+} from "@/modules/integrations/infrastructure/whatsapp-cloud";
+import type { ReminderDispatchSummary } from "@/modules/integrations/application/whatsapp-dispatcher.application";
+import { googleCalendarSettingsSchema } from "@/modules/integrations/infrastructure/google-calendar";
+import type { GoogleTwoWaySyncSummary } from "@/modules/integrations/application/google-calendar-sync.application";
 import type { ActionResult } from "@/shared/contracts/action-result";
 import {
   getIntegrationsOverviewForUser,

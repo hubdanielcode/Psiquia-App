@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/database/prisma";
 import { getAppBaseUrl } from "@/shared/config/app-url";
 
 export const dynamic = "force-dynamic";

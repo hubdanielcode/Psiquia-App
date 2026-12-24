@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AlertTriangle } from "lucide-react";
 import type { AdminCrpSubmissionDTO } from "@/actions/admin-crp";
-import { formatCrpAiCheckStatusLabel, formatCrpAiFraudStatusLabel } from "@/lib/crp-validation";
+import { formatCrpAiCheckStatusLabel, formatCrpAiFraudStatusLabel } from "@/modules/directory/domain/crp-validation";
 
 interface AdminCrpAiAssessmentsProps {
   item: AdminCrpSubmissionDTO;

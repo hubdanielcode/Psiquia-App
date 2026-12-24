@@ -7,7 +7,7 @@ function normalizeVercelHost(rawHost: string | undefined): string | null {
 
 /**
  * Resolves the canonical application origin without a trailing slash.
- * Extracted out of `src/lib/stripe.ts` so unrelated modules (auth, directory,
+ * Extracted out of `src/modules/billing/infrastructure/stripe.ts` so unrelated modules (auth, directory,
  * clinical documents, integrations, sitemap/robots) do not depend on Stripe.
  */
 export function getAppBaseUrl(): string {

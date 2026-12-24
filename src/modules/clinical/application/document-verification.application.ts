@@ -1,17 +1,17 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/database/prisma";
 import {
   CLINICAL_DOCUMENT_TYPE_META,
   type ClinicalDocumentType,
-} from "@/lib/clinical-documents";
-import { verifySha256Match } from "@/lib/clinical-documents-security";
+} from "@/modules/clinical/domain/clinical-documents";
+import { verifySha256Match } from "@/modules/clinical/infrastructure/document-security";
 import {
   computeStoredClinicalDocumentFingerprint,
   renderStoredClinicalDocumentPdfWithIntegrity,
   resolvePatientCpfWithUserFallback,
   withProfessionalCpfFallback,
-} from "@/lib/clinical-documents-pdf.server";
-import { formatCrpRegistryLabel } from "@/lib/crp-validation";
-import { formatDateDDMMYY, getUTC3Parts } from "@/lib/date-utils";
+} from "@/modules/clinical/infrastructure/clinical-documents-pdf.server";
+import { formatCrpRegistryLabel } from "@/modules/directory/domain/crp-validation";
+import { formatDateDDMMYY, getUTC3Parts } from "@/shared/datetime/date-utils";
 import type { ActionResult } from "@/shared/contracts/action-result";
 
 /**

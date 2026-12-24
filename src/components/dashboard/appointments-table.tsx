@@ -5,10 +5,10 @@ import { CalendarPlus, Check, CheckCheck, CircleDollarSign, FileDown, Pencil, Ph
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatDateDDMMYY, formatHourUTC3 } from "@/lib/date-utils";
-import { formatBRL } from "@/lib/assistant-utils";
-import { formatConfirmationStatusLabel } from "@/lib/confirmation-status";
-import { buildGoogleMeetHostUrl, buildWhatsAppVideoCallLaunchUrl, type WhatsAppVideoSettingsDTO } from "@/lib/whatsapp-video";
+import { formatDateDDMMYY, formatHourUTC3 } from "@/shared/datetime/date-utils";
+import { formatBRL } from "@/modules/assistant/domain/assistant-utils";
+import { formatConfirmationStatusLabel } from "@/modules/appointments/domain/confirmation-status";
+import { buildGoogleMeetHostUrl, buildWhatsAppVideoCallLaunchUrl, type WhatsAppVideoSettingsDTO } from "@/modules/integrations/domain/whatsapp-video";
 import type { AppointmentDTO } from "@/actions/appointments";
 
 interface AppointmentsTableProps {

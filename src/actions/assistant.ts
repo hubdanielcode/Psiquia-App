@@ -1,6 +1,6 @@
 "use server";
 
-import { requireProfessionalActionContext } from "@/lib/professional-access.server";
+import { requireProfessionalActionContext } from "@/modules/authentication/application/professional-access.application";
 import {
   copilotRequestSchema,
   copilotVoiceRequestSchema,
@@ -8,7 +8,7 @@ import {
   type CopilotProposedAction,
   type CopilotReplyDTO,
   type CopilotWhatsAppDraft,
-} from "@/lib/assistant-copilot";
+} from "@/modules/assistant/application/copilot-engine";
 import type { ActionResult } from "@/shared/contracts/action-result";
 import { executeCopilotTurn } from "@/modules/assistant/application/copilot.application";
 

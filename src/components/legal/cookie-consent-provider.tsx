@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MOTION_EASE_OUT } from "@/components/motion/motion-primitives";
-import { LEGAL_COOKIES } from "@/lib/legal";
+import { LEGAL_COOKIES } from "@/shared/content/legal";
 import {
   COOKIE_CONSENT_COOKIE_NAME,
   COOKIE_CONSENT_STORAGE_KEY,
@@ -21,7 +21,7 @@ import {
   parseCookieConsent,
   serializeCookieConsent,
   type CookieConsentPreferences,
-} from "@/lib/cookie-consent";
+} from "@/shared/privacy/cookie-consent";
 
 interface CookieConsentContextValue {
   consent: CookieConsentPreferences | null;

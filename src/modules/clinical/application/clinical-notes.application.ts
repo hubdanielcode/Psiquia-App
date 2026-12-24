@@ -5,8 +5,8 @@ import {
   CLINICAL_NOTE_UNDECRYPTABLE_PLACEHOLDER,
   decryptClinicalText,
   encryptClinicalText,
-} from "@/lib/clinical-crypto";
-import { buildUTC3Date } from "@/lib/date-utils";
+} from "@/modules/clinical/infrastructure/clinical-crypto";
+import { buildUTC3Date } from "@/shared/datetime/date-utils";
 import type { ActionResult } from "@/shared/contracts/action-result";
 
 export interface ClinicalNoteDTO {

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getCurrentUserAccessContext } from "@/lib/professional-access.server";
+import { getCurrentUserAccessContext } from "@/modules/authentication/application/professional-access.application";
 import { ActivatePsychologistClient } from "@/components/psychologists/activate-psychologist-client";
 
 export const dynamic = "force-dynamic";

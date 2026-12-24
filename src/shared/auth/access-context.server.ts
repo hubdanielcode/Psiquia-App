@@ -5,5 +5,5 @@ export {
   requireProfessionalActionContext,
   requireProfessionalWorkspaceAccess,
   type CurrentUserAccessContext,
-} from "@/lib/professional-access.server";
-export { getAdminEmails, isAdminEmail, parseAdminEmails } from "@/lib/admin-auth";
+} from "@/modules/authentication/application/professional-access.application";
+export { getAdminEmails, isAdminEmail, parseAdminEmails } from "@/modules/admin/domain/admin-auth";

@@ -10,16 +10,16 @@ import {
 } from "@/shared/auth/access-context.server";
 import { getFriendlyErrorMessage, logSafeError } from "@/shared/errors";
 import type { ActionResult } from "@/shared/contracts/action-result";
-import { checkRateLimit, getClientIpFromHeaders } from "@/lib/rate-limit";
+import { checkRateLimit, getClientIpFromHeaders } from "@/shared/security/rate-limit";
 import {
   directoryProfileSchema,
   type DirectoryProfessionalCardDTO,
   type DirectoryProfileInput,
-} from "@/lib/directory-utils";
+} from "@/modules/directory/domain/directory-utils";
 import {
   crpSubmissionSchema,
   type CrpSubmissionInput,
-} from "@/lib/crp-validation";
+} from "@/modules/directory/domain/crp-validation";
 import {
   searchPublicDirectoryProfessionals,
   type DirectorySearchFilters,

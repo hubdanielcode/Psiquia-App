@@ -6,7 +6,7 @@ import {
   serializeAppointment,
   type AppointmentDTO,
 } from "@/shared/contracts/appointments.dto";
-import { normalizeBrazilWhatsAppPhone } from "@/lib/assistant-utils";
+import { normalizeBrazilWhatsAppPhone } from "@/modules/assistant/domain/assistant-utils";
 import { normalizePatientNameKey } from "../domain/patient-name";
 import {
   serializePatient,

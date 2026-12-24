@@ -5,8 +5,8 @@ import { Users } from "lucide-react";
 import type { MarketingDashboardDTO } from "@/actions/directory";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatBRL } from "@/lib/assistant-utils";
-import { formatLeadStatusLabel } from "@/lib/directory-utils";
+import { formatBRL } from "@/modules/assistant/domain/assistant-utils";
+import { formatLeadStatusLabel } from "@/modules/directory/domain/directory-utils";
 
 interface VitrineLeadsLedgerCardProps {
   commissionPercent: number;

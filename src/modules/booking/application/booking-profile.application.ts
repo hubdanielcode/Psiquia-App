@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/shared/database";
-import { isProSubscription } from "@/lib/billing";
+import { isProSubscription } from "@/modules/billing/domain/billing";
 import type { ActionResult } from "@/shared/contracts/action-result";
 import type { BookingAndFiscalProfileDTO } from "@/shared/contracts/booking.dto";
 

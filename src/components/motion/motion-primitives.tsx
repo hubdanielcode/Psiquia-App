@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/utils/cn";
 
 export const MOTION_EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 

@@ -4,9 +4,9 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import { AlertTriangle, CheckCircle2, Coins, Cpu, Percent, ShieldCheck, Sparkles, TrendingUp, Users, Wallet } from "lucide-react";
 import { AnalyticsKpiCard } from "@/components/analytics/analytics-charts";
-import { formatBrlFromMicros, formatCompactTokens, formatUsdFromMicros } from "@/lib/ai-pricing";
-import type { AnalyticsRange, PlatformAnalyticsResult } from "@/lib/analytics-utils";
-import { formatBRL } from "@/lib/assistant-utils";
+import { formatBrlFromMicros, formatCompactTokens, formatUsdFromMicros } from "@/modules/assistant/domain/ai-pricing";
+import type { AnalyticsRange, PlatformAnalyticsResult } from "@/modules/admin/application/analytics";
+import { formatBRL } from "@/modules/assistant/domain/assistant-utils";
 
 const AnalyticsAreaChart = dynamic(
   () => import("@/components/analytics/analytics-charts").then((m) => m.AnalyticsAreaChart),

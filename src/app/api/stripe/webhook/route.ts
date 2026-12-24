@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
-import { getStripe } from "@/lib/stripe";
-import { logSafeError } from "@/lib/log-safe-error";
+import { getStripe } from "@/modules/billing/infrastructure/stripe";
+import { logSafeError } from "@/shared/observability/log-safe-error";
 import { processStripeWebhookEvent } from "@/modules/billing/application/stripe-webhook.application";
 
 export const runtime = "nodejs";

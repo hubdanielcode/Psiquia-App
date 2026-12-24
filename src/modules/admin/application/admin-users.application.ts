@@ -5,14 +5,14 @@ import type {
   AdminRevokeSessionInput,
   AdminSubscriptionOverrideInput,
   AdminUpdateUserRoleInput,
-} from "@/lib/admin-validations";
-import { formatCrpRegistryLabel, normalizeCrpCode } from "@/lib/crp-validation";
-import { isProSubscription } from "@/lib/billing";
+} from "@/modules/admin/presentation/schemas/admin.schema";
+import { formatCrpRegistryLabel, normalizeCrpCode } from "@/modules/directory/domain/crp-validation";
+import { isProSubscription } from "@/modules/billing/domain/billing";
 import {
   hasValidProfessionalCrp,
   type AccountRole,
-} from "@/lib/professional-access";
-import { addDaysUTC3 } from "@/lib/date-utils";
+} from "@/modules/authentication/domain/professional-access";
+import { addDaysUTC3 } from "@/shared/datetime/date-utils";
 
 export async function updateUserSubscriptionOverride(
   data: AdminSubscriptionOverrideInput,

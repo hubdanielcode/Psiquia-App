@@ -1,6 +1,6 @@
-import { prisma } from "@/lib/prisma";
-import { comparePassword } from "@/lib/password";
-import { SESSION_COOKIE_NAME, SESSION_COOKIE_NAME_ALT } from "@/lib/auth-cookies";
+import { prisma } from "@/shared/database/prisma";
+import { comparePassword } from "@/modules/authentication/infrastructure/password";
+import { SESSION_COOKIE_NAME, SESSION_COOKIE_NAME_ALT } from "@/modules/authentication/infrastructure/auth-cookies";
 
 export function readSessionCookieValue(cookieStore: {
   get(name: string): { value: string } | undefined;

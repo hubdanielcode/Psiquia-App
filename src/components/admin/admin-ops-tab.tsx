@@ -9,10 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { PlatformAnalyticsResult } from "@/lib/analytics-utils";
-import { formatBRL } from "@/lib/assistant-utils";
-import { formatDateDDMMYY } from "@/lib/date-utils";
-import { formatLeadStatusLabel, LEAD_STATUSES, type LeadStatus } from "@/lib/directory-utils";
+import type { PlatformAnalyticsResult } from "@/modules/admin/application/analytics";
+import { formatBRL } from "@/modules/assistant/domain/assistant-utils";
+import { formatDateDDMMYY } from "@/shared/datetime/date-utils";
+import { formatLeadStatusLabel, LEAD_STATUSES, type LeadStatus } from "@/modules/directory/domain/directory-utils";
 
 const AnalyticsDonutChart = dynamic(
   () => import("@/components/analytics/analytics-charts").then((m) => m.AnalyticsDonutChart),

@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@/shared/database";
-import { isAdminEmail } from "@/lib/admin-auth";
-import { isAdminAccount } from "@/lib/professional-access";
+import { isAdminEmail } from "@/modules/admin/domain/admin-auth";
+import { isAdminAccount } from "@/modules/authentication/domain/professional-access";
 import {
   FREE_APPOINTMENT_LIMIT,
   ULTRA_MARKETPLACE_COMMISSION_PERCENT,
@@ -14,9 +14,9 @@ import {
   type BillingSummaryDTO,
   type PlanTier,
   type SubscriptionStatus,
-} from "@/lib/billing";
-import { isStripeConfigured } from "@/lib/stripe";
-import { getRefundEligibilityForUserId } from "@/lib/plan-refunds.server";
+} from "@/modules/billing/domain/billing";
+import { isStripeConfigured } from "@/modules/billing/infrastructure/stripe";
+import { getRefundEligibilityForUserId } from "@/modules/billing/application/plan-refunds.application";
 
 export function parseStoredInterval(
   value: string | null | undefined,

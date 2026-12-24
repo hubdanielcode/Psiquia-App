@@ -3,8 +3,8 @@
 import * as React from "react";
 import { toast } from "sonner";
 import { useAssistantDrawer } from "@/components/layout/assistant-context";
-import { formatDateISOKeyUTC3, getWeekDaysUTC3 } from "@/lib/date-utils";
-import type { BlockedSlotDTO, ScheduleConfigDTO } from "@/lib/clinic-utils";
+import { formatDateISOKeyUTC3, getWeekDaysUTC3 } from "@/shared/datetime/date-utils";
+import type { BlockedSlotDTO, ScheduleConfigDTO } from "@/modules/clinical/domain/clinic-utils";
 import type { PatientDTO } from "@/actions/patients";
 import {
   createAppointmentAction,
@@ -16,9 +16,9 @@ import {
 } from "@/actions/appointments";
 import type { CopilotProposedAction } from "@/actions/assistant";
 import { createCheckoutSessionAction, syncCheckoutSessionAction } from "@/actions/billing";
-import { canCreateAppointment, type BillingInterval, type BillingSummaryDTO } from "@/lib/billing";
-import { getFriendlyErrorMessage } from "@/lib/friendly-errors";
-import { buildTodayOfflineSnapshot, loadTodayOfflineSnapshot, saveTodayOfflineSnapshot, type OfflineTodaySnapshot } from "@/lib/pwa-offline";
+import { canCreateAppointment, type BillingInterval, type BillingSummaryDTO } from "@/modules/billing/domain/billing";
+import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
+import { buildTodayOfflineSnapshot, loadTodayOfflineSnapshot, saveTodayOfflineSnapshot, type OfflineTodaySnapshot } from "@/modules/appointments/infrastructure/pwa-offline";
 
 interface UseDashboardWorkspaceParams {
   initialAppointments: AppointmentDTO[];
