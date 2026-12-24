@@ -6,6 +6,8 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 23/12/2026 22:36 | `chore`    | `db`                    | Baseline do Prisma Migrate no `Psiquia-Dev` com a migration `init`                                                                                                                                                     | Concluído |
+| 23/12/2026 22:00 | `fix`      | `git`                   | Correção e sincronização do histórico remoto de develop                                                                                                                                                                | Concluído |
 | 23/12/2026 20:19 | `refactor` | `architecture`          | Reorganização de estrutura e de `src/lib`, testes em `tests/`, Prisma em `src/prisma/` e documentação em português                                                                                                     | Concluído |
 | 23/12/2026 03:10 | `refactor` | `fase-6`                | Fase 6 (Clareza e Modularização Final): extração de `stripe/webhook/route.ts` (546 → 57), decomposição de `dashboard-workspace`, `auth-form`, `admin-crp-queue-client` e `profile-hub-client` + guia `how-it-works.md` | Concluído |
 | 23/12/2026 02:41 | `chore`    | `fase-5`                | Conclusão da Fase 5 (Governança e CI): GitHub Actions (`.github/workflows/ci.yml`), testes de fronteira arquitetural e RLS, e remoção de `vitest.config.js`/`vitest.setup.ts`                                          | Concluído |
@@ -84,6 +86,31 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-23 22:36 UTC-3] Baseline do Prisma Migrate no banco de desenvolvimento (`chore` · `db`)
+
+- **O quê:** O banco `Psiquia-Dev` tinha tabelas sem histórico de migrations. O schema foi alinhado e a migration inicial `init` foi registrada, sem reset.
+- **Quando:** 23/12/2026 às 22:36 (UTC-3), branch `develop`.
+- **Como:**
+  - `.env` local ajustado para os poolers do `Psiquia-Dev` (antes apontava para o projeto de produção).
+  - `npx prisma db push` para alinhar chaves estrangeiras, valores padrão e nomes de índices ao schema.
+  - `src/prisma/migrations/init/migration.sql` _(criado)_ — SQL gerado com `migrate diff --from-empty`.
+  - `src/prisma/migrations/migration_lock.toml` _(criado)_ — provider `postgresql`.
+  - `npx prisma migrate resolve --applied init`.
+- **Resultado:** `Concluído` — `migrate diff` vazio após o `db push`; `migrate dev` respondeu que o banco está em sincronia.
+- **Retomada:** Fazer commit de `src/prisma/migrations`. Na produção, comparar com `migrate diff` antes de `migrate resolve --applied init`. O `db push` não reaplica RLS; conferir `src/prisma/rls-lockdown.sql` se necessário.
+
+### [2026-12-23 22:00 UTC-3] Correção e sincronização do histórico remoto (ix · git)
+
+- **O quê:** Correção da divergência entre o histórico local e o remoto da branch develop, após a identificação de alterações indevidas no histórico publicado.
+- **Quando:** 23/12/2026 às 22:00 (UTC-3), branch develop.
+- **Como:**
+  - Comparação e análise das diferenças entre os históricos local e remoto.
+  - Verificação da integridade dos arquivos locais afetados pelas divergências.
+  - Atualização de origin/develop para o histórico local por meio de git push --force-with-lease.
+  - Conferência das referências remotas e sincronização da branch local.
+  - docs/CHANGELOG.md _(alterado)_ — registro desta intervenção.
+- **Resultado:** Concluído — histórico local preservado, origin/develop sincronizada com
 
 ### [2026-12-23 20:19 UTC-3] Reorganização de estrutura e limpeza de `src/lib` (`refactor` · `architecture`)
 
