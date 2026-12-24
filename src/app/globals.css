@@ -460,3 +460,8 @@ html[data-discreet="true"] [data-privacy-blur="true"] {
   They also match hover:, focus: and disabled: utilities and apply hover colors permanently.
   Use exact escaped class selectors (.bg-white, .text-\[\#0F1D3A\]) or semantic CSS variables.
 */
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: color-mix(in srgb, var(--muted-text) 75%, transparent);
+}
