@@ -23,6 +23,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MOTION_EASE_OUT } from "@/components/motion/motion-primitives";
+import { formatGreetingFirstName } from "@/shared/validation/masks-and-regex";
 import { WeeklyScheduleGrid } from "@/components/dashboard/weekly-schedule-grid";
 import { AppointmentsTable } from "@/components/dashboard/appointments-table";
 import { DashboardMetricsRow } from "@/components/dashboard/dashboard-metrics-row";
@@ -160,7 +161,7 @@ export function DashboardWorkspace({
                 </Link>
               )}
             </div>
-            <h1 className="mt-1 text-2xl font-bold tracking-[-0.02em] text-[#0F1D3A] sm:text-3xl">Olá, Dr(a). {userName.trim().replace(/^(?:dra?|doutora?|profa?)(?:\.\s*|\s+)/i, "").split(/\s+/)[0]}</h1>
+            <h1 className="mt-1 text-2xl font-bold tracking-[-0.02em] text-[#0F1D3A] sm:text-3xl">Olá, Dr(a). {formatGreetingFirstName(userName)}</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

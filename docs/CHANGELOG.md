@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 25/12/2026 02:30 | `fix`      | `auth`                  | Sanitização de títulos e símbolos em nomes vindos do Google OAuth sem bloquear o login (`sanitizeOAuthPersonName`) e remoção completa de títulos na saudação do `/painel` (`formatGreetingFirstName`)                  | Concluído |
 | 25/12/2026 02:04 | `fix` | `crp` | Nome do cadastro precisa estar contido no nome do CRP e do RG/CNH; títulos bloqueados no nome completo; saudação "Olá, Dr(a)." | Concluído |
 | 25/12/2026 02:00 | `fix` | `ui` | Cursor permanece no lugar ao editar o meio de campos com máscara, como o nome no perfil | Concluído |
 | 25/12/2026 01:40 | `fix` | `ui` | Saudação mantém o nome após "Dr."/"Dra." e Assistente Virtual identificado como recurso Ultra | Concluído |
@@ -98,6 +99,17 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-25 02:30 UTC-3] Sanitização de nome no Google OAuth e saudação sem títulos (`fix` · `auth`)
+
+- **O quê:** Aplicada a regra de remoção de títulos profissionais/acadêmicos e símbolos aos nomes recebidos via Google OAuth no `createUser` do `PrismaAdapter` (sem impedir o login) e unificada a extração do primeiro nome na saudação `"Olá, Dr(a). <nome>"` do `/painel`.
+- **Quando:** 25/12/2026 às 02:30 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/shared/validation/masks-and-regex.ts` _(alterado)_ — adicionados `stripPersonNameTitles`, `sanitizeOAuthPersonName` e `formatGreetingFirstName`.
+  - `src/auth.ts` _(alterado)_ — sobrescrito `createUser` no `PrismaAdapter` para sanitizar `user.name` com `sanitizeOAuthPersonName` sem bloquear a criação da conta.
+  - `src/components/dashboard/dashboard-workspace.tsx` _(alterado)_ — substituído o regex inline da saudação por `formatGreetingFirstName(userName)`.
+  - `tests/person-name-rules.test.ts` _(alterado)_ — adicionados testes unitários para `sanitizeOAuthPersonName` e `formatGreetingFirstName`.
+- **Resultado:** `Concluído` — `npm run typecheck` OK, `npm run test` OK (`449` passaram, `1` skipped, `0` falhas), `npm run build` OK. Verificado também `npm audit fix --omit=dev --dry-run`: todas as 10 vulnerabilidades `high` dependem de upgrades major (`zod@4`, `next@16`, `prisma@8`) ou não têm correção disponível (`nodemailer`), mantidas sem `--force`.
 
 ### [2026-12-24 22:13 UTC-3] Páginas legais ajustadas para operador pessoa física (`fix` · `legal`)
 

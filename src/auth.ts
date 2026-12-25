@@ -7,6 +7,7 @@ import { authConfig, getGoogleOAuthCredentials } from "@/auth.config";
 import { signInSchema } from "@/modules/authentication/presentation/schemas/auth.schema";
 import { applySessionClaims } from "@/modules/authentication/domain/session-policy";
 import { comparePassword, DUMMY_PASSWORD_HASH, hashPassword, needsRehash } from "@/modules/authentication/infrastructure/password";
+import { sanitizeOAuthPersonName } from "@/shared/validation/masks-and-regex";
 
 const prismaAdapter = PrismaAdapter(prisma);
 
@@ -14,6 +15,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   adapter: {
     ...prismaAdapter,
+    async createUser(user) {
+      return prismaAdapter.createUser!({
+        ...user,
+        name: sanitizeOAuthPersonName(user.name),
+      });
+    },
     async linkAccount(account) {
       // Psiquia uses JWT sessions and never calls Google with these tokens, so they must not be stored.
       const safeAccount = { ...account };

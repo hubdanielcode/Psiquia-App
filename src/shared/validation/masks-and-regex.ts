@@ -169,6 +169,48 @@ export function isValidFullName(value: string): boolean {
   return trimmed.length >= 3 && trimmed.length <= 120 && regex.name.test(trimmed);
 }
 
+const LEADING_PERSON_TITLE_REGEX =
+  /^(?:(?:dr|dra|doutora?|profa?|professora?|psi|psic|psic[oó]log[oa]|msc|mestr[ea]|phd|esp|sr|sra|srta)(?:[.\s]+|$)|(?:me|ma)\.(?:\s+|$))/i;
+const TRAILING_PERSON_TITLE_REGEX = /\s+(?:msc|phd|esp)\.?\s*$/i;
+
+/**
+ * Removes leading and trailing professional/academic titles from a person's name
+ * without altering regular names such as "Drauzio Varella" or "Psiana Souza".
+ */
+export function stripPersonNameTitles(value: string): string {
+  let cleaned = value.trim().replace(/\s+/g, " ");
+  let previous = "";
+  while (cleaned && cleaned !== previous) {
+    previous = cleaned;
+    cleaned = cleaned.replace(LEADING_PERSON_TITLE_REGEX, "").trim();
+  }
+  cleaned = cleaned.replace(TRAILING_PERSON_TITLE_REGEX, "").trim();
+  return cleaned;
+}
+
+/**
+ * Sanitizes a display name received from an OAuth provider (such as Google)
+ * so professional titles, emojis, and invalid symbols are stripped without blocking sign-in.
+ */
+export function sanitizeOAuthPersonName(rawName: string | null | undefined): string | null {
+  if (!rawName) return null;
+  const withoutEmoji = rawName.replace(regex.emojiChars, " ");
+  const withoutInvalidChars = withoutEmoji.replace(/[^\p{L}\p{M}\s'.-]/gu, " ");
+  const stripped = stripPersonNameTitles(withoutInvalidChars).replace(/\s+/g, " ").trim().slice(0, 120);
+  if (!stripped) return null;
+  return stripped;
+}
+
+/**
+ * Extracts the first name for the dashboard greeting ("Olá, Dr(a). <nome>"),
+ * ensuring any residual title is stripped so titles are never repeated.
+ */
+export function formatGreetingFirstName(rawName: string | null | undefined): string {
+  const stripped = stripPersonNameTitles(rawName ?? "");
+  const firstWord = stripped.split(/\s+/)[0];
+  return firstWord || "Profissional";
+}
+
 /**
  * Checks whether a value contains no emoji characters.
  *
