@@ -30,6 +30,7 @@ const baseSchema = z.object({
   UPSTASH_REDIS_REST_TOKEN: optionalString,
   STRIPE_SECRET_KEY: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
+  STRIPE_CONNECT_WEBHOOK_SECRET: optionalString,
   STRIPE_PRICE_ID_PRO_MONTHLY: optionalString,
   STRIPE_PRICE_ID_PRO_YEARLY: optionalString,
   STRIPE_PRICE_ID_ULTRA_MONTHLY: optionalString,
@@ -73,6 +74,7 @@ export interface ServerEnv {
   UPSTASH_REDIS_REST_TOKEN?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  STRIPE_CONNECT_WEBHOOK_SECRET?: string;
   STRIPE_PRICE_ID_PRO_MONTHLY?: string;
   STRIPE_PRICE_ID_PRO_YEARLY?: string;
   STRIPE_PRICE_ID_ULTRA_MONTHLY?: string;

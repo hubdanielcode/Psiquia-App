@@ -14,7 +14,12 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(request: Request) {
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
-  if (!webhookSecret || !process.env.STRIPE_SECRET_KEY?.trim()) {
+  const connectWebhookSecret = process.env.STRIPE_CONNECT_WEBHOOK_SECRET?.trim();
+  const candidateSecrets = Array.from(
+    new Set([webhookSecret, connectWebhookSecret].filter((secret): secret is string => Boolean(secret))),
+  );
+
+  if (candidateSecrets.length === 0 || !process.env.STRIPE_SECRET_KEY?.trim()) {
     console.error("[stripe-webhook] Missing STRIPE_WEBHOOK_SECRET or STRIPE_SECRET_KEY");
     return NextResponse.json(
       { error: "Serviço de pagamentos indisponível." },
@@ -33,11 +38,19 @@ export async function POST(request: Request) {
   const rawBody = await request.text();
   const stripe = getStripe();
 
-  let event: Stripe.Event;
-  try {
-    event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
-  } catch (err) {
-    logSafeError("stripeWebhook.verifySignature", err);
+  let event: Stripe.Event | null = null;
+  let lastVerifyError: unknown = null;
+  for (const secret of candidateSecrets) {
+    try {
+      event = stripe.webhooks.constructEvent(rawBody, signature, secret);
+      break;
+    } catch (err) {
+      lastVerifyError = err;
+    }
+  }
+
+  if (!event) {
+    logSafeError("stripeWebhook.verifySignature", lastVerifyError);
     return NextResponse.json(
       { error: "Assinatura do webhook inválida." },
       { status: 400 },

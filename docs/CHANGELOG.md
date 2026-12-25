@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 24/12/2026 21:55 | `feat`     | `billing`               | Suporte ao secret opcional `STRIPE_CONNECT_WEBHOOK_SECRET` em `/api/stripe/webhook` para receber `account.updated` de contas Express conectadas                                                                          | Concluído |
 | 24/12/2026 21:25 | `chore`    | `auth`                  | QA-22: atualização de `next-auth` (`5.0.0-beta.25` → `5.0.0-beta.32`, `--save-exact --ignore-scripts`) e revisão de login Google/senha, sessão JWT, middleware, cookies e `@auth/prisma-adapter@2.11.3`                | Concluído |
 | 24/12/2026 20:52 | `fix` | `theme` | Melhora o contraste no tema escuro: placeholders de `input` e `textarea`, hovers claros (`hover:bg-*`, inclusive com opacidade), foco no menu do usuário e cabeçalho da tabela de usuários do Admin (`bg-[#F8FAFD]`) | Concluído |
 | 24/12/2026 14:49 | `feat`     | `email`                 | Envio de e-mail transacional pelo Gmail, com Resend como alternativa                                                                                                                                                   | Concluído |
@@ -91,6 +92,17 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-24 21:55 UTC-3] Suporte a `STRIPE_CONNECT_WEBHOOK_SECRET` no webhook Stripe (`feat` · `billing`)
+
+- **O quê:** A rota `/api/stripe/webhook` passou a aceitar também o secret opcional `STRIPE_CONNECT_WEBHOOK_SECRET` (mantendo `STRIPE_WEBHOOK_SECRET`), permitindo validar eventos de webhook do escopo **Connected accounts** (como `account.updated` das contas Express dos psicólogos) sem abrir mão da rejeição (`400`) para assinaturas inválidas ou payloads adulterados.
+- **Quando:** 24/12/2026 às 21:55 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/app/api/stripe/webhook/route.ts` _(alterado)_ — validação sequencial contra `STRIPE_WEBHOOK_SECRET` e `STRIPE_CONNECT_WEBHOOK_SECRET` antes de responder `400`.
+  - `src/shared/config/env.server.ts` e `src/shared/config/env.ts` _(alterados)_ — declaração opcional de `STRIPE_CONNECT_WEBHOOK_SECRET`.
+  - `tests/stripe-webhook.test.ts` _(alterado)_ — cobertura para ambos os secrets e rejeição de assinatura inválida.
+  - `.env.example` e `docs/DEV-ENVIRONMENT.md` _(alterados)_ — documentação da variável e da configuração de webhook Connect.
+- **Resultado:** `npm run typecheck` OK e `npm test` OK.
 
 ### [2026-12-24 21:25 UTC-3] QA-22: atualização do `next-auth` para `5.0.0-beta.32` (`chore` · `auth`)
 

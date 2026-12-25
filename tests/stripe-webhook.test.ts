@@ -5,16 +5,19 @@ import { POST } from "../src/app/api/stripe/webhook/route";
 
 const TEST_SECRET_KEY = "sk_test_webhook_unit_only";
 const TEST_WEBHOOK_SECRET = "whsec_unit_test_secret_123456";
+const TEST_CONNECT_WEBHOOK_SECRET = "whsec_unit_test_connect_secret_654321";
 
 async function withWebhookEnv(
   overrides: {
     STRIPE_SECRET_KEY?: string | undefined;
     STRIPE_WEBHOOK_SECRET?: string | undefined;
+    STRIPE_CONNECT_WEBHOOK_SECRET?: string | undefined;
   },
   fn: () => Promise<void>
 ) {
   const prevKey = process.env.STRIPE_SECRET_KEY;
   const prevWebhook = process.env.STRIPE_WEBHOOK_SECRET;
+  const prevConnectWebhook = process.env.STRIPE_CONNECT_WEBHOOK_SECRET;
 
   if ("STRIPE_SECRET_KEY" in overrides) {
     if (overrides.STRIPE_SECRET_KEY === undefined) {
@@ -30,6 +33,13 @@ async function withWebhookEnv(
       process.env.STRIPE_WEBHOOK_SECRET = overrides.STRIPE_WEBHOOK_SECRET;
     }
   }
+  if ("STRIPE_CONNECT_WEBHOOK_SECRET" in overrides) {
+    if (overrides.STRIPE_CONNECT_WEBHOOK_SECRET === undefined) {
+      delete process.env.STRIPE_CONNECT_WEBHOOK_SECRET;
+    } else {
+      process.env.STRIPE_CONNECT_WEBHOOK_SECRET = overrides.STRIPE_CONNECT_WEBHOOK_SECRET;
+    }
+  }
 
   try {
     await fn();
@@ -39,6 +49,9 @@ async function withWebhookEnv(
 
     if (prevWebhook === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
     else process.env.STRIPE_WEBHOOK_SECRET = prevWebhook;
+
+    if (prevConnectWebhook === undefined) delete process.env.STRIPE_CONNECT_WEBHOOK_SECRET;
+    else process.env.STRIPE_CONNECT_WEBHOOK_SECRET = prevConnectWebhook;
   }
 }
 
@@ -192,5 +205,58 @@ test("stripe webhook accepts validly signed unhandled and non-subscription event
       assert.equal(standaloneInvoiceRes.status, 200);
       assert.deepEqual(await standaloneInvoiceRes.json(), { received: true });
     }
+  );
+});
+
+test("stripe webhook accepts both STRIPE_WEBHOOK_SECRET and optional STRIPE_CONNECT_WEBHOOK_SECRET, and rejects invalid signature", async () => {
+  await withSilencedConsoleError(() =>
+    withWebhookEnv(
+      {
+        STRIPE_SECRET_KEY: TEST_SECRET_KEY,
+        STRIPE_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,
+        STRIPE_CONNECT_WEBHOOK_SECRET: TEST_CONNECT_WEBHOOK_SECRET,
+      },
+      async () => {
+        const primaryReq = createSignedWebhookRequest(
+          {
+            id: "evt_primary_ok",
+            object: "event",
+            type: "customer.created",
+            data: { object: { id: "cus_primary" } },
+          },
+          TEST_WEBHOOK_SECRET
+        );
+        const primaryRes = await POST(primaryReq);
+        assert.equal(primaryRes.status, 200);
+        assert.deepEqual(await primaryRes.json(), { received: true });
+
+        const connectReq = createSignedWebhookRequest(
+          {
+            id: "evt_connect_ok",
+            object: "event",
+            type: "customer.created",
+            data: { object: { id: "acct_connect" } },
+          },
+          TEST_CONNECT_WEBHOOK_SECRET
+        );
+        const connectRes = await POST(connectReq);
+        assert.equal(connectRes.status, 200);
+        assert.deepEqual(await connectRes.json(), { received: true });
+
+        const invalidReq = createSignedWebhookRequest(
+          {
+            id: "evt_both_invalid",
+            object: "event",
+            type: "customer.created",
+            data: { object: { id: "acct_invalid" } },
+          },
+          "whsec_neither_secret_matches"
+        );
+        const invalidRes = await POST(invalidReq);
+        assert.equal(invalidRes.status, 400);
+        const invalidBody = (await invalidRes.json()) as { error?: string };
+        assert.ok(invalidBody.error?.includes("Assinatura"));
+      }
+    )
   );
 });

@@ -39,6 +39,7 @@ O ambiente **Preview (`develop`)** na Vercel já está isolado da Produção com
    - Em **Vercel → `psiquia-app` → Settings → Deployment Protection**, você pode liberar o acesso ao Preview ou gerar um link de compartilhamento com bypass.
 3. **Stripe (Modo Teste) & Resend:**
    - Para testar checkout sem cobrança real no `develop`, configure `STRIPE_SECRET_KEY` (`sk_test_...`) e Price IDs de teste apenas no target **`Preview`**.
+   - Para receber atualizações de onboarding das contas Express conectadas (`account.updated`), configure um webhook na Stripe com escopo **Connected accounts** apontando para `/api/stripe/webhook` e defina o signing secret opcional em `STRIPE_CONNECT_WEBHOOK_SECRET` (mantendo `STRIPE_WEBHOOK_SECRET` para eventos da conta principal).
    - Para testar e-mails de confirmação/redefinição, adicione `RESEND_API_KEY` e `EMAIL_FROM` (com domínio verificado no Resend).
 
 ---
