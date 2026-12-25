@@ -21,7 +21,7 @@ export interface CookieItem {
   duration: string;
 }
 
-export const LEGAL_LAST_UPDATED = "06/12/26";
+export const LEGAL_LAST_UPDATED = "24/12/26";
 export const LEGAL_VERSION = "1.0";
 export const CDC_WITHDRAWAL_DAYS = 7;
 

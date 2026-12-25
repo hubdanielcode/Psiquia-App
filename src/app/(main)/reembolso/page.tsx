@@ -51,6 +51,15 @@ export default function RefundPolicyPage() {
         </div>
       </div>
 
+      <div className="mb-7 rounded-2xl border border-[#005EFF]/20 bg-[#F5F8FD] p-5 text-sm leading-relaxed text-[#0F1D3A] sm:p-6">
+        <h2 className="mb-1 text-base font-semibold">Consultas agendadas pela Vitrine</h2>
+        <p>
+          Nas consultas com comissão da plataforma, o reembolso solicitado pelo paciente ou concedido pelo psicólogo corresponde ao valor pago
+          menos a comissão da Psiquia (20% no plano Pro ou 15% no Ultra), que não é reembolsável. Exemplo: em uma consulta de R$ 200,00 com
+          comissão de 20%, o reembolso é de R$ 160,00. O reembolso é integral em caso de falha da plataforma ou quando a lei exigir.
+        </p>
+      </div>
+
       <LegalSection
         id="cdc-7-dias"
         number="01"

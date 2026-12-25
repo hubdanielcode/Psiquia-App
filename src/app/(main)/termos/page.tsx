@@ -15,6 +15,7 @@ const TOC: readonly LegalTocItem[] = [
   { id: "assinatura", label: "Planos e Assinatura (Psiquia Pro)" },
   { id: "renovacao", label: "Renovação Automática e Cobrança" },
   { id: "cancelamento", label: "Cancelamento e Direito de Arrependimento" },
+  { id: "pacientes", label: "Pacientes: Consultas, Pagamento e Reembolso" },
   { id: "dados-pacientes", label: "Dados de Pacientes e Assistente IA" },
   { id: "uso-aceitavel", label: "Uso Aceitável e Propriedade Intelectual" },
   { id: "responsabilidade", label: "Disponibilidade e Limitação de Responsabilidade" },
@@ -162,6 +163,11 @@ export default function TermsOfUsePage() {
           o plano ativo. A comissão de intermediação não é devolvida em caso de cancelamento, remarcação ou qualquer outra ação promovida pelo
           profissional.
         </p>
+        <p>
+          <strong>Reembolso e psicólogo:</strong> nenhuma decisão do profissional devolve ou reduz a comissão. No reembolso pedido pelo paciente ou
+          concedido pelo profissional, o paciente recebe o valor pago menos a comissão, e o profissional devolve apenas a parte que recebeu. Em uma
+          consulta de R$ 200,00 com comissão de 20%, o paciente recebe R$ 160,00.
+        </p>
       </LegalSection>
 
       <LegalSection
@@ -255,12 +261,41 @@ export default function TermsOfUsePage() {
             </Link>
             .
           </li>
+          <li>
+            <strong>Consultas agendadas pela Vitrine:</strong> nas consultas com comissão da plataforma, o reembolso solicitado pelo paciente ou
+            concedido pelo psicólogo corresponde ao valor pago menos a comissão da Psiquia (20% no plano Pro ou 15% no Ultra), que não é
+            reembolsável. O reembolso é integral em caso de falha da plataforma ou quando a lei exigir.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection
+        id="pacientes"
+        number="06"
+        title="Pacientes: Consultas, Pagamento e Reembolso"
+      >
+        <p>
+          Esta seção se aplica a pacientes que agendam consultas pela plataforma. Na primeira consulta paga pela Vitrine, o pagamento é feito no
+          checkout da Stripe, e o horário fica reservado por 30 minutos enquanto o pagamento é concluído.
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <strong>Reembolso:</strong> nas consultas com comissão da plataforma, o reembolso solicitado pelo paciente ou concedido pelo psicólogo
+            corresponde ao valor pago menos a comissão da Psiquia (20% no plano Pro ou 15% no Ultra do psicólogo), que não é reembolsável.
+            Exemplo: em uma consulta de R$ 200,00 com comissão de 20%, o reembolso é de R$ 160,00.
+          </li>
+          <li>
+            <strong>Reembolso integral:</strong> o valor total é devolvido em caso de falha da plataforma ou quando a lei exigir.
+          </li>
+          <li>
+            <strong>Como pedir:</strong> envie o pedido para {LEGAL_OPERATOR.supportEmail}, informando o nome do psicólogo e a data da consulta.
+          </li>
         </ul>
       </LegalSection>
 
       <LegalSection
         id="dados-pacientes"
-        number="06"
+        number="07"
         title="Dados de Pacientes e Assistente Virtual (IA)"
       >
         <p>
@@ -288,7 +323,7 @@ export default function TermsOfUsePage() {
 
       <LegalSection
         id="uso-aceitavel"
-        number="07"
+        number="08"
         title="Uso Aceitável e Propriedade Intelectual"
       >
         <p>
@@ -307,7 +342,7 @@ export default function TermsOfUsePage() {
 
       <LegalSection
         id="responsabilidade"
-        number="08"
+        number="09"
         title="Disponibilidade e Limitação de Responsabilidade"
       >
         <p>
@@ -324,7 +359,7 @@ export default function TermsOfUsePage() {
 
       <LegalSection
         id="alteracoes-foro"
-        number="09"
+        number="10"
         title="Alterações nos Termos, Lei Aplicável e Foro"
       >
         <p>

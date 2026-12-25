@@ -141,6 +141,12 @@ export function DirectoryProfileFormCard({
                     15% no Ultra). A comissão não é devolvida por cancelamento, remarcação ou qualquer ação do
                     psicólogo.
                   </li>
+                  <li>
+                    <strong className="text-[#0F1D3A]">Reembolso da 1ª consulta:</strong> o paciente recebe o valor pago
+                    menos a comissão, e você devolve apenas a sua parte. Exemplo: em uma consulta de R$ 200,00, o
+                    reembolso é de R$ {2 * payoutPercent},00 e a comissão de R$ {2 * commissionPercent},00 fica com o
+                    Psiquia. Reembolsos integrais por falha da plataforma ou exigência legal são exceções.
+                  </li>
                 </ul>
 
                 <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#005EFF]/25 bg-white p-3 text-xs text-[#0F1D3A]">
@@ -154,7 +160,8 @@ export function DirectoryProfileFormCard({
                     Li e concordo que meu perfil fique exposto na Vitrine do Psiquia, que os agendamentos validem
                     meus horários livres e entrem automaticamente na minha agenda, e aceito a comissão de{" "}
                     <strong>{commissionPercent}% sobre a primeira consulta</strong> de cada paciente novo sem
-                    histórico anterior válido (acompanhando o plano ativo: 20% no Pro ou 15% no Ultra).
+                    histórico anterior válido (acompanhando o plano ativo: 20% no Pro ou 15% no Ultra). Estou ciente de que essa comissão não é
+                    devolvida por nenhuma decisão minha, inclusive cancelamento ou reembolso.
                   </span>
                 </label>
               </div>
