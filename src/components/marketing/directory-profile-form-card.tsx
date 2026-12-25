@@ -144,8 +144,8 @@ export function DirectoryProfileFormCard({
                   <li>
                     <strong className="text-[#0F1D3A]">Reembolso da 1ª consulta:</strong> o paciente recebe o valor pago
                     menos a comissão, e você devolve apenas a sua parte. Exemplo: em uma consulta de R$ 200,00, o
-                    reembolso é de R$ {2 * payoutPercent},00 e a comissão de R$ {2 * commissionPercent},00 fica com o
-                    Psiquia. Reembolsos integrais por falha da plataforma ou exigência legal são exceções.
+                    reembolso é de R$ {2 * payoutPercent},00 e a comissão de R$ {2 * commissionPercent},00 fica com a
+                    plataforma. Reembolsos integrais por falha da plataforma ou exigência legal são exceções.
                   </li>
                 </ul>
 
