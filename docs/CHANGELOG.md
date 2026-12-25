@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 24/12/2026 21:25 | `chore`    | `auth`                  | QA-22: atualização de `next-auth` (`5.0.0-beta.25` → `5.0.0-beta.32`, `--save-exact --ignore-scripts`) e revisão de login Google/senha, sessão JWT, middleware, cookies e `@auth/prisma-adapter@2.11.3`                | Concluído |
 | 24/12/2026 20:52 | `fix` | `theme` | Melhora o contraste no tema escuro: placeholders de `input` e `textarea`, hovers claros (`hover:bg-*`, inclusive com opacidade), foco no menu do usuário e cabeçalho da tabela de usuários do Admin (`bg-[#F8FAFD]`) | Concluído |
 | 24/12/2026 14:49 | `feat`     | `email`                 | Envio de e-mail transacional pelo Gmail, com Resend como alternativa                                                                                                                                                   | Concluído |
 | 24/12/2026 01:36 | `style`    | `admin`                 | Ampliação da tabela de usuários em `/admin`, remoção do scroll horizontal, scroll vertical com cabeçalho fixo e itens mantidos em linha                                                                                | Concluído |
@@ -90,6 +91,15 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-24 21:25 UTC-3] QA-22: atualização do `next-auth` para `5.0.0-beta.32` (`chore` · `auth`)
+
+- **O quê:** Atualizado `next-auth` de `5.0.0-beta.25` para `5.0.0-beta.32` (`--save-exact --ignore-scripts`) e revisados os fluxos de login (Google e e-mail/senha), sessão JWT, middleware, cookies (`__Secure-authjs.*` / `__Host-authjs.*`) e `@auth/prisma-adapter@2.11.3` (`@auth/core@0.41.3`).
+- **Quando:** 24/12/2026 às 21:25 (UTC-3) · branch `develop` (sem commit/push automático).
+- **Como:**
+  - `package.json` e `package-lock.json` _(alterados)_ — `next-auth` fixado em `5.0.0-beta.32` (mantido `overrides.next-auth.nodemailer`).
+  - Revisão estática de `src/auth.ts`, `src/auth.config.ts`, `src/middleware.ts`, `src/actions/auth.ts`, `src/app/api/auth/[...nextauth]/route.ts`, `src/modules/authentication/infrastructure/auth-cookies.ts` e `src/modules/authentication/application/auth-signin.application.ts`.
+- **Resultado:** `npm run typecheck` OK (`EXIT=0`), `npm test` OK (`443` passaram, `1` skipped, `0` falhas) e `npm audit --omit=dev` reportou `11 vulnerabilities (1 moderate, 10 high)` — aguardando validação manual dos dois logins no Preview antes de prosseguir.
 
 ### [2026-12-24 20:52 UTC-3] Contraste de placeholders e hovers no tema escuro (`fix` · `theme`)
 

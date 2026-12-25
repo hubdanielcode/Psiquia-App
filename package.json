@@ -34,7 +34,7 @@
     "lucide-react": "^0.487.0",
     "motion": "^15.0.1",
     "next": "^15.3.0",
-    "next-auth": "5.0.0-beta.25",
+    "next-auth": "5.0.0-beta.32",
     "nodemailer": "8.0.11",
     "pg": "^8.23.1",
     "react": "^19.1.0",
