@@ -63,7 +63,7 @@ export function PatientFormDialog({ open, onOpenChange, editing, onSaved }: Pati
 
     const clientErrors: Record<string, string[]> = {};
     if (!isValidFullName(name)) {
-      clientErrors.name = ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."];
+      clientErrors.name = ["Informe nome e sobrenome válidos (apenas letras, sem títulos, repetições ou símbolos)."];
     }
     if (!phone.trim()) {
       clientErrors.phone = ["O WhatsApp do paciente é obrigatório."];
@@ -160,7 +160,7 @@ export function PatientFormDialog({ open, onOpenChange, editing, onSaved }: Pati
                   if (name.trim().length > 0 && !isValidFullName(name)) {
                     setFieldErrors((prev) => ({
                       ...prev,
-                      name: ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."],
+                      name: ["Informe nome e sobrenome válidos (apenas letras, sem títulos, repetições ou símbolos)."],
                     }));
                   }
                 }}

@@ -166,14 +166,14 @@ test("signUpSchema validates name, cpf, phone, email, password limits, and passw
 
   const valid = signUpSchema.safeParse({
     ...validBase,
-    name: "  Dr. João Pedro  ",
+    name: "  João Pedro  ",
     email: "  JOAO@Example.com ",
     password: "Password123!",
     confirmPassword: "Password123!",
   });
   assert.equal(valid.success, true);
   if (valid.success) {
-    assert.equal(valid.data.name, "Dr. João Pedro");
+    assert.equal(valid.data.name, "João Pedro");
     assert.equal(valid.data.cpf, "52998224725");
     assert.equal(valid.data.phone, "(11) 99999-8888");
     assert.equal(valid.data.email, "joao@example.com");

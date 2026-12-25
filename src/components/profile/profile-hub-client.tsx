@@ -140,7 +140,7 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
     e.preventDefault();
     const cleanedName = name.trim();
     if (!isValidFullName(cleanedName)) {
-      setNameError("Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos).");
+      setNameError("Informe nome e sobrenome válidos (apenas letras, sem títulos, repetições ou símbolos).");
       return;
     }
 

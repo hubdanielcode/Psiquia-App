@@ -15,7 +15,7 @@ export const patientInputSchema = z
       .trim()
       .min(3, "Informe nome e sobrenome do paciente.")
       .max(120, "O nome deve ter no máximo 120 caracteres.")
-      .regex(REGEX.FULL_NAME, "Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."),
+      .regex(REGEX.FULL_NAME, "Informe nome e sobrenome válidos (apenas letras, sem títulos, repetições ou símbolos)."),
     phone: z
       .string({ required_error: "O WhatsApp do paciente é obrigatório." })
       .trim()

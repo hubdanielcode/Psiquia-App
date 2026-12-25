@@ -198,7 +198,7 @@ export function useAppointmentDialog({
     setFormError(null);
 
     if (!isValidFullName(name)) {
-      setFieldErrors({ name: ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."] });
+      setFieldErrors({ name: ["Informe nome e sobrenome válidos (apenas letras, sem títulos, repetições ou símbolos)."] });
       return;
     }
 

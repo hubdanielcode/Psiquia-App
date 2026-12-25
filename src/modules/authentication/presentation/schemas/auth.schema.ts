@@ -57,7 +57,7 @@ export const signUpSchema = z
       .trim()
       .min(3, "Informe nome e sobrenome.")
       .max(100, "Nome muito longo.")
-      .regex(REGEX.FULL_NAME, "Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."),
+      .regex(REGEX.FULL_NAME, "Informe nome e sobrenome válidos (apenas letras, sem títulos, repetições ou símbolos)."),
     cpf: z
       .string({ required_error: "O CPF é obrigatório." })
       .trim()

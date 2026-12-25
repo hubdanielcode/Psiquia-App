@@ -160,7 +160,7 @@ export function DashboardWorkspace({
                 </Link>
               )}
             </div>
-            <h1 className="mt-1 text-2xl font-bold tracking-[-0.02em] text-[#0F1D3A] sm:text-3xl">Olá, {userName.split(" ").slice(0, /^(dr|dra|prof|profa)\.?$/i.test(userName.split(" ")[0]) ? 2 : 1).join(" ")}</h1>
+            <h1 className="mt-1 text-2xl font-bold tracking-[-0.02em] text-[#0F1D3A] sm:text-3xl">Olá, Dr(a). {userName.trim().replace(/^(?:dra?|doutora?|profa?)(?:\.\s*|\s+)/i, "").split(/\s+/)[0]}</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

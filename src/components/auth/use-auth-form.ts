@@ -90,7 +90,7 @@ export function useAuthForm({ initialMode, initialError, nextPath, accountType }
   const validateStepOneFields = (): Record<string, string[]> => {
     const errors: Record<string, string[]> = {};
     if (!isValidFullName(name)) {
-      errors.name = ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."];
+      errors.name = ["Informe nome e sobrenome válidos (apenas letras, sem títulos, repetições ou símbolos)."];
     }
     if (!isValidCPF(cpf)) {
       errors.cpf = ["Informe um CPF válido (11 dígitos)."];

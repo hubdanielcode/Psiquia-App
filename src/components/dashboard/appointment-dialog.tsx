@@ -221,7 +221,7 @@ export function AppointmentDialog({
                   if (d.name.trim().length > 0 && !isValidFullName(d.name)) {
                     d.setFieldErrors((prev) => ({
                       ...prev,
-                      name: ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."],
+                      name: ["Informe nome e sobrenome válidos (apenas letras, sem títulos, repetições ou símbolos)."],
                     }));
                   }
                 }}

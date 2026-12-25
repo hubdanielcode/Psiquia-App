@@ -5,7 +5,8 @@
 const regex = {
   /* - Autenticação - */
 
-  name: /^(?!.*(\p{L})\1{2,})[\p{L}\p{M}]+(?:\.)?(?:['-][\p{L}\p{M}]+)*(?:\s+[\p{L}\p{M}]+(?:\.)?(?:['-][\p{L}\p{M}]+)*)+$/iu,
+  /* Nome completo: recusa títulos, que a saudação do app adiciona sozinha. */
+  name: /^(?!(?:dr|dra|doutora?|profa?|professora?|psi|psic|psic[oó]log[oa]|msc|mestr[ea]|phd|esp|sr|sra|srta)(?:[.\s]|$))(?!(?:me|ma)\.)(?!.*\s(?:msc|phd)(?:[.\s]|$))(?!.*(\p{L})\1{2,})[\p{L}\p{M}]+(?:\.)?(?:['-][\p{L}\p{M}]+)*(?:\s+[\p{L}\p{M}]+(?:\.)?(?:['-][\p{L}\p{M}]+)*)+$/iu,
   singleOrFullName: /^(?!.*(\p{L})\1{2,})[\p{L}\p{M}]+(?:(?:['-]|(?:\.\s?)|\s)[\p{L}\p{M}]+)*\.?$/iu,
   email:
     /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,50}$/,

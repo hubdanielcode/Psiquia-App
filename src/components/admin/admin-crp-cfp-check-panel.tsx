@@ -118,7 +118,7 @@ export function AdminCrpCfpCheckPanel({
             onChange={(e) => onDraftChange({ ...draft, nameMatches: e.target.checked })}
             className="h-3.5 w-3.5 rounded border-[#DFE6F2] accent-[#005EFF]"
           />
-          <span>Nome completo confere no CFP</span>
+          <span>Nome do cadastro confere com o documento e o CFP (sem títulos)</span>
         </label>
 
         <label className="flex cursor-pointer items-center gap-2 text-[#0F1D3A]">

@@ -98,7 +98,7 @@ export const profileUpdateSchema = z.object({
     .max(80, "Nome muito longo (máx. 80 caracteres).")
     .refine(
       (val) => isValidFullName(val),
-      "Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."
+      "Informe nome e sobrenome válidos (apenas letras, sem títulos, repetições ou símbolos)."
     ),
   image: z
     .string()

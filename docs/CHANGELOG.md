@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 25/12/2026 02:04 | `fix` | `crp` | Nome do cadastro precisa estar contido no nome do CRP e do RG/CNH; títulos bloqueados no nome completo; saudação "Olá, Dr(a)." | Concluído |
 | 25/12/2026 02:00 | `fix` | `ui` | Cursor permanece no lugar ao editar o meio de campos com máscara, como o nome no perfil | Concluído |
 | 25/12/2026 01:40 | `fix` | `ui` | Saudação mantém o nome após "Dr."/"Dra." e Assistente Virtual identificado como recurso Ultra | Concluído |
 | 25/12/2026 00:00 | `fix` | `legal` | Aceite da Vitrine: "com o Psiquia" trocado por "com a plataforma" | Concluído |

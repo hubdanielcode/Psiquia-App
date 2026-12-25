@@ -681,6 +681,14 @@ function normalizePersonNameTokens(value: string | null | undefined): string[] {
 }
 
 /**
+ * Every word of the account name must appear in the document name. Middle names
+ * may be omitted on the account, but nothing may be added to it.
+ */
+function isNameContainedInDocument(accountTokens: string[], documentTokens: string[]): boolean {
+  return accountTokens.every((token) => documentTokens.includes(token));
+}
+
+/**
  * Compares structured Gemini (IA 1) extraction output from CRP + optional RG/CNH documents
  * against the submitted CRP code and account name, producing a deterministic verdict.
  */
@@ -735,26 +743,28 @@ export function evaluateCrpAiCheckResult(
 
   const expectedTokens = normalizePersonNameTokens(accountName);
   const extractedTokens = normalizePersonNameTokens(extraction.extractedName);
-  if (expectedTokens.length > 0 && extractedTokens.length > 0) {
-    const shared = expectedTokens.filter((token) => extractedTokens.includes(token));
-    if (shared.length === 0) {
+  if (expectedTokens.length > 0) {
+    if (extractedTokens.length === 0) {
+      return {
+        status: "UNREADABLE",
+        summary: "Não foi possível ler o nome no documento do CRP. Compare manualmente com o nome do cadastro.",
+      };
+    }
+    if (!isNameContainedInDocument(expectedTokens, extractedTokens)) {
       return {
         status: "MISMATCH",
-        summary: `CRP ${extractedCrp} confere, mas o nome no documento (${extraction.extractedName}) diverge do nome da conta.${cleanNotes ? ` ${cleanNotes}` : ""}`,
+        summary: `CRP ${extractedCrp} confere, mas o nome do cadastro (${accountName?.trim()}) não bate com o do documento (${extraction.extractedName}).${cleanNotes ? ` ${cleanNotes}` : ""}`,
       };
     }
   }
 
   const identityTokens = normalizePersonNameTokens(extraction.extractedIdentityName);
   if (identityTokens.length > 0) {
-    if (expectedTokens.length > 0) {
-      const sharedWithAccount = expectedTokens.filter((token) => identityTokens.includes(token));
-      if (sharedWithAccount.length === 0) {
-        return {
-          status: "MISMATCH",
-          summary: `Nome no RG/CNH (${extraction.extractedIdentityName}) diverge do nome da conta.${cleanNotes ? ` ${cleanNotes}` : ""}`,
-        };
-      }
+    if (expectedTokens.length > 0 && !isNameContainedInDocument(expectedTokens, identityTokens)) {
+      return {
+        status: "MISMATCH",
+        summary: `Nome no RG/CNH (${extraction.extractedIdentityName}) não bate com o nome do cadastro.${cleanNotes ? ` ${cleanNotes}` : ""}`,
+      };
     }
     if (extractedTokens.length > 0) {
       const sharedWithCrp = extractedTokens.filter((token) => identityTokens.includes(token));

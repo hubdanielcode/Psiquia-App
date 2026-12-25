@@ -95,7 +95,7 @@ export const publicBookingRequestSchema = z
       .trim()
       .min(3, "Informe seu nome e sobrenome.")
       .max(120, "Nome muito longo.")
-      .regex(REGEX.FULL_NAME, "Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."),
+      .regex(REGEX.FULL_NAME, "Informe nome e sobrenome válidos (apenas letras, sem títulos, repetições ou símbolos)."),
     phone: z.string({ required_error: "Informe seu WhatsApp com DDD." }).trim().min(8, "Informe seu WhatsApp com DDD.").max(30),
     cpf: z.string({ required_error: "Informe seu CPF." }).trim().min(1, "Informe seu CPF.").max(20),
     dateFormatted: z

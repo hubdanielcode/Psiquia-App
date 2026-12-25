@@ -139,7 +139,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                   <Input
                     id="name"
                     type="text"
-                    placeholder={accountType === "PROFESSIONAL" ? "Dra. Camila Ferreira" : "Seu nome e sobrenome"}
+                    placeholder={accountType === "PROFESSIONAL" ? "Camila Ferreira" : "Seu nome e sobrenome"}
                     value={f.name}
                     onChange={(e) => {
                       const masked = masks.name(e.target.value);
@@ -152,7 +152,7 @@ export function AuthForm({ initialMode, googleEnabled, initialError = null, next
                       if (f.name.trim().length > 0 && !isValidFullName(f.name)) {
                         f.setFieldErrors((prev) => ({
                           ...prev,
-                          name: ["Informe nome e sobrenome válidos (apenas letras, sem repetições ou símbolos)."],
+                          name: ["Informe nome e sobrenome válidos (apenas letras, sem títulos, repetições ou símbolos)."],
                         }));
                       }
                     }}
