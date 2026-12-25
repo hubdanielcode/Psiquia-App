@@ -64,10 +64,25 @@ export async function syncGoogleCalendarNowForUser(
   }
 
   const summary = await syncGoogleCalendarTwoWay(userId);
+  const conflicts = summary.conflictSkipped ?? [];
+  const baseMessage = `Sincronização concluída: ${summary.importedCount} importado(s), ${summary.updatedCount} atualizado(s), ${summary.pushedCount} enviado(s) ao Google.`;
+
+  if (conflicts.length > 0) {
+    const listed = conflicts
+      .slice(0, 5)
+      .map((item) => `${item.dateFormatted} às ${item.timeLabel}`)
+      .join(", ");
+    const extra = conflicts.length > 5 ? ` e mais ${conflicts.length - 5}` : "";
+    return {
+      success: true,
+      message: `${baseMessage} Aviso: ${conflicts.length} evento(s) ignorado(s) por conflito de horário (${listed}${extra}).`,
+      data: summary,
+    };
+  }
 
   return {
     success: true,
-    message: `Sincronização concluída: ${summary.importedCount} importado(s), ${summary.updatedCount} atualizado(s), ${summary.pushedCount} enviado(s) ao Google.`,
+    message: baseMessage,
     data: summary,
   };
 }

@@ -218,7 +218,11 @@ export function IntegrationsWorkspace({ initialOverview, googleNotice }: Integra
           lastSyncError: null,
         },
       }));
-      toast.success(res.message);
+      if ((res.data?.conflictSkipped?.length ?? 0) > 0) {
+        toast.warning(res.message);
+      } else {
+        toast.success(res.message);
+      }
     } finally {
       setSyncingGoogle(false);
     }

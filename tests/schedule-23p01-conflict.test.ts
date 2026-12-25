@@ -9,6 +9,8 @@ import {
 import { updateAppointmentConfirmationStatusForUser } from "@/modules/integrations/application/whatsapp-automation.application";
 import { createPublicBookingForUser } from "@/modules/booking/application/public-booking.application";
 import { syncGoogleCalendarTwoWay } from "@/modules/integrations/application/google-calendar-sync.application";
+import { syncGoogleCalendarNowForUser } from "@/modules/integrations/application/google-calendar.application";
+import { encryptGoogleTokens } from "@/modules/integrations/infrastructure/google-calendar";
 
 function makePrismaPg23P01Error() {
   return Object.assign(
@@ -356,5 +358,82 @@ test("23P01: createPublicBookingForUser retorna mensagem amigável quando constr
     prisma.clinicScheduleConfig.findUnique = origCfg;
     prisma.blockedSlot.findMany = origBlocks;
     prisma.$transaction = origTx;
+  }
+});
+
+test("Google Sync: syncGoogleCalendarNowForUser avisa em PT-BR quantos eventos e quais (data/hora UTC-3) foram ignorados por conflito", async () => {
+  const origIntegration = prisma.googleCalendarIntegration.findUnique;
+  const origIntegrationUpdate = prisma.googleCalendarIntegration.update;
+  const origSub = prisma.subscription.findUnique;
+  const origUser = prisma.user.findUnique;
+  const origCfg = prisma.clinicScheduleConfig.findUnique;
+  const origBlocks = prisma.blockedSlot.findMany;
+  const origAppts = prisma.appointment.findMany;
+  const origApptCreate = prisma.appointment.create;
+  const origFetch = globalThis.fetch;
+  const origEncKey = process.env.CLINICAL_NOTES_ENCRYPTION_KEY;
+
+  try {
+    process.env.CLINICAL_NOTES_ENCRYPTION_KEY = "a".repeat(64);
+    (prisma.subscription.findUnique as unknown) = async () => ({
+      plan: "ULTRA",
+      status: "ACTIVE",
+      currentPeriodEnd: null,
+    });
+    const enc = encryptGoogleTokens(USER_ID, "access-token", "refresh-token");
+    (prisma.googleCalendarIntegration.findUnique as unknown) = async () => ({
+      id: "gcal-1",
+      userId: USER_ID,
+      calendarId: "primary",
+      ...enc,
+      tokenExpiresAt: new Date(Date.now() + 3600_000),
+      syncEnabled: true,
+      autoCreateMeetLinks: false,
+      syncToken: null,
+    });
+    (prisma.googleCalendarIntegration.update as unknown) = async () => ({});
+    (prisma.user.findUnique as unknown) = async () => ({ role: "PROFESSIONAL", email: "teste@psiquia.test" });
+    (prisma.clinicScheduleConfig.findUnique as unknown) = async () => BASE_SCHEDULE_CONFIG;
+    (prisma.blockedSlot.findMany as unknown) = async () => [];
+    (prisma.appointment.findMany as unknown) = async () => [];
+    (prisma.appointment.create as unknown) = async () => {
+      throw makePrismaPg23P01Error();
+    };
+    (globalThis.fetch as unknown) = async () =>
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              id: "gcal-evt-1",
+              summary: "Consulta Conflitante",
+              start: { dateTime: "2026-12-28T10:00:00-03:00" },
+              end: { dateTime: "2026-12-28T11:00:00-03:00" },
+              status: "confirmed",
+            },
+          ],
+          nextSyncToken: "next-tok-1",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+
+    const res = await syncGoogleCalendarNowForUser(USER_ID, false);
+    assert.equal(res.success, true);
+    assert.equal(res.data?.skippedCount, 1);
+    assert.equal(res.data?.conflictSkipped?.length, 1);
+    assert.match(res.message, /1 evento\(s\).*conflito/i);
+    assert.match(res.message, /28\/12\/26/);
+    assert.match(res.message, /10:00/);
+  } finally {
+    prisma.googleCalendarIntegration.findUnique = origIntegration;
+    prisma.googleCalendarIntegration.update = origIntegrationUpdate;
+    prisma.subscription.findUnique = origSub;
+    prisma.user.findUnique = origUser;
+    prisma.clinicScheduleConfig.findUnique = origCfg;
+    prisma.blockedSlot.findMany = origBlocks;
+    prisma.appointment.findMany = origAppts;
+    prisma.appointment.create = origApptCreate;
+    globalThis.fetch = origFetch;
+    if (origEncKey === undefined) delete process.env.CLINICAL_NOTES_ENCRYPTION_KEY;
+    else process.env.CLINICAL_NOTES_ENCRYPTION_KEY = origEncKey;
   }
 });

@@ -13,6 +13,7 @@ import {
   type GoogleCalendarEventResource,
 } from "@/modules/integrations/infrastructure/google-calendar";
 import { classifyGoogleSyncError } from "@/modules/integrations/domain/google-sync-errors";
+import { formatDateDDMMYY, formatHourLabel, getUTC3Parts } from "@/shared/datetime/date-utils";
 import { isScheduleConflictDatabaseError } from "@/shared/errors";
 import { logSafeError } from "@/shared/observability/log-safe-error";
 
@@ -330,12 +331,19 @@ export async function deleteAppointmentFromGoogleCalendar(userId: string, google
   }
 }
 
+export interface GoogleSyncConflictItem {
+  dateFormatted: string;
+  timeLabel: string;
+  title?: string;
+}
+
 export interface GoogleTwoWaySyncSummary {
   importedCount: number;
   updatedCount: number;
   cancelledCount: number;
   pushedCount: number;
   skippedCount: number;
+  conflictSkipped?: GoogleSyncConflictItem[];
 }
 
 /**
@@ -479,6 +487,15 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
     let cancelledCount = 0;
     let skippedCount = 0;
     let pushedCount = 0;
+    const conflictSkipped: GoogleSyncConflictItem[] = [];
+    const recordConflict = (date: Date, title?: string) => {
+      const utc3 = getUTC3Parts(date);
+      conflictSkipped.push({
+        dateFormatted: formatDateDDMMYY(date),
+        timeLabel: formatHourLabel(utc3.hour, utc3.minute),
+        ...(title ? { title } : {}),
+      });
+    };
 
     for (const rawEvent of allEvents) {
       const mapped = mapGoogleEventTopsiquiaFields(rawEvent);
@@ -520,6 +537,7 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
           const conflict = findOverlappingAppointment(mapped.date, mapped.durationMinutes, existingAppointments, matched.id);
           if (conflict) {
             skippedCount += 1;
+            recordConflict(mapped.date, mapped.name);
             continue;
           }
         }
@@ -537,6 +555,7 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
         } catch (error) {
           if (isScheduleConflictDatabaseError(error)) {
             skippedCount += 1;
+            recordConflict(mapped.date, mapped.name);
             continue;
           }
           throw error;
@@ -557,6 +576,7 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
         const conflict = findOverlappingAppointment(mapped.date, mapped.durationMinutes, existingAppointments);
         if (conflict) {
           skippedCount += 1;
+          recordConflict(mapped.date, mapped.name);
           continue;
         }
 
@@ -578,6 +598,7 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
         } catch (error) {
           if (isScheduleConflictDatabaseError(error)) {
             skippedCount += 1;
+            recordConflict(mapped.date, mapped.name);
             continue;
           }
           throw error;
@@ -627,6 +648,7 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
       cancelledCount,
       pushedCount,
       skippedCount,
+      conflictSkipped,
     };
   } catch (error) {
     await prisma.googleCalendarIntegration.update({

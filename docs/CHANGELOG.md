@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 25/12/2026 17:15 | `fix`      | `google-calendar`       | Aviso explícito em PT-BR no sync do Google Calendar com quantidade e data/hora (UTC-3) dos eventos ignorados por conflito de horário + validação real da constraint `23P01` em `Psiquia-Dev`                           | Concluído |
 | 25/12/2026 16:55 | `fix`      | `schedule,db`           | Tratamento explícito de Postgres `23P01` (`appointments_no_overlapping_active_slots`) em criação, série, remarcação, reativação, agendamento público e sync Google; versionamento `prod-sync-and-rls.sql` e regra de RLS para tabelas futuras | Concluído |
 | 25/12/2026 02:55 | `docs`     | `legal`                 | Explicitação nos Termos de Uso (`/termos`) e no aceite da Vitrine do critério de registro anterior válido para isenção de comissão, além da atualização de `LEGAL_LAST_UPDATED` para `25/12/26`                       | Concluído |
 | 25/12/2026 02:30 | `fix`      | `auth`                  | Sanitização de títulos e símbolos em nomes vindos do Google OAuth sem bloquear o login (`sanitizeOAuthPersonName`) e remoção completa de títulos na saudação do `/painel` (`formatGreetingFirstName`)                  | Concluído |
@@ -101,6 +102,17 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-25 17:15 UTC-3] Aviso de conflitos no Google Sync e validação real da constraint `23P01` (`fix` · `google-calendar`)
+
+- **O quê:** Adicionado aviso explícito em PT-BR na sincronização manual do Google Calendar informando quantos eventos foram ignorados por conflito de horário e suas respectivas datas/horas em UTC-3 (`DD/MM/AA às HH:MM`), além da validação real de concorrência contra a constraint `appointments_no_overlapping_active_slots` no banco `Psiquia-Dev`.
+- **Quando:** 25/12/2026 às 17:15 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/modules/integrations/application/google-calendar-sync.application.ts` _(alterado)_ — `GoogleTwoWaySyncSummary` passa a registrar `conflictSkipped` (`dateFormatted`, `timeLabel`, `title`) em conflitos locais ou `23P01`.
+  - `src/modules/integrations/application/google-calendar.application.ts` _(alterado)_ — `syncGoogleCalendarNowForUser` inclui o aviso detalhado em PT-BR quando `conflictSkipped` não está vazio.
+  - `src/components/integrations/integrations-workspace.tsx` _(alterado)_ — exibe `toast.warning` quando há eventos ignorados por conflito.
+  - `tests/schedule-23p01-conflict.test.ts` _(alterado)_ — novo teste TDD cobrindo o aviso do Google Sync em UTC-3.
+- **Resultado:** `Concluído` — `npm run typecheck` OK, `npm run test` OK (`455` passaram, `1` skipped, `0` falhas), `npm run build` OK. Concorrência real no `Psiquia-Dev` confirmou `fulfilled: 1, rejected: 1` (`P2039` / `23P01`) com limpeza dos dados de teste.
 
 ### [2026-12-25 16:55 UTC-3] Tratamento de `23P01` (horário ocupado), versionamento SQL e regra de RLS (`fix` · `schedule,db`)
 
