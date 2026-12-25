@@ -45,3 +45,7 @@ config.bat
 
 # Local development files
 .vscode/
+
+.vercel
+.env*
+!.env.example
