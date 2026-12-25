@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 25/12/2026 02:55 | `docs`     | `legal`                 | Explicitação nos Termos de Uso (`/termos`) e no aceite da Vitrine do critério de registro anterior válido para isenção de comissão, além da atualização de `LEGAL_LAST_UPDATED` para `25/12/26`                       | Concluído |
 | 25/12/2026 02:30 | `fix`      | `auth`                  | Sanitização de títulos e símbolos em nomes vindos do Google OAuth sem bloquear o login (`sanitizeOAuthPersonName`) e remoção completa de títulos na saudação do `/painel` (`formatGreetingFirstName`)                  | Concluído |
 | 25/12/2026 02:04 | `fix` | `crp` | Nome do cadastro precisa estar contido no nome do CRP e do RG/CNH; títulos bloqueados no nome completo; saudação "Olá, Dr(a)." | Concluído |
 | 25/12/2026 02:00 | `fix` | `ui` | Cursor permanece no lugar ao editar o meio de campos com máscara, como o nome no perfil | Concluído |
@@ -99,6 +100,16 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-25 02:55 UTC-3] Critério de isenção de comissão explícito nos Termos e na Vitrine (`docs` · `legal`)
+
+- **O quê:** Deixado explícito nos Termos de Uso e no termo de aceite da Vitrine o que configura registro anterior válido para isentar comissão (paciente ou consulta cadastrado antes da entrada na Vitrine, ou consulta já paga pela plataforma), reforçando que cadastrar depois não isenta.
+- **Quando:** 25/12/2026 às 02:55 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/app/(main)/termos/page.tsx` _(alterado)_ — incluído parágrafo explícito sobre registro anterior válido na seção 03 (`Vitrine de Psicólogos e Comissão de Intermediação`).
+  - `src/components/marketing/directory-profile-form-card.tsx` _(alterado)_ — exibido o texto antes da caixa de aceite da Vitrine e atualizada a confirmação do checkbox para registrar que o profissional já cadastrou seus pacientes atuais ou aceita a comissão sobre eles.
+  - `src/shared/content/legal.ts` _(alterado)_ — `LEGAL_LAST_UPDATED` atualizado de `24/12/26` para `25/12/26`.
+- **Resultado:** `Concluído` — `npm run typecheck` OK e `npm run test` OK.
 
 ### [2026-12-25 02:30 UTC-3] Sanitização de nome no Google OAuth e saudação sem títulos (`fix` · `auth`)
 

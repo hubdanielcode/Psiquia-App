@@ -149,6 +149,14 @@ export function DirectoryProfileFormCard({
                   </li>
                 </ul>
 
+                <div className="rounded-xl border border-[#DFE6F2] bg-white p-3 text-xs leading-relaxed text-[#51607A]">
+                  <strong className="text-[#0F1D3A]">O que é registro anterior válido:</strong> paciente ou consulta que
+                  você cadastrou no Psiquia ANTES de o seu perfil entrar na Vitrine, ou consulta dele com você já paga
+                  pela plataforma. Pacientes que já eram seus, mas não foram cadastrados antes, são tratados como novos e
+                  a primeira consulta agendada pelo link público ou pela Vitrine tem comissão. Cadastrar depois não
+                  isenta. Cadastre seus pacientes, de preferência com CPF, ANTES de entrar na Vitrine.
+                </div>
+
                 <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#005EFF]/25 bg-white p-3 text-xs text-[#0F1D3A]">
                   <input
                     type="checkbox"
@@ -158,7 +166,8 @@ export function DirectoryProfileFormCard({
                   />
                   <span className="leading-relaxed">
                     Li e concordo que meu perfil fique exposto na Vitrine do Psiquia, que os agendamentos validem
-                    meus horários livres e entrem automaticamente na minha agenda, e aceito a comissão de{" "}
+                    meus horários livres e entrem automaticamente na minha agenda, confirmo que já cadastrei meus
+                    pacientes atuais no Psiquia ou aceito a comissão sobre eles, e aceito a comissão de{" "}
                     <strong>{commissionPercent}% sobre a primeira consulta</strong> de cada paciente novo sem
                     histórico anterior válido (acompanhando o plano ativo: 20% no Pro ou 15% no Ultra). Estou ciente de que essa comissão não é
                     devolvida por nenhuma decisão minha, inclusive cancelamento ou reembolso.

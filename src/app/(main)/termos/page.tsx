@@ -164,6 +164,12 @@ export default function TermsOfUsePage() {
           profissional.
         </p>
         <p>
+          <strong>O que é registro anterior válido:</strong> paciente ou consulta que você cadastrou no Psiquia ANTES de o seu perfil entrar na
+          Vitrine, ou consulta dele com você já paga pela plataforma. Pacientes que já eram seus, mas não foram cadastrados antes, são tratados como
+          novos e a primeira consulta agendada pelo link público ou pela Vitrine tem comissão. Cadastrar depois não isenta. Cadastre seus pacientes,
+          de preferência com CPF, ANTES de entrar na Vitrine.
+        </p>
+        <p>
           <strong>Reembolso e psicólogo:</strong> nenhuma decisão do profissional devolve ou reduz a comissão. No reembolso pedido pelo paciente ou
           concedido pelo profissional, o paciente recebe o valor pago menos a comissão, e o profissional devolve apenas a parte que recebeu. Em uma
           consulta de R$ 200,00 com comissão de 20%, o paciente recebe R$ 160,00.
