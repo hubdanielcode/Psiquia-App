@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   CDC_WITHDRAWAL_DAYS,
+  getLegalOperatorIdentity,
   LEGAL_COOKIES,
   LEGAL_LAST_UPDATED,
   LEGAL_NAV_ITEMS,
@@ -29,13 +30,40 @@ test("exposes valid operator identification, version, and UTC-3 DD/MM/YY last-up
   assert.ok(LEGAL_VERSION.trim().length > 0);
   assert.equal(LEGAL_OPERATOR.brandName, "Psiquia");
   assert.ok(LEGAL_OPERATOR.companyName.trim().length > 0);
-  assert.ok(LEGAL_OPERATOR.cnpj.trim().length > 0);
+  assert.equal(LEGAL_OPERATOR.companyName.includes("Ltda"), false);
+  assert.equal(LEGAL_OPERATOR.companyName.includes("Razão Social"), false);
+  assert.ok(LEGAL_OPERATOR.cpf.trim().length > 0);
+  assert.equal(LEGAL_OPERATOR.cnpj, "");
   assert.ok(LEGAL_OPERATOR.address.trim().length > 0);
   assert.match(LEGAL_OPERATOR.supportEmail, /^[^\s@]+@[^\s@]+\.[^\s@]+$/);
   assert.match(LEGAL_OPERATOR.privacyEmail, /^[^\s@]+@[^\s@]+\.[^\s@]+$/);
   assert.ok(LEGAL_OPERATOR.dpoName.trim().length > 0);
   assert.ok(LEGAL_OPERATOR.hostProvider.trim().length > 0);
   assert.ok(LEGAL_OPERATOR.jurisdictionCity.trim().length > 0);
+});
+
+test("formats operator identity as natural person (CPF) when CNPJ is absent and as CNPJ when present", () => {
+  const naturalPerson = getLegalOperatorIdentity({
+    companyName: "[Nome completo de teste]",
+    cnpj: "",
+    cpf: "[CPF de teste]",
+    address: "[Cidade/UF — Brasil]",
+  });
+  assert.equal(naturalPerson.name, "[Nome completo de teste]");
+  assert.equal(naturalPerson.documentLabel, "CPF");
+  assert.equal(naturalPerson.documentValue, "[CPF de teste]");
+  assert.equal(naturalPerson.locationLabel, "Localidade");
+
+  const legalEntity = getLegalOperatorIdentity({
+    companyName: "[Empresa de teste]",
+    cnpj: "[CNPJ de teste]",
+    cpf: "[CPF de teste]",
+    address: "[Cidade/UF — Brasil]",
+  });
+  assert.equal(legalEntity.name, "[Empresa de teste]");
+  assert.equal(legalEntity.documentLabel, "CNPJ");
+  assert.equal(legalEntity.documentValue, "[CNPJ de teste]");
+  assert.equal(legalEntity.locationLabel, "Sede");
 });
 
 test("lists all required subprocessors with HTTPS privacy links including Gemini AI disclosure", () => {

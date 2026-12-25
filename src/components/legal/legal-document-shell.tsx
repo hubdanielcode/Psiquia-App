@@ -3,7 +3,7 @@ import { ArrowLeft, Calendar, FileText, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LegalFooter } from "@/components/layout/legal-footer";
 import { LegalToc, type LegalTocItem } from "@/components/legal/legal-toc";
-import { LEGAL_LAST_UPDATED, LEGAL_NAV_ITEMS, LEGAL_OPERATOR, LEGAL_VERSION } from "@/shared/content/legal";
+import { getLegalOperatorIdentity, LEGAL_LAST_UPDATED, LEGAL_NAV_ITEMS, LEGAL_OPERATOR, LEGAL_VERSION } from "@/shared/content/legal";
 
 export type { LegalTocItem };
 
@@ -17,6 +17,8 @@ interface LegalDocumentShellProps {
 }
 
 export function LegalDocumentShell({ currentPath, badgeLabel, title, subtitle, toc, children }: LegalDocumentShellProps) {
+  const operatorIdentity = getLegalOperatorIdentity();
+
   return (
     <div className="flex min-h-full flex-col bg-[#F5F8FD] text-[#0F1D3A]">
       {/* Top Banner */}
@@ -89,8 +91,8 @@ export function LegalDocumentShell({ currentPath, badgeLabel, title, subtitle, t
               <section className="pt-8 text-xs leading-relaxed text-[#51607A]">
                 <p className="font-semibold text-[#0F1D3A]">Identificação do Operador da Plataforma</p>
                 <p className="mt-1">
-                  <strong className="font-semibold text-[#0F1D3A]">{LEGAL_OPERATOR.companyName}</strong> · CNPJ: {LEGAL_OPERATOR.cnpj} · Sede:{" "}
-                  {LEGAL_OPERATOR.address}.
+                  <strong className="font-semibold text-[#0F1D3A]">{operatorIdentity.name}</strong> · {operatorIdentity.documentLabel}:{" "}
+                  {operatorIdentity.documentValue} · {operatorIdentity.locationLabel}: {operatorIdentity.address}.
                 </p>
                 <p className="mt-1">
                   Contato geral:{" "}

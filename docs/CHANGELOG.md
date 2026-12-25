@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 24/12/2026 22:13 | `fix`      | `legal`                 | Ajuste das páginas legais para fornecedor pessoa física (sem CNPJ), com `NEXT_PUBLIC_LEGAL_CPF`, remoção de razão social/CNPJ fictícios e exibição condicional de CPF ou CNPJ                                           | Concluído |
 | 24/12/2026 21:55 | `feat`     | `billing`               | Suporte ao secret opcional `STRIPE_CONNECT_WEBHOOK_SECRET` em `/api/stripe/webhook` para receber `account.updated` de contas Express conectadas                                                                          | Concluído |
 | 24/12/2026 21:25 | `chore`    | `auth`                  | QA-22: atualização de `next-auth` (`5.0.0-beta.25` → `5.0.0-beta.32`, `--save-exact --ignore-scripts`) e revisão de login Google/senha, sessão JWT, middleware, cookies e `@auth/prisma-adapter@2.11.3`                | Concluído |
 | 24/12/2026 20:52 | `fix` | `theme` | Melhora o contraste no tema escuro: placeholders de `input` e `textarea`, hovers claros (`hover:bg-*`, inclusive com opacidade), foco no menu do usuário e cabeçalho da tabela de usuários do Admin (`bg-[#F8FAFD]`) | Concluído |
@@ -92,6 +93,17 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-24 22:13 UTC-3] Páginas legais ajustadas para operador pessoa física (`fix` · `legal`)
+
+- **O quê:** Ajustada a identificação do operador nas páginas legais (`/termos`, `/privacidade`, `/dpa`, `/reembolso`) para suportar fornecedor pessoa física (nome completo + CPF via `NEXT_PUBLIC_LEGAL_CPF`) sem exibir dados fictícios de empresa/CNPJ como reais.
+- **Quando:** 24/12/2026 às 22:13 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/shared/content/legal.ts` _(alterado)_ — adicionada `NEXT_PUBLIC_LEGAL_CPF` em `LEGAL_OPERATOR`, removidos os fallbacks de empresa/CNPJ fictícios (`Psiquia Tecnologia Ltda.`, `[00.000.000/0001-00]`) em favor de placeholders explícitos para pessoa física e criado o helper `getLegalOperatorIdentity` (exibe `CNPJ` + `Sede` quando `NEXT_PUBLIC_LEGAL_CNPJ` está preenchido, ou `CPF` + `Localidade` caso contrário).
+  - `src/components/legal/legal-document-shell.tsx` _(alterado)_ — rodapé de identificação do operador passa a usar `getLegalOperatorIdentity()`.
+  - `.env.example` _(alterado)_ — adicionada a variável opcional `NEXT_PUBLIC_LEGAL_CPF=""`.
+  - `tests/legal.test.ts` _(alterado)_ — validação da ausência de razão social/CNPJ fictícios por padrão e testes unitários para `getLegalOperatorIdentity` nos modos pessoa física (CPF) e pessoa jurídica (CNPJ).
+- **Resultado:** `Concluído` — `npm run typecheck` OK (`EXIT=0`), `npm run test` OK (`445` passaram, `1` skipped, `0` falhas).
 
 ### [2026-12-24 21:55 UTC-3] Suporte a `STRIPE_CONNECT_WEBHOOK_SECRET` no webhook Stripe (`feat` · `billing`)
 

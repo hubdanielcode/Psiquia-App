@@ -27,19 +27,55 @@ export const CDC_WITHDRAWAL_DAYS = 7;
 
 /**
  * Operator identification used across all legal pages.
- * Customize via NEXT_PUBLIC_LEGAL_* env vars or directly in this file before production launch.
+ * Supports natural person (CPF + full name) by default, or legal entity when NEXT_PUBLIC_LEGAL_CNPJ is set.
+ * Customize via NEXT_PUBLIC_LEGAL_* env vars before production launch.
  */
 export const LEGAL_OPERATOR = {
   brandName: "Psiquia",
-  companyName: process.env.NEXT_PUBLIC_LEGAL_COMPANY_NAME || "Psiquia Tecnologia Ltda. ([Razão Social a preencher])",
-  cnpj: process.env.NEXT_PUBLIC_LEGAL_CNPJ || "[00.000.000/0001-00]",
-  address: process.env.NEXT_PUBLIC_LEGAL_ADDRESS || "[Cidade/UF — Brasil]",
-  supportEmail: process.env.NEXT_PUBLIC_LEGAL_SUPPORT_EMAIL || "suporte@psiquia.app",
-  privacyEmail: process.env.NEXT_PUBLIC_LEGAL_PRIVACY_EMAIL || "privacidade@psiquia.app",
-  dpoName: process.env.NEXT_PUBLIC_LEGAL_DPO_NAME || "Encarregado de Proteção de Dados (DPO) — Psiquia",
-  hostProvider: process.env.NEXT_PUBLIC_LEGAL_HOST_PROVIDER || "Vercel Inc. (ou provedor de hospedagem em nuvem configurado)",
-  jurisdictionCity: process.env.NEXT_PUBLIC_LEGAL_JURISDICTION || "São Paulo/SP",
+  companyName: process.env.NEXT_PUBLIC_LEGAL_COMPANY_NAME?.trim() || "[Nome completo do responsável a preencher]",
+  cnpj: process.env.NEXT_PUBLIC_LEGAL_CNPJ?.trim() || "",
+  cpf: process.env.NEXT_PUBLIC_LEGAL_CPF?.trim() || "[CPF a preencher]",
+  address: process.env.NEXT_PUBLIC_LEGAL_ADDRESS?.trim() || "[Cidade/UF — Brasil]",
+  supportEmail: process.env.NEXT_PUBLIC_LEGAL_SUPPORT_EMAIL?.trim() || "suporte@psiquia.app",
+  privacyEmail: process.env.NEXT_PUBLIC_LEGAL_PRIVACY_EMAIL?.trim() || "privacidade@psiquia.app",
+  dpoName: process.env.NEXT_PUBLIC_LEGAL_DPO_NAME?.trim() || "Encarregado de Proteção de Dados (DPO) — Psiquia",
+  hostProvider: process.env.NEXT_PUBLIC_LEGAL_HOST_PROVIDER?.trim() || "Vercel Inc. (ou provedor de hospedagem em nuvem configurado)",
+  jurisdictionCity: process.env.NEXT_PUBLIC_LEGAL_JURISDICTION?.trim() || "São Paulo/SP",
 } as const;
+
+export interface LegalOperatorIdentity {
+  name: string;
+  documentLabel: "CNPJ" | "CPF";
+  documentValue: string;
+  locationLabel: "Sede" | "Localidade";
+  address: string;
+}
+
+export function getLegalOperatorIdentity(operator: {
+  companyName: string;
+  cnpj: string;
+  cpf: string;
+  address: string;
+} = LEGAL_OPERATOR): LegalOperatorIdentity {
+  const cnpj = operator.cnpj.trim();
+  if (cnpj.length > 0) {
+    return {
+      name: operator.companyName,
+      documentLabel: "CNPJ",
+      documentValue: cnpj,
+      locationLabel: "Sede",
+      address: operator.address,
+    };
+  }
+
+  return {
+    name: operator.companyName,
+    documentLabel: "CPF",
+    documentValue: operator.cpf.trim() || "[CPF a preencher]",
+    locationLabel: "Localidade",
+    address: operator.address,
+  };
+}
 
 export const LEGAL_NAV_ITEMS: readonly LegalNavItem[] = [
   {
