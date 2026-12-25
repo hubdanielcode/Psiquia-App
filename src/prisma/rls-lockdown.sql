@@ -3,6 +3,11 @@
 -- Schema DDL (tables, columns, indexes) is managed exclusively by Prisma (`src/prisma/schema.prisma`).
 -- Apply the Prisma schema/migrations first, then run this script in the Supabase SQL Editor
 -- to lock down direct PostgREST (`anon` / `authenticated`) access across all 21 tables.
+--
+-- REGRA PARA TABELAS FUTURAS:
+-- Toda tabela nova adicionada ao `src/prisma/schema.prisma` DEVE receber neste arquivo:
+--   ALTER TABLE public.<tabela> ENABLE ROW LEVEL SECURITY;
+--   REVOKE ALL ON TABLE public.<tabela> FROM anon, authenticated;
 
 -- 1. Enable Row Level Security on every application table (no permissive policies => default deny)
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;

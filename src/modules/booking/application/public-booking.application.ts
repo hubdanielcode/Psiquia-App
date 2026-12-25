@@ -25,7 +25,7 @@ import {
   getUTC3Parts,
 } from "@/shared/datetime/date-utils";
 import { normalizeBrazilWhatsAppPhone } from "@/modules/assistant/domain/assistant-utils";
-import { logSafeError } from "@/shared/errors";
+import { getFriendlyErrorMessage, isScheduleConflictDatabaseError, logSafeError } from "@/shared/errors";
 import { pushAppointmentToGoogleCalendar } from "@/modules/integrations/application/google-calendar-sync.application";
 import { calculateLeadCommissionCents } from "@/modules/directory/domain/directory-utils";
 import {
@@ -324,7 +324,9 @@ export async function createPublicBookingForUser(params: {
   const dayEnd = addDaysUTC3(targetDate, 1);
 
   // Serialize concurrent bookings for the same clinician using a transaction-scoped advisory lock.
-  const bookingTx = await prisma.$transaction(async (tx) => {
+  let bookingTx;
+  try {
+    bookingTx = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
 
     const now = new Date();
@@ -590,6 +592,18 @@ export async function createPublicBookingForUser(params: {
       created,
     };
   });
+  } catch (error) {
+    if (isScheduleConflictDatabaseError(error)) {
+      return {
+        result: {
+          success: false,
+          message: getFriendlyErrorMessage(error),
+        },
+        revalidatePaths: [],
+      };
+    }
+    throw error;
+  }
 
   if ("conflict" in bookingTx && bookingTx.conflict) {
     return {

@@ -22,6 +22,7 @@ import {
   pushAppointmentToGoogleCalendar,
 } from "@/modules/integrations/application/google-calendar-sync.application";
 import { googleSyncErrorText } from "@/modules/integrations/domain/google-sync-errors";
+import { getFriendlyErrorMessage, isScheduleConflictDatabaseError } from "@/shared/errors";
 import { isActiveAppointmentSlotOccupant } from "@/modules/billing/domain/stripe-connect-utils";
 import { ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE, isActivePaymentHold } from "@/modules/booking/domain/payment-hold-policy";
 import { releaseExpiredPaymentHoldsInTx } from "@/modules/booking/application/release-expired-payment-holds.application";
@@ -80,7 +81,9 @@ export async function createAppointmentForUser(params: {
     };
   }
 
-  const txResult = await prisma.$transaction(async (tx) => {
+  let txResult;
+  try {
+    txResult = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
 
     const now = new Date();
@@ -169,6 +172,12 @@ export async function createAppointmentForUser(params: {
 
     return { created, debitedPackage };
   });
+  } catch (error) {
+    if (isScheduleConflictDatabaseError(error)) {
+      return { success: false, message: getFriendlyErrorMessage(error) };
+    }
+    throw error;
+  }
 
   if ("error" in txResult) {
     return {
@@ -248,7 +257,9 @@ export async function createAppointmentSeriesForUser(params: {
     }
   }
 
-  const seriesTx = await prisma.$transaction(async (tx) => {
+  let seriesTx;
+  try {
+    seriesTx = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`schedule:${userId}`}))`;
 
     const now = new Date();
@@ -342,6 +353,15 @@ export async function createAppointmentSeriesForUser(params: {
     }
     return { createdRows: results };
   });
+  } catch (error) {
+    if (isScheduleConflictDatabaseError(error)) {
+      return {
+        success: false,
+        message: `Não foi possível criar a série (nenhuma sessão foi salva): ${getFriendlyErrorMessage(error)}`,
+      };
+    }
+    throw error;
+  }
 
   if ("error" in seriesTx) {
     return {
@@ -438,7 +458,9 @@ export async function updateAppointmentForUser(params: {
     }
   }
 
-  const updateTx = await prisma.$transaction(async (tx) => {
+  let updateTx;
+  try {
+    updateTx = await prisma.$transaction(async (tx) => {
     const resolvedPatientId =
       validPatientId ??
       (await resolveOrCreatePatientIdInTx(tx, userId, {
@@ -510,6 +532,12 @@ export async function updateAppointmentForUser(params: {
     );
     return { updated };
   });
+  } catch (error) {
+    if (isScheduleConflictDatabaseError(error)) {
+      return { success: false, message: getFriendlyErrorMessage(error) };
+    }
+    throw error;
+  }
 
   if ("error" in updateTx) {
     return {

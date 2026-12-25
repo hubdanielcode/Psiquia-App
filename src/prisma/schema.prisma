@@ -1,3 +1,9 @@
+// REGRA DE SEGURANÇA PARA TABELAS NOVAS:
+// Toda tabela criada neste schema DEVE ser incluída em `src/prisma/rls-lockdown.sql` com:
+//   ALTER TABLE public.<tabela> ENABLE ROW LEVEL SECURITY;
+//   REVOKE ALL ON TABLE public.<tabela> FROM anon, authenticated;
+// (Validado automaticamente por `tests/architecture-boundaries.test.ts`.)
+
 generator client {
   provider = "prisma-client"
   output   = "./generated/prisma"

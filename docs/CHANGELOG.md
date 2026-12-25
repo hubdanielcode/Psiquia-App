@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 25/12/2026 16:55 | `fix`      | `schedule,db`           | Tratamento explícito de Postgres `23P01` (`appointments_no_overlapping_active_slots`) em criação, série, remarcação, reativação, agendamento público e sync Google; versionamento `prod-sync-and-rls.sql` e regra de RLS para tabelas futuras | Concluído |
 | 25/12/2026 02:55 | `docs`     | `legal`                 | Explicitação nos Termos de Uso (`/termos`) e no aceite da Vitrine do critério de registro anterior válido para isenção de comissão, além da atualização de `LEGAL_LAST_UPDATED` para `25/12/26`                       | Concluído |
 | 25/12/2026 02:30 | `fix`      | `auth`                  | Sanitização de títulos e símbolos em nomes vindos do Google OAuth sem bloquear o login (`sanitizeOAuthPersonName`) e remoção completa de títulos na saudação do `/painel` (`formatGreetingFirstName`)                  | Concluído |
 | 25/12/2026 02:04 | `fix` | `crp` | Nome do cadastro precisa estar contido no nome do CRP e do RG/CNH; títulos bloqueados no nome completo; saudação "Olá, Dr(a)." | Concluído |
@@ -100,6 +101,20 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-25 16:55 UTC-3] Tratamento de `23P01` (horário ocupado), versionamento SQL e regra de RLS (`fix` · `schedule,db`)
+
+- **O quê:** Confirmada ausência de uso do client Supabase (apenas Prisma via `@prisma/adapter-pg` com role privilegiada), tratado o erro Postgres `23P01` (`appointments_no_overlapping_active_slots`) em todos os fluxos de agendamento, versionado o script aplicado em Produção (`src/prisma/prod-sync-and-rls.sql`) e documentada a regra de RLS obrigatório para tabelas futuras.
+- **Quando:** 25/12/2026 às 16:55 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/modules/appointments/application/appointments-mutations.application.ts` _(alterado)_ — captura de `isScheduleConflictDatabaseError` em `createAppointmentForUser`, `createAppointmentSeriesForUser` (rollback atômico via `$transaction`, sem gravação parcial) e `updateAppointmentForUser`.
+  - `src/modules/integrations/application/whatsapp-automation.application.ts` _(alterado)_ — captura de `isScheduleConflictDatabaseError` em `updateAppointmentConfirmationStatusForUser` (reativação de consulta `CANCELLED`).
+  - `src/modules/booking/application/public-booking.application.ts` _(alterado)_ — captura de `isScheduleConflictDatabaseError` em `createPublicBookingForUser`.
+  - `src/modules/integrations/application/google-calendar-sync.application.ts` _(alterado)_ — captura de `isScheduleConflictDatabaseError` por evento em `syncGoogleCalendarTwoWay` (`skippedCount += 1` sem abortar o sync).
+  - `src/prisma/prod-sync-and-rls.sql` _(criado)_ — versionamento do script aplicado em Produção para alinhamento com `schema.prisma` e `rls-lockdown.sql`.
+  - `src/prisma/schema.prisma` e `src/prisma/rls-lockdown.sql` _(alterados)_ — documentada a obrigatoriedade de `ENABLE ROW LEVEL SECURITY` e `REVOKE ALL ... FROM anon, authenticated` para toda tabela nova.
+  - `tests/schedule-23p01-conflict.test.ts` _(criado)_ — 5 testes TDD cobrindo `23P01` encapsulado em `P2010` / `@prisma/adapter-pg`.
+- **Resultado:** `Concluído` — `npm run typecheck` OK, `npm run test` OK, `npm run build` OK (`prisma generate && next build`).
 
 ### [2026-12-25 02:55 UTC-3] Critério de isenção de comissão explícito nos Termos e na Vitrine (`docs` · `legal`)
 

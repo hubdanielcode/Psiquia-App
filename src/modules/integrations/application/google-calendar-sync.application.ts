@@ -1,9 +1,6 @@
 import { prisma } from "@/shared/database/prisma";
 import { hasUltraAccess } from "@/modules/billing/domain/billing";
-import {
-  checkScheduleAvailabilityForDate,
-  findOverlappingAppointment,
-} from "@/modules/clinical/domain/clinic-utils";
+import { checkScheduleAvailabilityForDate, findOverlappingAppointment } from "@/modules/clinical/domain/clinic-utils";
 import { mapBlockedSlotRow, mapScheduleConfigRow } from "@/shared/schedule/schedule-mappers";
 import {
   GOOGLE_CALENDAR_ULTRA_REQUIRED_MESSAGE,
@@ -16,6 +13,7 @@ import {
   type GoogleCalendarEventResource,
 } from "@/modules/integrations/infrastructure/google-calendar";
 import { classifyGoogleSyncError } from "@/modules/integrations/domain/google-sync-errors";
+import { isScheduleConflictDatabaseError } from "@/shared/errors";
 import { logSafeError } from "@/shared/observability/log-safe-error";
 
 const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
@@ -490,8 +488,7 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
       }
 
       const matched =
-        byGoogleEventId.get(mapped.googleEventId) ??
-        (mapped.psiquiaAppointmentId ? byAppointmentId.get(mapped.psiquiaAppointmentId) : undefined);
+        byGoogleEventId.get(mapped.googleEventId) ?? (mapped.psiquiaAppointmentId ? byAppointmentId.get(mapped.psiquiaAppointmentId) : undefined);
 
       if (mapped.cancelled) {
         if (matched && matched.confirmationStatus !== "CANCELLED") {
@@ -527,15 +524,23 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
           }
         }
 
-        await prisma.appointment.update({
-          where: { id: matched.id },
-          data: {
-            date: mapped.date,
-            durationMinutes: mapped.durationMinutes,
-            googleEventId: mapped.googleEventId,
-            meetLink: mapped.meetLink ?? matched.meetLink,
-          },
-        });
+        try {
+          await prisma.appointment.update({
+            where: { id: matched.id },
+            data: {
+              date: mapped.date,
+              durationMinutes: mapped.durationMinutes,
+              googleEventId: mapped.googleEventId,
+              meetLink: mapped.meetLink ?? matched.meetLink,
+            },
+          });
+        } catch (error) {
+          if (isScheduleConflictDatabaseError(error)) {
+            skippedCount += 1;
+            continue;
+          }
+          throw error;
+        }
         matched.date = mapped.date;
         matched.durationMinutes = mapped.durationMinutes;
         matched.googleEventId = mapped.googleEventId;
@@ -555,19 +560,28 @@ export async function syncGoogleCalendarTwoWay(userId: string): Promise<GoogleTw
           continue;
         }
 
-        const created = await prisma.appointment.create({
-          data: {
-            userId,
-            name: mapped.name,
-            date: mapped.date,
-            durationMinutes: mapped.durationMinutes,
-            googleEventId: mapped.googleEventId,
-            meetLink: mapped.meetLink,
-            notes: mapped.notes,
-            isPaid: false,
-            confirmationStatus: "PENDING",
-          },
-        });
+        let created;
+        try {
+          created = await prisma.appointment.create({
+            data: {
+              userId,
+              name: mapped.name,
+              date: mapped.date,
+              durationMinutes: mapped.durationMinutes,
+              googleEventId: mapped.googleEventId,
+              meetLink: mapped.meetLink,
+              notes: mapped.notes,
+              isPaid: false,
+              confirmationStatus: "PENDING",
+            },
+          });
+        } catch (error) {
+          if (isScheduleConflictDatabaseError(error)) {
+            skippedCount += 1;
+            continue;
+          }
+          throw error;
+        }
 
         existingAppointments.push({
           id: created.id,

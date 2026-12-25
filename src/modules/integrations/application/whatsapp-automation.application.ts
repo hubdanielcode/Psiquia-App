@@ -7,6 +7,7 @@ import {
 } from "@/modules/integrations/application/whatsapp-dispatcher.application";
 import { deleteAppointmentFromGoogleCalendar } from "@/modules/integrations/application/google-calendar-sync.application";
 import { ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE, isActivePaymentHold } from "@/modules/booking/domain/payment-hold-policy";
+import { getFriendlyErrorMessage, isScheduleConflictDatabaseError } from "@/shared/errors";
 import type { ActionResult } from "@/shared/contracts/action-result";
 
 export interface WhatsAppSettingsData {
@@ -163,13 +164,20 @@ export async function updateAppointmentConfirmationStatusForUser(
     return { success: false, message: ACTIVE_PAYMENT_HOLD_BLOCK_MESSAGE };
   }
 
-  await prisma.appointment.update({
-    where: { id: existing.id },
-    data: {
-      confirmationStatus: status,
-      ...(status === "CONFIRMED" ? { confirmedAt: new Date() } : {}),
-    },
-  });
+  try {
+    await prisma.appointment.update({
+      where: { id: existing.id },
+      data: {
+        confirmationStatus: status,
+        ...(status === "CONFIRMED" ? { confirmedAt: new Date() } : {}),
+      },
+    });
+  } catch (error) {
+    if (isScheduleConflictDatabaseError(error)) {
+      return { success: false, message: getFriendlyErrorMessage(error) };
+    }
+    throw error;
+  }
 
   if (status === "CANCELLED" && existing.googleEventId) {
     await deleteAppointmentFromGoogleCalendar(userId, existing.googleEventId);
