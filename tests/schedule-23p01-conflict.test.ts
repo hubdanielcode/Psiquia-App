@@ -15,11 +15,11 @@ import { encryptGoogleTokens } from "@/modules/integrations/infrastructure/googl
 function makePrismaPg23P01Error() {
   return Object.assign(
     new Error(
-      'Raw query failed. Code: `N/A`. Message: `conflicting key value violates exclusion constraint "appointments_no_overlapping_active_slots"`',
+      'Database error. Code: `23P01`. Message: `conflicting key value violates exclusion constraint "appointments_no_overlapping_active_slots"`',
     ),
     {
       name: "PrismaClientKnownRequestError",
-      code: "P2010",
+      code: "P2039",
       meta: {
         driverAdapterError: {
           cause: {
@@ -129,7 +129,7 @@ test("23P01: createAppointmentForUser retorna mensagem amigável PT-BR quando co
 
     assert.equal(result.success, false);
     assert.match(result.message, /horário.*ocupado/i);
-    assert.doesNotMatch(result.message, /23P01|P2010|appointments_no_overlapping/i);
+    assert.doesNotMatch(result.message, /23P01|P2039|P2010|appointments_no_overlapping/i);
   } finally {
     prisma.subscription.findUnique = origSub;
     prisma.clinicScheduleConfig.findUnique = origCfg;

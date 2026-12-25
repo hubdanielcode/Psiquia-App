@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 25/12/2026 17:22 | `test`     | `schedule`              | Ajuste do mock de erro em `tests/schedule-23p01-conflict.test.ts` para o formato real `P2039` (`originalCode: "23P01"`) observado no `Psiquia-Dev`                                                                      | Concluído |
 | 25/12/2026 17:15 | `fix`      | `google-calendar`       | Aviso explícito em PT-BR no sync do Google Calendar com quantidade e data/hora (UTC-3) dos eventos ignorados por conflito de horário + validação real da constraint `23P01` em `Psiquia-Dev`                           | Concluído |
 | 25/12/2026 16:55 | `fix`      | `schedule,db`           | Tratamento explícito de Postgres `23P01` (`appointments_no_overlapping_active_slots`) em criação, série, remarcação, reativação, agendamento público e sync Google; versionamento `prod-sync-and-rls.sql` e regra de RLS para tabelas futuras | Concluído |
 | 25/12/2026 02:55 | `docs`     | `legal`                 | Explicitação nos Termos de Uso (`/termos`) e no aceite da Vitrine do critério de registro anterior válido para isenção de comissão, além da atualização de `LEGAL_LAST_UPDATED` para `25/12/26`                       | Concluído |
@@ -102,6 +103,14 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-25 17:22 UTC-3] Ajuste do mock `P2039` (`23P01`) nos testes de conflito (`test` · `schedule`)
+
+- **O quê:** Atualizado o erro simulado em `tests/schedule-23p01-conflict.test.ts` para reproduzir exatamente o formato real observado no `Psiquia-Dev` (`PrismaClientKnownRequestError` com `code: "P2039"` e `meta.driverAdapterError.cause.originalCode: "23P01"`). Confirmado que o schema não armazena fuso horário por psicólogo (sistema padronizado em UTC-3).
+- **Quando:** 25/12/2026 às 17:22 (UTC-3) · branch `develop`.
+- **Como:**
+  - `tests/schedule-23p01-conflict.test.ts` _(alterado)_ — atualizado `makePrismaPg23P01Error()` para `P2039` e mensagem real do Postgres.
+- **Resultado:** `Concluído` — `npm run typecheck` OK, `npm run test` OK (`455` passaram, `1` skipped, `0` falhas), `npm run build` OK.
 
 ### [2026-12-25 17:15 UTC-3] Aviso de conflitos no Google Sync e validação real da constraint `23P01` (`fix` · `google-calendar`)
 
