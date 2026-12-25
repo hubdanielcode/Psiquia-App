@@ -6,7 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
-| 24/12/2026 20:52 | `fix` | `theme` | Melhora o contraste no tema escuro: placeholders de `input` e `textarea` e hovers claros (`hover:bg-*`, inclusive com opacidade, como na tabela de usuários do Admin) | Concluído |
+| 24/12/2026 20:52 | `fix` | `theme` | Melhora o contraste no tema escuro: placeholders de `input` e `textarea`, hovers claros (`hover:bg-*`, inclusive com opacidade), foco no menu do usuário e cabeçalho da tabela de usuários do Admin (`bg-[#F8FAFD]`) | Concluído |
 | 24/12/2026 14:49 | `feat`     | `email`                 | Envio de e-mail transacional pelo Gmail, com Resend como alternativa                                                                                                                                                   | Concluído |
 | 24/12/2026 01:36 | `style`    | `admin`                 | Ampliação da tabela de usuários em `/admin`, remoção do scroll horizontal, scroll vertical com cabeçalho fixo e itens mantidos em linha                                                                                | Concluído |
 | 24/12/2026 01:15 | `fix`      | `build`                 | Inclusão de `npx prisma generate` antes de `next build` no script `build` do `package.json` para gerar o cliente Prisma no deploy                                                                                      | Concluído |
@@ -93,10 +93,10 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 ### [2026-12-24 20:52 UTC-3] Contraste de placeholders e hovers no tema escuro (`fix` · `theme`)
 
-- **O quê:** Corrigido o baixo contraste de placeholders em `<input>`/`<textarea>` e de estados `:hover` com fundo claro no tema escuro (`html.dark`), incluindo as linhas da tabela de usuários em `/admin` (`hover:bg-[#F5F8FD]/50`), sem alterar o tema claro.
+- **O quê:** Corrigido o baixo contraste de placeholders em `<input>`/`<textarea>`, estados `:hover` com fundo claro, foco no menu do usuário e cabeçalho da tabela de usuários em `/admin` (`bg-[#F8FAFD]`) no tema escuro (`html.dark`), sem alterar o tema claro.
 - **Quando:** 24/12/2026 às 20:52 (UTC-3) · branch `develop`.
 - **Como:**
-  - `src/app/globals.css` _(alterado)_ — adicionada regra não-camada (`html.dark input::placeholder, html.dark textarea::placeholder`) com `color: color-mix(in srgb, var(--muted-text) 75%, transparent)` e overrides em `Hover surface overrides` para todas as variantes claras `hover:bg-*` e opacidades encontradas em `src/` (`#F5F8FD/50`, `#F5F8FD/60`, `#F5F8FC`, `#EBF0F8/70`, `#EBF0F8/80`, `#DFE6F2`, `#E5E5E5/40`, `#E5E5E5/60`, `#EBF3FF/40`, `#ebd7f8`, `#FEF3C7`, `amber-100*`, `emerald-50/100`, `green-50`, `indigo-50`, `slate-100` e `white`).
+  - `src/app/globals.css` _(alterado)_ — adicionada regra não-camada (`html.dark input::placeholder, html.dark textarea::placeholder`), overrides em `Hover surface overrides` para variantes claras `hover:bg-*`, overrides de `:focus` no menu do usuário (`#93C5FD` sobre `rgba(59, 130, 246, 0.22)` e vermelho claro/translúcido em "Sair da conta") e override de `.bg-[#F8FAFD]` para `var(--surface-2)` no cabeçalho da tabela do Admin.
 - **Resultado:** `npm run typecheck` OK (`EXIT=0`) e `npm test` OK (`443` passaram, `1` skipped, `0` falhas).
 
 ### [2026-12-24 14:49 UTC-3] Envio de e-mail transacional pelo Gmail (`feat` · `email`)
