@@ -160,7 +160,7 @@ export function DashboardWorkspace({
                 </Link>
               )}
             </div>
-            <h1 className="mt-1 text-2xl font-bold tracking-[-0.02em] text-[#0F1D3A] sm:text-3xl">Olá, {userName.split(" ")[0]}</h1>
+            <h1 className="mt-1 text-2xl font-bold tracking-[-0.02em] text-[#0F1D3A] sm:text-3xl">Olá, {userName.split(" ").slice(0, /^(dr|dra|prof|profa)\.?$/i.test(userName.split(" ")[0]) ? 2 : 1).join(" ")}</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -205,7 +205,7 @@ export function DashboardWorkspace({
               {!ws.billing.canUseAssistant && (
                 <span className="inline-flex items-center gap-0.5 rounded-full bg-[#EBF3FF] px-1.5 py-0.5 text-[10px] font-semibold text-[#005EFF]">
                   <Lock className="h-2.5 w-2.5" />
-                  PRO
+                  ULTRA
                 </span>
               )}
             </Button>

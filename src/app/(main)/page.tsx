@@ -140,7 +140,7 @@ const PSYCHOLOGIST_FEATURES = [
     id: "assistente",
     icon: Sparkles,
     tone: "blue" as const,
-    title: "Assistente Virtual com IA (Pro)",
+    title: "Assistente Virtual com IA (Ultra)",
     description: "Lembretes de sessões, cobranças no WhatsApp em 1 clique e copiloto Gemini para agendar ou reagendar.",
   },
   {

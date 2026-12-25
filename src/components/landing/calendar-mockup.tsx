@@ -272,7 +272,7 @@ export function CalendarMockup() {
                     <BellRing className="h-3.5 w-3.5" />
                   </div>
                   <p className="truncate text-xs text-[#0F1D3A]">
-                    <span className="font-semibold">Assistente Pro:</span> 1 cobrança pendente com Rafael M.
+                    <span className="font-semibold">Assistente Ultra:</span> 1 cobrança pendente com Rafael M.
                   </p>
                 </div>
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#ECFDFB] px-2 py-0.5 text-[10px] font-semibold text-[#0F766E]">

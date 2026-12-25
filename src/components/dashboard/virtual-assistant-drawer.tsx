@@ -380,7 +380,7 @@ export function VirtualAssistantDrawer({
                     className="gap-1 text-[10px]"
                   >
                     <Crown className="h-3 w-3" />
-                    PRO
+                    ULTRA
                   </Badge>
                 )}
               </div>
