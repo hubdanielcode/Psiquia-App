@@ -281,8 +281,8 @@ export default function TermsOfUsePage() {
         title="Pacientes: Consultas, Pagamento e Reembolso"
       >
         <p>
-          Esta seção se aplica a pacientes que agendam consultas pela plataforma. Na primeira consulta paga pela Vitrine, o pagamento é feito no
-          checkout da Stripe, e o horário fica reservado por 30 minutos enquanto o pagamento é concluído.
+          Esta seção se aplica a pacientes que agendam consultas pela plataforma. Na primeira consulta paga pela Vitrine, o pagamento é feito{" "}
+          <strong>exclusivamente via Pix</strong> no checkout da Stripe, e o horário fica reservado por 30 minutos enquanto o pagamento é concluído.
         </p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>

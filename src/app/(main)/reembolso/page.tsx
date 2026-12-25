@@ -209,6 +209,11 @@ export default function RefundPolicyPage() {
             correspondente é removido automaticamente (no caso de estorno ou disputa do upgrade Pro → Ultra via Pix, a conta retorna ao plano Pro
             mantendo o vencimento já pago).
           </li>
+          <li>
+            <strong>Consultas da Vitrine (somente Pix):</strong> a 1ª consulta paga pela Vitrine é cobrada exclusivamente via Pix. Em caso de
+            reembolso solicitado pelo paciente ou concedido pelo psicólogo, devolve-se o valor pago menos a comissão da Psiquia (20% no plano Pro ou
+            15% no Ultra), salvo falha da plataforma ou exigência legal (quando o estorno é integral).
+          </li>
         </ul>
       </LegalSection>
 

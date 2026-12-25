@@ -139,7 +139,7 @@ export async function createMarketplaceBookingCheckoutSession(params: {
     branding_settings: {
       display_name: "Psiquia",
     },
-    allowed_payment_method_types: ["card", "pix"],
+    allowed_payment_method_types: ["pix"],
     payment_method_options: {
       pix: {
         expires_after_seconds: BOOKING_HOLD_MINUTES * 60,

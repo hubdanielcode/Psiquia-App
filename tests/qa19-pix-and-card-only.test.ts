@@ -75,7 +75,7 @@ function createSignedWebhookRequest(eventPayload: Record<string, unknown>): Requ
   });
 }
 
-test("QA-19: marketplace checkout sends allowed_payment_method_types ['card','pix'] and 30-min Pix QR expiration", async () => {
+test("QA-19: marketplace checkout sends allowed_payment_method_types ['pix'] and 30-min Pix QR expiration", async () => {
   const prevKey = process.env.STRIPE_SECRET_KEY;
   process.env.STRIPE_SECRET_KEY = TEST_STRIPE_KEY;
 
@@ -106,7 +106,7 @@ test("QA-19: marketplace checkout sends allowed_payment_method_types ['card','pi
 
     assert.ok(capturedParams, "checkout.sessions.create should be called");
     const params = capturedParams as Record<string, unknown>;
-    assert.deepEqual(params.allowed_payment_method_types, ["card", "pix"]);
+    assert.deepEqual(params.allowed_payment_method_types, ["pix"]);
     assert.equal(params.payment_method_types, undefined);
     assert.deepEqual(params.branding_settings, { display_name: "Psiquia" });
     const pmo = params.payment_method_options as { pix?: { expires_after_seconds?: number } } | undefined;

@@ -457,8 +457,8 @@ export function PublicBookingClient({
 
                   {isPaidMarketplaceFlow && typeof data.defaultBookingPriceCents === "number" && (
                     <div className="rounded-xl border border-[#005EFF]/20 bg-[#F5F8FD] px-3.5 py-2.5 text-xs text-[#51607A]">
-                      <strong className="text-[#0F1D3A]">Pagamento seguro via Stripe:</strong> para confirmar sua 1ª consulta pela Vitrine, você será
-                      direcionado ao checkout protegido no valor de{" "}
+                      <strong className="text-[#0F1D3A]">Pagamento via Pix na Stripe:</strong> para confirmar sua 1ª consulta pela Vitrine, você será
+                      direcionado ao checkout protegido para pagar exclusivamente via Pix no valor de{" "}
                       <strong className="text-[#005EFF]">{formatBRL(data.defaultBookingPriceCents)}</strong>. Seu horário fica reservado por 30 minutos durante o pagamento. Em consultas com comissão da Psiquia (15% ou 20%), ela não é devolvida no reembolso, salvo falha da plataforma ou exigência legal.{" "}
                       <Link href="/termos#pacientes" target="_blank" className="font-semibold text-[#005EFF] hover:underline">
                         Ver regras

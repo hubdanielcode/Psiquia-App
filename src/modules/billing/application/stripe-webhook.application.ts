@@ -4,6 +4,7 @@ import { getStripe, pruneOldProcessedStripeEvents, syncSubscriptionFromStripe } 
 import { fulfillPixPlanCheckoutSession, revokePixPlanPaymentByPaymentIntent } from "@/modules/billing/application/pix-billing.application";
 import { fulfillCardUpgradeCheckoutSession } from "@/modules/billing/application/card-upgrade.application";
 import { handleCardSubscriptionDisputeCreated } from "@/modules/billing/application/plan-refunds.application";
+import { handleMarketplaceBookingDisputeEvent } from "@/modules/billing/application/marketplace-dispute.application";
 import { syncConnectAccountToDb } from "@/modules/billing/infrastructure/stripe-connect.server";
 import { isActiveAppointmentSlotOccupant } from "@/modules/billing/domain/stripe-connect-utils";
 import { findOverlappingAppointment } from "@/modules/clinical/domain/clinic-utils";
@@ -429,8 +430,21 @@ export async function processStripeWebhookEvent(stripe: Stripe, event: Stripe.Ev
         handledByPix = pixResult.status !== "not_found";
       }
       if (!handledByPix) {
-        await handleCardSubscriptionDisputeCreated(dispute, event.id);
+        const marketplaceResult = await handleMarketplaceBookingDisputeEvent(
+          stripe,
+          dispute,
+          "charge.dispute.created",
+        );
+        if (!marketplaceResult.handled) {
+          await handleCardSubscriptionDisputeCreated(dispute, event.id);
+        }
       }
+      break;
+    }
+
+    case "charge.dispute.closed": {
+      const dispute = event.data.object as Stripe.Dispute;
+      await handleMarketplaceBookingDisputeEvent(stripe, dispute, "charge.dispute.closed");
       break;
     }
 

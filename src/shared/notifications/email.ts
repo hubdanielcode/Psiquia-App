@@ -596,3 +596,69 @@ export async function sendPixExpirationEmail(
     };
   }
 }
+
+/**
+ * Dispatches an operational alert email to platform administrators.
+ */
+export async function sendAdminAlertEmail(
+  input: {
+    to: string[];
+    subject: string;
+    text: string;
+  },
+  options?: {
+    apiKey?: string;
+    from?: string;
+    nodeEnv?: string;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<SendEmailResult> {
+  const recipients = input.to.map((e) => e.trim()).filter(Boolean);
+  if (recipients.length === 0) {
+    return { sent: false, provider: "unconfigured", errorCode: "EMAIL_NOT_CONFIGURED" };
+  }
+
+  const apiKey = options?.apiKey ?? resolveEmailApiKey();
+  const from = options?.from ?? process.env.EMAIL_FROM?.trim() ?? "Psiquia <onboarding@resend.dev>";
+  const nodeEnv = options?.nodeEnv ?? process.env.NODE_ENV ?? "development";
+  const fetchFn = options?.fetchImpl ?? resolveEmailFetch();
+
+  if (!apiKey) {
+    if (nodeEnv !== "production") {
+      return { sent: true, provider: "dev-console", messageId: "dev-console-admin-alert" };
+    }
+    return { sent: false, provider: "unconfigured", errorCode: "EMAIL_NOT_CONFIGURED" };
+  }
+
+  const escapedText = input.text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\n/g, "<br/>");
+
+  try {
+    const res = await fetchFn("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: recipients,
+        subject: input.subject,
+        html: `<div style="font-family:sans-serif;font-size:14px;color:#0F1D3A">${escapedText}</div>`,
+        text: input.text,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    const json = (await res.json().catch(() => null)) as { id?: string } | null;
+    if (!res.ok) {
+      return { sent: false, provider: "resend", errorCode: classifyEmailError(res.status) };
+    }
+    return { sent: true, provider: "resend", messageId: json?.id };
+  } catch (error) {
+    return { sent: false, provider: "resend", errorCode: classifyEmailError(null, error) };
+  }
+}
