@@ -44,6 +44,22 @@ export interface ExportClinicalNoteRecord {
   createdAt: string;
 }
 
+export interface ExportClinicalDocumentRecord {
+  id: string;
+  patientId: string;
+  patientName: string;
+  appointmentId: string | null;
+  documentType: string;
+  documentCode: string;
+  status: string;
+  title: string;
+  sessionDate: string;
+  sessionDateUTC3: string;
+  issuedAt: string;
+  revokedAt: string | null;
+  payload: string;
+}
+
 export interface FullAccountExportPayload {
   schemaVersion: "1.0";
   exportedAt: string;
@@ -63,11 +79,13 @@ export interface FullAccountExportPayload {
     patients: number;
     appointments: number;
     clinicalNotes: number;
+    clinicalDocuments?: number;
     blockedSlots: number;
   };
   patients: ExportPatientRecord[];
   appointments: ExportAppointmentRecord[];
   clinicalNotes: ExportClinicalNoteRecord[];
+  clinicalDocuments?: ExportClinicalDocumentRecord[];
   blockedSlots: Array<{
     id: string;
     title: string;
@@ -189,6 +207,26 @@ export function buildAccountExportCsv(payload: FullAccountExportPayload): string
         "",
         "",
         `${n.title}: ${n.content}`,
+      ]
+        .map(escapeCsvCell)
+        .join(";")
+    );
+  }
+
+  for (const d of payload.clinicalDocuments ?? []) {
+    lines.push(
+      [
+        "DOCUMENTO_CLINICO",
+        d.id,
+        d.patientName,
+        d.sessionDateUTC3,
+        formatHourUTC3(new Date(d.sessionDate)),
+        "",
+        "",
+        `${d.documentType} (${d.status})`,
+        d.documentCode,
+        "",
+        `${d.title}: ${d.payload}`,
       ]
         .map(escapeCsvCell)
         .join(";")

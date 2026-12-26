@@ -91,6 +91,13 @@ async function setup(trapName?: string) {
       title: userId === A ? "Nota de A" : "Nota de B", patient: { name: "x" },
       encryptedContent: "x", iv: "x", authTag: "x",
     }))),
+    clinicalDocument: find(() => [A, B].map((userId) => ({
+      id: `d-${userId}`, userId, patientId: "p", appointmentId: null,
+      documentType: "ATESTADO", documentCode: `COD-${userId}`, status: "ISSUED",
+      title: userId === A ? "Documento de A" : "Documento de B",
+      sessionDate: now, issuedAt: now, revokedAt: null,
+      patient: { name: "x" }, encryptedPayload: "x", iv: "x", authTag: "x",
+    }))),
     blockedSlot: find(() => [A, B].map((userId) => ({
       id: `s-${userId}`, userId, title: userId === A ? "Bloqueio de A" : "Bloqueio de B",
       dayOfWeek: 1, dateIso: null, startMinutes: 0, endMinutes: 60, created_at: now,
@@ -139,10 +146,10 @@ test("account export contains only the signed-in psychologist's data", async () 
   const response = await GET(new Request("https://localhost/api/export/account?format=json"));
   assert.equal(response.status, 200);
   const body = await response.text();
-  for (const own of ["Paciente de A", "Consulta de A", "Nota de A", "Bloqueio de A", "Clinica de A"]) {
+  for (const own of ["Paciente de A", "Consulta de A", "Nota de A", "Documento de A", "Bloqueio de A", "Clinica de A"]) {
     assert.ok(body.includes(own), `faltou: ${own}`);
   }
-  for (const other of ["Paciente de B", "Consulta de B", "Nota de B", "Bloqueio de B", "Clinica de B"]) {
+  for (const other of ["Paciente de B", "Consulta de B", "Nota de B", "Documento de B", "Bloqueio de B", "Clinica de B"]) {
     assert.ok(!body.includes(other), `vazou: ${other}`);
   }
 });

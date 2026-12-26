@@ -189,12 +189,13 @@ export default function PrivacyPolicyPage() {
         </p>
         <p>
           <strong>Retenção e exclusão:</strong> mantemos seus dados enquanto sua conta permanecer ativa. Caso você exclua um agendamento, ele é
-          removido do banco de dados principal imediatamente. Caso solicite o encerramento da sua conta, eliminaremos seus dados pessoais e
-          agendamentos em até <strong>30 (trinta) dias</strong>, ressalvadas as informações que precisem ser preservadas por obrigação legal, fiscal,
-          prevenção a fraudes ou para defesa em processos — incluindo registros de transações financeiras no Stripe, logs de acesso do Marco Civil da
-          Internet pelo prazo legal de 6 meses e o <strong>registro histórico mínimo de reembolsos e disputas vinculado ao número e região do CRP e ao
-          item contratado</strong> (que permanece desvinculado da conta excluída para auditoria financeira e prevenção a abusos, com fundamento nos
-          incisos II e IX do Art. 7º da LGPD).
+          removido do banco de dados principal imediatamente. Você pode excluir sua conta diretamente em <strong>Meu Perfil</strong> (`/perfil`),
+          observada a verificação de pendências financeiras (incluindo o prazo de 80 dias após o último Pix de consulta na Vitrine). Ao excluir a
+          conta, apagamos seus dados pessoais e tokens de acesso na hora — ressalvadas as informações preservadas por obrigação legal, fiscal,
+          prevenção a fraudes ou defesa em processos: <strong>identificadores de transação da Stripe (`PixPlanPayment` e `PlanRefundRecord`)
+          permanecem mantidos de forma desvinculada da conta excluída</strong>, além de logs de acesso do Marco Civil da Internet (6 meses), com
+          fundamento nos incisos II e IX do Art. 7º da LGPD. Para psicólogos, a guarda legal dos prontuários e documentos clínicos após a exportação
+          e exclusão da conta é de sua exclusiva responsabilidade.
         </p>
       </LegalSection>
 

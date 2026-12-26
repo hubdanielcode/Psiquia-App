@@ -384,7 +384,7 @@ model Subscription {
 
 model PixPlanPayment {
   id                      String    @id @default(uuid()) @db.Uuid
-  userId                  String    @db.Uuid
+  userId                  String?   @db.Uuid
   stripeCheckoutSessionId String    @unique
   stripePaymentIntentId   String?   @unique
   kind                    String    @default("NEW_PERIOD")
@@ -399,7 +399,7 @@ model PixPlanPayment {
   created_at              DateTime  @default(now()) @db.Timestamptz(6)
   updated_at              DateTime  @updatedAt @db.Timestamptz(6)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId, created_at])
   @@index([status])

@@ -354,7 +354,7 @@ export async function revokePixPlanPaymentByPaymentIntent(
   }
 
   const txResult = await prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`subscription:${precheck.userId}`}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`subscription:${precheck.userId ?? precheck.id}`}))`;
 
     const payment = await tx.pixPlanPayment.findUnique({
       where: { stripePaymentIntentId: trimmedPi },
@@ -374,8 +374,13 @@ export async function revokePixPlanPaymentByPaymentIntent(
       },
     });
 
+    const ownerUserId = payment.userId;
+    if (!ownerUserId) {
+      return { status: "revoked_to_free" as const, upgradeToRefund: null };
+    }
+
     const sub = await tx.subscription.findUnique({
-      where: { userId: payment.userId },
+      where: { userId: ownerUserId },
     });
 
     // Record refund/dispute by CRP when triggered directly via Stripe webhook (outside Admin approval flow)
@@ -394,11 +399,11 @@ export async function revokePixPlanPaymentByPaymentIntent(
       if (!existingRecord) {
         const [cfg, userRow] = await Promise.all([
           tx.clinicScheduleConfig?.findUnique({
-            where: { userId: payment.userId },
+            where: { userId: ownerUserId },
             select: { crpCode: true, professionalRegistry: true },
           }) ?? Promise.resolve(null),
           tx.user?.findUnique({
-            where: { id: payment.userId },
+            where: { id: ownerUserId },
             select: { email: true, name: true },
           }) ?? Promise.resolve(null),
         ]);
@@ -446,7 +451,7 @@ export async function revokePixPlanPaymentByPaymentIntent(
     if (payment.kind === "UPGRADE") {
       if (sub.currentPeriodEnd && sub.currentPeriodEnd.getTime() > now.getTime()) {
         await tx.subscription.update({
-          where: { userId: payment.userId },
+          where: { userId: ownerUserId },
           data: {
             plan: "PRO",
             status: "ACTIVE",
@@ -456,7 +461,7 @@ export async function revokePixPlanPaymentByPaymentIntent(
       }
 
       await tx.subscription.update({
-        where: { userId: payment.userId },
+        where: { userId: ownerUserId },
         data: {
           plan: "FREE",
           status: "INACTIVE",
@@ -473,7 +478,7 @@ export async function revokePixPlanPaymentByPaymentIntent(
     if (!options?.skipCascadeAndHistory && tx.pixPlanPayment.findMany) {
       const paidUpgrades = await tx.pixPlanPayment.findMany({
         where: {
-          userId: payment.userId,
+          userId: ownerUserId,
           kind: "UPGRADE",
           status: "PAID",
         },
@@ -497,7 +502,7 @@ export async function revokePixPlanPaymentByPaymentIntent(
     }
 
     await tx.subscription.update({
-      where: { userId: payment.userId },
+      where: { userId: ownerUserId },
       data: {
         plan: "FREE",
         status: "INACTIVE",

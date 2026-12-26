@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { updateProfessionalProfileAction, updateProfileAction, type ProfileHubDTO } from "@/actions/profile";
 import { useCookieConsent } from "@/components/legal/cookie-consent-provider";
 import { ProfileManagementHub } from "@/components/profile/profile-management-hub";
+import { ProfileDeleteAccountCard } from "@/components/profile/profile-delete-account-card";
 import { ProfileProfessionalCard } from "@/components/profile/profile-professional-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -399,6 +400,8 @@ export function ProfileHubClient({ initialData }: ProfileHubClientProps) {
         isProfessional={isProfessional}
         onOpenCookieSettings={openCookieSettings}
       />
+
+      <ProfileDeleteAccountCard isProfessional={isProfessional} />
     </div>
   );
 }

@@ -1,9 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { auth } from "@/auth";
+import { auth, signOut } from "@/auth";
 import { logSafeError } from "@/shared/observability/log-safe-error";
 import { requireProfessionalActionContext } from "@/modules/authentication/application/professional-access.application";
+import {
+  cancelSubscriptionBeforeDeletion,
+  executeAccountDeletion,
+  getAccountDeletionEligibility,
+  leaveVitrineForAccountDeletion,
+  type AccountDeletionEligibility,
+  type ExecuteAccountDeletionInput,
+} from "@/modules/authentication/application/account-deletion.application";
+import { checkDistributedRateLimit, formatRateLimitMessage } from "@/shared/security/rate-limit";
 import { getFriendlyErrorMessage } from "@/shared/errors/friendly-errors";
 import {
   professionalProfileUpdateSchema,
@@ -123,6 +132,99 @@ export async function updateProfessionalProfileAction(
         error,
         "Não foi possível salvar seus dados profissionais agora."
       ),
+    };
+  }
+}
+
+export async function getAccountDeletionEligibilityAction(): Promise<
+  ActionResult<AccountDeletionEligibility>
+> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  try {
+    const eligibility = await getAccountDeletionEligibility(userId);
+    return { success: true, message: "Elegibilidade verificada.", data: eligibility };
+  } catch (error) {
+    logSafeError("getAccountDeletionEligibilityAction", error);
+    return { success: false, message: "Não foi possível verificar suas pendências agora." };
+  }
+}
+
+export async function leaveVitrineBeforeDeletionAction(): Promise<ActionResult> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  try {
+    const res = await leaveVitrineForAccountDeletion(userId);
+    revalidatePath("/perfil");
+    revalidatePath("/divulgacao");
+    revalidatePath("/psicologos");
+    return { success: res.ok, message: res.message };
+  } catch (error) {
+    logSafeError("leaveVitrineBeforeDeletionAction", error);
+    return { success: false, message: "Não foi possível sair da Vitrine agora." };
+  }
+}
+
+export async function cancelSubscriptionBeforeDeletionAction(): Promise<ActionResult> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  try {
+    const res = await cancelSubscriptionBeforeDeletion(userId);
+    revalidatePath("/perfil");
+    revalidatePath("/planos");
+    return { success: res.ok, message: res.message };
+  } catch (error) {
+    logSafeError("cancelSubscriptionBeforeDeletionAction", error);
+    return { success: false, message: "Não foi possível cancelar sua assinatura agora." };
+  }
+}
+
+export async function deleteAccountAction(
+  input: ExecuteAccountDeletionInput,
+): Promise<ActionResult<{ stripeCanceledButDbFailed?: boolean }>> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return { success: false, message: "Sessão expirada. Faça login novamente." };
+  }
+
+  const rate = await checkDistributedRateLimit(`delete-account:${userId}`, {
+    limit: 5,
+    windowMs: 15 * 60_000,
+  });
+  if (!rate.allowed) {
+    return { success: false, message: formatRateLimitMessage(rate.retryAfterSeconds) };
+  }
+
+  try {
+    const res = await executeAccountDeletion(userId, input);
+    if (!res.ok) {
+      return {
+        success: false,
+        message: res.message,
+        data: { stripeCanceledButDbFailed: res.stripeCanceledButDbFailed },
+      };
+    }
+
+    await signOut({ redirect: false }).catch(() => undefined);
+    return { success: true, message: res.message };
+  } catch (error) {
+    logSafeError("deleteAccountAction", error);
+    return {
+      success: false,
+      message: getFriendlyErrorMessage(error, "Não foi possível excluir sua conta agora."),
     };
   }
 }

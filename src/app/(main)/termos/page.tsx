@@ -95,6 +95,13 @@ export default function TermsOfUsePage() {
             </a>
             .
           </li>
+          <li>
+            <strong>Exclusão de conta:</strong> você pode solicitar a exclusão definitiva em <strong>Meu Perfil</strong> (`/perfil`). Nenhuma conta
+            pode ser excluída com valores pendentes, a pagar ou a receber (faturas em aberto, disputas, reembolsos em análise, saldos/repasses na
+            Stripe Connect ou consultas pagas futuras). Para psicólogos com recebimento via Pix na Vitrine, a exclusão é liberada após{" "}
+            <strong>80 dias</strong> do último Pix de consulta (prazo de segurança do MED), sendo possível cancelar a assinatura e sair da Vitrine
+            imediatamente durante esse período.
+          </li>
         </ul>
       </LegalSection>
 

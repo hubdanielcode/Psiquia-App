@@ -40,7 +40,7 @@ export async function GET(request: Request) {
   const format = searchParams.get("format") === "csv" ? "csv" : "json";
 
   try {
-    const [user, config, patients, appointments, clinicalNotes, blockedSlots] = await Promise.all([
+    const [user, config, patients, appointments, clinicalNotes, clinicalDocuments, blockedSlots] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: { name: true, email: true },
@@ -62,6 +62,13 @@ export async function GET(request: Request) {
         patient: { select: { name: true } },
       },
       orderBy: { sessionDate: "desc" },
+    }),
+    prisma.clinicalDocument.findMany({
+      where: { userId },
+      include: {
+        patient: { select: { name: true } },
+      },
+      orderBy: { issuedAt: "desc" },
     }),
     prisma.blockedSlot.findMany({
       where: { userId },
@@ -101,6 +108,38 @@ export async function GET(request: Request) {
     };
   });
 
+  const decryptedDocuments = clinicalDocuments.map((doc) => {
+    let decryptedPayload = "";
+    try {
+      decryptedPayload = decryptClinicalText(
+        {
+          encryptedContent: doc.encryptedPayload,
+          iv: doc.iv,
+          authTag: doc.authTag,
+        },
+        `${userId}:${doc.patientId}`,
+      );
+    } catch {
+      decryptedPayload = "[Não foi possível descriptografar este documento com a chave atual]";
+    }
+
+    return {
+      id: doc.id,
+      patientId: doc.patientId,
+      patientName: doc.patient.name,
+      appointmentId: doc.appointmentId,
+      documentType: doc.documentType,
+      documentCode: doc.documentCode,
+      status: doc.status,
+      title: doc.title,
+      sessionDate: doc.sessionDate.toISOString(),
+      sessionDateUTC3: formatDateDDMMYY(doc.sessionDate),
+      issuedAt: doc.issuedAt.toISOString(),
+      revokedAt: doc.revokedAt ? doc.revokedAt.toISOString() : null,
+      payload: decryptedPayload,
+    };
+  });
+
   const now = new Date();
   const payload: FullAccountExportPayload = {
     schemaVersion: "1.0",
@@ -121,6 +160,7 @@ export async function GET(request: Request) {
       patients: patients.length,
       appointments: appointments.length,
       clinicalNotes: decryptedNotes.length,
+      clinicalDocuments: decryptedDocuments.length,
       blockedSlots: blockedSlots.length,
     },
     patients: patients.map((p) => ({
@@ -152,6 +192,7 @@ export async function GET(request: Request) {
       notes: a.notes,
     })),
     clinicalNotes: decryptedNotes,
+    clinicalDocuments: decryptedDocuments,
     blockedSlots: blockedSlots.map((b) => ({
       id: b.id,
       title: b.title,
