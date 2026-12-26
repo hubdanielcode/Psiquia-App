@@ -58,6 +58,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   return (
     <DashboardWorkspace
       userName={access.name || access.email || "Profissional"}
+      isAdmin={access.isAdmin}
       initialAppointments={appointmentWindow.appointments}
       initialHasMoreHistorical={appointmentWindow.hasMoreHistorical}
       initialBilling={billing}

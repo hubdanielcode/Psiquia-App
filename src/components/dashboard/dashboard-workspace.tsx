@@ -52,6 +52,7 @@ const VirtualAssistantDrawer = dynamic(
 
 interface DashboardWorkspaceProps {
   userName: string;
+  isAdmin?: boolean;
   initialAppointments: AppointmentDTO[];
   initialHasMoreHistorical?: boolean;
   initialBilling: BillingSummaryDTO;
@@ -70,6 +71,7 @@ interface DashboardWorkspaceProps {
 
 export function DashboardWorkspace({
   userName,
+  isAdmin = false,
   initialAppointments,
   initialHasMoreHistorical = false,
   initialBilling,
@@ -161,7 +163,10 @@ export function DashboardWorkspace({
                 </Link>
               )}
             </div>
-            <h1 className="mt-1 text-2xl font-bold tracking-[-0.02em] text-[#0F1D3A] sm:text-3xl">Olá, Dr(a). {formatGreetingFirstName(userName)}</h1>
+            <h1 className="mt-1 text-2xl font-bold tracking-[-0.02em] text-[#0F1D3A] sm:text-3xl">
+              Olá, {isAdmin ? "" : "Dr(a). "}
+              {formatGreetingFirstName(userName)}
+            </h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
