@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 26/12/2026 17:12 | `docs`     | `legal,billing`         | Explicitação da Oferta de Fundador (10 primeiros assinantes, apenas 1ª mensalidade do plano mensal) na tabela de `/termos`, na Home (`/`) com contagem real de vagas e em `/planos`                                   | Concluído |
 | 26/12/2026 16:50 | `feat`     | `billing`               | Oferta de Fundador limitada estritamente aos 10 primeiros assinantes e apenas na 1ª mensalidade (cupom `once` + trava atômica `pg_advisory_xact_lock` no Pix/Cartão; anual e renovações no valor padrão)                | Concluído |
 | 26/12/2026 16:40 | `feat`     | `integrations,auth`     | Cron `google-sync` ampliado para 3x/dia e 100 contas em lotes de 5 (`maxDuration=300`), botão "Sincronizar agora" desabilitado quando pausado e `emailVerified` gravado no login Google para download seguro de PDFs de pacientes | Concluído |
 | 26/12/2026 02:46 | `fix`      | `directory,legal`       | Revisão do texto de aceite da Vitrine (`DirectoryProfileFormCard`): remoção de "registro anterior válido", destaque para cadastro prévio de pacientes, responsabilidade por reembolso e unificação da regra de 80 dias | Concluído |
@@ -110,6 +111,16 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-26 17:12 UTC-3] Oferta de Fundador explícita em `/termos`, `/` e `/planos` (`docs` · `legal,billing`)
+
+- **O quê:** Atualizada a tabela de planos em `/termos` para exibir os valores padrão e explicitar a regra da Oferta de Fundador, reforçado o texto em `PricingSection` (`/planos` e Home) e conectada a Home (`/`) ao status real de vagas (`computeFounderOfferStatus`).
+- **Quando:** 26/12/2026 às 17:12 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/app/(main)/termos/page.tsx` _(alterado)_ — atualizados os valores da tabela de planos para padrão (`R$ 59,90`/`R$ 574,80` e `R$ 89,90`/`R$ 862,80`) com explicitação da 1ª mensalidade para os 10 primeiros.
+  - `src/components/billing/pricing-section.tsx` _(alterado)_ — texto explícito de que o desconto vale apenas na 1ª mensalidade do plano mensal para os 10 primeiros assinantes.
+  - `src/app/(main)/page.tsx` _(alterado)_ — passa `founderEligible` e `founderOfferRemaining` reais para `<PricingSection />`.
+- **Resultado:** `Concluído` — `npm run typecheck` e `npm run test` executados após as alterações.
 
 ### [2026-12-26 16:50 UTC-3] Oferta de Fundador restrita aos 10 primeiros na 1ª mensalidade (`feat` · `billing`)
 

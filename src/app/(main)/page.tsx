@@ -18,6 +18,8 @@ import {
   Video,
 } from "lucide-react";
 import { getCurrentUserAccessContext } from "@/modules/authentication/application/professional-access.application";
+import { computeFounderOfferStatus } from "@/modules/billing/application/founder-offer.application";
+import { prisma } from "@/shared/database";
 import { DIRECTORY_SPECIALTIES } from "@/modules/directory/domain/directory-utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -177,6 +179,9 @@ export default async function LandingPage() {
   const access = await getCurrentUserAccessContext();
   const isAuthenticated = Boolean(access);
   const isLoggedInPatient = Boolean(access && !access.canAccessProfessional);
+  const founderOffer = !isLoggedInPatient
+    ? await computeFounderOfferStatus(prisma, access?.userId).catch(() => undefined)
+    : undefined;
 
   return (
     <div className="flex flex-col bg-[#F5F8FD] text-[#0F1D3A]">
@@ -528,6 +533,8 @@ export default async function LandingPage() {
             <PricingSection
               mode="landing"
               isAuthenticated={isAuthenticated}
+              founderEligible={founderOffer?.userEligible}
+              founderOfferRemaining={founderOffer?.slotsRemaining}
             />
           </div>
         </section>

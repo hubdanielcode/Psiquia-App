@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalDocumentShell, LegalSection, type LegalTocItem } from "@/components/legal/legal-document-shell";
-import { BILLING_PLANS, FREE_APPOINTMENT_LIMIT } from "@/modules/billing/domain/billing";
+import { BILLING_PLANS, FOUNDER_MAX_SUBSCRIBERS, FREE_APPOINTMENT_LIMIT } from "@/modules/billing/domain/billing";
 import { CDC_WITHDRAWAL_DAYS, LEGAL_OPERATOR } from "@/shared/content/legal";
 
 export const metadata: Metadata = {
@@ -134,7 +134,11 @@ export default function TermsOfUsePage() {
               <tr>
                 <td className="px-4 py-3 font-bold text-[#005EFF]">{BILLING_PLANS.PRO.name} (Mensal / Anual)</td>
                 <td className="px-4 py-3 tabular-nums font-semibold">
-                  {BILLING_PLANS.PRO.monthly.priceLabel}/mês ou {BILLING_PLANS.PRO.yearly.priceLabel}/ano
+                  {BILLING_PLANS.PRO.monthly.regularPriceLabel}/mês ou {BILLING_PLANS.PRO.yearly.regularPriceLabel}/ano
+                  <span className="mt-1 block text-[11px] font-normal text-[#51607A]">
+                    Oferta de Fundador: {BILLING_PLANS.PRO.monthly.priceLabel} apenas na 1ª mensalidade (somente plano
+                    mensal, válido para os {FOUNDER_MAX_SUBSCRIBERS} primeiros assinantes).
+                  </span>
                 </td>
                 <td className="px-4 py-3">Cartão (recorrente) ou Pix (avulso, sem renovação)</td>
                 <td className="px-4 py-3">
@@ -144,7 +148,11 @@ export default function TermsOfUsePage() {
               <tr>
                 <td className="px-4 py-3 font-bold text-[#005EFF]">{BILLING_PLANS.ULTRA.name} (Mensal / Anual)</td>
                 <td className="px-4 py-3 tabular-nums font-semibold">
-                  {BILLING_PLANS.ULTRA.monthly.priceLabel}/mês ou {BILLING_PLANS.ULTRA.yearly.priceLabel}/ano
+                  {BILLING_PLANS.ULTRA.monthly.regularPriceLabel}/mês ou {BILLING_PLANS.ULTRA.yearly.regularPriceLabel}/ano
+                  <span className="mt-1 block text-[11px] font-normal text-[#51607A]">
+                    Oferta de Fundador: {BILLING_PLANS.ULTRA.monthly.priceLabel} apenas na 1ª mensalidade (somente plano
+                    mensal, válido para os {FOUNDER_MAX_SUBSCRIBERS} primeiros assinantes).
+                  </span>
                 </td>
                 <td className="px-4 py-3">Cartão (recorrente) ou Pix (avulso, sem renovação)</td>
                 <td className="px-4 py-3">
