@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Psiquia — Cuidado Psicológico & Agenda Clínica",
+    name: "Psiquia",
     short_name: "Psiquia",
     description:
       "Encontre psicólogos verificados com CRP ou organize sua rotina clínica com agenda inteligente, prontuário criptografado e Copiloto IA.",

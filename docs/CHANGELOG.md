@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 26/12/2026 20:30 | `fix`      | `pwa`                   | Nome do aplicativo PWA no manifesto (`manifest.ts`) simplificado para `"Psiquia"` em vez do título longo, deixando a instalação no Desktop e no celular limpa                                                          | Concluído |
 | 26/12/2026 20:20 | `fix`      | `auth`                  | Habilitado vínculo automático de conta Google (`allowDangerousEmailAccountLinking: true` + trava `profile.email_verified === true`), permitindo entrar com Google ou e-mail/senha na mesma conta                         | Concluído |
 | 26/12/2026 20:15 | `fix`      | `dashboard,admin`       | Removido o prefixo `Dr(a).` da saudação do `/painel` para contas Admin (`Olá, <nome>`), mantendo `Dr(a).` apenas para profissionais                                                                                   | Concluído |
 | 26/12/2026 17:12 | `docs`     | `legal,billing`         | Explicitação da Oferta de Fundador (10 primeiros assinantes, apenas 1ª mensalidade do plano mensal) na tabela de `/termos`, na Home (`/`) com contagem real de vagas e em `/planos`                                   | Concluído |
@@ -113,6 +114,14 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-26 20:30 UTC-3] Nome curto do PWA no manifesto (`fix` · `pwa`)
+
+- **O quê:** Alterado o campo `name` do manifesto PWA para `"Psiquia"`, evitando que a instalação no Desktop exiba o título longo `"Psiquia — Cuidado Psicológico & Agenda Clínica"`.
+- **Quando:** 26/12/2026 às 20:30 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/app/manifest.ts` _(alterado)_ — `name` atualizado de `"Psiquia — Cuidado Psicológico & Agenda Clínica"` para `"Psiquia"`.
+- **Resultado:** `Concluído` — `npm run typecheck` (exit 0) e `npm run test` (`478` aprovados, `0` falhas, `1` ignorado).
 
 ### [2026-12-26 20:20 UTC-3] Vínculo seguro de conta Google com e-mail/senha (`fix` · `auth`)
 
