@@ -17,6 +17,7 @@ import {
 } from "@/modules/billing/domain/billing";
 import { isStripeConfigured } from "@/modules/billing/infrastructure/stripe";
 import { getRefundEligibilityForUserId } from "@/modules/billing/application/plan-refunds.application";
+import { computeFounderOfferStatus } from "@/modules/billing/application/founder-offer.application";
 
 export function parseStoredInterval(
   value: string | null | undefined,
@@ -56,7 +57,7 @@ export function isRealStripeCustomerId(
 export async function getBillingSummaryForUserId(
   userId: string,
 ): Promise<BillingSummaryDTO> {
-  const [subscription, appointmentCount, user, refundEligibility] =
+  const [subscription, appointmentCount, user, refundEligibility, founderOffer] =
     await Promise.all([
       prisma.subscription.findUnique({ where: { userId } }),
       prisma.appointment.count({ where: { userId } }),
@@ -65,6 +66,7 @@ export async function getBillingSummaryForUserId(
         select: { role: true, email: true },
       }),
       getRefundEligibilityForUserId(userId).catch(() => undefined),
+      computeFounderOfferStatus(prisma, userId).catch(() => undefined),
     ]);
 
   const isAdmin = isAdminAccount({
@@ -112,5 +114,7 @@ export async function getBillingSummaryForUserId(
     hasRecurringSubscription,
     stripeConfigured: isStripeConfigured(),
     refundEligibility: isAdmin ? undefined : refundEligibility,
+    founderOfferRemaining: founderOffer?.slotsRemaining,
+    founderEligible: founderOffer?.userEligible,
   };
 }

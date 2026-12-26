@@ -8,6 +8,7 @@ import { logSafeError } from "@/shared/observability/log-safe-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 async function handleGoogleSyncCron(request: Request) {
   const cronSecret = process.env.CRON_SECRET?.trim();
@@ -52,7 +53,7 @@ async function handleGoogleSyncCron(request: Request) {
           user: eligibleUserWhere,
         },
         orderBy: { lastSyncedAt: "asc" },
-        take: 20,
+        take: 100,
         select: {
           userId: true,
           user: {
@@ -78,17 +79,27 @@ async function handleGoogleSyncCron(request: Request) {
 
     skippedAccounts = ineligibleCount;
 
-    for (const integration of activeIntegrations) {
+    const eligibleIntegrations = activeIntegrations.filter((integration) => {
       if (!hasUltraAccess(integration.user.subscription, integration.user)) {
         skippedAccounts += 1;
-        continue;
+        return false;
       }
-      try {
-        await syncGoogleCalendarTwoWay(integration.userId);
-        syncedAccounts += 1;
-      } catch (error) {
-        failedAccounts += 1;
-        logSafeError("cron/google-sync item", error);
+      return true;
+    });
+
+    const BATCH_SIZE = 5;
+    for (let i = 0; i < eligibleIntegrations.length; i += BATCH_SIZE) {
+      const batch = eligibleIntegrations.slice(i, i + BATCH_SIZE);
+      const results = await Promise.allSettled(
+        batch.map((integration) => syncGoogleCalendarTwoWay(integration.userId)),
+      );
+      for (const result of results) {
+        if (result.status === "fulfilled") {
+          syncedAccounts += 1;
+        } else {
+          failedAccounts += 1;
+          logSafeError("cron/google-sync item", result.reason);
+        }
       }
     }
 

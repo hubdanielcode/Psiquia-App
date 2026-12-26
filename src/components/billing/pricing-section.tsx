@@ -26,6 +26,8 @@ interface PricingSectionProps {
   currentBillingSource?: BillingSource;
   currentPeriodEndFormatted?: string | null;
   hasRecurringSubscription?: boolean;
+  founderEligible?: boolean;
+  founderOfferRemaining?: number;
   busySelection?: { tier: PaidPlanTier; interval: BillingInterval } | null;
   onSelectPlan?: (tier: PaidPlanTier, interval: BillingInterval, paymentMethod?: CheckoutPaymentMethod) => Promise<void>;
   onOpenPortal?: () => Promise<void>;
@@ -41,6 +43,8 @@ export function PricingSection({
   currentBillingSource = "STRIPE_SUBSCRIPTION",
   currentPeriodEndFormatted = null,
   hasRecurringSubscription = false,
+  founderEligible = true,
+  founderOfferRemaining,
   busySelection = null,
   onSelectPlan,
   onOpenPortal,
@@ -59,8 +63,21 @@ export function PricingSection({
   const isCardActive = isPaid && !isPixActive && hasRecurringSubscription;
   const pixUpgradeLabel = currentInterval === "yearly" ? "R$ 288,00" : "R$ 30,00";
 
+  const showFounderMonthly = interval === "monthly" && founderEligible;
   const selectedPro = interval === "yearly" ? BILLING_PLANS.PRO.yearly : BILLING_PLANS.PRO.monthly;
   const selectedUltra = interval === "yearly" ? BILLING_PLANS.ULTRA.yearly : BILLING_PLANS.ULTRA.monthly;
+  const proDisplayPrice =
+    interval === "yearly"
+      ? BILLING_PLANS.PRO.yearly.regularPriceLabel
+      : showFounderMonthly
+        ? BILLING_PLANS.PRO.monthly.priceLabel
+        : BILLING_PLANS.PRO.monthly.regularPriceLabel;
+  const ultraDisplayPrice =
+    interval === "yearly"
+      ? BILLING_PLANS.ULTRA.yearly.regularPriceLabel
+      : showFounderMonthly
+        ? BILLING_PLANS.ULTRA.monthly.priceLabel
+        : BILLING_PLANS.ULTRA.monthly.regularPriceLabel;
 
   const isBusy = busySelection !== null || portalBusy;
   const isProBusy = busySelection?.tier === "PRO" && busySelection.interval === interval;
@@ -105,7 +122,9 @@ export function PricingSection({
           })}
         </div>
         <p className="text-xs font-medium text-[#0F766E]">
-          Oferta de Fundador por tempo limitado — preço travado enquanto sua assinatura estiver ativa.
+          {founderEligible
+            ? `Oferta de Fundador para os 10 primeiros assinantes${typeof founderOfferRemaining === "number" ? ` (${founderOfferRemaining} ${founderOfferRemaining === 1 ? "vaga restante" : "vagas restantes"})` : ""} — desconto exclusivo apenas na 1ª mensalidade.`
+            : "Assinatura mensal ou anual via Stripe, sem fidelidade."}
         </p>
 
         {mode === "billing" && (
@@ -239,26 +258,36 @@ export function PricingSection({
           {/* Price Block (aligned across all 3 columns) */}
           <div className="mt-5 lg:min-h-26">
             <div className="flex h-5 items-center gap-2">
-              <span className="text-xs font-medium text-[#51607A] line-through tabular-nums">
-                De {selectedPro.regularPriceLabel}
-                {selectedPro.periodLabel}
-              </span>
-              <span className="rounded-full bg-[#ECFDFB] px-2 py-0.5 text-[10px] font-semibold text-[#0F766E]">Fundador</span>
+              {showFounderMonthly && (
+                <>
+                  <span className="text-xs font-medium text-[#51607A] line-through tabular-nums">
+                    De {selectedPro.regularPriceLabel}
+                    {selectedPro.periodLabel}
+                  </span>
+                  <span className="rounded-full bg-[#ECFDFB] px-2 py-0.5 text-[10px] font-semibold text-[#0F766E]">
+                    Fundador (1º mês)
+                  </span>
+                </>
+              )}
             </div>
             <div className="mt-1.5 flex items-baseline gap-1.5">
               <AnimatedPriceValue
-                value={selectedPro.priceLabel}
+                value={proDisplayPrice}
                 className="text-4xl font-bold tracking-[-0.03em] text-[#001B5E]"
               />
               <span className="text-sm text-[#51607A]">{selectedPro.periodLabel}</span>
             </div>
             {interval === "yearly" ? (
               <p className="mt-2 text-xs font-medium text-[#0F766E]">
-                Equivale a {BILLING_PLANS.PRO.yearly.monthlyEquivalentLabel} · {BILLING_PLANS.PRO.yearly.savingsBadge}
+                Equivale a {BILLING_PLANS.PRO.yearly.regularMonthlyEquivalentLabel} · {BILLING_PLANS.PRO.yearly.savingsBadge}
+              </p>
+            ) : showFounderMonthly ? (
+              <p className="mt-2 text-xs text-[#51607A]">
+                A partir do 2º mês: <strong className="font-semibold text-[#0F1D3A]">{BILLING_PLANS.PRO.monthly.regularPriceLabel}/mês</strong>.
               </p>
             ) : (
               <p className="mt-2 text-xs text-[#51607A]">
-                No anual sai por <strong className="font-semibold text-[#0F766E]">{BILLING_PLANS.PRO.yearly.monthlyEquivalentLabel}</strong>.
+                No anual sai por <strong className="font-semibold text-[#0F766E]">{BILLING_PLANS.PRO.yearly.regularMonthlyEquivalentLabel}</strong>.
               </p>
             )}
           </div>
@@ -396,26 +425,36 @@ export function PricingSection({
             {/* Price Block (aligned across all 3 columns) */}
             <div className="mt-5 lg:min-h-26">
               <div className="flex h-5 items-center gap-2">
-                <span className="text-xs font-medium text-[#51607A] line-through tabular-nums">
-                  De {selectedUltra.regularPriceLabel}
-                  {selectedUltra.periodLabel}
-                </span>
-                <span className="rounded-full bg-[#ECFDFB] px-2 py-0.5 text-[10px] font-semibold text-[#0F766E]">Fundador</span>
+                {showFounderMonthly && (
+                  <>
+                    <span className="text-xs font-medium text-[#51607A] line-through tabular-nums">
+                      De {selectedUltra.regularPriceLabel}
+                      {selectedUltra.periodLabel}
+                    </span>
+                    <span className="rounded-full bg-[#ECFDFB] px-2 py-0.5 text-[10px] font-semibold text-[#0F766E]">
+                      Fundador (1º mês)
+                    </span>
+                  </>
+                )}
               </div>
               <div className="mt-1.5 flex items-baseline gap-1.5">
                 <AnimatedPriceValue
-                  value={selectedUltra.priceLabel}
+                  value={ultraDisplayPrice}
                   className="text-4xl font-bold tracking-[-0.03em] text-[#001B5E]"
                 />
                 <span className="text-sm text-[#51607A]">{selectedUltra.periodLabel}</span>
               </div>
               {interval === "yearly" ? (
                 <p className="mt-2 text-xs font-medium text-[#0F766E]">
-                  Equivale a {BILLING_PLANS.ULTRA.yearly.monthlyEquivalentLabel} · {BILLING_PLANS.ULTRA.yearly.savingsBadge}
+                  Equivale a {BILLING_PLANS.ULTRA.yearly.regularMonthlyEquivalentLabel} · {BILLING_PLANS.ULTRA.yearly.savingsBadge}
+                </p>
+              ) : showFounderMonthly ? (
+                <p className="mt-2 text-xs text-[#51607A]">
+                  A partir do 2º mês: <strong className="font-semibold text-[#0F1D3A]">{BILLING_PLANS.ULTRA.monthly.regularPriceLabel}/mês</strong>.
                 </p>
               ) : (
                 <p className="mt-2 text-xs text-[#51607A]">
-                  No anual sai por <strong className="font-semibold text-[#0F766E]">{BILLING_PLANS.ULTRA.yearly.monthlyEquivalentLabel}</strong>.
+                  No anual sai por <strong className="font-semibold text-[#0F766E]">{BILLING_PLANS.ULTRA.yearly.regularMonthlyEquivalentLabel}</strong>.
                 </p>
               )}
             </div>

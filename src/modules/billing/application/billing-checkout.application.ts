@@ -17,10 +17,12 @@ import {
 } from "@/modules/billing/domain/billing";
 import {
   getStripe,
+  getStripeFounderCouponId,
   getStripePriceEnvName,
   getStripePriceId,
   syncSubscriptionFromStripe,
 } from "@/modules/billing/infrastructure/stripe";
+import { lockAndCheckFounderEligibility } from "@/modules/billing/application/founder-offer.application";
 import {
   PIX_PLAN_QR_EXPIRES_SECONDS,
   fulfillPixPlanCheckoutSession,
@@ -251,9 +253,13 @@ export async function createCheckoutSessionForUser(params: {
         : isUpgradeProToUltra
           ? "monthly"
           : interval;
+    const founderEligible =
+      !isUpgradeProToUltra && effectiveInterval === "monthly"
+        ? (await lockAndCheckFounderEligibility(user.id)).userEligible
+        : false;
     const amountCents = isUpgradeProToUltra
       ? getPixUpgradePriceCents(effectiveInterval)
-      : getPixPlanPriceCents(tier, effectiveInterval);
+      : getPixPlanPriceCents(tier, effectiveInterval, { founderEligible });
     const kind = isUpgradeProToUltra ? "pix_plan_upgrade" : "pix_plan_purchase";
     const planTitle = isUpgradeProToUltra
       ? `Upgrade Psiquia Pro → Ultra (${effectiveInterval === "yearly" ? "Anual" : "Mensal"}) — Pix`
@@ -264,7 +270,9 @@ export async function createCheckoutSessionForUser(params: {
         : "Diferença fixa para subir ao Ultra mantendo o vencimento atual."
       : effectiveInterval === "yearly"
         ? "Pagamento avulso via Pix válido por 1 ano (sem renovação automática)."
-        : "Pagamento avulso via Pix válido por 1 mês (sem renovação automática).";
+        : founderEligible
+          ? "Oferta de Fundador (1ª mensalidade via Pix). Renovações futuras pelo valor padrão."
+          : "Pagamento avulso via Pix válido por 1 mês (sem renovação automática).";
 
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: "payment",
@@ -293,6 +301,7 @@ export async function createCheckoutSessionForUser(params: {
           userId: user.id,
           tier: isUpgradeProToUltra ? "ULTRA" : tier,
           interval: effectiveInterval,
+          founderApplied: String(founderEligible),
         },
       },
       metadata: {
@@ -300,6 +309,7 @@ export async function createCheckoutSessionForUser(params: {
         userId: user.id,
         tier: isUpgradeProToUltra ? "ULTRA" : tier,
         interval: effectiveInterval,
+        founderApplied: String(founderEligible),
       },
       success_url: `${baseUrl}/painel?billing=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${baseUrl}/planos?billing=canceled`,
@@ -320,17 +330,23 @@ export async function createCheckoutSessionForUser(params: {
     };
   }
 
+  const founderCouponId = interval === "monthly" ? getStripeFounderCouponId() : null;
+  const cardFounderEligible =
+    founderCouponId !== null && (await lockAndCheckFounderEligibility(user.id)).userEligible;
+
   const checkoutSession = await stripe.checkout.sessions.create({
     mode: "subscription",
     customer: stripeCustomerId,
     locale: "pt-BR",
     branding_settings: { display_name: "Psiquia" },
     allowed_payment_method_types: ["card"],
-    allow_promotion_codes: true,
+    ...(cardFounderEligible && founderCouponId
+      ? { discounts: [{ coupon: founderCouponId }] }
+      : { allow_promotion_codes: true }),
     client_reference_id: user.id,
     line_items: [{ price: priceId!, quantity: 1 }],
-    metadata: { userId: user.id, tier, interval },
-    subscription_data: { metadata: { userId: user.id, tier, interval } },
+    metadata: { userId: user.id, tier, interval, founderApplied: String(cardFounderEligible) },
+    subscription_data: { metadata: { userId: user.id, tier, interval, founderApplied: String(cardFounderEligible) } },
     success_url: `${baseUrl}/painel?billing=success&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${baseUrl}/planos?billing=canceled`,
   });

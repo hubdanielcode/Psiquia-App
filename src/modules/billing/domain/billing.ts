@@ -9,6 +9,7 @@ export const PRO_MARKETPLACE_COMMISSION_PERCENT = 20;
 export const ULTRA_MARKETPLACE_COMMISSION_PERCENT = 15;
 export const PIX_EXPIRATION_BANNER_DAYS = 7;
 export const PIX_EXPIRATION_EMAIL_DAYS = 5;
+export const FOUNDER_MAX_SUBSCRIBERS = 10;
 
 export type PlanTier = "FREE" | "PRO" | "ULTRA";
 export type PaidPlanTier = "PRO" | "ULTRA";
@@ -56,6 +57,8 @@ export interface BillingSummaryDTO {
   hasRecurringSubscription: boolean;
   stripeConfigured: boolean;
   refundEligibility?: RefundEligibilitySummary;
+  founderOfferRemaining?: number;
+  founderEligible?: boolean;
 }
 
 export const BILLING_PLANS = {
@@ -87,7 +90,7 @@ export const BILLING_PLANS = {
       regularAmountCents: 5990,
       regularPriceLabel: "R$ 59,90",
       periodLabel: "/mês",
-      helperText: "Oferta de Fundador (valor padrão R$ 59,90/mês). Cobrança mensal via Stripe.",
+      helperText: "Oferta de Fundador (10 primeiros): R$ 39,90 na 1ª mensalidade; depois R$ 59,90/mês.",
     },
     yearly: {
       interval: "yearly" as const,
@@ -97,9 +100,10 @@ export const BILLING_PLANS = {
       regularAmountCents: 57480,
       regularPriceLabel: "R$ 574,80",
       monthlyEquivalentLabel: "R$ 31,90/mês",
+      regularMonthlyEquivalentLabel: "R$ 47,90/mês",
       periodLabel: "/ano",
       savingsBadge: "20% OFF",
-      helperText: "Oferta de Fundador anual via Stripe (equivale a R$ 31,90/mês). Cancele quando quiser.",
+      helperText: "Cobrança anual via Stripe (equivale a R$ 47,90/mês). Cancele quando quiser.",
     },
     features: [
       "Agendamentos ilimitados e séries recorrentes (semanal/quinzenal/mensal)",
@@ -125,7 +129,7 @@ export const BILLING_PLANS = {
       regularAmountCents: 8990,
       regularPriceLabel: "R$ 89,90",
       periodLabel: "/mês",
-      helperText: "Oferta de Fundador (valor padrão R$ 89,90/mês). Cobrança mensal via Stripe.",
+      helperText: "Oferta de Fundador (10 primeiros): R$ 69,90 na 1ª mensalidade; depois R$ 89,90/mês.",
     },
     yearly: {
       interval: "yearly" as const,
@@ -135,9 +139,10 @@ export const BILLING_PLANS = {
       regularAmountCents: 86280,
       regularPriceLabel: "R$ 862,80",
       monthlyEquivalentLabel: "R$ 55,90/mês",
+      regularMonthlyEquivalentLabel: "R$ 71,90/mês",
       periodLabel: "/ano",
       savingsBadge: "20% OFF",
-      helperText: "Oferta de Fundador anual via Stripe (equivale a R$ 55,90/mês). Cancele quando quiser.",
+      helperText: "Cobrança anual via Stripe (equivale a R$ 71,90/mês). Cancele quando quiser.",
     },
     features: [
       "Tudo do Psiquia Pro incluído",
@@ -201,9 +206,20 @@ export function addCalendarBillingPeriodUTC3(start: Date, interval: BillingInter
 
 /**
  * Returns the fixed BRL centavos price for a one-off Pix plan period (Pro or Ultra, monthly or yearly).
+ * Founder pricing applies ONLY to the first monthly payment for the first 10 subscribers; yearly and
+ * subsequent monthly payments always use the regular price.
  */
-export function getPixPlanPriceCents(tier: PaidPlanTier, interval: BillingInterval): number {
-  return BILLING_PLANS[tier][interval].amountCents;
+export function getPixPlanPriceCents(
+  tier: PaidPlanTier,
+  interval: BillingInterval,
+  options?: { founderEligible?: boolean },
+): number {
+  if (interval === "yearly") {
+    return BILLING_PLANS[tier].yearly.regularAmountCents;
+  }
+  return options?.founderEligible
+    ? BILLING_PLANS[tier].monthly.amountCents
+    : BILLING_PLANS[tier].monthly.regularAmountCents;
 }
 
 /**

@@ -90,6 +90,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
     }),
   ],
+  events: {
+    async signIn({ user, account, profile }) {
+      // Google OAuth verifies email ownership cryptographically; mirror that into `emailVerified`
+      // so Google-authenticated patients can safely download their clinical PDFs by email match.
+      if (account?.provider === "google" && profile?.email_verified === true && user?.id) {
+        await prisma.user.updateMany({
+          where: { id: user.id, emailVerified: null },
+          data: { emailVerified: new Date() },
+        });
+      }
+    },
+  },
   callbacks: {
     ...authConfig.callbacks,
     async jwt({ token, user }) {

@@ -56,6 +56,14 @@ export function getStripePriceId(interval: BillingInterval, tier: PaidPlanTier =
 }
 
 /**
+ * Returns the optional Stripe coupon ID for the Founder Offer (1st monthly payment only, max 10 subscribers).
+ */
+export function getStripeFounderCouponId(): string | null {
+  const trimmed = process.env.STRIPE_FOUNDER_COUPON_ID?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : null;
+}
+
+/**
  * Returns the environment variable name corresponding to a paid plan tier and interval.
  */
 export function getStripePriceEnvName(interval: BillingInterval, tier: PaidPlanTier = "PRO"): string {

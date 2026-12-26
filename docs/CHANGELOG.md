@@ -6,6 +6,8 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 26/12/2026 16:50 | `feat`     | `billing`               | Oferta de Fundador limitada estritamente aos 10 primeiros assinantes e apenas na 1ª mensalidade (cupom `once` + trava atômica `pg_advisory_xact_lock` no Pix/Cartão; anual e renovações no valor padrão)                | Concluído |
+| 26/12/2026 16:40 | `feat`     | `integrations,auth`     | Cron `google-sync` ampliado para 3x/dia e 100 contas em lotes de 5 (`maxDuration=300`), botão "Sincronizar agora" desabilitado quando pausado e `emailVerified` gravado no login Google para download seguro de PDFs de pacientes | Concluído |
 | 26/12/2026 02:46 | `fix`      | `directory,legal`       | Revisão do texto de aceite da Vitrine (`DirectoryProfileFormCard`): remoção de "registro anterior válido", destaque para cadastro prévio de pacientes, responsabilidade por reembolso e unificação da regra de 80 dias | Concluído |
 | 25/12/2026 21:40 | `chore`    | `deps`                  | Atualização de dependências (>= 14 dias): `postcss` (`8.5.35`) e `nodemailer` (`10.6.6`) aprovados e commitados; `next@16.5.1` e `zod@4.6.7` revertidos por breaking changes no `typecheck`; `prisma@7.10.1` e `next-auth@5.0.0-beta.32` mantidos | Concluído |
 | 25/12/2026 21:20 | `feat`     | `directory,legal`       | Novo termo e aceite obrigatório na entrada da Vitrine (Pix-only, comissão não reembolsável, MED, 80 dias) com auditoria de `commissionTermsVersion` no servidor e trava para novas consultas pagas até aceite | Concluído |
@@ -108,6 +110,30 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-26 16:50 UTC-3] Oferta de Fundador restrita aos 10 primeiros na 1ª mensalidade (`feat` · `billing`)
+
+- **O quê:** Restringido o desconto de Fundador para valer exclusivamente para os **10 primeiros assinantes** no plano **mensal** e **apenas na 1ª mensalidade** (renovações seguintes e planos anuais seguem o valor padrão).
+- **Quando:** 26/12/2026 às 16:50 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/modules/billing/domain/billing.ts` _(alterado)_ — `FOUNDER_MAX_SUBSCRIBERS = 10`, `founderOfferRemaining`/`founderEligible` em `BillingSummaryDTO` e `getPixPlanPriceCents` com desconto só no mensal elegível.
+  - `src/modules/billing/application/founder-offer.application.ts` _(criado)_ — apuração de vagas restantes (DB + `STRIPE_FOUNDER_COUPON_ID`) e `lockAndCheckFounderEligibility` com `pg_advisory_xact_lock`.
+  - `src/modules/billing/application/billing-checkout.application.ts` e `billing-summary.application.ts` _(alterados)_ — aplicação do cupom `once` no cartão e preço fundador no Pix só na 1ª compra dentro das 10 vagas.
+  - `src/components/billing/pricing-section.tsx` e `billing-panel.tsx` _(alterados)_ — badge `Fundador (1º mês)`, preço padrão a partir do 2º mês e anual no valor padrão (`R$ 574,80` / `R$ 862,80`).
+  - `src/shared/config/env.server.ts`, `env.ts` e `stripe.ts` _(alterados)_ — suporte opcional a `STRIPE_FOUNDER_COUPON_ID`.
+  - `tests/founder-offer.test.ts` _(criado)_ — testes unitários para limite de 10 assinantes, mensal apenas e 1ª cobrança apenas.
+- **Resultado:** `Concluído` — `npm run typecheck` e `npm run test` executados após as alterações.
+
+### [2026-12-26 16:40 UTC-3] Escala do Google Sync, botão pausado e PDF para pacientes Google (`feat` · `integrations,auth`)
+
+- **O quê:** Aumentada a capacidade do cron do Google Calendar para 3x/dia (100 contas), desabilitado o botão "Sincronizar agora" quando a sincronização estiver pausada e habilitado o `emailVerified` automático no login Google verificado para liberar PDFs de pacientes.
+- **Quando:** 26/12/2026 às 16:40 (UTC-3) · branch `develop`.
+- **Como:**
+  - `vercel.json` _(alterado)_ — cron `/api/cron/google-sync` ajustado para `0 11,17,23 * * *` (08h, 14h e 20h BRT).
+  - `src/app/api/cron/google-sync/route.ts` _(alterado)_ — `maxDuration = 300`, `take: 100` e processamento em lotes de 5 via `Promise.allSettled` preservando isolamento por conta.
+  - `src/components/integrations/integrations-workspace.tsx` _(alterado)_ — desabilitado "Sincronizar agora" quando `!googleSyncEnabled || !overview.googleCalendar.syncEnabled`, com aviso inline.
+  - `src/auth.ts` _(alterado)_ — `events.signIn` grava `emailVerified` quando `account.provider === "google"` e `profile.email_verified === true`.
+- **Resultado:** `Concluído` — `npm run typecheck` e `npm run test` executados após as alterações.
 
 ### [2026-12-26 02:46 UTC-3] Revisão do texto de aceite da Vitrine (`fix` · `directory,legal`)
 

@@ -562,7 +562,12 @@ export function IntegrationsWorkspace({ initialOverview, googleNotice }: Integra
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={syncingGoogle}
+                    disabled={syncingGoogle || !googleSyncEnabled || !overview.googleCalendar.syncEnabled}
+                    title={
+                      !googleSyncEnabled || !overview.googleCalendar.syncEnabled
+                        ? "Ative e salve a sincronização automática para sincronizar agora."
+                        : undefined
+                    }
                     onClick={handleSyncGoogleNow}
                     className="gap-2"
                   >
@@ -580,6 +585,11 @@ export function IntegrationsWorkspace({ initialOverview, googleNotice }: Integra
                     Desconectar
                   </Button>
                 </div>
+                {(!googleSyncEnabled || !overview.googleCalendar.syncEnabled) && (
+                  <p className="text-xs text-[#51607A]">
+                    Ative e salve a sincronização automática para habilitar o botão &ldquo;Sincronizar agora&rdquo;.
+                  </p>
+                )}
               </form>
             </div>
           ) : (
