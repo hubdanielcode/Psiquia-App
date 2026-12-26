@@ -164,22 +164,28 @@ export default function TermsOfUsePage() {
           Psicólogos mediante aceite expresso e conta de recebimentos ativa no Stripe Connect. Sobre a primeira sessão paga de cada paciente novo
           incide comissão de intermediação definida conforme o plano efetivo do profissional na data do agendamento: 20% no plano Psiquia Pro (80%
           repassados ao profissional) ou 15% no plano Psiquia Ultra (85% repassados ao profissional). A comissão incide se, e somente se, o
-          profissional estiver listado na Vitrine (com aceite ativo e Stripe Connect habilitado) e o paciente não possuir registro anterior válido com
-          esse profissional, mesmo quando o agendamento for feito pelo link direto do profissional. A partir da segunda sessão do mesmo paciente, não
-          há cobrança de comissão. Caso o profissional altere seu plano, a taxa aplicável às novas primeiras sessões passa a acompanhar automaticamente
-          o plano ativo. A comissão de intermediação não é devolvida em caso de cancelamento, remarcação ou qualquer outra ação promovida pelo
-          profissional.
+          profissional estiver listado na Vitrine (com aceite ativo e Stripe Connect habilitado) e o paciente não possuir
+          cadastro ou consulta anterior com esse profissional na plataforma, mesmo quando o agendamento for feito pelo
+          link direto do profissional. A partir da segunda sessão do mesmo paciente, não há cobrança de comissão. Caso o
+          profissional altere seu plano, a taxa aplicável às novas primeiras sessões passa a acompanhar automaticamente
+          o plano ativo. A comissão de intermediação não é devolvida em caso de cancelamento, remarcação ou qualquer
+          outra ação promovida pelo profissional.
         </p>
         <p>
-          <strong>O que é registro anterior válido:</strong> Paciente ou consulta que você cadastrou no Psiquia ANTES de o seu perfil entrar na
-          Vitrine, ou consulta dele com você já paga pela plataforma. Pacientes que já eram seus, mas não foram cadastrados antes, são tratados como
-          novos e a primeira consulta agendada pelo link público ou pela Vitrine tem comissão. Cadastrar depois não isenta. Cadastre seus pacientes,
-          de preferência com CPF, ANTES de entrar na Vitrine.
+          <strong>Sobre pacientes que você já atende:</strong> Só ficam isentos de comissão o paciente ou consulta que
+          você cadastrou na plataforma ANTES de o seu perfil entrar na Vitrine, ou quem já tenha pago uma consulta com
+          você por aqui. Pacientes que já eram seus fora da plataforma, mas não foram cadastrados antes, são tratados
+          como novos e a primeira consulta agendada pelo link público ou pela Vitrine terá comissão.{" "}
+          <strong>
+            Cadastrar depois não isenta. Cadastre seus pacientes, de preferência com CPF, ANTES de entrar na Vitrine.
+          </strong>
         </p>
         <p>
-          <strong>Reembolso e psicólogo:</strong> nenhuma decisão do profissional devolve ou reduz a comissão. No reembolso pedido pelo paciente ou
-          concedido pelo profissional, o paciente recebe o valor pago menos a comissão, e o profissional devolve apenas a parte que recebeu. Em uma
-          consulta de R$ 200,00 com comissão de 20%, o paciente recebe R$ 160,00.
+          <strong>Reembolso e psicólogo:</strong> a plataforma não se responsabiliza por reembolsos, salvo em casos de
+          erro do sistema. Nenhuma decisão do profissional devolve ou reduz a comissão. No reembolso pedido pelo
+          paciente ou concedido pelo profissional, o paciente recebe o valor pago menos a comissão, e o profissional
+          devolve apenas a parte que recebeu. Em uma consulta de R$ 200,00 com comissão de 20%, o paciente recebe R$
+          160,00.
         </p>
       </LegalSection>
 

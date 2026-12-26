@@ -124,10 +124,11 @@ export function DirectoryProfileFormCard({
                     <strong className="text-[#0F1D3A]">Como funciona a Vitrine:</strong>{" "}
                     Você só paga comissão na primeira consulta de um paciente novo: {commissionPercent}% do valor.
                     <span className="mt-1 block">
-                      Ex.: em uma consulta de R$ 200, você recebe R$ {2 * payoutPercent} e a plataforma fica com R$ {2 * commissionPercent}.
+                      Pacientes já cadastrados na plataforma antes de você entrar na Vitrine não pagam comissão (veja as
+                      regras abaixo). Essa primeira consulta é paga somente por Pix.
                     </span>
                     <span className="mt-1 block">
-                      Pacientes que você já atende não pagam comissão. Essa primeira consulta é paga somente por Pix.
+                      Ex.: em uma consulta de R$ 200, você recebe R$ {2 * payoutPercent} e a plataforma fica com R$ {2 * commissionPercent}.
                     </span>
                   </li>
                   <li>
