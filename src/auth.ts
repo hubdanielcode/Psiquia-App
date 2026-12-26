@@ -104,6 +104,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   callbacks: {
     ...authConfig.callbacks,
+    async signIn({ account, profile }) {
+      if (account?.provider === "google" && profile?.email_verified !== true) {
+        return false;
+      }
+      return true;
+    },
     async jwt({ token, user }) {
       const now = Date.now();
 

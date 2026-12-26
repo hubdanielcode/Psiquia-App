@@ -24,6 +24,7 @@ if (googleCredentials) {
     Google({
       clientId: googleCredentials.clientId,
       clientSecret: googleCredentials.clientSecret,
+      allowDangerousEmailAccountLinking: true,
       authorization: {
         params: {
           prompt: "select_account",

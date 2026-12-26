@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 26/12/2026 20:20 | `fix`      | `auth`                  | Habilitado vínculo automático de conta Google (`allowDangerousEmailAccountLinking: true` + trava `profile.email_verified === true`), permitindo entrar com Google ou e-mail/senha na mesma conta                         | Concluído |
 | 26/12/2026 20:15 | `fix`      | `dashboard,admin`       | Removido o prefixo `Dr(a).` da saudação do `/painel` para contas Admin (`Olá, <nome>`), mantendo `Dr(a).` apenas para profissionais                                                                                   | Concluído |
 | 26/12/2026 17:12 | `docs`     | `legal,billing`         | Explicitação da Oferta de Fundador (10 primeiros assinantes, apenas 1ª mensalidade do plano mensal) na tabela de `/termos`, na Home (`/`) com contagem real de vagas e em `/planos`                                   | Concluído |
 | 26/12/2026 16:50 | `feat`     | `billing`               | Oferta de Fundador limitada estritamente aos 10 primeiros assinantes e apenas na 1ª mensalidade (cupom `once` + trava atômica `pg_advisory_xact_lock` no Pix/Cartão; anual e renovações no valor padrão)                | Concluído |
@@ -112,6 +113,15 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-26 20:20 UTC-3] Vínculo seguro de conta Google com e-mail/senha (`fix` · `auth`)
+
+- **O quê:** Habilitado vínculo automático entre conta existente (e-mail/senha) e login Google quando o Google confirma `email_verified === true`.
+- **Quando:** 26/12/2026 às 20:20 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/auth.config.ts` _(alterado)_ — `allowDangerousEmailAccountLinking: true` no provider Google.
+  - `src/auth.ts` _(alterado)_ — `callbacks.signIn` exige `profile?.email_verified === true` para logins Google.
+- **Resultado:** `Concluído` — `npm run typecheck` e `npm run test` executados após as alterações.
 
 ### [2026-12-26 20:15 UTC-3] Saudação sem `Dr(a).` para contas Admin (`fix` · `dashboard,admin`)
 
