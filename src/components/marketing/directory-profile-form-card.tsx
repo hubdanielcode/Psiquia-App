@@ -98,9 +98,7 @@ export function DirectoryProfileFormCard({
                 disabled={!canPublish}
                 onCheckedChange={(checked) => {
                   onDirectoryListedChange(checked);
-                  if (checked) {
-                    onCommissionOptInChange(true);
-                  }
+                  onCommissionOptInChange(checked);
                 }}
               />
             </div>
@@ -112,7 +110,11 @@ export function DirectoryProfileFormCard({
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-[#0F1D3A]">Termo de Aceitação — Vitrine Psiquia</p>
                     <p className="text-xs leading-relaxed text-[#51607A]">
-                      Antes de publicar seu perfil na Vitrine de Psicólogos, confira como funciona o procedimento:
+                      Antes de publicar seu perfil na Vitrine de Psicólogos, confira{" "}
+                      <strong className="font-bold text-[#005EFF] dark:text-[#60A5FA]">
+                        como funciona o procedimento
+                      </strong>
+                      :
                     </p>
                   </div>
                 </div>
@@ -120,15 +122,21 @@ export function DirectoryProfileFormCard({
                 <ul className="list-disc space-y-1.5 pl-6 text-xs leading-relaxed text-[#51607A]">
                   <li>
                     <strong className="text-[#0F1D3A]">Como funciona a Vitrine:</strong>{" "}
-                    Você só paga comissão na primeira consulta de um paciente novo: {commissionPercent}% do valor. Ex.: em uma consulta de R$ 200, você recebe R$ {2 * payoutPercent} e o Psiquia fica com R$ {2 * commissionPercent}. Pacientes que você já atende não pagam comissão. Essa primeira consulta é paga somente por Pix.
+                    Você só paga comissão na primeira consulta de um paciente novo: {commissionPercent}% do valor.
+                    <span className="mt-1 block">
+                      Ex.: em uma consulta de R$ 200, você recebe R$ {2 * payoutPercent} e a plataforma fica com R$ {2 * commissionPercent}.
+                    </span>
+                    <span className="mt-1 block">
+                      Pacientes que você já atende não pagam comissão. Essa primeira consulta é paga somente por Pix.
+                    </span>
                   </li>
                   <li>
-                    <strong className="text-[#0F1D3A]">Exposição do perfil:</strong> seu nome, foto, CRP verificado,
+                    <strong className="text-[#0F1D3A]">Exposição do perfil:</strong> Seu nome, foto, CRP verificado,
                     especialidades, abordagem, valor da sessão e horários livres ficarão visíveis publicamente na
                     página de Psicólogos para novos pacientes.
                   </li>
                   <li>
-                    <strong className="text-[#0F1D3A]">Validação automática da agenda:</strong> ao escolher um
+                    <strong className="text-[#0F1D3A]">Validação automática da agenda:</strong> Ao escolher um
                     horário, o sistema valida automaticamente seus dias de atendimento, bloqueios (como almoço e
                     feriados) e consultas já marcadas, evitando conflitos. A sessão entra direto na sua agenda com
                     nome completo e e-mail verificados do paciente.
@@ -136,23 +144,17 @@ export function DirectoryProfileFormCard({
                 </ul>
 
                 <div className="rounded-xl border border-[#DFE6F2] bg-white p-3 text-xs leading-relaxed text-[#51607A]">
-                  <strong className="text-[#0F1D3A]">O que é registro anterior válido:</strong> paciente ou consulta que
+                  <strong className="text-[#0F1D3A]">O que é registro anterior válido:</strong> Paciente ou consulta que
                   você cadastrou no Psiquia ANTES de o seu perfil entrar na Vitrine, ou consulta dele com você já paga
                   pela plataforma. Pacientes que já eram seus, mas não foram cadastrados antes, são tratados como novos e
                   a primeira consulta agendada pelo link público ou pela Vitrine tem comissão. Cadastrar depois não
                   isenta. Cadastre seus pacientes, de preferência com CPF, ANTES de entrar na Vitrine.
                 </div>
 
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#005EFF]/25 bg-white p-3 text-xs text-[#0F1D3A]">
-                  <input
-                    type="checkbox"
-                    checked={vitrineTermsAccepted}
-                    onChange={(e) => onVitrineTermsAcceptedChange(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#005EFF]"
-                  />
+                <div className="space-y-2.5 rounded-xl border border-[#005EFF]/25 bg-white p-3 text-xs text-[#0F1D3A]">
                   <div className="space-y-1 leading-relaxed">
-                    <p className="font-semibold">Li e concordo:</p>
-                    <ul className="list-disc space-y-1 pl-4">
+                    <p className="font-semibold">Ao aceitar, estou ciente de que:</p>
+                    <ul className="list-disc space-y-1 pl-4 text-[#51607A]">
                       <li>A comissão não é devolvida se eu pedir ou conceder o reembolso.</li>
                       <li>
                         Se o paciente contestar o Pix no banco e ganhar, a parte que recebi é retirada da minha conta Stripe, mesmo que a consulta já tenha acontecido.
@@ -163,7 +165,17 @@ export function DirectoryProfileFormCard({
                       <li>Posso cancelar o plano e sair da Vitrine a qualquer momento.</li>
                     </ul>
                   </div>
-                </label>
+
+                  <label className="flex cursor-pointer items-center gap-2.5 border-t border-[#DFE6F2] pt-2.5 font-semibold text-[#0F1D3A]">
+                    <input
+                      type="checkbox"
+                      checked={vitrineTermsAccepted}
+                      onChange={(e) => onVitrineTermsAcceptedChange(e.target.checked)}
+                      className="h-4 w-4 shrink-0 accent-[#005EFF]"
+                    />
+                    <span>Li e concordo com os termos de aceite da plataforma</span>
+                  </label>
+                </div>
               </div>
             )}
 
@@ -183,25 +195,6 @@ export function DirectoryProfileFormCard({
                 id="acceptingNewPatients"
                 checked={acceptingNewPatients}
                 onCheckedChange={onAcceptingNewPatientsChange}
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-4 p-4">
-              <div className="space-y-0.5">
-                <Label
-                  htmlFor="commissionOptIn"
-                  className="text-sm font-semibold text-[#0F1D3A]"
-                >
-                  Participar da Vitrine do Psiquia ({commissionPercent}% só na 1ª consulta)
-                </Label>
-                <p className="text-xs leading-relaxed text-[#51607A]">
-                  Você só paga comissão na primeira consulta de um paciente novo: {commissionPercent}% do valor. Ex.: em uma consulta de R$ 200, você recebe R$ {2 * payoutPercent} e o Psiquia fica com R$ {2 * commissionPercent}. Pacientes que você já atende não pagam comissão. Essa primeira consulta é paga somente por Pix.
-                </p>
-              </div>
-              <Switch
-                id="commissionOptIn"
-                checked={commissionOptIn}
-                onCheckedChange={onCommissionOptInChange}
               />
             </div>
           </div>

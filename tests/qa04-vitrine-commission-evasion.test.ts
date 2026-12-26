@@ -1179,7 +1179,7 @@ test("QA-04: patient with history ONLY with ANOTHER psychologist STILL pays comm
   );
 });
 
-test("QA-04: UNLISTED psychologist (directoryListed=false or directoryListedAt=null) + new patient pays NO commission", async () => {
+test("QA-04: UNLISTED psychologist blocks MARKETPLACE booking and allows direct link with NO commission", async () => {
   const { createPublicBookingAction } = await import("../src/actions/booking");
 
   for (const cfg of [
@@ -1187,7 +1187,7 @@ test("QA-04: UNLISTED psychologist (directoryListed=false or directoryListedAt=n
     { directoryListed: true, directoryListedAt: null },
   ]) {
     await runBookingScenario(cfg, async (state) => {
-      const res = await createPublicBookingAction({
+      const blockedVitrine = await createPublicBookingAction({
         slug: "dra-vitrine-pro",
         phone: "(11) 98888-7777",
         cpf: SYNTHETIC_CPF_1,
@@ -1196,9 +1196,20 @@ test("QA-04: UNLISTED psychologist (directoryListed=false or directoryListedAt=n
         minute: 0,
         source: "MARKETPLACE",
       });
+      assert.equal(blockedVitrine.success, false);
 
-      assert.equal(res.success, true);
-      assert.equal(res.data?.requiresPayment, undefined);
+      const directRes = await createPublicBookingAction({
+        slug: "dra-vitrine-pro",
+        phone: "(11) 98888-7777",
+        cpf: SYNTHETIC_CPF_1,
+        dateFormatted: getFutureDateDDMMYY(3),
+        hour: 10,
+        minute: 0,
+        source: "DIRECT_LINK",
+      });
+
+      assert.equal(directRes.success, true);
+      assert.equal(directRes.data?.requiresPayment, undefined);
       assert.equal(state.leads.length, 0);
       assert.equal(stripeCheckoutCalls.length, 0);
     });

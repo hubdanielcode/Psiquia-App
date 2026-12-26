@@ -244,7 +244,10 @@ export async function createPublicBookingAction(input: {
       bookingUserId,
       bookingUserEmail: bookingUser.email,
       verifiedFullName,
-      data: parsed.data,
+      data: {
+        ...parsed.data,
+        source: input.source,
+      },
     });
     for (const p of revalidatePaths) {
       revalidatePath(p);

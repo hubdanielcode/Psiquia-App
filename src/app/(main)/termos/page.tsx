@@ -171,7 +171,7 @@ export default function TermsOfUsePage() {
           profissional.
         </p>
         <p>
-          <strong>O que é registro anterior válido:</strong> paciente ou consulta que você cadastrou no Psiquia ANTES de o seu perfil entrar na
+          <strong>O que é registro anterior válido:</strong> Paciente ou consulta que você cadastrou no Psiquia ANTES de o seu perfil entrar na
           Vitrine, ou consulta dele com você já paga pela plataforma. Pacientes que já eram seus, mas não foram cadastrados antes, são tratados como
           novos e a primeira consulta agendada pelo link público ou pela Vitrine tem comissão. Cadastrar depois não isenta. Cadastre seus pacientes,
           de preferência com CPF, ANTES de entrar na Vitrine.

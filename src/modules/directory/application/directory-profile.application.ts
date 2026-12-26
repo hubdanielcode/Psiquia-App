@@ -124,8 +124,10 @@ export async function updateDirectoryProfileForUser(params: {
     data.directoryListed,
   );
 
+  const effectiveCommissionOptIn = data.directoryListed ? data.commissionOptIn : false;
+
   const isNewCommissionAcceptance =
-    data.commissionOptIn &&
+    effectiveCommissionOptIn &&
     (!existing?.commissionOptIn ||
       (data.commissionTermsAccepted === true &&
         !hasAcceptedLatestVitrineTerms(existing?.commissionTermsVersion)));
@@ -162,7 +164,7 @@ export async function updateDirectoryProfileForUser(params: {
       userId,
       directoryListed: data.directoryListed,
       directoryListedAt: nextDirectoryListedAt,
-      commissionOptIn: data.commissionOptIn,
+      commissionOptIn: effectiveCommissionOptIn,
       ...(acceptanceAudit ?? {}),
       acceptingNewPatients: data.acceptingNewPatients,
       specialties: data.specialties,
@@ -176,7 +178,7 @@ export async function updateDirectoryProfileForUser(params: {
       ...(data.directoryListed && !existing?.directoryListedAt
         ? { directoryListedAt: nextDirectoryListedAt }
         : {}),
-      commissionOptIn: data.commissionOptIn,
+      commissionOptIn: effectiveCommissionOptIn,
       ...(acceptanceAudit ?? {}),
       acceptingNewPatients: data.acceptingNewPatients,
       specialties: data.specialties,

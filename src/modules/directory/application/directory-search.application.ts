@@ -13,6 +13,7 @@ import {
 } from "@/modules/directory/domain/directory-utils";
 import { formatCrpRegistryLabel } from "@/modules/directory/domain/crp-validation";
 import { isStripeConnectReady } from "@/modules/billing/domain/stripe-connect-utils";
+import { VITRINE_COMMISSION_TERMS_VERSION } from "@/modules/directory/domain/vitrine-commission";
 
 export interface DirectorySearchFilters {
   q?: string;
@@ -72,6 +73,7 @@ export async function searchPublicDirectoryProfessionals(
   const where: Prisma.ClinicScheduleConfigWhereInput = {
     directoryListed: true,
     commissionOptIn: true,
+    commissionTermsVersion: VITRINE_COMMISSION_TERMS_VERSION,
     stripeConnectAccountId: { not: null },
     stripeConnectChargesEnabled: true,
     stripeConnectPayoutsEnabled: true,

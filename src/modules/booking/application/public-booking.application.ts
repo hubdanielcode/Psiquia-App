@@ -221,6 +221,7 @@ export async function createPublicBookingForUser(params: {
     hour: number;
     minute: number;
     notes: string | null;
+    source?: string | null;
   };
 }): Promise<CreatePublicBookingOutcome> {
   const { bookingUserId, bookingUserEmail, verifiedFullName, data } = params;
@@ -311,8 +312,27 @@ export async function createPublicBookingForUser(params: {
     };
   }
 
-  // Commission eligibility is decided strictly server-side from database state; client `input.source` is ignored.
+  // Commission eligibility is decided strictly server-side from database state; client `input.source` is ignored for waiving fees,
+  // but an explicit Vitrine booking (`source === "MARKETPLACE"`) is blocked if the profile is unlisted or lacks current terms acceptance.
   const isListedForCommission = isPsychologistListedForCommission(configRow);
+  const requestedMarketplaceSource =
+    data.source?.trim().toUpperCase() === "MARKETPLACE";
+  if (
+    requestedMarketplaceSource &&
+    (!isListedForCommission ||
+      !hasAcceptedLatestVitrineTerms(
+        (configRow as { commissionTermsVersion?: string | null }).commissionTermsVersion,
+      ))
+  ) {
+    return {
+      result: {
+        success: false,
+        message:
+          "Este profissional não está publicado na Vitrine ou precisa atualizar o aceite dos termos da Vitrine.",
+      },
+      revalidatePaths: [],
+    };
+  }
   const acquisitionSource = isListedForCommission ? "MARKETPLACE" : "DIRECT_LINK";
   const normalizedPhone = normalizeBrazilWhatsAppPhone(data.phone) ?? data.phone;
   const normalizedEmail = bookingUserEmail.trim().toLowerCase();

@@ -173,7 +173,7 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
     try {
       const res = await updateDirectoryProfileAction({
         directoryListed,
-        commissionOptIn: directoryListed ? true : commissionOptIn,
+        commissionOptIn: directoryListed,
         commissionTermsAccepted: vitrineTermsAccepted,
         acceptingNewPatients,
         specialties,

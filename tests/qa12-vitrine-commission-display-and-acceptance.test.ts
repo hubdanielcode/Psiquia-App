@@ -514,7 +514,7 @@ test("QA-12: MarketingDashboardClient renders 85%/15% for Ultra, per-lead %, and
     "Expected Ultra verified Connect text to show 85%/15%",
   );
   assert.ok(
-    html.includes("você recebe R$ 170 e o Psiquia fica com R$ 30"),
+    html.includes("você recebe R$ 170 e a plataforma fica com R$ 30"),
     "Expected Vitrine terms to show 15% / R$ 170 payout for Ultra",
   );
   assert.ok(
@@ -560,7 +560,7 @@ test("QA-12: MarketingDashboardClient renders 80%/20% for Pro", async () => {
     "Expected Pro verified Connect text to show 80%/20%",
   );
   assert.ok(
-    html.includes("você recebe R$ 160 e o Psiquia fica com R$ 40"),
+    html.includes("você recebe R$ 160 e a plataforma fica com R$ 40"),
     "Expected Vitrine terms to show 20% / R$ 160 payout for Pro",
   );
 });
