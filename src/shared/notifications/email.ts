@@ -1,4 +1,42 @@
+import fs from "node:fs";
+import path from "node:path";
+import * as React from "react";
+import { render } from "@react-email/render";
 import { createGmailFetch, getGmailCredentials } from "@/shared/notifications/gmail-transport";
+import { AdminAlertTemplate } from "@/shared/emails/admin-alert-template";
+import { ClinicalDocumentTemplate } from "@/shared/emails/clinical-document-template";
+import { EmailVerificationTemplate } from "@/shared/emails/email-verification-template";
+import { PasswordResetTemplate } from "@/shared/emails/password-reset-template";
+import { PixExpirationTemplate } from "@/shared/emails/pix-expiration-template";
+
+let cachedLogoBase64: string | null | undefined;
+
+function getEmailLogoAttachments(): Array<{
+  filename: string;
+  content: string;
+  cid: string;
+  content_id: string;
+  contentType: string;
+}> {
+  if (cachedLogoBase64 === undefined) {
+    try {
+      const logoPath = path.join(process.cwd(), "public", "images", "icons", "psiquia-email-logo.png");
+      cachedLogoBase64 = fs.existsSync(logoPath) ? fs.readFileSync(logoPath).toString("base64") : null;
+    } catch {
+      cachedLogoBase64 = null;
+    }
+  }
+  if (!cachedLogoBase64) return [];
+  return [
+    {
+      filename: "psiquia-email-logo.png",
+      content: cachedLogoBase64,
+      cid: "psiquia-logo",
+      content_id: "psiquia-logo",
+      contentType: "image/png",
+    },
+  ];
+}
 
 export interface PasswordResetEmailPayload {
   to: string;
@@ -128,6 +166,8 @@ export async function sendPasswordResetEmail(
   const fetchFn = options?.fetchImpl ?? resolveEmailFetch();
 
   const content = buildPasswordResetEmailContent(input);
+  const firstName = input.recipientName?.trim().split(/\s+/)[0] || "Profissional";
+  const html = await render(React.createElement(PasswordResetTemplate, { firstName, resetUrl: input.resetUrl }));
 
   if (!apiKey) {
     if (nodeEnv !== "production") {
@@ -153,8 +193,9 @@ export async function sendPasswordResetEmail(
         from,
         to: [input.to],
         subject: content.subject,
-        html: content.html,
+        html,
         text: content.text,
+        attachments: getEmailLogoAttachments(),
       }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -277,6 +318,18 @@ export async function sendClinicalDocumentEmail(
   const fetchFn = options?.fetchImpl ?? resolveEmailFetch();
 
   const content = buildClinicalDocumentEmailContent(input);
+  const patientFirstName = input.patientName.trim().split(/\s+/)[0] || "Paciente";
+  const html = await render(
+    React.createElement(ClinicalDocumentTemplate, {
+      patientFirstName,
+      professionalName: input.professionalName,
+      professionalRegistry: input.professionalRegistry,
+      documentTypeLabel: input.documentTypeLabel,
+      documentCode: input.documentCode,
+      shareUrl: input.shareUrl,
+      requiresCpfUnlock: input.requiresCpfCheck,
+    }),
+  );
 
   if (!apiKey) {
     if (nodeEnv !== "production") {
@@ -301,14 +354,14 @@ export async function sendClinicalDocumentEmail(
         from,
         to: [input.to],
         subject: content.subject,
-        html: content.html,
+        html,
         text: content.text,
+        attachments: getEmailLogoAttachments(),
       }),
       signal: AbortSignal.timeout(10_000),
     });
 
     const json = (await res.json().catch(() => null)) as { id?: string } | null;
-
     if (!res.ok) {
       return {
         sent: false,
@@ -404,6 +457,8 @@ export async function sendEmailVerificationEmail(
   const fetchFn = options?.fetchImpl ?? resolveEmailFetch();
 
   const content = buildEmailVerificationContent(input);
+  const firstName = input.recipientName?.trim().split(/\s+/)[0] || "Profissional";
+  const html = await render(React.createElement(EmailVerificationTemplate, { firstName, verifyUrl: input.verifyUrl }));
 
   if (!apiKey) {
     if (nodeEnv !== "production") {
@@ -428,14 +483,14 @@ export async function sendEmailVerificationEmail(
         from,
         to: [input.to],
         subject: content.subject,
-        html: content.html,
+        html,
         text: content.text,
+        attachments: getEmailLogoAttachments(),
       }),
       signal: AbortSignal.timeout(10_000),
     });
 
     const json = (await res.json().catch(() => null)) as { id?: string } | null;
-
     if (!res.ok) {
       return {
         sent: false,
@@ -540,6 +595,15 @@ export async function sendPixExpirationEmail(
   const fetchFn = options?.fetchImpl ?? resolveEmailFetch();
 
   const content = buildPixExpirationEmailContent(input);
+  const firstName = input.recipientName?.trim().split(/\s+/)[0] || "Profissional";
+  const html = await render(
+    React.createElement(PixExpirationTemplate, {
+      firstName,
+      planLabel: input.planLabel,
+      expirationDateFormatted: input.expirationDateFormatted,
+      billingUrl: input.billingUrl,
+    }),
+  );
 
   if (!apiKey) {
     if (nodeEnv !== "production") {
@@ -567,8 +631,9 @@ export async function sendPixExpirationEmail(
         from,
         to: [input.to],
         subject: content.subject,
-        html: content.html,
+        html,
         text: content.text,
+        attachments: getEmailLogoAttachments(),
       }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -630,11 +695,12 @@ export async function sendAdminAlertEmail(
     return { sent: false, provider: "unconfigured", errorCode: "EMAIL_NOT_CONFIGURED" };
   }
 
-  const escapedText = input.text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/\n/g, "<br/>");
+  const html = await render(
+    React.createElement(AdminAlertTemplate, {
+      subject: input.subject,
+      lines: input.text.split("\n").filter((l) => l.trim().length > 0),
+    }),
+  );
 
   try {
     const res = await fetchFn("https://api.resend.com/emails", {
@@ -647,8 +713,9 @@ export async function sendAdminAlertEmail(
         from,
         to: recipients,
         subject: input.subject,
-        html: `<div style="font-family:sans-serif;font-size:14px;color:#0F1D3A">${escapedText}</div>`,
+        html,
         text: input.text,
+        attachments: getEmailLogoAttachments(),
       }),
       signal: AbortSignal.timeout(10_000),
     });

@@ -5,12 +5,21 @@ export interface GmailCredentials {
   appPassword: string;
 }
 
+export interface GmailAttachment {
+  filename: string;
+  content: Buffer | string;
+  cid?: string;
+  contentType?: string;
+  contentDisposition?: "inline" | "attachment";
+}
+
 export type SendGmail = (message: {
   from: { name: string; address: string };
   to: string[];
   subject: string;
   html: string;
   text: string;
+  attachments?: GmailAttachment[];
 }) => Promise<{ messageId?: string }>;
 
 /**
@@ -49,6 +58,13 @@ export function createGmailFetch(credentials: GmailCredentials, send?: SendGmail
       subject: string;
       html: string;
       text: string;
+      attachments?: Array<{
+        filename: string;
+        content: string;
+        cid?: string;
+        content_id?: string;
+        contentType?: string;
+      }>;
     };
     try {
       const info = await deliver({
@@ -57,6 +73,17 @@ export function createGmailFetch(credentials: GmailCredentials, send?: SendGmail
         subject: body.subject,
         html: body.html,
         text: body.text,
+        ...(body.attachments && body.attachments.length > 0
+          ? {
+              attachments: body.attachments.map((att) => ({
+                filename: att.filename,
+                content: Buffer.from(att.content, "base64"),
+                cid: att.cid ?? att.content_id,
+                contentType: att.contentType ?? "image/png",
+                contentDisposition: "inline" as const,
+              })),
+            }
+          : {}),
       });
       return Response.json({ id: info.messageId });
     } catch (error) {

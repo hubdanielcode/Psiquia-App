@@ -30,14 +30,24 @@ export const CDC_WITHDRAWAL_DAYS = 7;
  * Supports natural person (CPF + full name) by default, or legal entity when NEXT_PUBLIC_LEGAL_CNPJ is set.
  * Customize via NEXT_PUBLIC_LEGAL_* env vars before production launch.
  */
+const OFFICIAL_SUPPORT_EMAIL = "suporte@agendapsiquia.com.br";
+
+function resolveOfficialSupportEmail(raw: string | undefined): string {
+  const trimmed = raw?.trim() || "";
+  if (!trimmed || trimmed.toLowerCase().endsWith("@psiquia.app")) {
+    return OFFICIAL_SUPPORT_EMAIL;
+  }
+  return trimmed;
+}
+
 export const LEGAL_OPERATOR = {
   brandName: "Psiquia",
   companyName: process.env.NEXT_PUBLIC_LEGAL_COMPANY_NAME?.trim() || "[Nome completo do responsável a preencher]",
   cnpj: process.env.NEXT_PUBLIC_LEGAL_CNPJ?.trim() || "",
   cpf: process.env.NEXT_PUBLIC_LEGAL_CPF?.trim() || "[CPF a preencher]",
   address: process.env.NEXT_PUBLIC_LEGAL_ADDRESS?.trim() || "[Cidade/UF — Brasil]",
-  supportEmail: process.env.NEXT_PUBLIC_LEGAL_SUPPORT_EMAIL?.trim() || "suporte@psiquia.app",
-  privacyEmail: process.env.NEXT_PUBLIC_LEGAL_PRIVACY_EMAIL?.trim() || "privacidade@psiquia.app",
+  supportEmail: resolveOfficialSupportEmail(process.env.NEXT_PUBLIC_LEGAL_SUPPORT_EMAIL),
+  privacyEmail: resolveOfficialSupportEmail(process.env.NEXT_PUBLIC_LEGAL_PRIVACY_EMAIL),
   dpoName: process.env.NEXT_PUBLIC_LEGAL_DPO_NAME?.trim() || "Encarregado de Proteção de Dados (DPO) — Psiquia",
   hostProvider: process.env.NEXT_PUBLIC_LEGAL_HOST_PROVIDER?.trim() || "Vercel Inc. (ou provedor de hospedagem em nuvem configurado)",
   jurisdictionCity: process.env.NEXT_PUBLIC_LEGAL_JURISDICTION?.trim() || "São Paulo/SP",
