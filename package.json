@@ -35,7 +35,7 @@
     "motion": "^15.0.1",
     "next": "^15.3.0",
     "next-auth": "5.0.0-beta.32",
-    "nodemailer": "8.0.11",
+    "nodemailer": "10.6.6",
     "pg": "^8.23.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
