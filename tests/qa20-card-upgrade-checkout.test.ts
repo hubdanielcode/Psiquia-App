@@ -671,11 +671,13 @@ test("QA-20: standalone card_plan_upgrade disputes obey all rules in any order (
   };
 
   const origPixFindUnique = prisma.pixPlanPayment.findUnique;
+  const origLeadFindFirst = prisma.acquisitionLead.findFirst;
   const origSubFindFirst = prisma.subscription.findFirst;
   const origRefundFindFirst = prisma.planRefundRecord.findFirst;
   const origTx = prisma.$transaction;
 
   (prisma.pixPlanPayment as unknown as { findUnique: () => Promise<null> }).findUnique = async () => null;
+  (prisma.acquisitionLead as unknown as { findFirst: () => Promise<null> }).findFirst = async () => null;
   (prisma.subscription as unknown as {
     findFirst: (args: { where: { stripeSubscriptionId?: string; cardUpgradePaymentIntentId?: string } }) => Promise<StoredSub | null>;
   }).findFirst = async (args) => {
@@ -853,6 +855,7 @@ test("QA-20: standalone card_plan_upgrade disputes obey all rules in any order (
     stripe.refunds.create = origRefundCreate;
     stripe.paymentIntents.retrieve = origPiRetrieve;
     prisma.pixPlanPayment.findUnique = origPixFindUnique;
+    (prisma.acquisitionLead as unknown as { findFirst: typeof origLeadFindFirst }).findFirst = origLeadFindFirst;
     prisma.subscription.findFirst = origSubFindFirst;
     prisma.planRefundRecord.findFirst = origRefundFindFirst;
     prisma.$transaction = origTx;

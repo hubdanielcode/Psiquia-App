@@ -132,10 +132,12 @@ test("QA-19c: card subscription dispute cancels immediately, reverts to FREE, re
   };
 
   const origPixFindUnique = prisma.pixPlanPayment.findUnique;
+  const origLeadFindFirst = prisma.acquisitionLead.findFirst;
   const origSubFindFirst = prisma.subscription.findFirst;
   const origTx = prisma.$transaction;
 
   (prisma.pixPlanPayment as unknown as { findUnique: () => Promise<null> }).findUnique = async () => null;
+  (prisma.acquisitionLead as unknown as { findFirst: () => Promise<null> }).findFirst = async () => null;
   (prisma.subscription as unknown as { findFirst: (args: { where: { stripeSubscriptionId?: string } }) => Promise<StoredSub | null> }).findFirst =
     async (args) => (sub.stripeSubscriptionId === args.where.stripeSubscriptionId ? { ...sub } : null);
 
@@ -247,6 +249,7 @@ test("QA-19c: card subscription dispute cancels immediately, reverts to FREE, re
     stripe.subscriptions.cancel = origSubCancel;
     stripe.refunds.create = origRefundCreate;
     (prisma.pixPlanPayment as unknown as { findUnique: typeof origPixFindUnique }).findUnique = origPixFindUnique;
+    (prisma.acquisitionLead as unknown as { findFirst: typeof origLeadFindFirst }).findFirst = origLeadFindFirst;
     (prisma.subscription as unknown as { findFirst: typeof origSubFindFirst }).findFirst = origSubFindFirst;
     (prisma as unknown as { $transaction: typeof origTx }).$transaction = origTx;
     if (prevKey === undefined) delete process.env.STRIPE_SECRET_KEY;
@@ -276,7 +279,9 @@ test("QA-19c: non-subscription dispute (e.g. Vitrine appointment) does not touch
   };
 
   const origPixFindUnique = prisma.pixPlanPayment.findUnique;
+  const origLeadFindFirst = prisma.acquisitionLead.findFirst;
   (prisma.pixPlanPayment as unknown as { findUnique: () => Promise<null> }).findUnique = async () => null;
+  (prisma.acquisitionLead as unknown as { findFirst: () => Promise<null> }).findFirst = async () => null;
 
   try {
     const res = await POST(
@@ -294,6 +299,7 @@ test("QA-19c: non-subscription dispute (e.g. Vitrine appointment) does not touch
     stripe.invoicePayments.list = origInvoicePaymentsList;
     stripe.subscriptions.cancel = origSubCancel;
     (prisma.pixPlanPayment as unknown as { findUnique: typeof origPixFindUnique }).findUnique = origPixFindUnique;
+    (prisma.acquisitionLead as unknown as { findFirst: typeof origLeadFindFirst }).findFirst = origLeadFindFirst;
     if (prevKey === undefined) delete process.env.STRIPE_SECRET_KEY;
     else process.env.STRIPE_SECRET_KEY = prevKey;
     if (prevSecret === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
@@ -414,10 +420,12 @@ test("QA-19c: disputing ONLY card upgrade reverts to Pro without canceling or ch
   };
 
   const origPixFindUnique = prisma.pixPlanPayment.findUnique;
+  const origLeadFindFirst = prisma.acquisitionLead.findFirst;
   const origSubFindFirst = prisma.subscription.findFirst;
   const origTx = prisma.$transaction;
 
   (prisma.pixPlanPayment as unknown as { findUnique: () => Promise<null> }).findUnique = async () => null;
+  (prisma.acquisitionLead as unknown as { findFirst: () => Promise<null> }).findFirst = async () => null;
   (prisma.subscription as unknown as { findFirst: (args: { where: { stripeSubscriptionId?: string } }) => Promise<StoredSub | null> }).findFirst =
     async (args) => (sub.stripeSubscriptionId === args.where.stripeSubscriptionId ? { ...sub } : null);
 
@@ -511,6 +519,7 @@ test("QA-19c: disputing ONLY card upgrade reverts to Pro without canceling or ch
     stripe.subscriptions.cancel = origSubCancel;
     stripe.refunds.create = origRefundCreate;
     (prisma.pixPlanPayment as unknown as { findUnique: typeof origPixFindUnique }).findUnique = origPixFindUnique;
+    (prisma.acquisitionLead as unknown as { findFirst: typeof origLeadFindFirst }).findFirst = origLeadFindFirst;
     (prisma.subscription as unknown as { findFirst: typeof origSubFindFirst }).findFirst = origSubFindFirst;
     (prisma as unknown as { $transaction: typeof origTx }).$transaction = origTx;
     if (prevKey === undefined) delete process.env.STRIPE_SECRET_KEY;
@@ -598,11 +607,13 @@ test("QA-19c: disputing Pro after non-disputed card upgrade cancels to FREE and 
   };
 
   const origPixFindUnique = prisma.pixPlanPayment.findUnique;
+  const origLeadFindFirst = prisma.acquisitionLead.findFirst;
   const origSubFindFirst = prisma.subscription.findFirst;
   const origPlanRefundFindFirst = prisma.planRefundRecord.findFirst;
   const origTx = prisma.$transaction;
 
   (prisma.pixPlanPayment as unknown as { findUnique: () => Promise<null> }).findUnique = async () => null;
+  (prisma.acquisitionLead as unknown as { findFirst: () => Promise<null> }).findFirst = async () => null;
   (prisma.subscription as unknown as { findFirst: () => Promise<StoredSub> }).findFirst = async () => ({ ...sub });
   (prisma.planRefundRecord as unknown as { findFirst: () => Promise<null> }).findFirst = async () => null;
 
@@ -666,6 +677,7 @@ test("QA-19c: disputing Pro after non-disputed card upgrade cancels to FREE and 
     stripe.subscriptions.cancel = origSubCancel;
     stripe.refunds.create = origRefundCreate;
     (prisma.pixPlanPayment as unknown as { findUnique: typeof origPixFindUnique }).findUnique = origPixFindUnique;
+    (prisma.acquisitionLead as unknown as { findFirst: typeof origLeadFindFirst }).findFirst = origLeadFindFirst;
     (prisma.subscription as unknown as { findFirst: typeof origSubFindFirst }).findFirst = origSubFindFirst;
     (prisma.planRefundRecord as unknown as { findFirst: typeof origPlanRefundFindFirst }).findFirst = origPlanRefundFindFirst;
     (prisma as unknown as { $transaction: typeof origTx }).$transaction = origTx;
