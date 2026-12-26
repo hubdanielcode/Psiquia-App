@@ -275,9 +275,10 @@ export default function TermsOfUsePage() {
             .
           </li>
           <li>
-            <strong>Consultas agendadas pela Vitrine:</strong> nas consultas com comissão da plataforma, o reembolso solicitado pelo paciente ou
-            concedido pelo psicólogo corresponde ao valor pago menos a comissão da Psiquia (20% no plano Pro ou 15% no Ultra), que não é
-            reembolsável. O reembolso é integral em caso de falha da plataforma ou quando a lei exigir.
+            <strong>Consultas agendadas pela Vitrine:</strong> na 1ª consulta paga pela Vitrine (somente via Pix), o reembolso solicitado pelo
+            paciente ou concedido pelo psicólogo corresponde ao valor pago menos a comissão da Psiquia (20% no plano Pro ou 15% no Ultra), que não é
+            reembolsável. O reembolso é integral em caso de falha da plataforma ou quando a lei exigir. Em caso de contestação Pix (MED) no banco em
+            que o pagador ganhe, a parte líquida recebida pelo psicólogo é revertida da sua conta Stripe, mesmo após a realização da consulta.
           </li>
         </ul>
       </LegalSection>

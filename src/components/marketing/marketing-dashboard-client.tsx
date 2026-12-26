@@ -32,7 +32,7 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
   const [directoryListed, setDirectoryListed] = React.useState(initialData.directoryListed);
   const [commissionOptIn, setCommissionOptIn] = React.useState(initialData.commissionOptIn);
   const [vitrineTermsAccepted, setVitrineTermsAccepted] = React.useState(
-    Boolean(initialData.directoryListed && initialData.commissionOptIn),
+    Boolean(initialData.hasAcceptedLatestVitrineTerms),
   );
   const [connectReady, setConnectReady] = React.useState(initialData.stripeConnectReady);
   const [connectOnboardingComplete, setConnectOnboardingComplete] = React.useState(
@@ -174,6 +174,7 @@ export function MarketingDashboardClient({ initialData, connectNotice = null }: 
       const res = await updateDirectoryProfileAction({
         directoryListed,
         commissionOptIn: directoryListed ? true : commissionOptIn,
+        commissionTermsAccepted: vitrineTermsAccepted,
         acceptingNewPatients,
         specialties,
         approach: approach === "NONE" ? "" : approach,

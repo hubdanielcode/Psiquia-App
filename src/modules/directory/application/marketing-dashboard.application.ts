@@ -15,6 +15,7 @@ import {
 } from "@/modules/directory/domain/directory-utils";
 import type { CrpVerificationStatus } from "@/modules/directory/domain/crp-validation";
 import { isStripeConnectReady } from "@/modules/billing/domain/stripe-connect-utils";
+import { hasAcceptedLatestVitrineTerms } from "@/modules/directory/domain/vitrine-commission";
 
 export interface AcquisitionLeadDTO {
   id: string;
@@ -44,6 +45,7 @@ export interface MarketingDashboardDTO {
   defaultBookingPriceCents: number | null;
   directoryListed: boolean;
   commissionOptIn: boolean;
+  hasAcceptedLatestVitrineTerms?: boolean;
   stripeConnectAccountId: string | null;
   stripeConnectOnboardingComplete: boolean;
   stripeConnectChargesEnabled: boolean;
@@ -89,6 +91,7 @@ export function buildEmptyMarketingDashboard(): MarketingDashboardDTO {
     defaultBookingPriceCents: null,
     directoryListed: false,
     commissionOptIn: false,
+    hasAcceptedLatestVitrineTerms: false,
     stripeConnectAccountId: null,
     stripeConnectOnboardingComplete: false,
     stripeConnectChargesEnabled: false,
@@ -206,6 +209,9 @@ export async function getMarketingDashboardForUser(params: {
     defaultBookingPriceCents: config?.defaultBookingPriceCents ?? null,
     directoryListed: config?.directoryListed ?? false,
     commissionOptIn: config?.commissionOptIn ?? false,
+    hasAcceptedLatestVitrineTerms: hasAcceptedLatestVitrineTerms(
+      (config as { commissionTermsVersion?: string | null } | null)?.commissionTermsVersion,
+    ),
     stripeConnectAccountId: config?.stripeConnectAccountId ?? null,
     stripeConnectOnboardingComplete: Boolean(
       config?.stripeConnectOnboardingComplete,

@@ -379,6 +379,7 @@ test("QA-12: updateDirectoryProfileAction records 15% and timestamp on new Ultra
     const res = await updateDirectoryProfileAction({
       directoryListed: true,
       commissionOptIn: true,
+      commissionTermsAccepted: true,
       acceptingNewPatients: true,
       specialties: ["Ansiedade"],
       approach: "TCC",
@@ -433,6 +434,7 @@ test("QA-12: updateDirectoryProfileAction does NOT invent acceptance percent/dat
     commissionOptIn: true,
     commissionAcceptedPercent: null,
     commissionAcceptedAt: null,
+    commissionTermsVersion: "2026-12-25-v2",
     crpCode: "06/400004",
     crpDocumentData: "data:application/pdf;base64,JVBERi0=",
     crpVerificationStatus: "VERIFIED",
@@ -452,6 +454,7 @@ test("QA-12: updateDirectoryProfileAction does NOT invent acceptance percent/dat
     const res = await updateDirectoryProfileAction({
       directoryListed: true,
       commissionOptIn: true,
+      commissionTermsAccepted: true,
       acceptingNewPatients: true,
       specialties: ["Ansiedade", "Estresse"],
       approach: "TCC",
@@ -511,14 +514,12 @@ test("QA-12: MarketingDashboardClient renders 85%/15% for Ultra, per-lead %, and
     "Expected Ultra verified Connect text to show 85%/15%",
   );
   assert.ok(
-    html.includes("e 85% fica com você"),
-    "Expected Vitrine terms to show 85% payout for Ultra",
+    html.includes("você recebe R$ 170 e o Psiquia fica com R$ 30"),
+    "Expected Vitrine terms to show 15% / R$ 170 payout for Ultra",
   );
   assert.ok(
-    html.includes("acompanha automaticamente o plano ativo") ||
-      html.includes("muda se você alterar seu plano") ||
-      html.includes("acompanha o plano ativo"),
-    "Expected Vitrine terms to warn that commission changes if plan changes",
+    html.includes("Essa primeira consulta é paga somente por Pix"),
+    "Expected Vitrine terms to state Pix-only first consultation",
   );
   assert.ok(
     !html.includes("taxa zero") && !html.includes("0% de taxa"),
@@ -559,8 +560,8 @@ test("QA-12: MarketingDashboardClient renders 80%/20% for Pro", async () => {
     "Expected Pro verified Connect text to show 80%/20%",
   );
   assert.ok(
-    html.includes("e 80% fica com você"),
-    "Expected Vitrine terms to show 80% payout for Pro",
+    html.includes("você recebe R$ 160 e o Psiquia fica com R$ 40"),
+    "Expected Vitrine terms to show 20% / R$ 160 payout for Pro",
   );
 });
 

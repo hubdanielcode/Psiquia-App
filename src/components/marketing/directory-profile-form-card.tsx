@@ -119,6 +119,10 @@ export function DirectoryProfileFormCard({
 
                 <ul className="list-disc space-y-1.5 pl-6 text-xs leading-relaxed text-[#51607A]">
                   <li>
+                    <strong className="text-[#0F1D3A]">Como funciona a Vitrine:</strong>{" "}
+                    Você só paga comissão na primeira consulta de um paciente novo: {commissionPercent}% do valor. Ex.: em uma consulta de R$ 200, você recebe R$ {2 * payoutPercent} e o Psiquia fica com R$ {2 * commissionPercent}. Pacientes que você já atende não pagam comissão. Essa primeira consulta é paga somente por Pix.
+                  </li>
+                  <li>
                     <strong className="text-[#0F1D3A]">Exposição do perfil:</strong> seu nome, foto, CRP verificado,
                     especialidades, abordagem, valor da sessão e horários livres ficarão visíveis publicamente na
                     página de Psicólogos para novos pacientes.
@@ -128,24 +132,6 @@ export function DirectoryProfileFormCard({
                     horário, o sistema valida automaticamente seus dias de atendimento, bloqueios (como almoço e
                     feriados) e consultas já marcadas, evitando conflitos. A sessão entra direto na sua agenda com
                     nome completo e e-mail verificados do paciente.
-                  </li>
-                  <li>
-                    <strong className="text-[#0F1D3A]">
-                      Comissão de {commissionPercent}% apenas na 1ª consulta:
-                    </strong>{" "}
-                    enquanto seu perfil estiver listado na Vitrine, para cada paciente novo sem registro anterior
-                    válido com você (mesmo quando agendar pelo seu link direto), {commissionPercent}% do valor da
-                    primeira sessão será destinado como comissão ao Psiquia (e {payoutPercent}% fica com você). A
-                    partir da 2ª sessão do mesmo paciente, <strong>100% do valor é seu</strong>. Caso você altere
-                    seu plano, a taxa acompanha automaticamente o plano ativo na data do agendamento (20% no Pro e
-                    15% no Ultra). A comissão não é devolvida por cancelamento, remarcação ou qualquer ação do
-                    psicólogo.
-                  </li>
-                  <li>
-                    <strong className="text-[#0F1D3A]">Reembolso da 1ª consulta:</strong> o paciente recebe o valor pago
-                    menos a comissão, e você devolve apenas a sua parte. Exemplo: em uma consulta de R$ 200,00, o
-                    reembolso é de R$ {2 * payoutPercent},00 e a comissão de R$ {2 * commissionPercent},00 fica com a
-                    plataforma. Reembolsos integrais por falha da plataforma ou exigência legal são exceções.
                   </li>
                 </ul>
 
@@ -164,14 +150,19 @@ export function DirectoryProfileFormCard({
                     onChange={(e) => onVitrineTermsAcceptedChange(e.target.checked)}
                     className="mt-0.5 h-4 w-4 shrink-0 accent-[#005EFF]"
                   />
-                  <span className="leading-relaxed">
-                    Li e concordo que meu perfil fique exposto na Vitrine do Psiquia, que os agendamentos validem
-                    meus horários livres e entrem automaticamente na minha agenda, confirmo que já cadastrei meus
-                    pacientes atuais no Psiquia ou aceito a comissão sobre eles, e aceito a comissão de{" "}
-                    <strong>{commissionPercent}% sobre a primeira consulta</strong> de cada paciente novo sem
-                    histórico anterior válido (acompanhando o plano ativo: 20% no Pro ou 15% no Ultra). Estou ciente de que essa comissão não é
-                    devolvida por nenhuma decisão minha, inclusive cancelamento ou reembolso.
-                  </span>
+                  <div className="space-y-1 leading-relaxed">
+                    <p className="font-semibold">Li e concordo:</p>
+                    <ul className="list-disc space-y-1 pl-4">
+                      <li>A comissão não é devolvida se eu pedir ou conceder o reembolso.</li>
+                      <li>
+                        Se o paciente contestar o Pix no banco e ganhar, a parte que recebi é retirada da minha conta Stripe, mesmo que a consulta já tenha acontecido.
+                      </li>
+                      <li>
+                        Só posso excluir minha conta 80 dias após o último Pix de consulta, e sem nenhum dinheiro pendente.
+                      </li>
+                      <li>Posso cancelar o plano e sair da Vitrine a qualquer momento.</li>
+                    </ul>
+                  </div>
                 </label>
               </div>
             )}
@@ -204,9 +195,7 @@ export function DirectoryProfileFormCard({
                   Participar da Vitrine do Psiquia ({commissionPercent}% só na 1ª consulta)
                 </Label>
                 <p className="text-xs leading-relaxed text-[#51607A]">
-                  Enquanto seu perfil estiver listado na Vitrine, a contribuição de {commissionPercent}% (20% no
-                  Pro, 15% no Ultra) vale apenas na 1ª consulta paga de pacientes novos sem histórico anterior
-                  válido com você, inclusive pelo link direto. A partir da 2ª sessão, 100% do valor é seu.
+                  Você só paga comissão na primeira consulta de um paciente novo: {commissionPercent}% do valor. Ex.: em uma consulta de R$ 200, você recebe R$ {2 * payoutPercent} e o Psiquia fica com R$ {2 * commissionPercent}. Pacientes que você já atende não pagam comissão. Essa primeira consulta é paga somente por Pix.
                 </p>
               </div>
               <Switch

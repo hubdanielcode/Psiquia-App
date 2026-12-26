@@ -218,6 +218,7 @@ export function resolveLeadStatusOnAppointmentDelete(
 export const directoryProfileSchema = z.object({
   directoryListed: z.boolean(),
   commissionOptIn: z.boolean(),
+  commissionTermsAccepted: z.boolean().optional(),
   acceptingNewPatients: z.boolean(),
   specialties: z
     .array(z.string().trim().min(2).max(60))

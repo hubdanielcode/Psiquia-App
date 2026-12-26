@@ -212,7 +212,8 @@ export default function RefundPolicyPage() {
           <li>
             <strong>Consultas da Vitrine (somente Pix):</strong> a 1ª consulta paga pela Vitrine é cobrada exclusivamente via Pix. Em caso de
             reembolso solicitado pelo paciente ou concedido pelo psicólogo, devolve-se o valor pago menos a comissão da Psiquia (20% no plano Pro ou
-            15% no Ultra), salvo falha da plataforma ou exigência legal (quando o estorno é integral).
+            15% no Ultra), salvo falha da plataforma ou exigência legal (quando o estorno é integral). Em caso de contestação Pix (MED) no banco em
+            que o pagador ganhe, a parte líquida recebida pelo psicólogo é revertida da sua conta Stripe, mesmo após a realização da consulta.
           </li>
         </ul>
       </LegalSection>

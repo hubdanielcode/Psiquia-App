@@ -30,6 +30,7 @@ import { pushAppointmentToGoogleCalendar } from "@/modules/integrations/applicat
 import { calculateLeadCommissionCents } from "@/modules/directory/domain/directory-utils";
 import {
   doesPatientRecordMatchBooking,
+  hasAcceptedLatestVitrineTerms,
   hasActivePendingMarketplaceHoldForPatient,
   hasValidPriorHistoryForCommission,
   isPsychologistListedForCommission,
@@ -431,6 +432,17 @@ export async function createPublicBookingForUser(params: {
       stripeConnectReady: isStripeConnectReady(configRow),
       stripeSecretConfigured: Boolean(process.env.STRIPE_SECRET_KEY?.trim()),
     });
+
+    if (
+      requiresMarketplacePayment &&
+      !hasAcceptedLatestVitrineTerms(
+        (configRow as { commissionTermsVersion?: string | null }).commissionTermsVersion,
+      )
+    ) {
+      throw new Error(
+        "Este psicólogo precisa atualizar o aceite dos termos da Vitrine antes de receber novos agendamentos pagos.",
+      );
+    }
 
     // Prevent duplicate simultaneous commission checkouts for the same new patient under the advisory lock.
     if (

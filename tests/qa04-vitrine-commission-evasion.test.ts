@@ -218,6 +218,7 @@ test("QA-04: updateDirectoryProfileAction rejects directoryListed=true when Stri
       const res = await updateDirectoryProfileAction({
         directoryListed: true,
         commissionOptIn: true,
+        commissionTermsAccepted: true,
         acceptingNewPatients: true,
         specialties: ["Depressão"],
         approach: "Psicanálise",
@@ -289,6 +290,7 @@ test("QA-04: listing, delisting, and relisting preserves immutable directoryList
 
   const basePayload = {
     commissionOptIn: true,
+    commissionTermsAccepted: true,
     acceptingNewPatients: true,
     specialties: ["Ansiedade"],
     approach: "TCC",
@@ -720,6 +722,7 @@ async function runBookingScenario<T>(
     directoryListed: opts.directoryListed ?? true,
     directoryListedAt: opts.directoryListedAt === undefined ? LISTED_AT : opts.directoryListedAt,
     commissionOptIn: opts.commissionOptIn ?? true,
+    commissionTermsVersion: "2026-12-25-v2",
     stripeConnectAccountId: (opts.stripeConnectReady ?? true) ? "acct_test_vitrine" : null,
     stripeConnectChargesEnabled: opts.stripeConnectReady ?? true,
     stripeConnectPayoutsEnabled: opts.stripeConnectReady ?? true,

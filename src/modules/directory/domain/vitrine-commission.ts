@@ -1,5 +1,11 @@
 import { isActiveAppointmentSlotOccupant, isStripeConnectReady } from "@/modules/billing/domain/stripe-connect-utils";
 
+export const VITRINE_COMMISSION_TERMS_VERSION = "2026-12-25-v2";
+
+export function hasAcceptedLatestVitrineTerms(version: string | null | undefined): boolean {
+  return version === VITRINE_COMMISSION_TERMS_VERSION;
+}
+
 export interface VitrineListingConfigLike {
   directoryListed?: boolean | null;
   directoryListedAt?: Date | null;

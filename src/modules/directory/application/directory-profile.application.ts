@@ -9,7 +9,11 @@ import {
 import type { directoryProfileSchema } from "@/modules/directory/domain/directory-utils";
 import { canPublishToDirectory } from "@/modules/directory/domain/crp-validation";
 import { isStripeConnectReady } from "@/modules/billing/domain/stripe-connect-utils";
-import { resolveNextDirectoryListedAt } from "@/modules/directory/domain/vitrine-commission";
+import {
+  hasAcceptedLatestVitrineTerms,
+  resolveNextDirectoryListedAt,
+  VITRINE_COMMISSION_TERMS_VERSION,
+} from "@/modules/directory/domain/vitrine-commission";
 
 export type ValidatedDirectoryProfile = z.output<typeof directoryProfileSchema>;
 
@@ -31,6 +35,7 @@ export async function updateDirectoryProfileForUser(params: {
       bookingEnabled: true,
       directoryListedAt: true,
       commissionOptIn: true,
+      commissionTermsVersion: true,
       crpCode: true,
       crpDocumentData: true,
       crpVerificationStatus: true,
@@ -54,6 +59,19 @@ export async function updateDirectoryProfileForUser(params: {
           success: false,
           message:
             "Para publicar seu perfil na Vitrine de Psicólogos, é obrigatório aceitar os termos de comissão da Vitrine.",
+        },
+        bookingSlug: null,
+      };
+    }
+
+    const alreadyAcceptedLatest = hasAcceptedLatestVitrineTerms(existing?.commissionTermsVersion);
+    const acceptedInRequest = data.commissionTermsAccepted === true;
+    if (data.commissionTermsAccepted === false || (!acceptedInRequest && !alreadyAcceptedLatest)) {
+      return {
+        result: {
+          success: false,
+          message:
+            "Leia e marque o aceite obrigatório com todas as regras da Vitrine antes de salvar.",
         },
         bookingSlug: null,
       };
@@ -107,9 +125,16 @@ export async function updateDirectoryProfileForUser(params: {
   );
 
   const isNewCommissionAcceptance =
-    data.commissionOptIn && !existing?.commissionOptIn;
+    data.commissionOptIn &&
+    (!existing?.commissionOptIn ||
+      (data.commissionTermsAccepted === true &&
+        !hasAcceptedLatestVitrineTerms(existing?.commissionTermsVersion)));
   let acceptanceAudit:
-    | { commissionAcceptedPercent: number; commissionAcceptedAt: Date }
+    | {
+        commissionAcceptedPercent: number;
+        commissionAcceptedAt: Date;
+        commissionTermsVersion: string;
+      }
     | undefined;
 
   if (isNewCommissionAcceptance) {
@@ -127,6 +152,7 @@ export async function updateDirectoryProfileForUser(params: {
     acceptanceAudit = {
       commissionAcceptedPercent: effectiveCommissionPercent,
       commissionAcceptedAt: new Date(),
+      commissionTermsVersion: VITRINE_COMMISSION_TERMS_VERSION,
     };
   }
 

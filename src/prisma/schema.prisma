@@ -222,6 +222,7 @@ model ClinicScheduleConfig {
   commissionOptIn                 Boolean   @default(false)
   commissionAcceptedPercent       Int?
   commissionAcceptedAt            DateTime? @db.Timestamptz(6)
+  commissionTermsVersion          String?
   stripeConnectAccountId          String?   @unique
   stripeConnectOnboardingComplete Boolean   @default(false)
   stripeConnectChargesEnabled     Boolean   @default(false)

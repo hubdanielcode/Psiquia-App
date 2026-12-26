@@ -514,6 +514,7 @@ async function withStatefulEnv(
     directoryListed: !options.directLinkBooking,
     directoryListedAt: options.directLinkBooking ? null : new Date("2026-01-01T00:00:00.000Z"),
     commissionOptIn: !options.directLinkBooking,
+    commissionTermsVersion: "2026-12-25-v2",
     stripeConnectAccountId: options.directLinkBooking ? null : "acct_qa06_ready",
     stripeConnectChargesEnabled: !options.directLinkBooking,
     stripeConnectPayoutsEnabled: !options.directLinkBooking,
