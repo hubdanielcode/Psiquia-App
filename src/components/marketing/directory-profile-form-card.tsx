@@ -144,25 +144,31 @@ export function DirectoryProfileFormCard({
                 </ul>
 
                 <div className="rounded-xl border border-[#DFE6F2] bg-white p-3 text-xs leading-relaxed text-[#51607A]">
-                  <strong className="text-[#0F1D3A]">O que é registro anterior válido:</strong> Paciente ou consulta que
-                  você cadastrou no Psiquia ANTES de o seu perfil entrar na Vitrine, ou consulta dele com você já paga
-                  pela plataforma. Pacientes que já eram seus, mas não foram cadastrados antes, são tratados como novos e
-                  a primeira consulta agendada pelo link público ou pela Vitrine tem comissão. Cadastrar depois não
-                  isenta. Cadastre seus pacientes, de preferência com CPF, ANTES de entrar na Vitrine.
+                  <p>
+                    <strong className="text-[#0F1D3A]">Sobre pacientes que você já atende:</strong> Só ficam isentos de
+                    comissão o paciente ou consulta que você cadastrou na plataforma ANTES de o seu perfil entrar na
+                    Vitrine, ou quem já tenha pago uma consulta com você por aqui. Pacientes que já eram seus fora da
+                    plataforma, mas não foram cadastrados antes, são tratados como novos e a primeira consulta agendada
+                    pelo link público ou pela Vitrine terá comissão.
+                  </p>
+                  <p className="mt-2 rounded-lg border border-[#005EFF]/30 bg-[#EBF3FF] px-2.5 py-2 font-semibold text-[#0F1D3A]">
+                    <span className="font-bold text-[#005EFF] dark:text-[#60A5FA]">Cadastrar depois não isenta.</span>{" "}
+                    Cadastre seus pacientes, de preferência com CPF, ANTES de entrar na Vitrine.
+                  </p>
                 </div>
 
                 <div className="space-y-2.5 rounded-xl border border-[#005EFF]/25 bg-white p-3 text-xs text-[#0F1D3A]">
                   <div className="space-y-1 leading-relaxed">
                     <p className="font-semibold">Ao aceitar, estou ciente de que:</p>
                     <ul className="list-disc space-y-1 pl-4 text-[#51607A]">
+                      <li>A plataforma não se responsabiliza por reembolsos, salvo em casos de erro do sistema.</li>
                       <li>A comissão não é devolvida se eu pedir ou conceder o reembolso.</li>
                       <li>
                         Se o paciente contestar o Pix no banco e ganhar, a parte que recebi é retirada da minha conta Stripe, mesmo que a consulta já tenha acontecido.
                       </li>
                       <li>
-                        Só posso excluir minha conta 80 dias após o último Pix de consulta, e sem nenhum dinheiro pendente.
+                        Posso cancelar o plano e sair da Vitrine a qualquer momento, porém só posso excluir minha conta 80 dias após o último Pix de consulta, e sem nenhum dinheiro pendente.
                       </li>
-                      <li>Posso cancelar o plano e sair da Vitrine a qualquer momento.</li>
                     </ul>
                   </div>
 

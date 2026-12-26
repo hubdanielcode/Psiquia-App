@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 26/12/2026 02:46 | `fix`      | `directory,legal`       | Revisão do texto de aceite da Vitrine (`DirectoryProfileFormCard`): remoção de "registro anterior válido", destaque para cadastro prévio de pacientes, responsabilidade por reembolso e unificação da regra de 80 dias | Concluído |
 | 25/12/2026 21:40 | `chore`    | `deps`                  | Atualização de dependências (>= 14 dias): `postcss` (`8.5.35`) e `nodemailer` (`10.6.6`) aprovados e commitados; `next@16.5.1` e `zod@4.6.7` revertidos por breaking changes no `typecheck`; `prisma@7.10.1` e `next-auth@5.0.0-beta.32` mantidos | Concluído |
 | 25/12/2026 21:20 | `feat`     | `directory,legal`       | Novo termo e aceite obrigatório na entrada da Vitrine (Pix-only, comissão não reembolsável, MED, 80 dias) com auditoria de `commissionTermsVersion` no servidor e trava para novas consultas pagas até aceite | Concluído |
 | 25/12/2026 20:55 | `feat`     | `auth,billing,lgpd`     | Exclusão de conta self-service em `/perfil` com trava de pendências financeiras (Stripe + banco), bloqueio de 80 dias após último Pix da Vitrine com opção de cancelar assinatura e sair da Vitrine, inclusão de `ClinicalDocument` em `/api/export/account`, `PixPlanPayment` com `userId` `SetNull` e atualização de Termos/Privacidade | Concluído |
@@ -107,6 +108,14 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-26 02:46 UTC-3] Revisão do texto de aceite da Vitrine (`fix` · `directory,legal`)
+
+- **O quê:** Atualizado o texto informativo e a lista de ciência na configuração da Vitrine para deixar as regras de isenção de comissão, responsabilidade por reembolsos e exclusão de conta mais claras e destacadas.
+- **Quando:** 26/12/2026 às 02:46 (UTC-3) · branch `develop`.
+- **Como:**
+  - `src/components/marketing/directory-profile-form-card.tsx` _(alterado)_ — removido o termo "registro anterior válido", trocado "no Psiquia" por "na plataforma", destacado o aviso "Cadastrar depois não isenta. Cadastre seus pacientes, de preferência com CPF, ANTES de entrar na Vitrine." nas cores da marca (`#005EFF` / `#EBF3FF`), incluído como primeiro item de ciência que a plataforma não se responsabiliza por reembolsos salvo erro do sistema, e unificados os itens de cancelamento/saída da Vitrine e prazo de 80 dias para exclusão.
+- **Resultado:** `Concluído` — `npm run typecheck` OK, `npm run test` OK (`476` passaram, `1` skipped, `0` falhas).
 
 ### [2026-12-25 17:22 UTC-3] Ajuste do mock `P2039` (`23P01`) nos testes de conflito (`test` · `schedule`)
 
