@@ -99,9 +99,16 @@ export function FaqSection({ showFilter = true, defaultFilter = "psychologist" }
                   id={panelId}
                   role="region"
                   aria-labelledby={buttonId}
-                  className="border-t border-[#F1F5F9] bg-[#F8FAFD]/60 px-6 py-4 text-sm leading-relaxed text-[#51607A]"
+                  className="space-y-2.5 border-t border-[#F1F5F9] bg-[#F8FAFD]/60 px-6 py-4 text-sm leading-relaxed text-[#51607A]"
                 >
-                  {item.answer}
+                  {item.highlight && (
+                    <p className="inline-block rounded-lg border border-[#99F6E4] bg-[#ECFDFB] px-3 py-1.5 text-xs font-bold text-[#0F766E]">
+                      {item.highlight}
+                    </p>
+                  )}
+                  {item.answer.split("\n\n").map((paragraph, idx) => (
+                    <p key={idx}>{paragraph}</p>
+                  ))}
                 </div>
               )}
             </div>

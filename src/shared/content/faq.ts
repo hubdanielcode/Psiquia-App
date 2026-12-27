@@ -12,6 +12,7 @@ export interface FaqItem {
   id: string;
   audience: FaqAudience;
   question: string;
+  highlight?: string;
   answer: string;
 }
 
@@ -27,7 +28,13 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: "plans-and-pricing",
     audience: "psychologist",
     question: "Quais são os planos e valores? Preciso de cartão de crédito para começar?",
-    answer: `Não precisa de cartão para começar. O plano ${BILLING_PLANS.FREE.name} (${BILLING_PLANS.FREE.priceLabel}/mês) inclui até ${FREE_APPOINTMENT_LIMIT} agendamentos, grade flexível (06h–22h), cadastro de pacientes, pacotes e Modo Discreto (Alt+D). O ${BILLING_PLANS.PRO.name} custa ${BILLING_PLANS.PRO.monthly.regularPriceLabel}/mês ou ${BILLING_PLANS.PRO.yearly.regularPriceLabel}/ano (${BILLING_PLANS.PRO.yearly.regularMonthlyEquivalentLabel}). O ${BILLING_PLANS.ULTRA.name} custa ${BILLING_PLANS.ULTRA.monthly.regularPriceLabel}/mês ou ${BILLING_PLANS.ULTRA.yearly.regularPriceLabel}/ano (${BILLING_PLANS.ULTRA.yearly.regularMonthlyEquivalentLabel}). Quando a Oferta de Fundador está ativa (exclusiva para as ${FOUNDER_MAX_SUBSCRIBERS} primeiras assinaturas e desabilitada automaticamente depois), a 1ª mensalidade do plano mensal sai por ${BILLING_PLANS.PRO.monthly.priceLabel} (Pro) ou ${BILLING_PLANS.ULTRA.monthly.priceLabel} (Ultra).`,
+    highlight: "Não precisa de cartão de crédito para começar.",
+    answer: [
+      `O plano ${BILLING_PLANS.FREE.name} inclui até ${FREE_APPOINTMENT_LIMIT} agendamentos, grade flexível (06h–22h), cadastro de pacientes, pacotes de sessões e Modo Discreto (Alt+D).`,
+      `O ${BILLING_PLANS.PRO.name} inclui agendamentos ilimitados, séries recorrentes, prontuário criptografado (AES-256-GCM), documentos CFP em PDF, recibos, CSV do Receita Saúde, link público, Pix Copia e Cola e participação na Vitrine (${PRO_MARKETPLACE_COMMISSION_PERCENT}% na 1ª sessão de novos pacientes) — custa ${BILLING_PLANS.PRO.monthly.regularPriceLabel}/mês ou ${BILLING_PLANS.PRO.yearly.regularPriceLabel}/ano (${BILLING_PLANS.PRO.yearly.regularMonthlyEquivalentLabel}).`,
+      `O ${BILLING_PLANS.ULTRA.name} inclui tudo do Pro mais Copiloto IA (texto e voz), insights proativos, lembretes automáticos no WhatsApp, Google Calendar e Google Meet automáticos e comissão reduzida de ${ULTRA_MARKETPLACE_COMMISSION_PERCENT}% na Vitrine — custa ${BILLING_PLANS.ULTRA.monthly.regularPriceLabel}/mês ou ${BILLING_PLANS.ULTRA.yearly.regularPriceLabel}/ano (${BILLING_PLANS.ULTRA.yearly.regularMonthlyEquivalentLabel}).`,
+      `Oferta de Fundador: nas ${FOUNDER_MAX_SUBSCRIBERS} primeiras assinaturas, a 1ª mensalidade sai por ${BILLING_PLANS.PRO.monthly.priceLabel} (Pro) ou ${BILLING_PLANS.ULTRA.monthly.priceLabel} (Ultra), sendo desabilitada automaticamente depois.`,
+    ].join("\n\n"),
   },
   {
     id: "vitrine-commission",
