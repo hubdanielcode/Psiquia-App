@@ -136,9 +136,7 @@ export default function TermsOfUsePage() {
                 <td className="px-4 py-3 tabular-nums font-semibold">
                   {BILLING_PLANS.PRO.monthly.regularPriceLabel}/mês ou {BILLING_PLANS.PRO.yearly.regularPriceLabel}/ano
                   <span className="mt-1 block text-[11px] font-normal text-[#51607A]">
-                    Oferta de Fundador: {BILLING_PLANS.PRO.monthly.priceLabel} apenas na 1ª mensalidade (somente plano
-                    mensal, exclusiva para as {FOUNDER_MAX_SUBSCRIBERS} primeiras assinaturas e desabilitada automaticamente
-                    do site após o preenchimento).
+                    Oferta de Fundador: {BILLING_PLANS.PRO.monthly.priceLabel} (exclusiva para as {FOUNDER_MAX_SUBSCRIBERS} primeiras assinaturas — válida apenas na 1ª assinatura do plano mensal).
                   </span>
                 </td>
                 <td className="px-4 py-3">Cartão (recorrente) ou Pix (avulso, sem renovação)</td>
@@ -151,9 +149,7 @@ export default function TermsOfUsePage() {
                 <td className="px-4 py-3 tabular-nums font-semibold">
                   {BILLING_PLANS.ULTRA.monthly.regularPriceLabel}/mês ou {BILLING_PLANS.ULTRA.yearly.regularPriceLabel}/ano
                   <span className="mt-1 block text-[11px] font-normal text-[#51607A]">
-                    Oferta de Fundador: {BILLING_PLANS.ULTRA.monthly.priceLabel} apenas na 1ª mensalidade (somente plano
-                    mensal, exclusiva para as {FOUNDER_MAX_SUBSCRIBERS} primeiras assinaturas e desabilitada automaticamente
-                    do site após o preenchimento).
+                    Oferta de Fundador: {BILLING_PLANS.ULTRA.monthly.priceLabel} (exclusiva para as {FOUNDER_MAX_SUBSCRIBERS} primeiras assinaturas — válida apenas na 1ª assinatura do plano mensal).
                   </span>
                 </td>
                 <td className="px-4 py-3">Cartão (recorrente) ou Pix (avulso, sem renovação)</td>

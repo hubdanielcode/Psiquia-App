@@ -90,7 +90,7 @@ export const BILLING_PLANS = {
       regularAmountCents: 6990,
       regularPriceLabel: "R$ 69,90",
       periodLabel: "/mês",
-      helperText: "Oferta de Fundador (10 primeiras assinaturas): R$ 49,90 na 1ª mensalidade; depois R$ 69,90/mês.",
+      helperText: "Oferta de Fundador exclusiva para as 10 primeiras assinaturas: R$ 49,90 na 1ª assinatura do plano mensal; depois R$ 69,90/mês.",
     },
     yearly: {
       interval: "yearly" as const,
@@ -129,7 +129,7 @@ export const BILLING_PLANS = {
       regularAmountCents: 9990,
       regularPriceLabel: "R$ 99,90",
       periodLabel: "/mês",
-      helperText: "Oferta de Fundador (10 primeiras assinaturas): R$ 79,90 na 1ª mensalidade; depois R$ 99,90/mês.",
+      helperText: "Oferta de Fundador exclusiva para as 10 primeiras assinaturas: R$ 79,90 na 1ª assinatura do plano mensal; depois R$ 99,90/mês.",
     },
     yearly: {
       interval: "yearly" as const,

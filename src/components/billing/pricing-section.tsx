@@ -124,9 +124,15 @@ export function PricingSection({
             );
           })}
         </div>
-        <p className="text-center text-xs font-medium text-[#0F766E]">
+        <p
+          className={`text-center text-xs ${
+            founderEligible && (founderOfferRemaining === undefined || founderOfferRemaining > 0)
+              ? "font-bold text-[#005EFF]"
+              : "font-medium text-[#0F766E]"
+          }`}
+        >
           {founderEligible && (founderOfferRemaining === undefined || founderOfferRemaining > 0)
-            ? `Oferta de Fundador exclusiva para as 10 primeiras assinaturas${typeof founderOfferRemaining === "number" ? ` (${founderOfferRemaining} ${founderOfferRemaining === 1 ? "vaga restante" : "vagas restantes"})` : ""} — válida apenas na 1ª mensalidade do plano mensal e desabilitada automaticamente após a 10ª assinatura. A partir do 2º mês e no anual, vale o valor padrão.`
+            ? "Oferta de Fundador exclusiva para as 10 primeiras assinaturas — válida apenas na 1ª assinatura do plano mensal."
             : "Assinatura mensal ou anual via Stripe, sem fidelidade."}
         </p>
 
