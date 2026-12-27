@@ -10,7 +10,6 @@ import {
   LEGAL_SUBPROCESSORS,
   LEGAL_VERSION,
 } from "@/shared/content/legal";
-import { parseDDMMYYToUTC3Date } from "@/shared/datetime/date-utils";
 
 test("exposes all required legal and FAQ navigation routes with complete metadata", () => {
   const hrefs = LEGAL_NAV_ITEMS.map((item) => item.href);
@@ -25,8 +24,8 @@ test("exposes all required legal and FAQ navigation routes with complete metadat
   }
 });
 
-test("exposes valid operator identification, version, and UTC-3 DD/MM/YY last-updated date", () => {
-  assert.ok(parseDDMMYYToUTC3Date(LEGAL_LAST_UPDATED, 12) instanceof Date);
+test("exposes valid operator identification, version, and formatted last-updated date", () => {
+  assert.equal(LEGAL_LAST_UPDATED, "25 de Dezembro de 2026");
   assert.ok(LEGAL_VERSION.trim().length > 0);
   assert.equal(LEGAL_OPERATOR.brandName, "Psiquia");
   assert.ok(LEGAL_OPERATOR.companyName.trim().length > 0);
