@@ -33,7 +33,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: "vitrine-commission",
     audience: "psychologist",
     question: "Como funciona a Vitrine de Psicólogos e a comissão sobre novos pacientes?",
-    answer: `Para aparecer na Vitrine (/psicologos), é necessário ter uma assinatura ativa do Psiquia Pro ou Psiquia Ultra (com aceite dos termos e conta de recebimentos Stripe Connect ativa). Enquanto seu perfil estiver listado na Vitrine, a comissão incide sobre a 1ª consulta paga de cada paciente novo — tanto agendado pela Vitrine quanto pelo seu link público (/agendar/seu-nome) — sendo ${PRO_MARKETPLACE_COMMISSION_PERCENT}% no Pro e ${ULTRA_MARKETPLACE_COMMISSION_PERCENT}% no Ultra. Só fica isento da comissão na 1ª consulta o paciente que já estava cadastrado na sua lista de Pacientes antes de você entrar na Vitrine (ou que já tenha pago uma consulta com você antes). A partir da 2ª sessão do mesmo paciente, não há cobrança de comissão.`,
+    answer: `Para aparecer na Vitrine (/psicologos), é necessário ter uma assinatura ativa do Psiquia Pro ou Psiquia Ultra (com aceite dos termos e conta de recebimentos Stripe Connect ativa). Enquanto seu perfil estiver listado na Vitrine, a comissão incide sobre a 1ª consulta paga de cada paciente novo — tanto agendado pela Vitrine quanto pelo seu link público (/agendar/seu-nome) — sendo ${PRO_MARKETPLACE_COMMISSION_PERCENT}% no Pro e ${ULTRA_MARKETPLACE_COMMISSION_PERCENT}% no Ultra. Só fica isento da comissão na 1ª consulta o paciente que já estava cadastrado na sua lista de Pacientes antes de você entrar na Vitrine. A partir da 2ª sessão do mesmo paciente, não há cobrança de comissão.`,
   },
   {
     id: "clinical-records-security",
