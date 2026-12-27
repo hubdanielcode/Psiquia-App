@@ -90,26 +90,23 @@ export function LegalDocumentShell({ currentPath, badgeLabel, title, subtitle, t
               {/* Operator Identification Strip */}
               <section className="pt-8 text-xs leading-relaxed text-[#51607A]">
                 <p className="font-semibold text-[#0F1D3A]">Identificação do Operador da Plataforma</p>
-                <p className="mt-1">
-                  <strong className="font-semibold text-[#0F1D3A]">{operatorIdentity.name}</strong> · {operatorIdentity.documentLabel}:{" "}
-                  {operatorIdentity.documentValue} · {operatorIdentity.locationLabel}: {operatorIdentity.address}.
-                </p>
-                <p className="mt-1">
-                  Contato geral:{" "}
+                <div className="mt-1.5 space-y-0.5">
+                  <p className="font-semibold text-[#0F1D3A]">{operatorIdentity.name}</p>
+                  <p>
+                    {operatorIdentity.documentLabel}: {operatorIdentity.documentValue}
+                  </p>
+                  <p>
+                    {operatorIdentity.locationLabel}: {operatorIdentity.address}
+                  </p>
+                </div>
+                <p className="mt-3">
+                  Canal para dúvidas:{" "}
                   <a
                     href={`mailto:${LEGAL_OPERATOR.supportEmail}`}
                     className="font-medium text-[#005EFF] hover:underline"
                   >
                     {LEGAL_OPERATOR.supportEmail}
-                  </a>{" "}
-                  · Canal do Encarregado (LGPD):{" "}
-                  <a
-                    href={`mailto:${LEGAL_OPERATOR.privacyEmail}`}
-                    className="font-medium text-[#005EFF] hover:underline"
-                  >
-                    {LEGAL_OPERATOR.privacyEmail}
                   </a>
-                  .
                 </p>
               </section>
             </div>
