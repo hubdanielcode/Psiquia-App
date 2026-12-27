@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { FAQ_ITEMS, type FaqAudience } from "@/shared/content/faq";
 
@@ -9,6 +10,26 @@ type FilterValue = FaqAudience;
 interface FaqSectionProps {
   showFilter?: boolean;
   defaultFilter?: FilterValue;
+}
+
+const CLICKABLE_ROUTE_REGEX = /(\/(?:psicologos|fiscal|validar|consultas|reembolso|painel|pacientes|integracoes|planos|termos|privacidade|dpa|faq|perfil))(?![\w/-])/g;
+
+function renderTextWithRouteLinks(text: string): React.ReactNode {
+  const parts = text.split(CLICKABLE_ROUTE_REGEX);
+  return parts.map((part, index) => {
+    if (index % 2 === 1) {
+      return (
+        <Link
+          key={`${part}-${index}`}
+          href={part}
+          className="font-semibold text-[#005EFF] underline-offset-2 hover:underline"
+        >
+          {part}
+        </Link>
+      );
+    }
+    return part;
+  });
 }
 
 const FILTER_OPTIONS: ReadonlyArray<{ value: FilterValue; label: string }> = [
@@ -107,7 +128,7 @@ export function FaqSection({ showFilter = true, defaultFilter = "psychologist" }
                     </p>
                   )}
                   {item.answer.split("\n\n").map((paragraph, idx) => (
-                    <p key={idx}>{paragraph}</p>
+                    <p key={idx}>{renderTextWithRouteLinks(paragraph)}</p>
                   ))}
                 </div>
               )}

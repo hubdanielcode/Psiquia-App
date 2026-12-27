@@ -35,7 +35,7 @@ test("FAQ_ITEMS covers both psychologists and patients with unique IDs and curre
   assert.ok(vitrineFaq.answer.includes("antes de você entrar na Vitrine"));
 });
 
-test("FaqPage renders SSR markup using LegalDocumentShell with psychologist and patient sections", () => {
+test("FaqPage renders SSR markup using LegalDocumentShell with psychologist and patient sections and clickable route links", () => {
   const html = renderToStaticMarkup(
     React.createElement(CookieConsentProvider, null, React.createElement(FaqPage)),
   );
@@ -43,4 +43,6 @@ test("FaqPage renders SSR markup using LegalDocumentShell with psychologist and 
   assert.ok(html.includes("Para Psicólogos"));
   assert.ok(html.includes("Para Pacientes"));
   assert.ok(html.includes("Central Legal do Psiquia"));
+  assert.ok(html.includes('href="/consultas"'));
+  assert.ok(!html.includes('href="/agendar/seu-nome"'));
 });
