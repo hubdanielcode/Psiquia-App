@@ -73,8 +73,9 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: "patient-free",
     audience: "patient",
     question: "O Psiquia cobra alguma taxa dos pacientes?",
+    highlight: "Não. Para pacientes, o Psiquia é 100% gratuito.",
     answer:
-      "Não. Para pacientes, o Psiquia é 100% gratuito. Você busca psicólogos verificados, agenda horários, acompanha suas sessões em /consultas e baixa documentos psicológicos sem pagar nenhuma taxa de plataforma.",
+      "Você busca psicólogos verificados, agenda horários, acompanha suas sessões em /consultas e baixa documentos psicológicos sem pagar nenhuma taxa de plataforma.",
   },
   {
     id: "patient-crp-trust",
