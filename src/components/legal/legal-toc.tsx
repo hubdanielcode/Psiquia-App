@@ -89,18 +89,9 @@ export function LegalToc({ items }: LegalTocProps) {
           Suporte:{" "}
           <a
             href={`mailto:${LEGAL_OPERATOR.supportEmail}`}
-            className="font-medium text-[#005EFF] hover:underline"
+            className="block font-medium text-[#005EFF] hover:underline"
           >
             {LEGAL_OPERATOR.supportEmail}
-          </a>
-        </p>
-        <p className="mt-0.5">
-          Privacidade/DPO:{" "}
-          <a
-            href={`mailto:${LEGAL_OPERATOR.privacyEmail}`}
-            className="font-medium text-[#005EFF] hover:underline"
-          >
-            {LEGAL_OPERATOR.privacyEmail}
           </a>
         </p>
       </div>
