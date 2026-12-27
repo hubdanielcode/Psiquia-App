@@ -4,7 +4,7 @@ import * as React from "react";
 import { ChevronDown } from "lucide-react";
 import { FAQ_ITEMS, type FaqAudience } from "@/shared/content/faq";
 
-type FilterValue = "all" | FaqAudience;
+type FilterValue = FaqAudience;
 
 interface FaqSectionProps {
   showFilter?: boolean;
@@ -12,17 +12,18 @@ interface FaqSectionProps {
 }
 
 const FILTER_OPTIONS: ReadonlyArray<{ value: FilterValue; label: string }> = [
-  { value: "all", label: "Todas" },
   { value: "psychologist", label: "Para psicólogos" },
   { value: "patient", label: "Para pacientes" },
 ];
 
-export function FaqSection({ showFilter = true, defaultFilter = "all" }: FaqSectionProps) {
+export function FaqSection({ showFilter = true, defaultFilter = "psychologist" }: FaqSectionProps) {
   const [filter, setFilter] = React.useState<FilterValue>(defaultFilter);
-  const [openId, setOpenId] = React.useState<string | null>(FAQ_ITEMS[0]?.id ?? null);
+  const [openId, setOpenId] = React.useState<string | null>(
+    FAQ_ITEMS.find((item) => item.audience === defaultFilter)?.id ?? null,
+  );
 
   const visibleItems = React.useMemo(
-    () => (filter === "all" ? FAQ_ITEMS : FAQ_ITEMS.filter((item) => item.audience === filter)),
+    () => FAQ_ITEMS.filter((item) => item.audience === filter),
     [filter],
   );
 
@@ -43,10 +44,7 @@ export function FaqSection({ showFilter = true, defaultFilter = "all" }: FaqSect
                 aria-pressed={active}
                 onClick={() => {
                   setFilter(option.value);
-                  const firstMatch =
-                    option.value === "all"
-                      ? FAQ_ITEMS[0]?.id
-                      : FAQ_ITEMS.find((item) => item.audience === option.value)?.id;
+                  const firstMatch = FAQ_ITEMS.find((item) => item.audience === option.value)?.id;
                   setOpenId(firstMatch ?? null);
                 }}
                 className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
