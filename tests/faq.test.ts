@@ -30,7 +30,7 @@ test("FAQ_ITEMS covers both psychologists and patients with unique IDs and curre
 
   const vitrineFaq = FAQ_ITEMS.find((item) => item.id === "vitrine-commission");
   assert.ok(vitrineFaq);
-  assert.ok(vitrineFaq.answer.includes("Psiquia Pro ou Psiquia Ultra"));
+  assert.ok(vitrineFaq.answer.includes("**Psiquia Pro** ou **Psiquia Ultra**"));
   assert.ok(vitrineFaq.answer.includes("/agendar/seu-nome"));
   assert.ok(vitrineFaq.answer.includes("antes de você entrar na Vitrine"));
 });

@@ -12,15 +12,25 @@ interface FaqSectionProps {
   defaultFilter?: FilterValue;
 }
 
-const CLICKABLE_ROUTE_REGEX = /(\/(?:psicologos|fiscal|validar|consultas|reembolso|painel|pacientes|integracoes|planos|termos|privacidade|dpa|faq|perfil))(?![\w/-])/g;
+const TOKEN_REGEX = /(\*\*[^*]+\*\*|\/(?:psicologos|fiscal|validar|consultas|reembolso|painel|pacientes|integracoes|planos|termos|privacidade|dpa|faq|perfil)(?![\w/-]))/g;
 
-function renderTextWithRouteLinks(text: string): React.ReactNode {
-  const parts = text.split(CLICKABLE_ROUTE_REGEX);
+function renderFormattedParagraph(text: string): React.ReactNode {
+  const parts = text.split(TOKEN_REGEX);
   return parts.map((part, index) => {
-    if (index % 2 === 1) {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong
+          key={`bold-${index}`}
+          className="font-semibold text-[#0F1D3A]"
+        >
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("/")) {
       return (
         <Link
-          key={`${part}-${index}`}
+          key={`link-${index}`}
           href={part}
           className="font-semibold text-[#005EFF] underline-offset-2 hover:underline"
         >
@@ -120,15 +130,10 @@ export function FaqSection({ showFilter = true, defaultFilter = "psychologist" }
                   id={panelId}
                   role="region"
                   aria-labelledby={buttonId}
-                  className="space-y-2.5 border-t border-[#F1F5F9] bg-[#F8FAFD]/60 px-6 py-4 text-sm leading-relaxed text-[#51607A]"
+                  className="space-y-3 border-t border-[#F1F5F9] bg-[#F8FAFD]/60 px-6 py-4 text-sm leading-relaxed text-[#51607A]"
                 >
-                  {item.highlight && (
-                    <p className="inline-block rounded-lg border border-[#99F6E4] bg-[#ECFDFB] px-3 py-1.5 text-xs font-bold text-[#0F766E]">
-                      {item.highlight}
-                    </p>
-                  )}
                   {item.answer.split("\n\n").map((paragraph, idx) => (
-                    <p key={idx}>{renderTextWithRouteLinks(paragraph)}</p>
+                    <p key={idx}>{renderFormattedParagraph(paragraph)}</p>
                   ))}
                 </div>
               )}
