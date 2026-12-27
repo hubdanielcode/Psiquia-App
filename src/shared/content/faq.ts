@@ -53,7 +53,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: "ultra-automations",
     audience: "psychologist",
     question: "O que o Psiquia Ultra oferece além do Pro?",
-    answer: `O Psiquia Ultra inclui tudo do Pro mais: Copiloto IA (Gemini por texto e voz) com insights de evasão e horários vagos, lembretes automáticos via WhatsApp (Meta Cloud API) com atualização automática de status na agenda e opção de texto ultra-neutro (CFP), sincronização bidirecional com Google Calendar e Google Meet automático, além de destaque na Vitrine com comissão reduzida de ${ULTRA_MARKETPLACE_COMMISSION_PERCENT}%.`,
+    answer: `O Psiquia Ultra inclui tudo do Pro mais: Copiloto IA (Gemini por texto e voz) com insights de evasão e horários vagos, lembretes automáticos via WhatsApp (Meta Cloud API) com atualização automática de status na agenda e opção de texto ultra-neutro (CFP), sincronização bidirecional com Google Calendar e Google Meet automático, além de comissão reduzida de ${ULTRA_MARKETPLACE_COMMISSION_PERCENT}% na Vitrine.`,
   },
   {
     id: "cancellation-and-lgpd",

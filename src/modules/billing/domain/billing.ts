@@ -151,7 +151,7 @@ export const BILLING_PLANS = {
       "Lembretes automáticos no WhatsApp (Meta API) com confirmação na agenda",
       "Modo texto ultra-neutro (CFP) para lembretes automáticos",
       "Google Calendar bidirecional + Google Meet automático nas sessões",
-      "Vitrine com destaque e comissão reduzida para 15% só na 1ª sessão",
+      "Vitrine com comissão reduzida para 15% só na 1ª sessão",
     ],
   },
 } as const;
