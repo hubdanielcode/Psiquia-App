@@ -89,7 +89,7 @@ export function LegalDocumentShell({ currentPath, badgeLabel, title, subtitle, t
 
               {/* Operator Identification Strip */}
               <section className="pt-8 text-xs leading-relaxed text-[#51607A]">
-                <p className="font-semibold text-[#0F1D3A]">Identificação do Operador da Plataforma</p>
+                <p className="text-sm font-semibold text-[#0F1D3A]">Identificação do Operador da Plataforma</p>
                 <div className="mt-1.5 space-y-0.5">
                   <p className="font-semibold text-[#0F1D3A]">{operatorIdentity.name}</p>
                   <p>
