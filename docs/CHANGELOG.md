@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 26/12/2026 21:40 | `feat`     | `billing`               | Reajuste de +R$ 10 nas mensalidades (Pro R$ 49,90/R$ 69,90; Ultra R$ 79,90/R$ 99,90) com proporção anual de 20% OFF (R$ 670,80 e R$ 958,80) e desativação automática da Oferta de Fundador (10 vagas)          | Concluído |
 | 26/12/2026 20:30 | `fix`      | `pwa`                   | Nome do aplicativo PWA no manifesto (`manifest.ts`) simplificado para `"Psiquia"` em vez do título longo, deixando a instalação no Desktop e no celular limpa                                                          | Concluído |
 | 26/12/2026 20:20 | `fix`      | `auth`                  | Habilitado vínculo automático de conta Google (`allowDangerousEmailAccountLinking: true` + trava `profile.email_verified === true`), permitindo entrar com Google ou e-mail/senha na mesma conta                         | Concluído |
 | 26/12/2026 20:15 | `fix`      | `dashboard,admin`       | Removido o prefixo `Dr(a).` da saudação do `/painel` para contas Admin (`Olá, <nome>`), mantendo `Dr(a).` apenas para profissionais                                                                                   | Concluído |
@@ -114,6 +115,18 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-26 21:40 UTC-3] Reajuste de planos, proporção anual e desativação automática da Oferta de Fundador (`feat` · `billing`)
+
+- **O quê:** Reajuste de R$ 10 nas mensalidades (Pro `R$ 49,90` fundador / `R$ 69,90` padrão; Ultra `R$ 79,90` fundador / `R$ 99,90` padrão), recalculo proporcional dos planos anuais mantendo 20% OFF e fail-closed na UI quando as 10 vagas de fundador se esgotam.
+- **Quando:** 26/12/2026 às 21:40 (UTC-3).
+- **Como:**
+  - `src/modules/billing/domain/billing.ts` _(alterado)_ — `BILLING_PLANS` atualizado para Pro (`R$ 49,90` / `R$ 69,90` mensal; `R$ 478,80` / `R$ 670,80` anual) e Ultra (`R$ 79,90` / `R$ 99,90` mensal; `R$ 766,80` / `R$ 958,80` anual).
+  - `src/components/billing/pricing-section.tsx` _(alterado)_ — default `founderEligible = false` (fail-closed) e ocultação automática da oferta ao atingir `founderOfferRemaining <= 0`, com texto explícito sobre as 10 primeiras assinaturas.
+  - `src/app/(main)/termos/page.tsx` _(alterado)_ — explicitação da desativação automática após as 10 primeiras assinaturas na tabela de planos.
+  - `tests/billing.test.ts`, `tests/founder-offer.test.ts`, `tests/admin-analytics.test.ts` _(alterados)_ — atualizadas as asserções de valores e MRR.
+- **Resultado:** `Concluído` — `npm run typecheck` (exit 0) e `npm run test` (`478` aprovados, `0` falhas, `1` ignorado).
+- **Retomada:** Atualizar os Price IDs e o cupom de Fundador no painel do Stripe em produção (`STRIPE_PRO_MONTHLY_PRICE_ID`, `STRIPE_PRO_YEARLY_PRICE_ID`, `STRIPE_ULTRA_MONTHLY_PRICE_ID`, `STRIPE_ULTRA_YEARLY_PRICE_ID`, `STRIPE_FOUNDER_COUPON_ID`) para refletirem os novos valores.
 
 ### [2026-12-26 20:30 UTC-3] Nome curto do PWA no manifesto (`fix` · `pwa`)
 

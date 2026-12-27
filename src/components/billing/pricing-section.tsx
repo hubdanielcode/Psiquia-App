@@ -43,7 +43,7 @@ export function PricingSection({
   currentBillingSource = "STRIPE_SUBSCRIPTION",
   currentPeriodEndFormatted = null,
   hasRecurringSubscription = false,
-  founderEligible = true,
+  founderEligible = false,
   founderOfferRemaining,
   busySelection = null,
   onSelectPlan,
@@ -63,7 +63,10 @@ export function PricingSection({
   const isCardActive = isPaid && !isPixActive && hasRecurringSubscription;
   const pixUpgradeLabel = currentInterval === "yearly" ? "R$ 288,00" : "R$ 30,00";
 
-  const showFounderMonthly = interval === "monthly" && founderEligible;
+  const showFounderMonthly =
+    interval === "monthly" &&
+    founderEligible &&
+    (founderOfferRemaining === undefined || founderOfferRemaining > 0);
   const selectedPro = interval === "yearly" ? BILLING_PLANS.PRO.yearly : BILLING_PLANS.PRO.monthly;
   const selectedUltra = interval === "yearly" ? BILLING_PLANS.ULTRA.yearly : BILLING_PLANS.ULTRA.monthly;
   const proDisplayPrice =
@@ -122,8 +125,8 @@ export function PricingSection({
           })}
         </div>
         <p className="text-center text-xs font-medium text-[#0F766E]">
-          {founderEligible
-            ? `Oferta de Fundador válida apenas para os 10 primeiros assinantes${typeof founderOfferRemaining === "number" ? ` (${founderOfferRemaining} ${founderOfferRemaining === 1 ? "vaga restante" : "vagas restantes"})` : ""} e exclusivamente na 1ª mensalidade do plano mensal — a partir do 2º mês e no anual, vale o valor padrão.`
+          {founderEligible && (founderOfferRemaining === undefined || founderOfferRemaining > 0)
+            ? `Oferta de Fundador exclusiva para as 10 primeiras assinaturas${typeof founderOfferRemaining === "number" ? ` (${founderOfferRemaining} ${founderOfferRemaining === 1 ? "vaga restante" : "vagas restantes"})` : ""} — válida apenas na 1ª mensalidade do plano mensal e desabilitada automaticamente após a 10ª assinatura. A partir do 2º mês e no anual, vale o valor padrão.`
             : "Assinatura mensal ou anual via Stripe, sem fidelidade."}
         </p>
 

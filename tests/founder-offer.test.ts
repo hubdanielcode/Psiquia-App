@@ -6,15 +6,15 @@ import { computeFounderOfferStatus } from "@/modules/billing/application/founder
 test("Founder offer pricing applies ONLY to monthly 1st payment when eligible, never yearly", () => {
   assert.equal(FOUNDER_MAX_SUBSCRIBERS, 10);
 
-  assert.equal(getPixPlanPriceCents("PRO", "monthly", { founderEligible: true }), 3990);
-  assert.equal(getPixPlanPriceCents("ULTRA", "monthly", { founderEligible: true }), 6990);
+  assert.equal(getPixPlanPriceCents("PRO", "monthly", { founderEligible: true }), 4990);
+  assert.equal(getPixPlanPriceCents("ULTRA", "monthly", { founderEligible: true }), 7990);
 
-  assert.equal(getPixPlanPriceCents("PRO", "monthly", { founderEligible: false }), 5990);
-  assert.equal(getPixPlanPriceCents("ULTRA", "monthly", { founderEligible: false }), 8990);
+  assert.equal(getPixPlanPriceCents("PRO", "monthly", { founderEligible: false }), 6990);
+  assert.equal(getPixPlanPriceCents("ULTRA", "monthly", { founderEligible: false }), 9990);
 
   // Yearly never gets founder pricing
-  assert.equal(getPixPlanPriceCents("PRO", "yearly", { founderEligible: true }), 57480);
-  assert.equal(getPixPlanPriceCents("ULTRA", "yearly", { founderEligible: true }), 86280);
+  assert.equal(getPixPlanPriceCents("PRO", "yearly", { founderEligible: true }), 67080);
+  assert.equal(getPixPlanPriceCents("ULTRA", "yearly", { founderEligible: true }), 95880);
 });
 
 test("computeFounderOfferStatus enforces 10-subscriber cap and 1st-time-only eligibility", async () => {

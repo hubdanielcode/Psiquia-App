@@ -19,8 +19,8 @@ export type CheckoutPaymentMethod = "card" | "pix";
 export type SubscriptionStatus = "INACTIVE" | "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELED" | "UNPAID" | "INCOMPLETE";
 
 export const PIX_UPGRADE_PRICE_CENTS: Record<BillingInterval, number> = {
-  monthly: 3000, // R$ 30,00 (Pro R$ 39,90 -> Ultra R$ 69,90)
-  yearly: 28800, // R$ 288,00 (Pro R$ 382,80 -> Ultra R$ 670,80)
+  monthly: 3000, // R$ 30,00 (Pro R$ 69,90 -> Ultra R$ 99,90)
+  yearly: 28800, // R$ 288,00 (Pro R$ 670,80 -> Ultra R$ 958,80)
 };
 
 export interface RefundEligibilitySummary {
@@ -85,25 +85,25 @@ export const BILLING_PLANS = {
     monthly: {
       interval: "monthly" as const,
       label: "Mensal",
-      amountCents: 3990,
-      priceLabel: "R$ 39,90",
-      regularAmountCents: 5990,
-      regularPriceLabel: "R$ 59,90",
+      amountCents: 4990,
+      priceLabel: "R$ 49,90",
+      regularAmountCents: 6990,
+      regularPriceLabel: "R$ 69,90",
       periodLabel: "/mês",
-      helperText: "Oferta de Fundador (10 primeiros): R$ 39,90 na 1ª mensalidade; depois R$ 59,90/mês.",
+      helperText: "Oferta de Fundador (10 primeiras assinaturas): R$ 49,90 na 1ª mensalidade; depois R$ 69,90/mês.",
     },
     yearly: {
       interval: "yearly" as const,
       label: "Anual",
-      amountCents: 38280,
-      priceLabel: "R$ 382,80",
-      regularAmountCents: 57480,
-      regularPriceLabel: "R$ 574,80",
-      monthlyEquivalentLabel: "R$ 31,90/mês",
-      regularMonthlyEquivalentLabel: "R$ 47,90/mês",
+      amountCents: 47880,
+      priceLabel: "R$ 478,80",
+      regularAmountCents: 67080,
+      regularPriceLabel: "R$ 670,80",
+      monthlyEquivalentLabel: "R$ 39,90/mês",
+      regularMonthlyEquivalentLabel: "R$ 55,90/mês",
       periodLabel: "/ano",
       savingsBadge: "20% OFF",
-      helperText: "Cobrança anual via Stripe (equivale a R$ 47,90/mês). Cancele quando quiser.",
+      helperText: "Cobrança anual via Stripe (equivale a R$ 55,90/mês). Cancele quando quiser.",
     },
     features: [
       "Agendamentos ilimitados e séries recorrentes (semanal/quinzenal/mensal)",
@@ -124,25 +124,25 @@ export const BILLING_PLANS = {
     monthly: {
       interval: "monthly" as const,
       label: "Mensal",
-      amountCents: 6990,
-      priceLabel: "R$ 69,90",
-      regularAmountCents: 8990,
-      regularPriceLabel: "R$ 89,90",
+      amountCents: 7990,
+      priceLabel: "R$ 79,90",
+      regularAmountCents: 9990,
+      regularPriceLabel: "R$ 99,90",
       periodLabel: "/mês",
-      helperText: "Oferta de Fundador (10 primeiros): R$ 69,90 na 1ª mensalidade; depois R$ 89,90/mês.",
+      helperText: "Oferta de Fundador (10 primeiras assinaturas): R$ 79,90 na 1ª mensalidade; depois R$ 99,90/mês.",
     },
     yearly: {
       interval: "yearly" as const,
       label: "Anual",
-      amountCents: 67080,
-      priceLabel: "R$ 670,80",
-      regularAmountCents: 86280,
-      regularPriceLabel: "R$ 862,80",
-      monthlyEquivalentLabel: "R$ 55,90/mês",
-      regularMonthlyEquivalentLabel: "R$ 71,90/mês",
+      amountCents: 76680,
+      priceLabel: "R$ 766,80",
+      regularAmountCents: 95880,
+      regularPriceLabel: "R$ 958,80",
+      monthlyEquivalentLabel: "R$ 63,90/mês",
+      regularMonthlyEquivalentLabel: "R$ 79,90/mês",
       periodLabel: "/ano",
       savingsBadge: "20% OFF",
-      helperText: "Cobrança anual via Stripe (equivale a R$ 71,90/mês). Cancele quando quiser.",
+      helperText: "Cobrança anual via Stripe (equivale a R$ 79,90/mês). Cancele quando quiser.",
     },
     features: [
       "Tudo do Psiquia Pro incluído",

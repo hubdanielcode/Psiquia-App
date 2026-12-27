@@ -168,22 +168,22 @@ describe("computePlatformAnalytics", () => {
 
     const result = computePlatformAnalytics(input, "30d", 5.0, now);
 
-    // MRR = 3990 (Pro monthly) + Math.round(38280 / 12) = 3990 + 3190 = 7180 (comped Pro excluded!)
+    // MRR = 4990 (Pro monthly) + Math.round(47880 / 12) = 4990 + 3990 = 8980 (comped Pro excluded!)
     assert.equal(result.kpis.totalUsers, 4);
     assert.equal(result.kpis.paidProUsers, 2);
     assert.equal(result.kpis.compedProUsers, 1);
     assert.equal(result.kpis.proUsers, 3);
-    assert.equal(result.kpis.estimatedMrrCents, 7180);
+    assert.equal(result.kpis.estimatedMrrCents, 8980);
     assert.equal(result.kpis.paidCommissionsCents, 4000);
     assert.equal(result.kpis.pendingCommissionsCents, 3000);
 
-    // Total 30d revenue = 7180 (MRR) + 4000 (paid commission in 30d) = 11180 cents (R$ 111,80)
-    assert.equal(result.kpis.totalPeriodRevenueCents, 11180);
+    // Total 30d revenue = 8980 (MRR) + 4000 (paid commission in 30d) = 12980 cents (R$ 129,80)
+    assert.equal(result.kpis.totalPeriodRevenueCents, 12980);
 
     // Total AI cost = 1,200,000 micros * 5.0 = R$ 6,00 = 600 cents
     assert.equal(result.kpis.totalAiCostUsdMicros, 1_200_000);
     assert.equal(result.kpis.totalAiCostBrlCents, 600);
-    assert.equal(result.kpis.estimatedNetMarginCents, 11180 - 600);
+    assert.equal(result.kpis.estimatedNetMarginCents, 12980 - 600);
     assert.equal(result.kpis.avgLatencyMs, 1000);
     assert.equal(result.kpis.whatsappDeliveryRatePercent, 50);
   });
@@ -288,8 +288,8 @@ describe("computePlatformAnalytics", () => {
     assert.equal(result.kpis.compedSubscribers, 2);
     assert.equal(result.kpis.activeSubscribers, 4);
     assert.equal(result.kpis.freeUsers, 1);
-    // MRR = 3990 (Pro monthly) + 6990 (Ultra monthly) = 10980
-    assert.equal(result.kpis.estimatedMrrCents, 10980);
+    // MRR = 4990 (Pro monthly) + 7990 (Ultra monthly) = 12980
+    assert.equal(result.kpis.estimatedMrrCents, 12980);
     // AI cost = 100 cents / 2 Ultra users = 50 cents
     assert.equal(result.kpis.costPerUltraUserBrlCents, 50);
 

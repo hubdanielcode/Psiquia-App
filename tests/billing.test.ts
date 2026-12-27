@@ -139,15 +139,19 @@ test("formatSubscriptionStatusLabel returns PT-BR labels for every status and ca
   assert.equal(formatSubscriptionStatusLabel("INACTIVE", true), "Plano gratuito");
 
   // Sanity check BRL pricing configuration and plan metadata (3-tier: Free, Pro, Ultra)
-  assert.equal(BILLING_PLANS.PRO.monthly.amountCents, 3990);
-  assert.equal(BILLING_PLANS.PRO.monthly.regularAmountCents, 5990);
-  assert.equal(BILLING_PLANS.PRO.yearly.amountCents, 38280);
-  assert.equal(BILLING_PLANS.PRO.yearly.priceLabel, "R$ 382,80");
+  assert.equal(BILLING_PLANS.PRO.monthly.amountCents, 4990);
+  assert.equal(BILLING_PLANS.PRO.monthly.regularAmountCents, 6990);
+  assert.equal(BILLING_PLANS.PRO.yearly.amountCents, 47880);
+  assert.equal(BILLING_PLANS.PRO.yearly.priceLabel, "R$ 478,80");
+  assert.equal(BILLING_PLANS.PRO.yearly.regularAmountCents, 67080);
+  assert.equal(BILLING_PLANS.PRO.yearly.regularPriceLabel, "R$ 670,80");
   assert.equal(BILLING_PLANS.PRO.yearly.savingsBadge, "20% OFF");
-  assert.equal(BILLING_PLANS.ULTRA.monthly.amountCents, 6990);
-  assert.equal(BILLING_PLANS.ULTRA.monthly.regularAmountCents, 8990);
-  assert.equal(BILLING_PLANS.ULTRA.yearly.amountCents, 67080);
-  assert.equal(BILLING_PLANS.ULTRA.yearly.priceLabel, "R$ 670,80");
+  assert.equal(BILLING_PLANS.ULTRA.monthly.amountCents, 7990);
+  assert.equal(BILLING_PLANS.ULTRA.monthly.regularAmountCents, 9990);
+  assert.equal(BILLING_PLANS.ULTRA.yearly.amountCents, 76680);
+  assert.equal(BILLING_PLANS.ULTRA.yearly.priceLabel, "R$ 766,80");
+  assert.equal(BILLING_PLANS.ULTRA.yearly.regularAmountCents, 95880);
+  assert.equal(BILLING_PLANS.ULTRA.yearly.regularPriceLabel, "R$ 958,80");
   assert.equal(BILLING_PLANS.ULTRA.yearly.savingsBadge, "20% OFF");
   assert.ok(BILLING_PLANS.FREE.features.some((f) => f.includes(String(FREE_APPOINTMENT_LIMIT))));
   assert.ok(BILLING_PLANS.PRO.features.some((f) => f.toLowerCase().includes("séries recorrentes")));
