@@ -17,7 +17,7 @@ export function LegalFooter() {
 
           <nav
             aria-label="Links legais"
-            className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[#51607A]"
+            className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[11px] font-medium whitespace-nowrap text-[#51607A] md:flex-nowrap"
           >
             {LEGAL_NAV_ITEMS.map((item) => (
               <Link
@@ -32,7 +32,7 @@ export function LegalFooter() {
               href="/faq"
               className="transition-colors hover:text-[#001B5E]"
             >
-              Perguntas frequentes
+              FAQ
             </Link>
             <Link
               href="/privacidade#cookies"

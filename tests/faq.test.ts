@@ -29,11 +29,12 @@ test("FAQ_ITEMS covers both psychologists and patients with unique IDs and curre
   assert.ok(pricingFaq.answer.includes(BILLING_PLANS.ULTRA.yearly.regularPriceLabel));
 });
 
-test("FaqPage renders SSR markup with heading and filter buttons", () => {
+test("FaqPage renders SSR markup using LegalDocumentShell with psychologist and patient sections", () => {
   const html = renderToStaticMarkup(
     React.createElement(CookieConsentProvider, null, React.createElement(FaqPage)),
   );
-  assert.ok(html.includes("Perguntas Frequentes"));
-  assert.ok(html.includes("Para psicólogos"));
-  assert.ok(html.includes("Para pacientes"));
+  assert.ok(html.includes("Perguntas Frequentes (FAQ)"));
+  assert.ok(html.includes("Para Psicólogos"));
+  assert.ok(html.includes("Para Pacientes"));
+  assert.ok(html.includes("Central Legal do Psiquia"));
 });
