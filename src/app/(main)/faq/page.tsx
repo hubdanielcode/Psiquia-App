@@ -22,6 +22,7 @@ export default function FaqPage() {
       title="Perguntas Frequentes (FAQ)"
       subtitle="Respostas diretas sobre verificação de CRP, planos, Vitrine, prontuário criptografado, documentos CFP e atendimentos no Psiquia."
       toc={TOC}
+      showLastUpdated={false}
     >
       <LegalSection
         id="para-psicologos"

@@ -3,7 +3,7 @@ import { ArrowLeft, Calendar, FileText, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LegalFooter } from "@/components/layout/legal-footer";
 import { LegalToc, type LegalTocItem } from "@/components/legal/legal-toc";
-import { getLegalOperatorIdentity, LEGAL_LAST_UPDATED, LEGAL_NAV_ITEMS, LEGAL_OPERATOR, LEGAL_VERSION } from "@/shared/content/legal";
+import { getLegalOperatorIdentity, LEGAL_LAST_UPDATED, LEGAL_NAV_ITEMS, LEGAL_OPERATOR } from "@/shared/content/legal";
 
 export type { LegalTocItem };
 
@@ -13,10 +13,19 @@ interface LegalDocumentShellProps {
   title: string;
   subtitle: string;
   toc: readonly LegalTocItem[];
+  showLastUpdated?: boolean;
   children: React.ReactNode;
 }
 
-export function LegalDocumentShell({ currentPath, badgeLabel, title, subtitle, toc, children }: LegalDocumentShellProps) {
+export function LegalDocumentShell({
+  currentPath,
+  badgeLabel,
+  title,
+  subtitle,
+  toc,
+  showLastUpdated = true,
+  children,
+}: LegalDocumentShellProps) {
   const operatorIdentity = getLegalOperatorIdentity();
 
   return (
@@ -40,10 +49,12 @@ export function LegalDocumentShell({ currentPath, badgeLabel, title, subtitle, t
               <ShieldCheck className="h-3 w-3" />
               {badgeLabel}
             </Badge>
-            <span className="inline-flex items-center gap-1.5 text-xs text-[#51607A]">
-              <Calendar className="h-3.5 w-3.5 text-[#51607A]" />
-              Última atualização: {LEGAL_LAST_UPDATED} · Versão {LEGAL_VERSION}
-            </span>
+            {showLastUpdated && (
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#51607A]">
+                <Calendar className="h-3.5 w-3.5 text-[#51607A]" />
+                Última atualização: {LEGAL_LAST_UPDATED}
+              </span>
+            )}
           </div>
 
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-[#0F1D3A] sm:text-4xl">{title}</h1>
