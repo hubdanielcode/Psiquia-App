@@ -6,6 +6,7 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 
 | Data/Hora        | Tipo       | Escopo                  | Resumo                                                                                                                                                                                                                 | Status    |
 | :--------------- | :--------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| 26/12/2026 22:26 | `feat`     | `ui,landing`            | Criação do FAQ (Perguntas Frequentes) com filtro por público (Psicólogos e Pacientes): página `/faq`, seção `#faq` na landing page, link no rodapé (`LegalFooter`) e teste unitário                                   | Concluído |
 | 26/12/2026 21:40 | `feat`     | `billing`               | Reajuste de +R$ 10 nas mensalidades (Pro R$ 49,90/R$ 69,90; Ultra R$ 79,90/R$ 99,90) com proporção anual de 20% OFF (R$ 670,80 e R$ 958,80) e desativação automática da Oferta de Fundador (10 vagas)          | Concluído |
 | 26/12/2026 20:30 | `fix`      | `pwa`                   | Nome do aplicativo PWA no manifesto (`manifest.ts`) simplificado para `"Psiquia"` em vez do título longo, deixando a instalação no Desktop e no celular limpa                                                          | Concluído |
 | 26/12/2026 20:20 | `fix`      | `auth`                  | Habilitado vínculo automático de conta Google (`allowDangerousEmailAccountLinking: true` + trava `profile.email_verified === true`), permitindo entrar com Google ou e-mail/senha na mesma conta                         | Concluído |
@@ -115,6 +116,18 @@ Registro cronológico (mais recente no topo) das alterações do projeto para re
 ---
 
 ## Histórico de Alterações
+
+### [2026-12-26 22:26 UTC-3] FAQ (Perguntas Frequentes) na landing page, `/faq` e rodapé (`feat` · `ui,landing`)
+
+- **O quê:** Adicionada seção e página de Perguntas Frequentes cobrindo dúvidas de psicólogos (CRP, planos, Vitrine, prontuário AES-256-GCM, documentos CFP, Receita Saúde, Ultra, cancelamento) e de pacientes (gratuidade, verificação de CRP, agendamento e reembolso).
+- **Quando:** 26/12/2026 às 22:26 (UTC-3) · branch `main`.
+- **Como:**
+  - `src/shared/content/faq.ts` _(criado)_ — base de perguntas e respostas integrada a `BILLING_PLANS` e constantes de domínio.
+  - `src/components/faq/faq-section.tsx` _(criado)_ — acordeão acessível com filtro por público (`Todas`, `Para psicólogos`, `Para pacientes`).
+  - `src/app/(main)/faq/page.tsx` _(criado)_ — página dedicada `/faq` com metadata SEO e CTAs.
+  - `src/app/(main)/page.tsx` e `src/components/layout/legal-footer.tsx` _(alterados)_ — seção `#faq` na home e link `Perguntas frequentes` no rodapé.
+  - `tests/faq.test.ts` _(criado)_ — validação de conteúdo, valores dinâmicos e renderização SSR.
+- **Resultado:** `Concluído` — `npm run typecheck` (exit 0) e `npm run test` (`480` aprovados, `0` falhas, `1` ignorado).
 
 ### [2026-12-26 21:40 UTC-3] Reajuste de planos, proporção anual e desativação automática da Oferta de Fundador (`feat` · `billing`)
 

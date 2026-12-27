@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LegalFooter } from "@/components/layout/legal-footer";
 import { PricingSection } from "@/components/billing/pricing-section";
+import { FaqSection } from "@/components/faq/faq-section";
 import { CalendarMockup } from "@/components/landing/calendar-mockup";
 import { AnimatedMeshBackground, FadeInView, StaggerGroup, StaggerItem } from "@/components/motion/motion-primitives";
 
@@ -539,6 +540,39 @@ export default async function LandingPage() {
           </div>
         </section>
       )}
+
+      {/* FAQ Section */}
+      <section
+        id="faq"
+        className="scroll-mt-16 bg-[#FFFFFF] py-20"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <FadeInView className="mx-auto mb-10 max-w-2xl text-center">
+            <Badge
+              variant="secondary"
+              className="mb-3 px-3 py-1 text-xs font-semibold"
+            >
+              Perguntas Frequentes
+            </Badge>
+            <h2 className="text-3xl font-bold tracking-tight text-[#001B5E]">Dúvidas comuns sobre o Psiquia</h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#51607A] sm:text-base">
+              Tudo sobre verificação de CRP, planos, prontuário criptografado, Vitrine e atendimento para pacientes.
+            </p>
+          </FadeInView>
+
+          <FaqSection />
+
+          <div className="mt-8 text-center">
+            <Link
+              href="/faq"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#005EFF] transition-colors hover:text-[#004AD4]"
+            >
+              Abrir página completa de Perguntas Frequentes
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
 
       {/* Integrated Deep Navy Contrast Final CTA Section */}
       <section
