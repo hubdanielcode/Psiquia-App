@@ -12,10 +12,10 @@ import {
 } from "@/shared/content/legal";
 import { parseDDMMYYToUTC3Date } from "@/shared/datetime/date-utils";
 
-test("exposes all four required legal navigation routes with complete metadata", () => {
+test("exposes all required legal and FAQ navigation routes with complete metadata", () => {
   const hrefs = LEGAL_NAV_ITEMS.map((item) => item.href);
-  assert.deepEqual(hrefs, ["/termos", "/privacidade", "/dpa", "/reembolso"]);
-  assert.equal(new Set(hrefs).size, 4);
+  assert.deepEqual(hrefs, ["/termos", "/privacidade", "/dpa", "/reembolso", "/faq"]);
+  assert.equal(new Set(hrefs).size, 5);
 
   for (const item of LEGAL_NAV_ITEMS) {
     assert.ok(item.href.startsWith("/"));

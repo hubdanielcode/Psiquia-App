@@ -29,12 +29,6 @@ export function LegalFooter() {
               </Link>
             ))}
             <Link
-              href="/faq"
-              className="transition-colors hover:text-[#001B5E]"
-            >
-              FAQ
-            </Link>
-            <Link
               href="/privacidade#cookies"
               className="transition-colors hover:text-[#001B5E]"
             >

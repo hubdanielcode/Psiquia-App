@@ -112,6 +112,12 @@ export const LEGAL_NAV_ITEMS: readonly LegalNavItem[] = [
     shortLabel: "Reembolso (CDC)",
     description: "Direito de arrependimento de 7 dias (CDC), estorno e gestão de planos.",
   },
+  {
+    href: "/faq",
+    label: "Perguntas Frequentes",
+    shortLabel: "FAQ",
+    description: "Dúvidas comuns de psicólogos e pacientes sobre o funcionamento do Psiquia.",
+  },
 ] as const;
 
 export const LEGAL_SUBPROCESSORS: readonly SubprocessorItem[] = [
