@@ -12,7 +12,8 @@ interface FaqSectionProps {
   defaultFilter?: FilterValue;
 }
 
-const TOKEN_REGEX = /(\*\*[^*]+\*\*|\/(?:psicologos|fiscal|validar|consultas|reembolso|painel|pacientes|integracoes|planos|termos|privacidade|dpa|faq|perfil)(?![\w/-]))/g;
+const TOKEN_REGEX =
+  /(\*\*[^*]+\*\*|\/(?:psicologos|fiscal|validar|consultas|reembolso|painel|pacientes|integracoes|planos|termos|privacidade|dpa|faq|perfil)(?![\w/-]))/g;
 
 function renderFormattedParagraph(text: string): React.ReactNode {
   const parts = text.split(TOKEN_REGEX);
@@ -21,7 +22,7 @@ function renderFormattedParagraph(text: string): React.ReactNode {
       return (
         <strong
           key={`bold-${index}`}
-          className="font-semibold text-[#0F1D3A]"
+          className="font-semibold text-text)"
         >
           {part.slice(2, -2)}
         </strong>
@@ -32,7 +33,7 @@ function renderFormattedParagraph(text: string): React.ReactNode {
         <Link
           key={`link-${index}`}
           href={part}
-          className="font-semibold text-[#005EFF] underline-offset-2 hover:underline"
+          className="font-semibold text-primary underline-offset-2 hover:underline"
         >
           {part}
         </Link>
@@ -49,14 +50,9 @@ const FILTER_OPTIONS: ReadonlyArray<{ value: FilterValue; label: string }> = [
 
 export function FaqSection({ showFilter = true, defaultFilter = "psychologist" }: FaqSectionProps) {
   const [filter, setFilter] = React.useState<FilterValue>(defaultFilter);
-  const [openId, setOpenId] = React.useState<string | null>(
-    FAQ_ITEMS.find((item) => item.audience === defaultFilter)?.id ?? null,
-  );
+  const [openId, setOpenId] = React.useState<string | null>(FAQ_ITEMS.find((item) => item.audience === defaultFilter)?.id ?? null);
 
-  const visibleItems = React.useMemo(
-    () => FAQ_ITEMS.filter((item) => item.audience === filter),
-    [filter],
-  );
+  const visibleItems = React.useMemo(() => FAQ_ITEMS.filter((item) => item.audience === filter), [filter]);
 
   return (
     <div className="space-y-6">
@@ -80,8 +76,8 @@ export function FaqSection({ showFilter = true, defaultFilter = "psychologist" }
                 }}
                 className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   active
-                    ? "border-[#005EFF] bg-[#005EFF] text-[#FFFFFF] shadow-xs"
-                    : "border-[#DFE6F2] bg-[#FFFFFF] text-[#51607A] hover:border-[#005EFF]/40 hover:text-[#001B5E]"
+                    ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                    : "border-border bg-surface text-muted-text hover:border-primary/40 hover:text-primary-navy"
                 }`}
               >
                 {option.label}
@@ -91,7 +87,7 @@ export function FaqSection({ showFilter = true, defaultFilter = "psychologist" }
         </div>
       )}
 
-      <div className="mx-auto max-w-3xl divide-y divide-[#DFE6F2] overflow-hidden rounded-2xl border border-[#DFE6F2] bg-[#FFFFFF] shadow-xs">
+      <div className="mx-auto max-w-3xl divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
         {visibleItems.map((item) => {
           const isOpen = openId === item.id;
           const panelId = `faq-panel-${item.id}`;
@@ -104,24 +100,20 @@ export function FaqSection({ showFilter = true, defaultFilter = "psychologist" }
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => setOpenId(isOpen ? null : item.id)}
-                className="flex w-full items-center justify-between gap-4 px-6 py-4.5 text-left transition-colors hover:bg-[#F8FAFD] cursor-pointer"
+                className="flex w-full items-center justify-between gap-4 px-6 py-4.5 text-left transition-colors hover:bg-surface-2/60 cursor-pointer"
               >
                 <div className="space-y-1">
                   <span
                     className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                      item.audience === "psychologist"
-                        ? "bg-[#EBF3FF] text-[#005EFF]"
-                        : "bg-[#ECFDFB] text-[#0F766E]"
+                      item.audience === "psychologist" ? "bg-primary-soft text-primary" : "bg-accent-soft text-accent-foreground"
                     }`}
                   >
                     {item.audience === "psychologist" ? "Psicólogos" : "Pacientes"}
                   </span>
-                  <p className="text-sm font-semibold text-[#001B5E] sm:text-base">{item.question}</p>
+                  <p className="text-sm font-semibold text-primary-navy sm:text-base">{item.question}</p>
                 </div>
                 <ChevronDown
-                  className={`h-4 w-4 shrink-0 text-[#51607A] transition-transform duration-200 ${
-                    isOpen ? "rotate-180 text-[#005EFF]" : ""
-                  }`}
+                  className={`h-4 w-4 shrink-0 text-muted-text transition-transform duration-200 ${isOpen ? "rotate-180 text-primary" : ""}`}
                 />
               </button>
 
@@ -130,7 +122,7 @@ export function FaqSection({ showFilter = true, defaultFilter = "psychologist" }
                   id={panelId}
                   role="region"
                   aria-labelledby={buttonId}
-                  className="space-y-3 border-t border-[#F1F5F9] bg-[#F8FAFD]/60 px-6 py-4 text-sm leading-relaxed text-[#51607A]"
+                  className="space-y-3 border-t border-border bg-surface-2/50 px-6 py-4 text-sm leading-relaxed text-muted-text"
                 >
                   {item.answer.split("\n\n").map((paragraph, idx) => (
                     <p key={idx}>{renderFormattedParagraph(paragraph)}</p>
